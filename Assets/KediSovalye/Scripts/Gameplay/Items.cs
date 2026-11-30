@@ -15,6 +15,9 @@ namespace KediSovalye
         public float burnDps;
         public Color bladeColor, glow, guardColor;
         public float bladeLength = 1.05f;
+        public float bladeWidth = 0.085f;
+        public Color flame = Color.clear;   // Ağızdan yükselen büyülü alev (ör. mavi)
+        public bool backCarry;              // Savaş dışında sırtta taşınır
 
         public Color RarityColor => Items.RarityColor(rarity);
         public string RarityName => rarity switch
@@ -71,8 +74,9 @@ namespace KediSovalye
             Add(new SwordDef
             {
                 id = "oathblade", name = "Moonstone Oathblade", rarity = Rarity.Efsanevi, bonusDamage = 35, bonusCrit = 0.18f, manaRegen = 4f,
-                lore = "Ay Taşı'nın parçasıyla dövülmüş yemin kılıcı. Aldric'in yemini artık senin.",
-                bladeColor = KS.Hex("eef6ff"), glow = KS.Hex("7fc8ff") * 2.4f, guardColor = KS.Hex("d9dde6"), bladeLength = 1.22f
+                lore = "Ay Taşı'nın parçasıyla dövülmüş dev yemin kılıcı. Mavi ay alevleri vurduğunu yakar. Aldric'in yemini artık senin.",
+                bladeColor = KS.Hex("eef6ff"), glow = KS.Hex("5fb4ff") * 2.6f, guardColor = KS.Hex("d9dde6"),
+                bladeLength = 1.45f, bladeWidth = 0.13f, flame = KS.Hex("3d9bff"), backCarry = true, burnDps = 12
             });
         }
 

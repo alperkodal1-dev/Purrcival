@@ -63,7 +63,23 @@ namespace KediSovalye
             KS.Part(root, KS.Cube, guard, new Vector3(0, 0.11f, 0), new Vector3(0.42f, 0.04f, 0.055f), name: "balcak");
             KS.Part(root, KS.Sphere, guard, new Vector3(0.21f, 0.11f, 0), new Vector3(0.05f, 0.06f, 0.06f));
             KS.Part(root, KS.Sphere, guard, new Vector3(-0.21f, 0.11f, 0), new Vector3(0.05f, 0.06f, 0.06f));
-            var blade = KS.Part(root, MeshGen.Blade(d.bladeLength, 0.085f, 0.022f), steel, new Vector3(0, 0.13f, 0), Vector3.one, name: "agiz");
+            var blade = KS.Part(root, MeshGen.Blade(d.bladeLength, d.bladeWidth, 0.022f * d.bladeWidth / 0.085f), steel, new Vector3(0, 0.13f, 0), Vector3.one, name: "agiz");
+            if (d.bladeWidth > 0.1f && over == null)
+            {
+                // Büyük kılıç: hilal şeklinde balçak + ay taşı
+                foreach (var sx in new[] { -1f, 1f })
+                    KS.Part(root, MeshGen.Torus(0.13f, 0.025f), guard, new Vector3(0.2f * sx, 0.17f, 0), Vector3.one, new Vector3(90, 0, 0));
+                KS.Part(root, KS.Sphere, Mat.Lit(KS.Hex("bfe4ff"), 0.1f, 0.95f, d.glow), new Vector3(0, 0.12f, 0.03f), new Vector3(0.11f, 0.11f, 0.06f), shadows: false);
+                KS.Part(root, KS.Cylinder, Mat.Lit(KS.Hex("1f3a8a"), 0.1f, 0.4f), new Vector3(0, -0.1f, 0), new Vector3(0.05f, 0.12f, 0.05f));
+            }
+            if (d.flame.a > 0 && over == null)
+            {
+                // Ağız boyunca yükselen mavi alevler
+                var ps = Fx.Loop(root, new Vector3(0, 0.13f + d.bladeLength * 0.5f, 0), d.flame, 55, 0.5f, 0.22f, 0.55f, -0.6f, 0.05f, false, false);
+                var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Box; sh.scale = new Vector3(d.bladeWidth, d.bladeLength * 0.9f, 0.02f);
+                var ps2 = Fx.Loop(root, new Vector3(0, 0.13f + d.bladeLength * 0.5f, 0), Color.Lerp(d.flame, Color.white, 0.5f), 12, 0.9f, 0.08f, 0.9f, -0.5f, 0.05f, true, false);
+                var sh2 = ps2.shape; sh2.shapeType = ParticleSystemShapeType.Box; sh2.scale = new Vector3(d.bladeWidth * 1.5f, d.bladeLength, 0.05f);
+            }
             // Oluk (fuller)
             KS.Part(root, KS.Cube, over ?? Mat.Lit(d.bladeColor * 0.75f, 0.9f, 0.7f, d.glow * 0.6f), new Vector3(0, 0.13f + d.bladeLength * 0.38f, 0),
                 new Vector3(0.018f, d.bladeLength * 0.7f, 0.024f));
@@ -183,6 +199,8 @@ namespace KediSovalye
             else
             {
                 BuildSword(weapon, Items.Get(o.swordId), 1f, o.overrideMat);
+                // Sırt soketi: kabza sağ omuzun üstünde, ağız sol kalçaya doğru (pelerinin üstünde)
+                rig.backSocket = KS.Node("SirtSoketi", torso, new Vector3(0.2f, 0.62f, -0.31f), new Vector3(0, 0, 150));
             }
 
             // Kafa

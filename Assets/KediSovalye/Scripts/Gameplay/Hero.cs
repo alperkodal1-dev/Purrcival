@@ -31,6 +31,28 @@ namespace KediSovalye
         public Interactable nearInteract;
         public Vector2 joystick;
         public ArslanAI summon;
+        float lastCombat = -99f;
+
+        /// <summary>Savaş başladı: büyük kılıç sırttan çekilir.</summary>
+        void EnterCombat()
+        {
+            lastCombat = Time.time;
+            if (unit.rig != null && unit.rig.sheathed)
+            {
+                unit.rig.SetSheathed(false);
+                AudioFX.Play("swing", 0.35f, 0);
+                Fx.Burst(unit.Pos + Vector3.up * 1.3f, sword.flame.a > 0 ? sword.flame : Color.white, 14, 2f, 0.25f, 0.4f, -0.3f, true);
+            }
+        }
+
+        void UpdateSheath()
+        {
+            if (unit.rig == null || unit.rig.backSocket == null) return;
+            if (Unit.Nearest(unit.Pos, Team.Enemy, 7f) != null) lastCombat = Time.time;
+            bool want = sword.backCarry && Time.time - lastCombat > 4f && !unit.rig.Busy;
+            if (want && !unit.rig.sheathed) unit.rig.SetSheathed(true);
+            else if (!sword.backCarry && unit.rig.sheathed) unit.rig.SetSheathed(false);
+        }
 
         public int Level => SaveSystem.Data.level;
         public int XpNext => 100 + (Level - 1) * 60;
@@ -57,6 +79,7 @@ namespace KediSovalye
             var rig = Models.CatKnight(go.transform, new Models.CatOpts { swordId = h.sword.id });
             u.Init(rig, new Color(0.3f, 1f, 0.4f), 1.3f);
             h.RecalcStats(true);
+            u.Damaged += (dmg, src) => h.lastCombat = Time.time;
             h.abilities = new[]
             {
                 new Ability { id = "cleave", key = "Q", name = "Kılıç Savurma", desc = "Önündeki tüm düşmanlara geniş bir yay çizerek 2x hasar verir.", cooldown = 4f, manaCost = 15, color = KS.Hex("ffd27a") },
@@ -86,7 +109,11 @@ namespace KediSovalye
             sword = Items.Get(id);
             SaveSystem.Data.equipped = id;
             SaveSystem.Save();
-            if (unit.rig && unit.rig.weapon) Models.BuildSword(unit.rig.weapon, sword);
+            if (unit.rig && unit.rig.weapon)
+            {
+                unit.rig.SetSheathed(false);
+                Models.BuildSword(unit.rig.weapon, sword);
+            }
             RecalcStats();
             Fx.Burst(unit.Pos + Vector3.up, sword.RarityColor, 30, 3f, 0.3f, 0.8f, -0.5f, true);
             AudioFX.Play("chest");
@@ -126,6 +153,7 @@ namespace KediSovalye
             }
 
             FindInteractable();
+            UpdateSheath();
             if (!GameManager.CanControl) { unit.Move(Vector3.zero, dt); return; }
 
             ReadKeyboard();
@@ -219,6 +247,7 @@ namespace KediSovalye
 
         void BasicAttack(Unit t)
         {
+            EnterCombat();
             attackTimer = unit.attackCooldown;
             unit.rig.Play(altSwing ? "attack2" : "attack", 0.55f);
             altSwing = !altSwing;
@@ -281,6 +310,7 @@ namespace KediSovalye
 
             mana -= a.manaCost;
             a.cd = a.cooldown;
+            EnterCombat();
             moveTarget = null;
 
             // Hedefe dön

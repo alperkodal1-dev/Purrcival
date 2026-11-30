@@ -15,6 +15,8 @@ namespace KediSovalye
         public bool aimL = true, aimR = true;
         public Animator animator;        // Gerçek model (Mixamo vb.) kullanılırsa
         public bool externalWeapon;
+        public Transform backSocket;     // Büyük kılıçlar savaş dışında sırtta taşınır
+        public bool sheathed;
         System.Collections.Generic.HashSet<string> animParams;
         public float scale = 1f;
         public float armLength = 0.42f;
@@ -69,6 +71,16 @@ namespace KediSovalye
         }
 
         public bool Busy => action != "" && actionT < actionDur;
+
+        /// <summary>Kılıcı sırta tak (true) ya da ele al (false).</summary>
+        public void SetSheathed(bool s)
+        {
+            if (backSocket == null || weapon == null || sheathed == s) return;
+            sheathed = s;
+            weapon.SetParent(s ? backSocket : torso, false);
+            if (s) { weapon.localPosition = Vector3.zero; weapon.localRotation = Quaternion.identity; }
+            else { weapon.localPosition = weaponIdlePos; weapon.localRotation = Quaternion.Euler(weaponIdleEuler); }
+        }
 
         public void Hit() { hitT = 0f; Trigger("Hit"); }
 
@@ -227,7 +239,7 @@ namespace KediSovalye
             if (legR) legR.localRotation = Quaternion.Euler(-swing, 0, 0);
 
             // Silah
-            if (weapon)
+            if (weapon && !sheathed)
             {
                 weapon.localPosition = wPos;
                 weapon.localRotation = Quaternion.Euler(wEuler);
@@ -235,9 +247,9 @@ namespace KediSovalye
 
             // Kollar
             float armSwing = Mathf.Sin(phase) * 30f * speed01;
-            if (aimL && gripTarget) AimArm(armL, gripTarget.position + gripTarget.up * 0.03f * scale);
+            if (aimL && gripTarget && !sheathed) AimArm(armL, gripTarget.position + gripTarget.up * 0.03f * scale);
             else if (armL) { armL.localRotation = Quaternion.Euler(-armSwing + 10, 0, -14); armL.localScale = Vector3.one; }
-            if (aimR && gripTarget) AimArm(armR, gripTarget.position - gripTarget.up * 0.05f * scale);
+            if (aimR && gripTarget && !sheathed) AimArm(armR, gripTarget.position - gripTarget.up * 0.05f * scale);
             else if (armR) { armR.localRotation = Quaternion.Euler(armSwing + 10, 0, 14); armR.localScale = Vector3.one; }
 
             // Kuyruk
