@@ -13,6 +13,7 @@ namespace KediSovalye
             var prefab = Resources.Load<GameObject>("Props/" + name);
             if (prefab == null) return null;
             var go = Object.Instantiate(prefab, parent);
+            Models.ApplyTextures(go, name);
             go.transform.position = pos;
             go.transform.rotation = Quaternion.Euler(0, yaw, 0);
             go.transform.localScale *= scale;

@@ -125,6 +125,7 @@ namespace KediSovalye
         {
             var inst = Object.Instantiate(prefab, root);
             inst.name = "TripoKilic";
+            ApplyTextures(inst, "Sword_" + d.id);
             inst.transform.localPosition = Vector3.zero;
             inst.transform.localRotation = Quaternion.identity;
             inst.transform.localScale = Vector3.one;
@@ -757,7 +758,7 @@ namespace KediSovalye
         /// FBX içine gömülü dokular Unity'de her zaman bağlanmadığı için karakter materyalini kendimiz kurarız:
         /// Resources/Models/Tex/{ad}_Base ve {ad}_Normal dokularıyla URP/Lit.
         /// </summary>
-        static void ApplyTextures(GameObject inst, string name)
+        public static void ApplyTextures(GameObject inst, string name)
         {
             if (!charMats.TryGetValue(name, out var mat) || mat == null)
             {
