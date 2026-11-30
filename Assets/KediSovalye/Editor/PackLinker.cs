@@ -59,6 +59,9 @@ namespace KediSovalye.EditorTools
             ("pause",   LP + "10_UI_Menu_SFX/092_Pause_04.wav"),
             ("encounter", LP + "10_Battle_SFX/55_Encounter_02.wav"),
             ("teleport", LP + "12_Player_Movement_SFX/88_Teleport_02.wav"),
+            ("step_grass", LP + "12_Player_Movement_SFX/03_Step_grass_03.wav"),
+            ("step_rock",  LP + "12_Player_Movement_SFX/08_Step_rock_02.wav"),
+            ("step_wood",  LP + "12_Player_Movement_SFX/12_Step_wood_03.wav"),
         };
 
         // Efekt kimliği → prefab (PackFx.Spawn)

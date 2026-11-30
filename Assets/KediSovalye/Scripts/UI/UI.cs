@@ -678,7 +678,7 @@ namespace KediSovalye
         void ShowSettings(bool fromTitle)
         {
             bool canRestart = fromTitle && SaveSystem.HasProgress;
-            var panel = Modal("Settings", 820, canRestart ? 840 : 730);
+            var panel = Modal("Settings", 820, canRestart ? 950 : 840);
             var d = SaveSystem.Data;
             Text sTxt = null, mTxt = null, qTxt = null;
             string[] q = { "Low", "Medium", "High" };
@@ -689,6 +689,12 @@ namespace KediSovalye
             sTxt.text = Loc.T("Sound: " + OnOff(d.sound));
             mTxt.text = Loc.T("Music: " + OnOff(d.music));
             qTxt.text = Loc.T("Graphics: " + q[d.quality]);
+            float NextVol(float v) => v <= 0.01f ? 1f : Mathf.Round((v - 0.25f) * 4f) / 4f;
+            Text mvTxt = null, svTxt = null;
+            mvTxt = UISkin.Button(panel, "", new Vector2(0.5f, 1), new Vector2(-160, -590), new Vector2(300, 80), () => { d.musicVol = NextVol(d.musicVol); SaveSystem.Save(); AudioFX.RefreshMute(); mvTxt.text = Loc.T("Music volume") + $" {d.musicVol * 100:0}%"; }, 26).GetComponentInChildren<Text>();
+            svTxt = UISkin.Button(panel, "", new Vector2(0.5f, 1), new Vector2(160, -590), new Vector2(300, 80), () => { d.sfxVol = NextVol(d.sfxVol); SaveSystem.Save(); AudioFX.RefreshMute(); AudioFX.Play("click"); svTxt.text = Loc.T("Effects volume") + $" {d.sfxVol * 100:0}%"; }, 26).GetComponentInChildren<Text>();
+            mvTxt.text = Loc.T("Music volume") + $" {d.musicVol * 100:0}%";
+            svTxt.text = Loc.T("Effects volume") + $" {d.sfxVol * 100:0}%";
             UISkin.Button(panel, Loc.T("Language: ") + Loc.LanguageName, new Vector2(0.5f, 1), new Vector2(0, -480), new Vector2(620, 88), () =>
             {
                 Loc.Next();
@@ -697,7 +703,7 @@ namespace KediSovalye
                 ShowSettings(fromTitle);
             });
             if (canRestart)
-                UISkin.Button(panel, "Restart Story", new Vector2(0.5f, 1), new Vector2(0, -590), new Vector2(620, 88), () => { CloseModal(panel); ConfirmRestart(); }, 32);
+                UISkin.Button(panel, "Restart Story", new Vector2(0.5f, 1), new Vector2(0, -700), new Vector2(620, 88), () => { CloseModal(panel); ConfirmRestart(); }, 32);
             UISkin.Button(panel, "Close", new Vector2(0.5f, 0), new Vector2(0, 60), new Vector2(260, 74), () => CloseModal(panel));
         }
 

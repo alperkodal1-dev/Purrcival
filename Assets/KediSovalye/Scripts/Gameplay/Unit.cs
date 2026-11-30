@@ -147,6 +147,7 @@ namespace KediSovalye
         }
 
         /// <summary>Engellerden kayarak yönlü hareket.</summary>
+        float stepT;
         public void Move(Vector3 dir, float dt, float speedMul = 1f)
         {
             dir.y = 0;
@@ -158,6 +159,11 @@ namespace KediSovalye
             Face(dir, dt);
             float moved = KS.FlatDist(before, Pos) / Mathf.Max(0.0001f, moveSpeed * speedMul * dt);
             if (rig) rig.speed01 = Mathf.Lerp(rig.speed01, Mathf.Clamp01(moved), dt * 10f);
+            if (team == Team.Player && Hero.I != null && Hero.I.unit == this && moved > 0.3f)
+            {
+                stepT -= dt;
+                if (stepT <= 0) { stepT = 0.34f; AudioFX.Step(); }
+            }
         }
 
         /// <summary>Hedefe doğru yürü; takılırsa yana kaçarak engeli dolan.</summary>

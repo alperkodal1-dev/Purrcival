@@ -82,6 +82,7 @@ namespace KediSovalye
             state = State.Title;
             BuildTitleStage();
             AudioFX.PlayMusic("title");
+            AudioFX.PlayAmbience("night");
             UI.I.ShowTitle();
         }
 
@@ -260,6 +261,8 @@ namespace KediSovalye
             PostFX.I?.SetFlashback(asAldric);   // tutulmadan sonra: sepya tonu silinmesin
             PortraitStudio.I?.SetHero(asAldric);
             AudioFX.PlayMusic(current.Music);
+            AudioFX.PlayAmbience(current.Ambience);
+            AudioFX.StepKind = current.Footsteps;
             UI.I.ShowHUD(hero);
             StartCoroutine(RunChapter());
         }

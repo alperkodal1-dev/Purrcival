@@ -30,6 +30,9 @@ namespace KediSovalye
             sfx.playOnAwake = false;
             music = gameObject.AddComponent<AudioSource>();
             music.loop = true; music.volume = 0.32f; music.playOnAwake = false;
+            ambience = gameObject.AddComponent<AudioSource>();
+            ambience.loop = true; ambience.playOnAwake = false;
+            ApplyVolumes();
 
             Reg("swing", () => Noise(0.18f, 900, 3200, 0.5f, sweepDown: true));
             Reg("hit", () => Mix(Tone(0.12f, 120, 60, 0.9f, Wave.Sine), Noise(0.08f, 300, 1200, 0.5f)));
@@ -67,7 +70,7 @@ namespace KediSovalye
                 if (c == null) return;
             }
             I.sfx.pitch = 1f + Random.Range(-pitchVar, pitchVar);
-            I.sfx.PlayOneShot(c, vol);
+            I.sfx.PlayOneShot(c, vol * SaveSystem.Data.sfxVol);
         }
 
         public static void PlayMusic(string theme)
@@ -86,7 +89,31 @@ namespace KediSovalye
         {
             if (I == null) return;
             I.music.mute = !SaveSystem.Data.music;
+            I.ApplyVolumes();
         }
+
+        AudioSource ambience;
+        void ApplyVolumes()
+        {
+            var d = SaveSystem.Data;
+            music.volume = 0.32f * d.musicVol;
+            if (ambience) { ambience.volume = 0.22f * d.sfxVol; ambience.mute = !d.sound; }
+        }
+
+        /// <summary>Bölüm ortam sesi (Resources/Audio/amb_{ad}); null/boş = sustur.</summary>
+        public static void PlayAmbience(string name)
+        {
+            if (I == null || I.ambience == null) return;
+            var clip = string.IsNullOrEmpty(name) ? null : Resources.Load<AudioClip>("Audio/amb_" + name);
+            if (clip == I.ambience.clip && I.ambience.isPlaying) return;
+            I.ambience.clip = clip;
+            I.ApplyVolumes();
+            if (clip != null) I.ambience.Play(); else I.ambience.Stop();
+        }
+
+        /// <summary>Ayak sesi: zemin türü bölüme göre (paket yoksa sessiz).</summary>
+        public static string StepKind = "step_grass";
+        public static void Step() => Play(StepKind, 0.35f, 0.15f);
 
         // ------------------------------------------------------------------ Sentez
         enum Wave { Sine, Square, Triangle, Saw }

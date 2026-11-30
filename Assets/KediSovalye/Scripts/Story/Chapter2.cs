@@ -10,6 +10,8 @@ namespace KediSovalye
         public override string Title => "Chapter II";
         public override string Subtitle => "The Whispering Woods Temple";
         public override string Music => "temple";
+        public override string Ambience => "night";
+        public override string Footsteps => "step_rock";
 
         List<Vector2[]> paths;
         readonly List<RunePlate> plates = new List<RunePlate>();

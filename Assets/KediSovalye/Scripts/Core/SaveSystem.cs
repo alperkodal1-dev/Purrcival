@@ -21,6 +21,7 @@ namespace KediSovalye
         public List<string> relics = new List<string>();   // Bölüm eşyaları: aypelerini, muhur
         public bool sound = true;
         public bool music = true;
+        public float musicVol = 1f, sfxVol = 1f;   // 0..1
         public int quality = 1; // 0 düşük, 1 orta, 2 yüksek
         public bool hasSave = false;
     }

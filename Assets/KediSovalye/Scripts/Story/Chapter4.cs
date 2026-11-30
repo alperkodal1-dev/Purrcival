@@ -13,6 +13,8 @@ namespace KediSovalye
         public override string Title => "Chapter IV";
         public override string Subtitle => "The Eclipse";
         public override string Music => "eclipse";
+        public override string Ambience => "volcano";
+        public override string Footsteps => "step_rock";
         List<Vector2[]> paths;
 
         public override void Build()
