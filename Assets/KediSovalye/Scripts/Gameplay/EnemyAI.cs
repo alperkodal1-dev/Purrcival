@@ -99,6 +99,8 @@ namespace KediSovalye
             }
             Fx.Burst(unit.Pos + Vector3.up * 0.5f, Pal.UIGold, 12, 2.5f, 0.18f, 0.7f, 1.5f, true);
             Loot.OnEnemyDied(unit);
+            if (unit.isElite || unit.isBoss) PackFx.Spawn("death_elite", unit.Pos + Vector3.up * 0.6f, unit.isBoss ? 2f : 1.2f, 3f);
+            else PackFx.Spawn("death", unit.Pos + Vector3.up * 0.4f, 1f, 2f);
             onDeath?.Invoke(this);
             Destroy(gameObject, 3f);
             enabled = false;

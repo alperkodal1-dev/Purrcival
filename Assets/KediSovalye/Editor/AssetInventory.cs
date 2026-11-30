@@ -29,6 +29,9 @@ namespace KediSovalye.EditorTools
                 // Doku ve materyaller çok olabilir: sadece sayısını yaz
                 int tex = files.Count(f => f.EndsWith(".png") || f.EndsWith(".tga") || f.EndsWith(".mat"));
                 if (tex > 0) sb.AppendLine($"(doku/materyal: {tex})");
+                // Simge paketlerinde PNG adları önemli: yolunda "icon" ya da "Jewelry" geçenleri listele
+                foreach (var f in files.Where(f => f.EndsWith(".png") && (f.ToLowerInvariant().Contains("icon") || f.Contains("Jewelry"))))
+                    sb.AppendLine(f);
                 foreach (var f in files.Where(f => !(f.EndsWith(".png") || f.EndsWith(".tga") || f.EndsWith(".mat"))))
                 {
                     string extra = "";

@@ -55,6 +55,8 @@ namespace KediSovalye
 
         public static void SmokeBomb(Vector3 p)
         {
+            PackFx.Spawn("smoke_bomb", p + Vector3.up * 0.5f, 1.5f, 3f);
+            PackFx.Spawn("poof", p + Vector3.up * 0.8f, 1.2f, 2f);
             Fx.Burst(p + Vector3.up * 0.8f, new Color(0.55f, 0.5f, 0.6f, 0.8f), 50, 3.5f, 1.2f, 1.6f, -0.3f, false, 0.8f);
             Fx.Burst(p + Vector3.up * 0.8f, new Color(0.7f, 0.3f, 1f), 25, 5f, 0.4f, 0.7f, 0, true, 0.3f);
             AudioFX.Play("slam", 0.5f, 0.2f);
@@ -85,6 +87,7 @@ namespace KediSovalye
         {
             Fx.Pillar(u.Pos, c, 14f, 1.2f, 2.5f);
             PackFx.Spawn("boss_enter", u.Pos, 1.5f, 4f);
+            PackFx.Spawn("ground_hit", u.Pos, 2f, 3f);
             AudioFX.Play("encounter", 0.8f, 0);
             Fx.Shockwave(u.Pos, c, 6f, 0.6f);
             CameraRig.I.Shake(0.35f, 0.8f);

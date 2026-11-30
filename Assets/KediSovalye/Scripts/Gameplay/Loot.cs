@@ -171,6 +171,7 @@ namespace KediSovalye
             var l = new GameObject("isik").AddComponent<Light>(); l.transform.SetParent(go.transform, false); l.transform.localPosition = Vector3.up;
             l.type = LightType.Point; l.color = c; l.range = 4; l.intensity = 2f; l.shadows = LightShadows.None;
             Fx.Burst(go.transform.position + Vector3.up * 0.6f, c, 16, 3f, 0.2f, 0.8f, 1.2f, true);
+            PackFx.Spawn("loot_glow", go.transform.position + Vector3.up * 0.9f, 1f, 600f, go.transform);
             AudioFX.Play("chest", 0.6f);
         }
 
