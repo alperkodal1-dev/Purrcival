@@ -133,6 +133,15 @@ namespace KediSovalye
             UI.I.Toast("Kapı açıldı!");
             yield return new WaitForSeconds(1.2f);
 
+            // King Gnawrath yine kaçıyor
+            GameManager.I.Cutscene(true);
+            var king = FleeingKing.Spawn(transform, new Vector3(1, 0, 8), 180);
+            yield return Say(new Line("king", "Bulmacaları çözdün mü? Ne zeki kedicik! Ama ben çoktan gidiyorum... hihihi!"),
+                             new Line("hero", "Bu sefer kaçamayacaksın!"));
+            GameManager.I.Cutscene(true);
+            yield return king.Escape(new[] { new Vector3(-2, 0, 14), new Vector3(0, 0, 19) }, 9f, "Pusuya hoş geldin!");
+            GameManager.I.Cutscene(false);
+
             // Pusu
             var amb = Group((Models.RatKind.Asker, new Vector3(-3, 0, 6)), (Models.RatKind.Asker, new Vector3(3, 0, 7)), (Models.RatKind.Sapanci, new Vector3(0, 0, 10)));
             foreach (var e in amb) e.alerted = true;
@@ -151,6 +160,17 @@ namespace KediSovalye
             gate2.Open();
             yield return new WaitForSeconds(1.2f);
 
+            // ---- BOSS: Bozulmuş Muhafız (Gnawrath'ın büyüsüyle canlanan taş kedi)
+            Objective("Sunağa yaklaş");
+            yield return WaitReach(new Vector3(0, 0, 23), 3f, false);
+            var guard = GuardianAI.SpawnGuardian(new Vector3(0, 0, 27), transform);
+            Story.Entrance(guard.unit, new Color(0.6f, 0.2f, 1f));
+            yield return Say(
+                new Line("aldric", "Dikkat! Gnawrath tapınağın muhafızını karanlık büyüyle uyandırmış!"),
+                new Line("hero", "Taş bir kedi... ama gözleri mor yanıyor."),
+                new Line("aldric", "Yerdeki mor dairelerden uzak dur. Ve yorulduğunda vur!"));
+            yield return Story.BossFight(guard, "Bozulmuş Muhafız'ı yen");
+
             if (!swordTaken)
             {
                 altarUse.available = true;
@@ -164,8 +184,15 @@ namespace KediSovalye
                 );
                 UI.I.Toast("Envanter'den (sol üstteki çanta) kılıcını kuşanabilirsin!");
             }
-            Objective("Tapınaktan kuzeye çık");
-            yield return WaitReach(new Vector3(0, 0, 35.5f), 2.5f);
+            // ---- Ödül: Aldric'in Mührü ve geçmişe yolculuk
+            yield return Say(
+                new Line("aldric", "Sunağın üstündeki mühür... benim yeminimin mührü. Al onu, Purrcival."),
+                new Line("aldric", "Artık beni çağırabilirsin. Ama önce bilmen gereken bir şey var..."));
+            hero.GainRelic(Relics.OathSigil);
+            while (GameManager.Paused) yield return null;
+            yield return Say(
+                new Line("aldric", "Gnawrath'ın asıl peşinde olduğu şey Ay Taşı değil. Taşın içinde mühürlü olan..."),
+                new Line("aldric", "Mührü tut ve gözlerini kapat. Sana 300 yıl önce olanları göstereyim."));
             Complete();
         }
 

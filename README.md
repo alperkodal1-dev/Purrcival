@@ -29,3 +29,15 @@ Bir klasörde model yoksa oyun, koddan üretilen geçici 3D modeli kullanır.
 ## Lisanslar (üçüncü taraf)
 - **Animasyonlar:** Universal Animation Library, Quaternius (quaternius.com), CC0 1.0. Kedinin iskeletine Blender ile aktarıldı.
 - **Fontlar:** Cinzel ve Nunito, SIL Open Font License (Google Fonts).
+
+## Unity'de açma
+1. **GitHub Desktop** → File → Clone repository → `purrcival` → Clone.
+2. **Unity Hub** → Add → Add project from disk → klonlanan `purrcival` klasörü. Unity **6 (6000.0.x)** ile aç.
+3. İlk açılışta paketler iner (URP, glTFast) ve **otomatik kurulum** çalışır: URP, materyaller, `Assets/KediSovalye/Scenes/Main.unity` sahnesi, telefon ayarları.
+   Çalışmazsa menüden: **Kedi Şövalye → Kurulumu Yap**.
+4. Karakter animasyonları için menüden bir kez: **Kedi Şövalye → Karakter Animasyonlarını Yenile**.
+5. `Main` sahnesini aç → **▶ Play**.
+
+### Kontroller
+- **Bilgisayar:** WASD/ok tuşları yürü · sol/sağ tık: yere yürü, düşmana saldır · Q Kılıç Savurma · E Fırtına Dönüşü · C Kutsal Işık · Shift Ay Adımı · R Ulti · T Kombo · Space saldır · F etkileşim · H iksir · Esc duraklat
+- **Telefon:** sol altta joystick, sağ altta yetenek düğmeleri, ekrana dokun → yürü/saldır

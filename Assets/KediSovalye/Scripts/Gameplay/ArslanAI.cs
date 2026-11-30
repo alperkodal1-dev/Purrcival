@@ -101,6 +101,42 @@ namespace KediSovalye
             }
         }
 
+        float furyT;
+
+        /// <summary>Bölüm IV: R tuşu — Aldric'in Öfkesi (geçici çift hasar).</summary>
+        public void Fury(float dur)
+        {
+            if (furyT <= 0) unit.damage *= 2f;
+            furyT = dur;
+            Fx.Pillar(unit.Pos, new Color(1f, 0.5f, 0.2f), 12f, 1f, 2f);
+            FloatingText.Show(unit.Pos + Vector3.up * 4f, "ÖFKE!", new Color(1f, 0.5f, 0.2f), 1.5f);
+            AudioFX.Play("roar", 0.8f, 0);
+            StartCoroutine(FuryEnd());
+        }
+
+        IEnumerator FuryEnd()
+        {
+            while (furyT > 0) { furyT -= Time.deltaTime; yield return null; }
+            unit.damage /= 2f;
+        }
+
+        /// <summary>Kombo: Aldric hedefin yanına ışınlanır ve kılıcını yere vurur.</summary>
+        public void JoinCombo(Vector3 center)
+        {
+            StartCoroutine(Busy(ComboCo(center), 1.3f));
+        }
+
+        IEnumerator ComboCo(Vector3 center)
+        {
+            var side = World.Resolve(center + (unit.Pos - center).Flat().normalized * 2.2f, unit.radius);
+            Fx.Burst(unit.Pos + Vector3.up * 1.5f, new Color(0.6f, 0.9f, 1f), 30, 3f, 0.3f, 0.5f, 0, true);
+            transform.position = side;
+            Fx.Burst(unit.Pos + Vector3.up * 1.5f, new Color(0.6f, 0.9f, 1f), 30, 3f, 0.3f, 0.5f, 0, true);
+            unit.FaceInstant(center - unit.Pos);
+            unit.rig.Play("slam", 1.1f);
+            yield return null;
+        }
+
         IEnumerator Busy(IEnumerator skill, float lockTime)
         {
             busy = true;

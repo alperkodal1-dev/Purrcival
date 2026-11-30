@@ -44,6 +44,7 @@ namespace KediSovalye
     {
         public const string MoonCloak = "aypelerini";
         public const string OathSigil = "muhur";
+        public const string Bond = "yemin";
 
         public static readonly RelicDef[] All =
         {
@@ -53,6 +54,9 @@ namespace KediSovalye
             new RelicDef { id = OathSigil, name = "Aldric'in Mührü", color = KS.Hex("ffcf6b"),
                 power = "ULTİ AÇILDI: Aldric'in Çağrısı (R). Kadim şövalye Aldric 25 saniye yanında savaşır. +%10 hasar.",
                 lore = "Aldric'in ölümsüz yemininin mührü. Taşıyanın çağrısına ruhu cevap verir." },
+            new RelicDef { id = Bond, name = "Kadim Yemin Bağı", color = KS.Hex("8fe9ff"),
+                power = "Aldric artık kalıcı olarak yanında savaşır. Yeni KOMBO: Ay ve Yemin Darbesi (T) — ikiniz birlikte dev bir darbe indirir, düşmanları sersemletir. R tuşu: Aldric'in Öfkesi (Aldric'in hasarı 2 kat).",
+                lore = "Bir kedinin cesareti ile ölümsüz bir şövalyenin yemini artık tek ruh." },
         };
 
         public static RelicDef Get(string id)

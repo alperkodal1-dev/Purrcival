@@ -72,11 +72,11 @@ namespace KediSovalye
             {
                 // Topuza ve balçağın ortasına kazınmış pati izi
                 var engrave = Mat.Lit(d.guardColor * 0.45f, 0.6f, 0.3f);
-                foreach (var (y, z, s) in new[] { (-0.15f, 0.033f, 0.6f), (0.11f, 0.029f, 0.75f) })
+                foreach (var (y, z, ps) in new[] { (-0.15f, 0.033f, 0.6f), (0.11f, 0.029f, 0.75f) })
                 {
-                    KS.Part(root, KS.Sphere, engrave, new Vector3(0, y - 0.006f * s, z), new Vector3(0.026f, 0.022f, 0.008f) * s, shadows: false);
+                    KS.Part(root, KS.Sphere, engrave, new Vector3(0, y - 0.006f * ps, z), new Vector3(0.026f, 0.022f, 0.008f) * ps, shadows: false);
                     for (int i = 0; i < 4; i++)
-                        KS.Part(root, KS.Sphere, engrave, new Vector3((i - 1.5f) * 0.012f * s, y + (0.016f + (i == 1 || i == 2 ? 0.004f : 0f)) * s, z), new Vector3(0.009f, 0.011f, 0.006f) * s, shadows: false);
+                        KS.Part(root, KS.Sphere, engrave, new Vector3((i - 1.5f) * 0.012f * ps, y + (0.016f + (i == 1 || i == 2 ? 0.004f : 0f)) * ps, z), new Vector3(0.009f, 0.011f, 0.006f) * ps, shadows: false);
                 }
             }
             KS.Part(root, KS.Cube, guard, new Vector3(0, 0.11f, 0), new Vector3(0.42f, 0.04f, 0.055f), name: "balcak");
@@ -601,6 +601,14 @@ namespace KediSovalye
             var custom = TryCustom(parent, "Shadewing", 3.4f);
             if (custom != null) return custom;
             return DragonPlaceholder(parent, 1.6f, KS.Hex("2b1a52"), KS.Hex("9b6bff"));
+        }
+
+        /// <summary>Ejderha yavrusu (Aldric bölümü düşmanı).</summary>
+        public static Rig Whelp(Transform parent)
+        {
+            var custom = TryCustom(parent, "Whelp", 1.5f);
+            if (custom != null) return custom;
+            return DragonPlaceholder(parent, 0.55f, KS.Hex("2f1d4a"), KS.Hex("c07bff"));
         }
 
         static Rig DragonPlaceholder(Transform parent, float s, Color body, Color glow)

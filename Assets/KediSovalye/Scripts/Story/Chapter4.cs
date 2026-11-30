@@ -1,0 +1,113 @@
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace KediSovalye
+{
+    /// <summary>
+    /// Bölüm IV — Tutulma. Aldric kalıcı olarak yanında. Önce Shadewing, sonra 3 evreli Nyxmaw.
+    /// Yeni kombo: Ay ve Yemin Darbesi (T).
+    /// </summary>
+    public class Chapter4 : ChapterBase
+    {
+        public override string Title => "Bölüm IV";
+        public override string Subtitle => "Tutulma";
+        public override string Music => "boss";
+        List<Vector2[]> paths;
+
+        public override void Build()
+        {
+            size = 70;
+            heroSpawn = new Vector3(0, 0, -26);
+            var th = LevelBuilder.Eclipse;
+            LevelBuilder.ApplyTheme(th);
+            paths = new List<Vector2[]> { new[] { new Vector2(0, -35), new Vector2(0, 35) } };
+            LevelBuilder.Ground(transform, th, size, paths, 3f, 99);
+            var stone = Mat.Lit(Color.white, 0, 0.22f, default, Tex.Stone(55, KS.Hex("2e2836"), KS.Hex("58506a"), 5), new Vector2(4, 2));
+            // Yıkık kale avlusu: kırık sütun halkası
+            for (int i = 0; i < 14; i++)
+            {
+                float a = i / 14f * Mathf.PI * 2;
+                Props.Pillar(transform, new Vector3(Mathf.Cos(a) * 22, 0, Mathf.Sin(a) * 22 + 4), rng, rng.Range(3f, 6f), rng.Next() < 0.6f);
+            }
+            for (int i = 0; i < 16; i++)
+            {
+                var p = new Vector3(rng.Range(-30, 30), 0, rng.Range(-30, 30));
+                if (p.magnitude < 26 || World.Blocked(p, 1.5f)) continue;
+                Props.Rock(transform, p, rng, rng.Range(1.5f, 3f));
+            }
+            // Mühür taşı (ortada)
+            var seal = KS.Node("Muhur", transform, new Vector3(0, 0, 6));
+            KS.Part(seal, KS.Cylinder, stone, new Vector3(0, 0.15f, 0), new Vector3(8, 0.15f, 8));
+            KS.Part(seal, MeshGen.Torus(3.6f, 0.08f), Mat.Lit(KS.Hex("b35cff"), 0, 1, KS.Hex("8a2be2") * 2.5f), new Vector3(0, 0.33f, 0), Vector3.one, shadows: false);
+            LevelBuilder.Scatter(transform, th, size, rng, 140, paths, 3f);
+            LevelBuilder.Ambient(transform, new Color(0.7f, 0.4f, 1f, 0.6f), size);
+            PostFX.I?.SetEclipse(true);
+        }
+
+        public override IEnumerator Run()
+        {
+            yield return Say(
+                new Line("", "Ay karardı. Kırık mührün içinden mor bir karanlık yükseliyor."),
+                new Line("aldric", "Purrcival. Bu sefer çağrılmayı beklemeyeceğim. Yeminim seninle — sonuna kadar."));
+            // Kalıcı Aldric + Yemin Bağı
+            hero.GainRelic(Relics.Bond);
+            while (GameManager.Paused) yield return null;
+            var ald = ArslanAI.Spawn(hero.unit.Pos + hero.transform.right * 2.5f, hero.transform.eulerAngles.y, hero);
+            ald.permanent = true;
+            hero.summon = ald;
+            ald.unit.Died += (u, k) => StartCoroutine(ReviveAldric());
+            UI.I.Toast("Yeni KOMBO: Ay ve Yemin Darbesi (T)! R tuşu artık Aldric'in Öfkesi.");
+
+            // ---- Shadewing
+            var sw = ShadewingAI.SpawnShadewing(new Vector3(0, 0, 10), transform);
+            Story.Entrance(sw.unit, new Color(0.6f, 0.3f, 1f));
+            yield return Say(new Line("aldric", "Shadewing! Efendisi uyanmadan bekçisini yollamış."),
+                             new Line("hero", "300 yıl önce seni yenen şövalye artık yalnız değil!"));
+            yield return Story.BossFight(sw, "Shadewing'i yen");
+
+            // ---- Nyxmaw
+            yield return new WaitForSeconds(0.6f);
+            CameraRig.I.Shake(0.6f, 2.5f);
+            AudioFX.Play("roar", 1f, 0);
+            var nyx = WyrmAI.SpawnWyrm(new Vector3(0, 0, 8), transform);
+            Story.Entrance(nyx.unit, new Color(0.6f, 0.2f, 1f));
+            yield return Say(
+                new Line("", "NYXMAW, the Eclipse Wyrm — 300 yıllık mühründen kurtuldu."),
+                new Line("aldric", "Yine karşılaştık, canavar. Ama bu sefer yanımda bir kedi var."),
+                new Line("hero", "Ve bu kedinin kılıcı ay ışığıyla yanıyor!"));
+            nyx.onPhase = ph =>
+            {
+                if (ph == 1) UI.I.Toast("Nyxmaw yavrularını çağırdı!");
+                if (ph == 2) PostFX.I?.SetEclipse(true);
+            };
+            yield return Story.BossFight(nyx, "Nyxmaw'ı yen");
+
+            // ---- Final
+            PostFX.I?.SetEclipse(false);
+            if (LevelBuilder.Sun) LevelBuilder.Sun.intensity = 1.2f;
+            Fx.Pillar(new Vector3(0, 0, 6), KS.Hex("cfe8ff"), 40f, 3f, 5f);
+            AudioFX.PlayMusic("title");
+            yield return Say(
+                new Line("", "Tutulma sona erdi. Ay Taşı yeniden parlıyor."),
+                new Line("aldric", "Yeminim... sonunda tamamlandı. Artık dinlenebilirim."),
+                new Line("hero", "Gitme, Sir Aldric! Daha seninle Pawhaven'a dönecektik..."),
+                new Line("aldric", "Ben hep kılıcının mühründe olacağım, küçük şövalye. Bir gün tekrar çağırırsın beni."),
+                new Line("elder", "Purrcival! Ay Taşı geri döndü! Bütün Pawhaven seni bekliyor!"),
+                new Line("hero", "Eve dönüyoruz."));
+            if (ald != null) Destroy(ald.gameObject, 0.1f);
+            Complete();
+        }
+
+        IEnumerator ReviveAldric()
+        {
+            UI.I.Toast("Aldric düştü... ama yemini onu yeniden kaldıracak (12 sn).");
+            yield return new WaitForSeconds(12f);
+            if (hero == null || hero.unit.Dead) yield break;
+            var ald = ArslanAI.Spawn(hero.unit.Pos + hero.transform.right * 2.5f, hero.transform.eulerAngles.y, hero);
+            ald.permanent = true;
+            hero.summon = ald;
+            ald.unit.Died += (u, k) => StartCoroutine(ReviveAldric());
+        }
+    }
+}

@@ -36,6 +36,20 @@ namespace KediSovalye
             sun = KS.Hex("b9a6ff"), sunIntensity = 0.75f, sunEuler = new Vector3(60, 140, 0), tuft = KS.Hex("4a4a3a"), flowers = false, fogStart = 25, fogEnd = 65
         };
 
+        public static readonly Theme Mountain = new Theme
+        {
+            grassA = KS.Hex("5b5a55"), grassB = KS.Hex("8a8880"), dirt = KS.Hex("6e6250"), fog = KS.Hex("c9b79a"),
+            ambientSky = KS.Hex("ffe2b8"), ambientEquator = KS.Hex("9c8a72"), ambientGround = KS.Hex("3a3128"),
+            sun = KS.Hex("ffd7a1"), sunIntensity = 1.25f, sunEuler = new Vector3(28, 60, 0), tuft = KS.Hex("7a7a5a"), flowers = false, fogStart = 30, fogEnd = 80
+        };
+
+        public static readonly Theme Eclipse = new Theme
+        {
+            grassA = KS.Hex("2a2433"), grassB = KS.Hex("433a4f"), dirt = KS.Hex("3b3040"), fog = KS.Hex("1a1030"),
+            ambientSky = KS.Hex("8a6ad8"), ambientEquator = KS.Hex("3a2a5a"), ambientGround = KS.Hex("120c1a"),
+            sun = KS.Hex("c9a6ff"), sunIntensity = 0.8f, sunEuler = new Vector3(65, -120, 0), tuft = KS.Hex("4a3a5a"), flowers = false, fogStart = 28, fogEnd = 75
+        };
+
         public static Light Sun;
 
         public static void ApplyTheme(Theme th)

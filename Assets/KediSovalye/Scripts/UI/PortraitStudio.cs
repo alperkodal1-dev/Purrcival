@@ -1,0 +1,127 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace KediSovalye
+{
+    /// <summary>
+    /// Oyun alanından uzakta küçük bir "stüdyo": konuşan karakterlerin canlı 3D portrelerini RenderTexture'a çizer
+    /// (Warcraft 3'teki hareketli portreler gibi).
+    /// </summary>
+    public class PortraitStudio : MonoBehaviour
+    {
+        public static PortraitStudio I;
+        public RenderTexture heroRT;
+        readonly Dictionary<string, RenderTexture> speakerRT = new Dictionary<string, RenderTexture>();
+        readonly Dictionary<string, Transform> slots = new Dictionary<string, Transform>();
+        Transform heroSlot;
+        Camera heroCam;
+        bool heroIsAldric;
+        static readonly Vector3 Origin = new Vector3(-3000, 0, 0);
+
+        public static void Create()
+        {
+            if (I != null) return;
+            var go = new GameObject("PortraitStudio");
+            DontDestroyOnLoad(go);
+            go.transform.position = Origin;
+            I = go.AddComponent<PortraitStudio>();
+            I.Build();
+        }
+
+        void Build()
+        {
+            var key = new GameObject("isik").AddComponent<Light>();
+            key.transform.SetParent(transform, false);
+            key.type = LightType.Directional;
+            key.transform.rotation = Quaternion.Euler(35, 150, 0);
+            key.intensity = 1.1f; key.color = KS.Hex("ffe9cf");
+            key.cullingMask = 1 << KS.LayerPortrait;
+            key.shadows = LightShadows.None;
+            heroRT = MakeRT();
+            heroSlot = MakeSlot("hero", 0, heroRT, out heroCam);
+            BuildHero();
+            string[] ids = { "hero", "elder", "king", "aldric", "rat" };
+            for (int i = 0; i < ids.Length; i++)
+            {
+                var rt = MakeRT();
+                speakerRT[ids[i]] = rt;
+                var slot = MakeSlot("s_" + ids[i], i + 1, rt, out _);
+                slots[ids[i]] = slot;
+                BuildSpeaker(ids[i], slot);
+            }
+        }
+
+        static RenderTexture MakeRT() => new RenderTexture(256, 256, 16) { name = "Portre", antiAliasing = 2 };
+
+        Transform MakeSlot(string name, int i, RenderTexture rt, out Camera cam)
+        {
+            var slot = new GameObject(name).transform;
+            slot.SetParent(transform, false);
+            slot.localPosition = new Vector3(i * 20f, 0, 0);
+            var cgo = new GameObject("kamera");
+            cgo.transform.SetParent(slot, false);
+            cam = cgo.AddComponent<Camera>();
+            cam.cullingMask = 1 << KS.LayerPortrait;
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = KS.Hex("1c1a24");
+            cam.fieldOfView = 24f;
+            cam.nearClipPlane = 0.1f; cam.farClipPlane = 30f;
+            cam.targetTexture = rt;
+            cam.depth = -10;
+            return slot;
+        }
+
+        static void Frame(Transform slot, float headHeight, float dist)
+        {
+            var cam = slot.Find("kamera");
+            cam.localPosition = new Vector3(0, headHeight, dist);
+            cam.LookAt(slot.position + Vector3.up * headHeight * 0.97f);
+        }
+
+        void Clear(Transform slot)
+        {
+            for (int i = slot.childCount - 1; i >= 0; i--)
+                if (slot.GetChild(i).name != "kamera") Destroy(slot.GetChild(i).gameObject);
+        }
+
+        void BuildHero()
+        {
+            Clear(heroSlot);
+            var holder = new GameObject("model").transform;
+            holder.SetParent(heroSlot, false);
+            if (heroIsAldric) { Models.Arslan(holder); Frame(heroSlot, 2.55f, 1.9f); }
+            else { Models.CatKnight(holder, new Models.CatOpts { swordId = SaveSystem.Data.equipped }); Frame(heroSlot, 1.45f, 1.6f); }
+            KS.SetLayerRecursive(holder.gameObject, KS.LayerPortrait);
+        }
+
+        void BuildSpeaker(string id, Transform slot)
+        {
+            var holder = new GameObject("model").transform;
+            holder.SetParent(slot, false);
+            switch (id)
+            {
+                case "hero": Models.CatKnight(holder, new Models.CatOpts { swordId = SaveSystem.Data.equipped }); Frame(slot, 1.45f, 1.6f); break;
+                case "elder": Models.CatKnight(holder, new Models.CatOpts { elder = true, fur = KS.Hex("c9c4bd") }); Frame(slot, 1.45f, 1.6f); break;
+                case "king": Models.Rat(holder, Models.RatKind.Kral); Frame(slot, 1.55f, 1.8f); break;
+                case "aldric": Models.Arslan(holder); Frame(slot, 2.55f, 1.9f); break;
+                default: Models.Rat(holder, Models.RatKind.Asker); Frame(slot, 0.95f, 1.3f); break;
+            }
+            KS.SetLayerRecursive(holder.gameObject, KS.LayerPortrait);
+        }
+
+        public RenderTexture Speaker(string id) => speakerRT.TryGetValue(id, out var rt) ? rt : speakerRT["rat"];
+
+        public void SetHero(bool aldric)
+        {
+            if (heroIsAldric == aldric) return;
+            heroIsAldric = aldric;
+            BuildHero();
+        }
+
+        public void RefreshHeroSword()
+        {
+            if (!heroIsAldric) BuildHero();
+            if (slots.TryGetValue("hero", out var s)) { Clear(s); BuildSpeaker("hero", s); }
+        }
+    }
+}

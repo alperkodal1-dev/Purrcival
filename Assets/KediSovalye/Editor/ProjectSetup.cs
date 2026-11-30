@@ -1,0 +1,145 @@
+using System.IO;
+using UnityEditor;
+using UnityEditor.Build;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+
+namespace KediSovalye.EditorTools
+{
+    /// <summary>
+    /// Projeyi ilk açışta her şeyi otomatik kurar:
+    /// URP grafik ayarı, oyunun kullandığı materyaller, ana sahne, build listesi, Android/iOS oyuncu ayarları.
+    /// Menüden tekrar çalıştırmak için: Kedi Şövalye → Kurulumu Yap
+    /// </summary>
+    [InitializeOnLoad]
+    public static class ProjectSetup
+    {
+        const string Root = "Assets/KediSovalye";
+        const string ScenePath = Root + "/Scenes/Main.unity";
+        const string DoneKey = "KediSovalye.SetupDone.v1";
+
+        static ProjectSetup()
+        {
+            EditorApplication.delayCall += () =>
+            {
+                if (EditorPrefs.GetBool(DoneKey + Application.dataPath, false)) return;
+                Run();
+                EditorPrefs.SetBool(DoneKey + Application.dataPath, true);
+            };
+        }
+
+        [MenuItem("Kedi Şövalye/Kurulumu Yap")]
+        public static void Run()
+        {
+            try
+            {
+                EnsureFolders();
+                EnsureURP();
+                EnsureMaterials();
+                EnsureScene();
+                ConfigurePlayer();
+                AssetDatabase.SaveAssets();
+                Debug.Log("[Kedi Şövalye] Kurulum tamam! Main sahnesini açıp ▶ Play'e bas.");
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogError("[Kedi Şövalye] Kurulum hatası: " + e);
+            }
+        }
+
+        static void EnsureFolders()
+        {
+            foreach (var f in new[] { Root + "/Settings", Root + "/Scenes", Root + "/Resources/Materials" })
+                if (!AssetDatabase.IsValidFolder(f))
+                {
+                    var parent = Path.GetDirectoryName(f).Replace('\\', '/');
+                    AssetDatabase.CreateFolder(parent, Path.GetFileName(f));
+                }
+        }
+
+        static void EnsureURP()
+        {
+            if (GraphicsSettings.defaultRenderPipeline is UniversalRenderPipelineAsset existing)
+            {
+                Tune(existing);
+                return;
+            }
+            var rd = ScriptableObject.CreateInstance<UniversalRendererData>();
+            var ppd = AssetDatabase.LoadAssetAtPath<PostProcessData>("Packages/com.unity.render-pipelines.universal/Runtime/Data/PostProcessData.asset");
+            if (ppd != null) rd.postProcessData = ppd;
+            AssetDatabase.CreateAsset(rd, Root + "/Settings/KS_Renderer.asset");
+            var urp = UniversalRenderPipelineAsset.Create(rd);
+            Tune(urp);
+            AssetDatabase.CreateAsset(urp, Root + "/Settings/KS_URP.asset");
+            GraphicsSettings.defaultRenderPipeline = urp;
+            int current = QualitySettings.GetQualityLevel();
+            for (int i = 0; i < QualitySettings.names.Length; i++)
+            {
+                QualitySettings.SetQualityLevel(i, false);
+                QualitySettings.renderPipeline = urp;
+            }
+            QualitySettings.SetQualityLevel(current, false);
+        }
+
+        static void Tune(UniversalRenderPipelineAsset urp)
+        {
+            urp.shadowDistance = 45f;
+            urp.supportsHDR = true;
+            urp.msaaSampleCount = 2;
+            urp.renderScale = 1f;
+            EditorUtility.SetDirty(urp);
+        }
+
+        static void EnsureMaterials()
+        {
+            Make("KS_Lit", "Universal Render Pipeline/Lit", m => { m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", Color.black); });
+            Make("KS_Standard", "Standard", m => m.EnableKeyword("_EMISSION"));
+            Make("KS_FxAdd", "Legacy Shaders/Particles/Additive", null);
+            Make("KS_FxAlpha", "Sprites/Default", null);
+        }
+
+        static void Make(string name, string shader, System.Action<Material> setup)
+        {
+            string path = Root + "/Resources/Materials/" + name + ".mat";
+            if (AssetDatabase.LoadAssetAtPath<Material>(path) != null) return;
+            var sh = Shader.Find(shader);
+            if (sh == null) { Debug.LogWarning("[Kedi Şövalye] Shader bulunamadı: " + shader); return; }
+            var m = new Material(sh);
+            setup?.Invoke(m);
+            AssetDatabase.CreateAsset(m, path);
+        }
+
+        static void EnsureScene()
+        {
+            if (!File.Exists(ScenePath))
+            {
+                var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+                EditorSceneManager.SaveScene(scene, ScenePath);
+            }
+            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
+            if (EditorSceneManager.GetActiveScene().path != ScenePath && !EditorApplication.isPlaying)
+                EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+        }
+
+        static void ConfigurePlayer()
+        {
+            PlayerSettings.companyName = "Purrcival Games";
+            PlayerSettings.productName = "Purrcival";
+            PlayerSettings.bundleVersion = "0.1.0";
+            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.purrcival.moonstoneoath");
+            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.iOS, "com.purrcival.moonstoneoath");
+            // Sadece yatay ekran
+            PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
+            PlayerSettings.allowedAutorotateToPortrait = false;
+            PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
+            PlayerSettings.allowedAutorotateToLandscapeLeft = true;
+            PlayerSettings.allowedAutorotateToLandscapeRight = true;
+            // Android: Google Play 64-bit şartı
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
+            PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+            PlayerSettings.colorSpace = ColorSpace.Linear;
+        }
+    }
+}

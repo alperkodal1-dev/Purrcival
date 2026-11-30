@@ -89,12 +89,22 @@ namespace KediSovalye
         {
             yield return Say(
                 new Line("", "Pawhaven... Ay Taşı'nın ışığıyla yüzyıllardır korunan küçük kedi köyü."),
-                new Line("", "Ta ki bu geceye dek. King Gnawrath'ın fare ordusu taşı çaldı ve köyü yağmalamaya başladı."),
+                new Line("", "Ta ki bu geceye dek. King Gnawrath'ın fare ordusu taşı çaldı ve köyü yağmalamaya başladı.")
+            );
+            // King Gnawrath sahnede: alay eder, kaçar, dumanla kaybolur
+            GameManager.I.Cutscene(true);
+            var king = FleeingKing.Spawn(transform, new Vector3(3, 0, -16), 180);
+            yield return Say(new Line("king", "Hihihi! Ay Taşı artık King Gnawrath'ın! Kedicikler karanlıkta kalsın!"),
+                             new Line("hero", "Dur orada, sinsi fare!"));
+            GameManager.I.Cutscene(true);
+            yield return king.Escape(new[] { new Vector3(7, 0, -8), new Vector3(5, 0, 8), new Vector3(1, 0, 22) }, 8f);
+            GameManager.I.Cutscene(false);
+            yield return Say(
                 new Line("elder", "Purrcival! Sonunda geldin. Gnawlingler Ay Taşı'nı kaptı, şimdi de köyümüzü yakıp yıkıyorlar!"),
                 new Line("hero", "Kılıcım hazır, Elder Moonwhisker. Tek bir fare bile kuyruğunu sağlam götüremeyecek."),
                 new Line("elder", "Dinle beni: Ekrana dokunduğun yere yürürsün, düşmana dokunursan saldırırsın. Sol alttaki çubukla da hareket edebilirsin."),
                 new Line("elder", "Yeteneklerin sağ altta. Kılıç Savurma, Fırtına Dönüşü, Kutsal Işık... Ve en önemlisi..."),
-                new Line("elder", "Kılıcındaki eski mühür. Gerçekten sıkıştığında Aldric the Undying'in ruhunu çağırabilir. Onu akıllıca kullan."),
+                new Line("elder", "Kılıcındaki eski mühür. Şimdilik uyuyor, ama bir gün Aldric the Undying'in ruhunu çağırabilir."),
                 new Line("hero", "Aldric... Efsanelerdeki ölümsüz şövalye mi? Sadece bir masal sanıyordum."),
                 new Line("elder", "Masallar da bir yerden doğar, evlat. Şimdi git! Ve gözünü dört aç, köyde eski hazineler saklıdır.")
             );
@@ -105,20 +115,30 @@ namespace KediSovalye
             var all = new List<EnemyAI>(); all.AddRange(g1); all.AddRange(g2); all.AddRange(g3);
 
             Objective("Köydeki fareleri temizle");
-            bool firstUltiHint = false;
             int total = all.Count;
             while (!AllDead(all))
             {
                 UI.I.SetObjective($"Köydeki fareleri temizle ({total - AliveCount(all)}/{total})");
-                if (!firstUltiHint && AllDead(g1) && AllDead(g2) && hero.mana >= 60)
-                {
-                    firstUltiHint = true;
-                    UI.I.Toast("İpucu: R ile Aldric'i çağır! İri Sıçan'a karşı işe yarar.");
-                }
                 yield return new WaitForSeconds(0.25f);
             }
 
+            // ---- BOSS: Captain Gnasher kuzey kapısını tutuyor
             yield return new WaitForSeconds(0.8f);
+            var cap = (BossAI)EnemyAI.Spawn(Models.RatKind.Kaptan, new Vector3(0, 0, 24), 180, transform);
+            Story.Entrance(cap.unit, new Color(1f, 0.4f, 0.2f));
+            yield return Say(
+                new Line("rat", "Kaptan Gnasher geldi! Kral kaçarken arkasını ben kollarım, kedicik!"),
+                new Line("hero", "O zaman önce senin kuyruğunu bağlayayım, kaptan."));
+            UI.I.Toast("İpucu: Kaptan hücum etmeden önce yere kırmızı çizgi çizer — yana kaç!");
+            cap.onPhase = ph => UI.I.Toast("Gnasher tayfasını çağırdı!");
+            yield return Story.BossFight(cap, "Captain Gnasher'ı yen");
+
+            // ---- Ödül: Ay Pelerini
+            yield return Say(
+                new Line("elder", "Başardın! Al, bu Pawhaven'ın ilk şövalyelerinden kalan Ay Pelerini. Seni ay ışığı kadar hızlı yapacak."));
+            hero.GainRelic(Relics.MoonCloak);
+            while (GameManager.Paused) yield return null;
+            UI.I.Toast("Yeni yetenek: Ay Adımı (Shift) — atılırken hasar almazsın!");
             yield return Say(
                 new Line("hero", "Pawhaven yeniden güvende. Ama Ay Taşı hâlâ onlarda."),
                 new Line("elder", "Kaçan fareler kuzeydeki Whispering Woods'a, eski tapınağa doğru gitti."),

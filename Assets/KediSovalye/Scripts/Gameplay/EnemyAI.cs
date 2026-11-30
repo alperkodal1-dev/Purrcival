@@ -55,6 +55,25 @@ namespace KediSovalye
             return ai;
         }
 
+        /// <summary>Fare olmayan sıradan düşman (ör. ejderha yavrusu).</summary>
+        public static EnemyAI SpawnCustom(string name, Vector3 pos, Transform parent, System.Func<Transform, Rig> model,
+            float hp, float dmg, float speed, float range, float radius, int xp, float barHeight)
+        {
+            var go = new GameObject(name);
+            if (parent) go.transform.SetParent(parent, false);
+            go.transform.position = pos;
+            go.transform.rotation = Quaternion.Euler(0, 180, 0);
+            var u = go.AddComponent<Unit>();
+            u.team = Team.Enemy; u.displayName = name;
+            u.maxHp = hp; u.damage = dmg; u.moveSpeed = speed; u.attackRange = range; u.attackCooldown = 1.3f;
+            u.radius = radius; u.xpReward = xp; u.goldReward = 0; u.hpBarHeight = barHeight;
+            var ai = go.AddComponent<EnemyAI>();
+            ai.unit = u; ai.kind = Models.RatKind.Asker; ai.home = pos;
+            u.Init(model(go.transform), new Color(1f, 0.25f, 0.25f));
+            u.Died += ai.OnDied;
+            return ai;
+        }
+
         protected virtual void OnDied(Unit self, Unit killer)
         {
             var hero = Hero.I;

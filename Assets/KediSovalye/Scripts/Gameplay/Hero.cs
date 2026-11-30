@@ -61,8 +61,11 @@ namespace KediSovalye
 
         public float BaseDamage => 16 + Level * 3 + sword.bonusDamage;
 
-        public static Hero Spawn(Vector3 pos, float yaw)
+        public bool isAldric;   // Ara bölüm: oyuncu genç Aldric'i yönetir
+
+        public static Hero Spawn(Vector3 pos, float yaw, bool asAldric = false)
         {
+            if (asAldric) return SpawnAldric(pos, yaw);
             var go = new GameObject("Hero_Purrcival");
             go.transform.position = pos;
             go.transform.rotation = Quaternion.Euler(0, yaw, 0);
@@ -90,6 +93,35 @@ namespace KediSovalye
                 new Ability { id = "light", key = "C", name = "Kutsal Işık", desc = "Canının %35'ini yeniler ve 6 sn boyunca alınan hasarı yarıya indirir.", cooldown = 14f, manaCost = 25, color = KS.Hex("fff1a8") },
                 new Ability { id = "dash", key = "Shift", name = "Ay Adımı", desc = "Ay Pelerini'nin gücü: baktığın yöne hızla atılırsın, atılırken hasar almazsın ve yolundaki düşmanlara çarparsın.", cooldown = 5f, manaCost = 10, color = KS.Hex("6f9bff"), requiresRelic = Relics.MoonCloak },
                 new Ability { id = "ulti", requiresRelic = Relics.OathSigil, key = "R", name = "Aldric'in Çağrısı", desc = "ULTİ: Efsanevi Aldric the Undying'i 25 saniyeliğine yanına çağırır. Gelişi şok dalgası yaratır.", cooldown = 60f, manaCost = 60, color = KS.Hex("ff9a2e") },
+                new Ability { id = "combo", requiresRelic = Relics.Bond, key = "T", name = "Ay ve Yemin Darbesi", desc = "KOMBO: Purrcival havaya sıçrar, Aldric kılıcını yere vurur. Dev alan hasarı ve sersemletme. Aldric yanındayken kullanılır.", cooldown = 25f, manaCost = 50, color = KS.Hex("bfe8ff") },
+            };
+            I = h;
+            return h;
+        }
+
+        /// <summary>Ara bölüm: 300 yıl önceki genç Aldric. Kendi yetenekleriyle oynanır.</summary>
+        static Hero SpawnAldric(Vector3 pos, float yaw)
+        {
+            var go = new GameObject("Hero_Aldric");
+            go.transform.position = pos;
+            go.transform.rotation = Quaternion.Euler(0, yaw, 0);
+            var u = go.AddComponent<Unit>();
+            u.team = Team.Player;
+            u.displayName = "Aldric";
+            u.radius = 0.75f; u.moveSpeed = 4.8f; u.attackRange = 2.6f; u.attackCooldown = 0.9f; u.hpBarHeight = 3.6f; u.showHpBar = false;
+            var h = go.AddComponent<Hero>();
+            h.unit = u; h.isAldric = true;
+            h.sword = new SwordDef { id = "aldric", name = "Aslan Yürek", bonusDamage = 0, bonusCrit = 0.12f, manaRegen = 4f, bladeColor = KS.Hex("e9fbff"), glow = KS.Hex("2fd5ff") * 2.2f, guardColor = Pal.Gold, bladeLength = 1.25f };
+            var rig = Models.Arslan(go.transform);
+            u.Init(rig, new Color(0.3f, 1f, 0.4f), 1.6f);
+            h.RecalcStats(true);
+            u.Damaged += (dmg, src) => h.lastCombat = Time.time;
+            h.abilities = new[]
+            {
+                new Ability { id = "lion_cleave", key = "Q", name = "Aslan Darbesi", desc = "Dev kılıçla geniş bir yay çizerek önündeki herkese 2,2x hasar verir.", cooldown = 4f, manaCost = 15, color = KS.Hex("ffcf6b") },
+                new Ability { id = "shield_charge", key = "E", name = "Kalkan Hücumu", desc = "Öne doğru hücum eder, yolundakileri savurur ve sersemletir.", cooldown = 7f, manaCost = 20, color = KS.Hex("c9d6e6") },
+                new Ability { id = "holy", key = "C", name = "Kutsal Lütuf", desc = "Gökten inen ışıkla canının %30'unu yeniler, kısa süre korunur.", cooldown = 12f, manaCost = 25, color = KS.Hex("fff1a8") },
+                new Ability { id = "fire_nova", key = "R", name = "Aslan'ın Alevi", desc = "ULTİ: Kılıcını yere saplar, etrafına yayılan üç dalga alev çıkarır. Çok yüksek hasar ve yanma.", cooldown = 30f, manaCost = 50, color = KS.Hex("ff7a2e") },
             };
             I = h;
             return h;
@@ -98,6 +130,13 @@ namespace KediSovalye
         public void RecalcStats(bool full = false)
         {
             float oldMax = unit.maxHp;
+            if (isAldric)
+            {
+                unit.maxHp = 950; unit.armor = 16; unit.damage = 48; unit.critChance = 0.12f; unit.moveSpeed = 4.8f;
+                maxMana = 160; manaRegen = 6f;
+                if (full) { unit.hp = unit.maxHp; mana = maxMana; }
+                return;
+            }
             unit.maxHp = 220 + (Level - 1) * 35 + (Relics.Has(Relics.MoonCloak) ? 60 : 0);
             unit.moveSpeed = 5.2f * (Relics.Has(Relics.MoonCloak) ? 1.15f : 1f);
             unit.armor = 3 + Level;
@@ -216,7 +255,8 @@ namespace KediSovalye
             if (Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.Alpha2)) Cast(1);
             if (Input.GetKeyDown(KeyCode.C) || Input.GetKeyDown(KeyCode.Alpha3)) Cast(2);
             if (Input.GetKeyDown(KeyCode.LeftShift) || Input.GetKeyDown(KeyCode.Alpha4)) Cast(3);
-            if (Input.GetKeyDown(KeyCode.R) || Input.GetKeyDown(KeyCode.Alpha5)) Cast(4);
+            if (Input.GetKeyDown(KeyCode.R) || Input.GetKeyDown(KeyCode.Alpha5)) Cast(isAldric ? 3 : 4);
+            if (Input.GetKeyDown(KeyCode.T) || Input.GetKeyDown(KeyCode.Alpha6)) Cast(5);
             if (Input.GetKeyDown(KeyCode.Space)) AttackNearest();
             if (Input.GetKeyDown(KeyCode.F) || Input.GetKeyDown(KeyCode.Return)) Interact();
             if (Input.GetKeyDown(KeyCode.H)) DrinkPotion();
@@ -313,7 +353,9 @@ namespace KediSovalye
             if (!a.Unlocked) { FloatingText.Show(unit.Pos + Vector3.up * 2.3f, "Kilitli: " + (Relics.Get(a.requiresRelic)?.name ?? ""), new Color(0.7f, 0.7f, 0.8f), 0.9f); AudioFX.Play("wrong", 0.25f); return false; }
             if (a.cd > 0) { AudioFX.Play("wrong", 0.25f); return false; }
             if (mana < a.manaCost) { FloatingText.Show(unit.Pos + Vector3.up * 2.3f, "Mana yetersiz", new Color(0.5f, 0.7f, 1f), 0.9f); AudioFX.Play("wrong", 0.25f); return false; }
-            if (a.id == "ulti" && summon != null && !summon.unit.Dead) { FloatingText.Show(unit.Pos + Vector3.up * 2.3f, "Aldric zaten yanında!", Pal.UIGold, 0.9f); return false; }
+            bool aldricHere = summon != null && !summon.unit.Dead;
+            if (a.id == "ulti" && aldricHere && !summon.permanent) { FloatingText.Show(unit.Pos + Vector3.up * 2.3f, "Aldric zaten yanında!", Pal.UIGold, 0.9f); return false; }
+            if (a.id == "combo" && !aldricHere) { FloatingText.Show(unit.Pos + Vector3.up * 2.3f, "Aldric yanında olmalı!", Pal.UIGold, 0.9f); AudioFX.Play("wrong", 0.25f); return false; }
 
             mana -= a.manaCost;
             a.cd = a.cooldown;
@@ -329,30 +371,38 @@ namespace KediSovalye
                 case "cleave": StartCoroutine(DoCleave()); break;
                 case "spin": StartCoroutine(DoSpin()); break;
                 case "light": DoLight(); break;
-                case "ulti": StartCoroutine(DoUlti()); break;
+                case "ulti":
+                    if (aldricHere && summon.permanent) summon.Fury(10f);
+                    else StartCoroutine(DoUlti());
+                    break;
+                case "lion_cleave": StartCoroutine(DoCleave(3.3f, 2.2f)); break;
+                case "shield_charge": StartCoroutine(DoDash(true)); break;
+                case "holy": StartCoroutine(Skills.HolyHeal(unit, unit, 0.3f, false)); lockT = 0.6f; break;
+                case "fire_nova": lockT = 1.5f; StartCoroutine(Skills.FireNova(unit, unit.damage * 3.2f, Team.Enemy, 7.5f)); CameraRig.I.HitStop(0.08f); break;
+                case "combo": StartCoroutine(DoCombo()); break;
                 case "dash": StartCoroutine(DoDash()); break;
             }
             return true;
         }
 
-        System.Collections.IEnumerator DoCleave()
+        System.Collections.IEnumerator DoCleave(float range = 2.9f, float mult = 2f)
         {
             lockT = 0.45f;
             unit.rig.Play("cleave", 0.5f);
             AudioFX.Play("swing", 0.8f, 0.02f);
             yield return new WaitForSeconds(0.2f);
-            var hits = Unit.InCone(unit.Pos, transform.forward, 2.9f, 150f, Team.Enemy);
-            Fx.Slash(unit.Pos, transform.eulerAngles.y, KS.Hex("ffd27a"), 2.9f, 150f, 0.3f);
+            var hits = Unit.InCone(unit.Pos, transform.forward, range, 150f, Team.Enemy);
+            Fx.Slash(unit.Pos, transform.eulerAngles.y, KS.Hex("ffd27a"), range, 150f, 0.3f);
             foreach (var h in hits)
             {
                 bool crit = Random.value < unit.critChance;
-                h.TakeDamage(unit.damage * 2f * (crit ? 2 : 1), unit, crit);
+                h.TakeDamage(unit.damage * mult * (crit ? 2 : 1), unit, crit);
                 if (sword.burnDps > 0) h.SetBurn(sword.burnDps, 3f, unit);
                 // Geri itme
                 var push = (h.Pos - unit.Pos).Flat().normalized * (h.isBoss ? 0.1f : 0.8f);
                 h.transform.position = World.Resolve(h.Pos + push, h.radius);
             }
-            if (hits.Count > 0) { AudioFX.Play("hit", 0.9f); CameraRig.I.Shake(0.15f, 0.2f); }
+            if (hits.Count > 0) { AudioFX.Play("hit", 0.9f); CameraRig.I.Shake(0.15f, 0.2f); CameraRig.I.HitStop(0.05f); }
         }
 
         System.Collections.IEnumerator DoSpin()
@@ -399,7 +449,7 @@ namespace KediSovalye
             AudioFX.Play("heal", 0.8f, 0);
         }
 
-        System.Collections.IEnumerator DoDash()
+        System.Collections.IEnumerator DoDash(bool shieldCharge = false)
         {
             Vector3 dir = joystick.sqrMagnitude > 0.05f ? CameraRig.I.ToWorldDir(new Vector3(joystick.x, 0, joystick.y)) : transform.forward;
             dir.y = 0; dir.Normalize();
@@ -418,17 +468,68 @@ namespace KediSovalye
                 if (unit.rig) unit.rig.speed01 = 1f;
                 Fx.Burst(unit.Pos + Vector3.up * 0.8f, KS.Hex("6f9bff"), 4, 0.6f, 0.4f, 0.4f, 0, false, 0.3f);
                 foreach (var e in Unit.InRadius(unit.Pos, 1.3f, Team.Enemy))
-                    if (hit.Add(e)) e.TakeDamage(unit.damage * 1.2f, unit);
+                    if (hit.Add(e))
+                    {
+                        e.TakeDamage(unit.damage * (shieldCharge ? 1.6f : 1.2f), unit);
+                        if (shieldCharge) { e.Stun(1.5f); if (!e.isBoss) e.transform.position = World.Resolve(e.Pos + dir * 2f, e.radius); }
+                    }
                 yield return null;
             }
             Fx.Shockwave(unit.Pos, KS.Hex("6f9bff"), 1.8f, 0.3f);
+        }
+
+        /// <summary>KOMBO: Ay ve Yemin Darbesi — Purrcival sıçrar, Aldric yere vurur, dev patlama + sersemletme.</summary>
+        System.Collections.IEnumerator DoCombo()
+        {
+            lockT = 1.7f;
+            unit.invulnerable = 1.6f;
+            var target = Unit.Nearest(unit.Pos, Team.Enemy, 14f);
+            var center = target != null ? target.Pos : unit.Pos + transform.forward * 3f;
+            unit.FaceInstant(center - unit.Pos);
+            summon.JoinCombo(center);
+            unit.rig.Play("cast", 1.2f);
+            AudioFX.Play("summon", 0.9f, 0);
+            Fx.Pillar(unit.Pos, KS.Hex("bfe8ff"), 10f, 0.8f, 1.2f);
+            // Sıçrama yayı
+            var start = unit.Pos; var end = World.Resolve(center - (center - start).Flat().normalized * 1.2f, unit.radius);
+            float t = 0, dur = 0.85f;
+            var model = unit.rig.model;
+            while (t < dur)
+            {
+                t += Time.deltaTime;
+                float k = t / dur;
+                transform.position = Vector3.Lerp(start, end, KS.EaseInOut(k));
+                if (model) model.localPosition = Vector3.up * Mathf.Sin(k * Mathf.PI) * 3.2f;
+                if (Random.value < 0.5f) Fx.Burst(unit.Pos + Vector3.up * (1 + Mathf.Sin(k * Mathf.PI) * 3.2f), KS.Hex("bfe8ff"), 3, 1f, 0.3f, 0.5f, 0, true);
+                yield return null;
+            }
+            if (model) model.localPosition = Vector3.zero;
+            unit.rig.Play("attack", 0.5f);
+            // Çarpma
+            float dmg = unit.damage * 6f + (summon != null ? summon.unit.damage * 3f : 0f);
+            CameraRig.I.HitStop(0.12f);
+            CameraRig.I.Shake(0.6f, 0.8f);
+            PostFX.I?.Flash(1.2f);
+            AudioFX.Play("slam", 1f, 0);
+            Fx.Pillar(center, KS.Hex("8fe9ff"), 18f, 1.4f, 3f);
+            Fx.Pillar(center, KS.Hex("ffd56b"), 14f, 1.2f, 2f);
+            Fx.Shockwave(center, KS.Hex("bfe8ff"), 8f, 0.7f);
+            Fx.Shockwave(center, KS.Hex("ffd56b"), 6f, 0.6f);
+            Fx.Burst(center + Vector3.up, KS.Hex("e8f6ff"), 90, 8f, 0.4f, 1.2f, 0.8f, true, 1.5f);
+            foreach (var e in Unit.InRadius(center, 7f, Team.Enemy))
+            {
+                e.TakeDamage(dmg, unit, true);
+                e.Stun(2.5f);
+                if (!e.isBoss) e.transform.position = World.Resolve(e.Pos + (e.Pos - center).Flat().normalized * 3f, e.radius);
+            }
+            FloatingText.Show(center + Vector3.up * 4f, "AY VE YEMİN!", KS.Hex("bfe8ff"), 1.8f);
         }
 
         /// <summary>Kazanılan eşyaları karakterin üstünde göster: lacivert ay pelerini, parlayan mühür.</summary>
         public void ApplyRelicVisuals()
         {
             var rig = unit.rig;
-            if (rig == null || rig.animator != null) return;
+            if (isAldric || rig == null || rig.animator != null) return;
             if (Relics.Has(Relics.MoonCloak) && rig.cape != null && transform.Find("ayAuraFx") == null)
             {
                 var mr = rig.cape.GetComponent<MeshRenderer>();
