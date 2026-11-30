@@ -1,0 +1,132 @@
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace KediSovalye
+{
+    /// <summary>Bölüm 1 — Pawhaven Kuşatması (savaş + eğitim + 2 gizli sandık).</summary>
+    public class Chapter1 : ChapterBase
+    {
+        public override string Title => "Bölüm I";
+        public override string Subtitle => "Pawhaven Kuşatması";
+        public override string Music => "village";
+
+        List<Vector2[]> paths;
+        Transform elder;
+
+        public override void Build()
+        {
+            size = 72;
+            heroSpawn = new Vector3(0, 0, -27);
+            heroYaw = 0;
+            var th = LevelBuilder.Village;
+            LevelBuilder.ApplyTheme(th);
+            paths = new List<Vector2[]>
+            {
+                new[] { new Vector2(0, -36), new Vector2(0, -20), new Vector2(-2, -6), new Vector2(0, 4), new Vector2(1, 18), new Vector2(0, 36) },
+                new[] { new Vector2(-2, -6), new Vector2(-14, -4), new Vector2(-24, -10) },
+                new[] { new Vector2(0, 4), new Vector2(12, 6), new Vector2(22, 14) },
+            };
+            LevelBuilder.Ground(transform, th, size, paths, 1.6f, 11);
+
+            // Köy meydanı
+            Props.Well(transform, new Vector3(3.5f, 0, -1));
+            var roofs = new[] { KS.Hex("a3402f"), KS.Hex("7a4a2e"), KS.Hex("8f5a2a"), KS.Hex("5d6b8a") };
+            var houses = new[]
+            {
+                (new Vector3(-9, 0, 4), 90f), (new Vector3(-10, 0, -12), 80f), (new Vector3(9, 0, -8), -90f),
+                (new Vector3(10, 0, 14), -100f), (new Vector3(-9, 0, 17), 95f), (new Vector3(18, 0, -2), -80f),
+                (new Vector3(-20, 0, 6), 120f), (new Vector3(21, 0, 24), 200f), (new Vector3(16, 0, 27), 180f)
+            };
+            int hi = 0;
+            foreach (var (p, yaw) in houses) Props.House(transform, p, yaw, rng, roofs[hi++ % roofs.Length]);
+
+            Props.Fence(transform, new Vector3(-5, 0, -16), new Vector3(-5, 0, -24));
+            Props.Fence(transform, new Vector3(5, 0, -16), new Vector3(5, 0, -24));
+            Props.Fence(transform, new Vector3(5, 0, -16), new Vector3(13, 0, -16));
+            for (int i = 0; i < 4; i++) Props.Barrel(transform, new Vector3(6.5f + i * 0.9f, 0, -18.5f + (i % 2) * 0.8f), rng);
+            Props.Crate(transform, new Vector3(-6.5f, 0, -2), rng);
+            Props.Crate(transform, new Vector3(-6.8f, 0, -0.9f), rng, 0.8f);
+            Props.Crate(transform, new Vector3(12.5f, 0, 9), rng);
+            Props.Torch(transform, new Vector3(-2.5f, 0, -14));
+            Props.Torch(transform, new Vector3(2.5f, 0, -14), false);
+            Props.Torch(transform, new Vector3(-2.2f, 0, 28));
+            Props.Torch(transform, new Vector3(2.2f, 0, 28), false);
+            Props.Banner(transform, new Vector3(-3, 0, 8), 0, KS.Hex("2c5aa0"));
+            Props.Banner(transform, new Vector3(4, 0, 8), 0, KS.Hex("2c5aa0"));
+            Props.CatStatue(transform, new Vector3(-3.5f, 0, -1.5f), 140f, 1.4f);
+
+            // Kuzey kapısı (çıkış) ve orman sınırı
+            LevelBuilder.TreeBorder(transform, size, rng, false, 1f, new List<Vector2> { new Vector2(0, 34), new Vector2(0, -34) });
+            for (int i = 0; i < 26; i++)
+            {
+                var p = new Vector3(rng.Range(-30, 30), 0, rng.Range(-30, 30));
+                if (LevelBuilder.NearPath(p, paths, 4f) || World.Blocked(p, 1.5f) || p.magnitude < 7) continue;
+                if (rng.Next() < 0.65f) Props.Tree(transform, p, rng, rng.Next() < 0.25f);
+                else Props.Rock(transform, p, rng, 1.1f);
+            }
+            LevelBuilder.Scatter(transform, th, size, rng, 420, paths, 1.8f);
+            LevelBuilder.Ambient(transform, new Color(1f, 0.85f, 0.5f, 0.5f), size);
+
+            // Gizli sandıklar (yoldan uzak, evlerin/ağaçların arkasında)
+            Chest.Spawn(transform, "c1_silver", new Vector3(26, 0, 29), 200, "gumus", 25, 0, true);
+            Props.Tree(transform, new Vector3(23.5f, 0, 26.5f), rng);
+            Props.Rock(transform, new Vector3(28.5f, 0, 26), rng, 1.2f);
+            Chest.Spawn(transform, "c1_gold", new Vector3(-28, 0, -20), 60, null, 60, 2, true);
+            Props.Tree(transform, new Vector3(-25, 0, -18), rng, true);
+
+            // Yaşlı bilge
+            var eg = new GameObject("Elder_Moonwhisker");
+            eg.transform.SetParent(transform, false);
+            eg.transform.position = new Vector3(-2.5f, 0, -21.5f);
+            eg.transform.rotation = Quaternion.Euler(0, 160, 0);
+            Models.CatKnight(eg.transform, new Models.CatOpts { elder = true, fur = KS.Hex("c9c4bd") });
+            World.Add(eg.transform.position, 0.5f);
+            elder = eg.transform;
+        }
+
+        public override IEnumerator Run()
+        {
+            yield return Say(
+                new Line("", "Pawhaven... Ay Taşı'nın ışığıyla yüzyıllardır korunan küçük kedi köyü."),
+                new Line("", "Ta ki bu geceye dek. King Gnawrath'ın fare ordusu taşı çaldı ve köyü yağmalamaya başladı."),
+                new Line("elder", "Purrcival! Sonunda geldin. Gnawlingler Ay Taşı'nı kaptı, şimdi de köyümüzü yakıp yıkıyorlar!"),
+                new Line("hero", "Kılıcım hazır, Elder Moonwhisker. Tek bir fare bile kuyruğunu sağlam götüremeyecek."),
+                new Line("elder", "Dinle beni: Ekrana dokunduğun yere yürürsün, düşmana dokunursan saldırırsın. Sol alttaki çubukla da hareket edebilirsin."),
+                new Line("elder", "Yeteneklerin sağ altta. Kılıç Savurma, Fırtına Dönüşü, Kutsal Işık... Ve en önemlisi..."),
+                new Line("elder", "Kılıcındaki eski mühür. Gerçekten sıkıştığında Aldric the Undying'in ruhunu çağırabilir. Onu akıllıca kullan."),
+                new Line("hero", "Aldric... Efsanelerdeki ölümsüz şövalye mi? Sadece bir masal sanıyordum."),
+                new Line("elder", "Masallar da bir yerden doğar, evlat. Şimdi git! Ve gözünü dört aç, köyde eski hazineler saklıdır.")
+            );
+
+            var g1 = Group((Models.RatKind.Asker, new Vector3(-7, 0, -6)), (Models.RatKind.Asker, new Vector3(-5, 0, -8)), (Models.RatKind.Asker, new Vector3(-8, 0, -9)));
+            var g2 = Group((Models.RatKind.Asker, new Vector3(11, 0, 4)), (Models.RatKind.Asker, new Vector3(13, 0, 6)), (Models.RatKind.Sapanci, new Vector3(14, 0, 2)));
+            var g3 = Group((Models.RatKind.Asker, new Vector3(-1, 0, 17)), (Models.RatKind.Asker, new Vector3(2, 0, 19)), (Models.RatKind.Sapanci, new Vector3(4, 0, 21)), (Models.RatKind.Iri, new Vector3(0, 0, 21)));
+            var all = new List<EnemyAI>(); all.AddRange(g1); all.AddRange(g2); all.AddRange(g3);
+
+            Objective("Köydeki fareleri temizle");
+            bool firstUltiHint = false;
+            int total = all.Count;
+            while (!AllDead(all))
+            {
+                UI.I.SetObjective($"Köydeki fareleri temizle ({total - AliveCount(all)}/{total})");
+                if (!firstUltiHint && AllDead(g1) && AllDead(g2) && hero.mana >= 60)
+                {
+                    firstUltiHint = true;
+                    UI.I.Toast("İpucu: R ile Aldric'i çağır! İri Sıçan'a karşı işe yarar.");
+                }
+                yield return new WaitForSeconds(0.25f);
+            }
+
+            yield return new WaitForSeconds(0.8f);
+            yield return Say(
+                new Line("hero", "Pawhaven yeniden güvende. Ama Ay Taşı hâlâ onlarda."),
+                new Line("elder", "Kaçan fareler kuzeydeki Whispering Woods'a, eski tapınağa doğru gitti."),
+                new Line("elder", "Tapınak, Aldric'in yemin ettiği yerdir. Kapıları kılıçla değil, akılla açılır. Yolun açık olsun, Purrcival.")
+            );
+            Objective("Kuzey kapısından köyden ayrıl");
+            yield return WaitReach(new Vector3(0, 0, 31), 2.5f);
+            Complete();
+        }
+    }
+}

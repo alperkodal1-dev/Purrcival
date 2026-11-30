@@ -1,0 +1,61 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace KediSovalye
+{
+    [Serializable]
+    public class SaveData
+    {
+        public int unlockedChapter = 0;
+        public int currentChapter = 0;
+        public int level = 1;
+        public int xp = 0;
+        public int gold = 0;
+        public int potions = 2;
+        public string equipped = "patikoy";
+        public List<string> swords = new List<string> { "patikoy" };
+        public List<string> openedChests = new List<string>();
+        public bool sound = true;
+        public bool music = true;
+        public int quality = 1; // 0 düşük, 1 orta, 2 yüksek
+        public bool hasSave = false;
+    }
+
+    public static class SaveSystem
+    {
+        const string Key = "kedi_sovalye_save_v1";
+        public static SaveData Data { get; private set; } = new SaveData();
+
+        public static void Load()
+        {
+            try
+            {
+                var json = PlayerPrefs.GetString(Key, "");
+                Data = string.IsNullOrEmpty(json) ? new SaveData() : JsonUtility.FromJson<SaveData>(json) ?? new SaveData();
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("Kayıt okunamadı: " + e.Message);
+                Data = new SaveData();
+            }
+            if (Data.swords == null || Data.swords.Count == 0) Data.swords = new List<string> { "patikoy" };
+            if (Data.openedChests == null) Data.openedChests = new List<string>();
+        }
+
+        public static void Save()
+        {
+            Data.hasSave = true;
+            PlayerPrefs.SetString(Key, JsonUtility.ToJson(Data));
+            PlayerPrefs.Save();
+        }
+
+        /// <summary>Yeni oyun: ayarları koruyarak ilerlemeyi sıfırla.</summary>
+        public static void NewGame()
+        {
+            var old = Data;
+            Data = new SaveData { sound = old.sound, music = old.music, quality = old.quality };
+            Save();
+        }
+    }
+}

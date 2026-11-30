@@ -1,0 +1,484 @@
+using UnityEngine;
+
+namespace KediSovalye
+{
+    /// <summary>
+    /// Karakter modelleri. Önce Resources/Models altında gerçek model (FBX/GLB prefab) arar;
+    /// yoksa referans figüre göre koddan stilize 3D model kurar.
+    /// </summary>
+    public static class Models
+    {
+        public class CatOpts
+        {
+            public Color fur = Pal.Cream;
+            public bool elder;          // Elder Moonwhisker (cüppeli, asalı)
+            public Material overrideMat; // Taş heykel vb.
+            public string swordId = "patikoy";
+            public bool bow = true;
+        }
+
+        static Material M(CatOpts o, Material m) => o != null && o.overrideMat != null ? o.overrideMat : m;
+
+        // ---------------------------------------------------------------- Ortak parçalar
+        static Transform Limb(Transform parent, string name, Vector3 pos, float len, float thick, Material mat, Material joint, bool boot = false)
+        {
+            var p = KS.Node(name, parent, pos);
+            KS.Part(p, KS.Capsule, mat, new Vector3(0, -len * 0.25f, 0), new Vector3(thick, len * 0.28f, thick));
+            KS.Part(p, KS.Sphere, joint, new Vector3(0, -len * 0.5f, thick * 0.25f), Vector3.one * thick * 0.95f);
+            KS.Part(p, KS.Capsule, mat, new Vector3(0, -len * 0.72f, 0), new Vector3(thick * 0.92f, len * 0.25f, thick * 0.92f));
+            if (boot)
+                KS.Part(p, KS.Sphere, joint, new Vector3(0, -len * 0.94f, thick * 0.35f), new Vector3(thick * 1.1f, thick * 0.6f, thick * 1.55f));
+            else
+                KS.Part(p, KS.Sphere, joint, new Vector3(0, -len * 0.95f, 0), new Vector3(thick * 1.05f, thick * 0.95f, thick * 1.1f));
+            return p;
+        }
+
+        static Cape AddCape(Transform parent, Rig rig, Vector3 pos, float wTop, float wBottom, float len, Material mat)
+        {
+            var go = new GameObject("Pelerin");
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = pos;
+            go.layer = parent.gameObject.layer;
+            var mesh = MeshGen.ClothGrid(6, 9, wTop, wBottom, len, out var basePos);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            go.AddComponent<MeshRenderer>().sharedMaterial = mat;
+            var c = go.AddComponent<Cape>();
+            c.rig = rig; c.length = len;
+            c.Init(mesh, basePos);
+            return c;
+        }
+
+        // ---------------------------------------------------------------- Kılıç
+        /// <summary>Kabza başlangıçta (0,0,0), ağız +Y yönünde.</summary>
+        public static Transform BuildSword(Transform pivot, SwordDef d, float s = 1f, Material over = null)
+        {
+            for (int i = pivot.childCount - 1; i >= 0; i--) Object.Destroy(pivot.GetChild(i).gameObject);
+            var root = KS.Node("Kilic_" + d.id, pivot, Vector3.zero);
+            root.localScale = Vector3.one * s;
+            var steel = over ?? Mat.Lit(d.bladeColor, 0.9f, 0.82f, d.glow);
+            var guard = over ?? Mat.Lit(d.guardColor, 0.35f, 0.5f);
+            var grip = over ?? Mat.Lit(Pal.Leather, 0f, 0.3f);
+            KS.Part(root, KS.Cylinder, grip, new Vector3(0, -0.02f, 0), new Vector3(0.045f, 0.12f, 0.045f), name: "kabza");
+            KS.Part(root, KS.Sphere, guard, new Vector3(0, -0.15f, 0), Vector3.one * 0.07f, name: "topuz");
+            KS.Part(root, KS.Cube, guard, new Vector3(0, 0.11f, 0), new Vector3(0.42f, 0.04f, 0.055f), name: "balcak");
+            KS.Part(root, KS.Sphere, guard, new Vector3(0.21f, 0.11f, 0), new Vector3(0.05f, 0.06f, 0.06f));
+            KS.Part(root, KS.Sphere, guard, new Vector3(-0.21f, 0.11f, 0), new Vector3(0.05f, 0.06f, 0.06f));
+            var blade = KS.Part(root, MeshGen.Blade(d.bladeLength, 0.085f, 0.022f), steel, new Vector3(0, 0.13f, 0), Vector3.one, name: "agiz");
+            // Oluk (fuller)
+            KS.Part(root, KS.Cube, over ?? Mat.Lit(d.bladeColor * 0.75f, 0.9f, 0.7f, d.glow * 0.6f), new Vector3(0, 0.13f + d.bladeLength * 0.38f, 0),
+                new Vector3(0.018f, d.bladeLength * 0.7f, 0.024f));
+            if (d.glow.maxColorComponent > 0.5f && over == null)
+            {
+                var lg = new GameObject("isik").AddComponent<Light>();
+                lg.transform.SetParent(root, false);
+                lg.transform.localPosition = new Vector3(0, 0.6f, 0);
+                lg.type = LightType.Point;
+                lg.color = d.glow.linear.maxColorComponent > 0 ? (d.glow / d.glow.maxColorComponent) : Color.white;
+                lg.intensity = 1.6f;
+                lg.range = 3f;
+                lg.shadows = LightShadows.None;
+            }
+            blade.name = "agiz";
+            return root;
+        }
+
+        // ---------------------------------------------------------------- Kedi Şövalye
+        public static Rig CatKnight(Transform parent, CatOpts o = null)
+        {
+            o ??= new CatOpts();
+            if (o.overrideMat == null)
+            {
+                var custom = TryCustom(parent, o.elder ? "Elder" : "CatKnight");
+                if (custom != null) return custom;
+            }
+
+            var rig = parent.gameObject.AddComponent<Rig>();
+            var model = KS.Node("Model", parent, Vector3.zero);
+            rig.model = model;
+
+            var fur = M(o, Mat.Lit(o.fur, 0f, 0.28f));
+            var furLight = M(o, Mat.Lit(Color.Lerp(o.fur, Color.white, 0.35f), 0f, 0.28f));
+            var armor = M(o, Mat.Lit(Pal.Armor, 0.85f, 0.58f));
+            var armorDark = M(o, Mat.Lit(Pal.ArmorDark, 0.85f, 0.5f));
+            var chain = M(o, Mat.Lit(KS.Hex("8b9096"), 0.8f, 0.45f, default, Tex.ChainMail(), new Vector2(4, 2)));
+            var cloth = M(o, Mat.Lit(Pal.Cape, 0f, 0.15f));
+            var leather = M(o, Mat.Lit(Pal.Leather, 0.1f, 0.35f));
+            var pink = M(o, Mat.Lit(Pal.Pink, 0f, 0.4f));
+            var eye = M(o, Mat.Lit(Pal.EyeBlack, 0.2f, 0.95f));
+            var white = M(o, Mat.Lit(Color.white, 0f, 0.8f, new Color(0.6f, 0.6f, 0.6f)));
+
+            var robe = M(o, Mat.Lit(KS.Hex("4b5d3a"), 0f, 0.2f));
+            var robeTrim = M(o, Mat.Lit(Pal.Gold, 0.6f, 0.5f));
+
+            var hips = KS.Node("Kalca", model, new Vector3(0, 0.52f, 0));
+            rig.hips = hips;
+
+            // Bacaklar
+            rig.legL = Limb(hips, "BacakL", new Vector3(-0.13f, 0, 0), 0.5f, 0.17f, o.elder ? robe : armor, o.elder ? leather : armorDark, true);
+            rig.legR = Limb(hips, "BacakR", new Vector3(0.13f, 0, 0), 0.5f, 0.17f, o.elder ? robe : armor, o.elder ? leather : armorDark, true);
+
+            if (o.elder)
+            {
+                // Uzun cüppe
+                KS.Part(hips, MeshGen.Cone(14, 0.36f, 1.0f), robe, new Vector3(0, -0.5f, 0), new Vector3(1, 0.85f, 1));
+                KS.Part(hips, MeshGen.Torus(0.3f, 0.025f), robeTrim, new Vector3(0, -0.47f, 0), Vector3.one);
+            }
+            else
+            {
+                // Zincir zırh eteği + bel plakaları
+                KS.Part(hips, KS.Cylinder, chain, new Vector3(0, -0.04f, 0), new Vector3(0.52f, 0.13f, 0.47f), name: "zincirEtek");
+                KS.Part(hips, KS.Cube, armorDark, new Vector3(-0.1f, -0.06f, 0.215f), new Vector3(0.17f, 0.2f, 0.035f), new Vector3(-8, 0, 4));
+                KS.Part(hips, KS.Cube, armorDark, new Vector3(0.1f, -0.06f, 0.215f), new Vector3(0.17f, 0.2f, 0.035f), new Vector3(-8, 0, -4));
+            }
+
+            var torso = KS.Node("Govde", hips, new Vector3(0, 0.05f, 0));
+            rig.torso = torso;
+            if (o.elder)
+            {
+                KS.Part(torso, KS.Sphere, robe, new Vector3(0, 0.28f, 0), new Vector3(0.56f, 0.6f, 0.48f));
+                KS.Part(torso, KS.Cube, robeTrim, new Vector3(0, 0.25f, 0.22f), new Vector3(0.06f, 0.42f, 0.04f));
+                KS.Part(torso, KS.Cylinder, leather, new Vector3(0, 0.08f, 0), new Vector3(0.52f, 0.03f, 0.46f));
+            }
+            else
+            {
+                KS.Part(torso, KS.Sphere, armor, new Vector3(0, 0.3f, 0), new Vector3(0.56f, 0.54f, 0.46f), name: "gogusZirhi");
+                KS.Part(torso, KS.Cube, armorDark, new Vector3(0, 0.32f, 0.2f), new Vector3(0.05f, 0.34f, 0.07f), new Vector3(-12, 0, 0));
+                KS.Part(torso, KS.Cylinder, leather, new Vector3(0, 0.08f, 0), new Vector3(0.53f, 0.035f, 0.47f), name: "kemer");
+                KS.Part(torso, KS.Cube, armorDark, new Vector3(0, 0.08f, 0.235f), new Vector3(0.08f, 0.07f, 0.03f), name: "toka");
+                // Çapraz kılıç kemeri (referanstaki gibi)
+                KS.Part(torso, KS.Cube, leather, new Vector3(0.02f, 0.0f, 0.19f), new Vector3(0.05f, 0.34f, 0.025f), new Vector3(0, 0, 35));
+                // Omuzluklar (katmanlı)
+                foreach (var sx in new[] { -1f, 1f })
+                {
+                    KS.Part(torso, KS.Sphere, armor, new Vector3(0.27f * sx, 0.47f, 0), new Vector3(0.3f, 0.2f, 0.32f), new Vector3(0, 0, -28 * sx));
+                    KS.Part(torso, KS.Sphere, armorDark, new Vector3(0.31f * sx, 0.39f, 0), new Vector3(0.26f, 0.15f, 0.29f), new Vector3(0, 0, -38 * sx));
+                }
+            }
+            // Beyaz yaka
+            KS.Part(torso, MeshGen.Torus(0.15f, 0.06f), cloth, new Vector3(0, 0.58f, 0), Vector3.one, name: "yaka");
+            // Pelerin
+            rig.cape = AddCape(torso, rig, new Vector3(0, 0.56f, -0.2f), 0.4f, 0.62f, 0.8f, o.elder ? robe : cloth);
+
+            // Kollar
+            var armMat = o.elder ? robe : armor;
+            var handMat = o.elder ? fur : armorDark;
+            rig.armL = Limb(torso, "KolL", new Vector3(-0.25f, 0.44f, 0.02f), 0.42f, 0.13f, armMat, handMat);
+            rig.armR = Limb(torso, "KolR", new Vector3(0.25f, 0.44f, 0.02f), 0.42f, 0.13f, armMat, handMat);
+            rig.armLength = 0.42f;
+
+            // Silah: kılıç (ya da asa)
+            var weapon = KS.Node("Silah", torso, new Vector3(0, 0.22f, 0.32f));
+            rig.weapon = weapon;
+            rig.gripTarget = weapon;
+            rig.weaponIdlePos = new Vector3(0, 0.22f, 0.32f);
+            if (o.elder)
+            {
+                var staff = KS.Node("Asa", weapon, Vector3.zero);
+                KS.Part(staff, KS.Cylinder, M(o, Mat.Lit(KS.Hex("6b4423"), 0, 0.3f)), new Vector3(0, 0.25f, 0), new Vector3(0.05f, 0.7f, 0.05f));
+                KS.Part(staff, KS.Sphere, M(o, Mat.Lit(KS.Hex("9fe3ff"), 0.2f, 0.9f, KS.Hex("3aa0ff") * 1.5f)), new Vector3(0, 0.98f, 0), Vector3.one * 0.14f);
+                rig.weaponIdlePos = new Vector3(0.16f, -0.05f, 0.28f);
+                weapon.localPosition = rig.weaponIdlePos;
+                rig.aimL = false;
+            }
+            else
+            {
+                BuildSword(weapon, Items.Get(o.swordId), 1f, o.overrideMat);
+            }
+
+            // Kafa
+            var head = KS.Node("Kafa", torso, new Vector3(0, 0.6f, 0));
+            rig.head = head;
+            KS.Part(head, KS.Sphere, fur, new Vector3(0, 0.27f, 0), new Vector3(0.64f, 0.56f, 0.58f), name: "kafatasi");
+            KS.Part(head, KS.Sphere, fur, new Vector3(-0.12f, 0.17f, 0.13f), new Vector3(0.34f, 0.27f, 0.3f), name: "yanak");
+            KS.Part(head, KS.Sphere, fur, new Vector3(0.12f, 0.17f, 0.13f), new Vector3(0.34f, 0.27f, 0.3f), name: "yanak");
+            KS.Part(head, KS.Sphere, furLight, new Vector3(0, 0.165f, 0.245f), new Vector3(0.2f, 0.13f, 0.12f), name: "agiz");
+            KS.Part(head, KS.Sphere, pink, new Vector3(0, 0.215f, 0.302f), new Vector3(0.05f, 0.033f, 0.035f), name: "burun");
+            foreach (var sx in new[] { -1f, 1f })
+            {
+                // Büyük siyah oval gözler (referanstaki gibi)
+                KS.Part(head, KS.Sphere, eye, new Vector3(0.135f * sx, 0.285f, 0.252f), new Vector3(0.1f, 0.13f, 0.05f), new Vector3(0, -24 * sx, 0), name: "goz");
+                KS.Part(head, KS.Sphere, white, new Vector3(0.115f * sx, 0.315f, 0.278f), Vector3.one * 0.028f, name: "parilti");
+                // Kulaklar
+                KS.Part(head, MeshGen.Cone(4, 0.12f, 0.22f), fur, new Vector3(0.19f * sx, 0.45f, -0.02f), new Vector3(1f, 1f, 0.55f), new Vector3(0, 45, -22 * sx), name: "kulak");
+                KS.Part(head, MeshGen.Cone(4, 0.075f, 0.15f), pink, new Vector3(0.188f * sx, 0.46f, 0.012f), new Vector3(1f, 1f, 0.3f), new Vector3(0, 45, -22 * sx), name: "icKulak");
+                // Bıyık
+                if (o.overrideMat == null)
+                    for (int w = 0; w < 2; w++)
+                        KS.Part(head, KS.Cube, M(o, Mat.Lit(KS.Hex("d9c4aa"), 0, 0.3f)), new Vector3(0.17f * sx, 0.17f - w * 0.03f, 0.25f),
+                            new Vector3(0.14f, 0.006f, 0.006f), new Vector3(0, -15 * sx, (w == 0 ? 6 : -6) * sx), false);
+            }
+            if (o.bow && !o.elder)
+            {
+                // Pembe fiyonk (sol kulak)
+                var bow = KS.Node("Fiyonk", head, new Vector3(-0.2f, 0.43f, 0.08f), new Vector3(0, 0, 20));
+                KS.Part(bow, KS.Sphere, pink, new Vector3(-0.045f, 0, 0), new Vector3(0.075f, 0.055f, 0.03f), new Vector3(0, 0, 18));
+                KS.Part(bow, KS.Sphere, pink, new Vector3(0.045f, 0, 0), new Vector3(0.075f, 0.055f, 0.03f), new Vector3(0, 0, -18));
+                KS.Part(bow, KS.Sphere, M(o, Mat.Lit(Pal.Pink * 0.85f, 0, 0.4f)), Vector3.zero, Vector3.one * 0.035f);
+            }
+            if (o.elder)
+            {
+                // Beyaz sakal ve kapüşon
+                KS.Part(head, MeshGen.Cone(8, 0.12f, 0.26f), M(o, Mat.Lit(KS.Hex("f4f1ea"), 0, 0.2f)), new Vector3(0, 0.1f, 0.24f), new Vector3(1, 1, 0.6f), new Vector3(180, 0, 0));
+                KS.Part(head, KS.Sphere, robe, new Vector3(0, 0.33f, -0.06f), new Vector3(0.7f, 0.55f, 0.6f));
+            }
+
+            // Kuyruk (pelerinin altından çıkar)
+            var tails = new Transform[5];
+            Transform prev = KS.Node("Kuyruk", hips, new Vector3(0, -0.02f, -0.2f));
+            for (int i = 0; i < tails.Length; i++)
+            {
+                var seg = KS.Node("k" + i, prev, i == 0 ? Vector3.zero : new Vector3(0, 0, -0.085f));
+                KS.Part(seg, KS.Sphere, fur, new Vector3(0, 0, -0.045f), Vector3.one * Mathf.Lerp(0.1f, 0.075f, i / 4f));
+                tails[i] = seg;
+                prev = seg;
+            }
+            rig.tail = tails;
+
+            rig.CaptureBase();
+            return rig;
+        }
+
+        // ---------------------------------------------------------------- Aldric the Undying
+        public static Rig Arslan(Transform parent)
+        {
+            var custom = TryCustom(parent, "Aldric");
+            if (custom != null) return custom;
+
+            var rig = parent.gameObject.AddComponent<Rig>();
+            var model = KS.Node("Model", parent, Vector3.zero);
+            rig.model = model;
+            rig.scale = 1.6f;
+
+            var steel = Mat.Lit(KS.Hex("3c4350"), 0.9f, 0.68f);
+            var steelLight = Mat.Lit(KS.Hex("5d6675"), 0.9f, 0.7f);
+            var gold = Mat.Lit(Pal.Gold, 0.95f, 0.75f, KS.Hex("402800"));
+            var red = Mat.Lit(KS.Hex("8e1420"), 0f, 0.25f);
+            var glow = Mat.Lit(KS.Hex("bff6ff"), 0, 1, KS.Hex("38e1ff") * 3.5f);
+
+            var hips = KS.Node("Kalca", model, new Vector3(0, 1.15f, 0));
+            rig.hips = hips;
+            rig.legL = Limb(hips, "BacakL", new Vector3(-0.2f, 0, 0), 1.12f, 0.27f, steel, steelLight, true);
+            rig.legR = Limb(hips, "BacakR", new Vector3(0.2f, 0, 0), 1.12f, 0.27f, steel, steelLight, true);
+            KS.Part(hips, MeshGen.Cone(10, 0.5f, 0.55f), steelLight, new Vector3(0, -0.4f, 0), new Vector3(1, 1, 0.85f));
+            KS.Part(hips, MeshGen.Torus(0.4f, 0.04f), gold, new Vector3(0, 0.02f, 0), new Vector3(1, 1, 0.85f));
+            // Tabard
+            KS.Part(hips, KS.Cube, red, new Vector3(0, -0.3f, 0.3f), new Vector3(0.36f, 0.7f, 0.03f), new Vector3(-6, 0, 0));
+
+            var torso = KS.Node("Govde", hips, new Vector3(0, 0.08f, 0));
+            rig.torso = torso;
+            KS.Part(torso, KS.Sphere, steel, new Vector3(0, 0.45f, 0), new Vector3(0.82f, 0.9f, 0.6f));
+            KS.Part(torso, KS.Cube, gold, new Vector3(0, 0.5f, 0.27f), new Vector3(0.06f, 0.5f, 0.08f), new Vector3(-10, 0, 0));
+            KS.Part(torso, KS.Cube, gold, new Vector3(0, 0.58f, 0.27f), new Vector3(0.3f, 0.06f, 0.08f), new Vector3(-10, 0, 0));
+            foreach (var sx in new[] { -1f, 1f })
+            {
+                KS.Part(torso, KS.Sphere, steelLight, new Vector3(0.45f * sx, 0.8f, 0), new Vector3(0.48f, 0.34f, 0.5f), new Vector3(0, 0, -25 * sx));
+                KS.Part(torso, MeshGen.Torus(0.2f, 0.03f), gold, new Vector3(0.45f * sx, 0.8f, 0), new Vector3(1.1f, 1, 1.15f), new Vector3(0, 0, -25 * sx));
+                KS.Part(torso, MeshGen.Cone(5, 0.07f, 0.25f), gold, new Vector3(0.52f * sx, 0.95f, 0), Vector3.one, new Vector3(0, 0, -30 * sx));
+            }
+            rig.cape = AddCape(torso, rig, new Vector3(0, 0.9f, -0.3f), 0.8f, 1.2f, 1.9f, red);
+            rig.cape.flutter = 1.4f;
+            rig.armL = Limb(torso, "KolL", new Vector3(-0.42f, 0.72f, 0.02f), 0.8f, 0.22f, steel, steelLight);
+            rig.armR = Limb(torso, "KolR", new Vector3(0.42f, 0.72f, 0.02f), 0.8f, 0.22f, steel, steelLight);
+            rig.armLength = 0.8f;
+
+            var weapon = KS.Node("Silah", torso, new Vector3(0, 0.32f, 0.55f));
+            rig.weapon = weapon; rig.gripTarget = weapon; rig.weaponIdlePos = weapon.localPosition;
+            BuildSword(weapon, new SwordDef
+            {
+                id = "arslan", bladeColor = KS.Hex("e9fbff"), glow = KS.Hex("2fd5ff") * 2.2f, guardColor = Pal.Gold, bladeLength = 1.25f
+            }, 1.55f);
+
+            var head = KS.Node("Kafa", torso, new Vector3(0, 0.95f, 0));
+            rig.head = head;
+            // Miğfer + parlayan vizör yarığı + tüy
+            KS.Part(head, KS.Sphere, steel, new Vector3(0, 0.24f, 0), new Vector3(0.44f, 0.5f, 0.46f));
+            KS.Part(head, KS.Cylinder, steelLight, new Vector3(0, 0.15f, 0.02f), new Vector3(0.46f, 0.12f, 0.48f));
+            KS.Part(head, KS.Cube, glow, new Vector3(0, 0.27f, 0.215f), new Vector3(0.3f, 0.035f, 0.05f), name: "vizor");
+            KS.Part(head, KS.Cube, gold, new Vector3(0, 0.3f, 0.2f), new Vector3(0.04f, 0.28f, 0.06f));
+            KS.Part(head, MeshGen.Torus(0.215f, 0.025f), gold, new Vector3(0, 0.36f, 0), Vector3.one);
+            for (int i = 0; i < 6; i++)
+                KS.Part(head, KS.Sphere, red, new Vector3(0, 0.52f - i * 0.02f, 0.05f - i * 0.08f), new Vector3(0.1f, 0.12f, 0.14f), new Vector3(30 + i * 10, 0, 0));
+            // Aslan yelesi gibi altın arma
+            KS.Part(torso, KS.Sphere, gold, new Vector3(0, 0.42f, 0.29f), new Vector3(0.16f, 0.16f, 0.05f));
+
+            rig.CaptureBase();
+            return rig;
+        }
+
+        // ---------------------------------------------------------------- Fareler
+        public enum RatKind { Asker, Sapanci, Iri, Kral }
+
+        public static Rig Rat(Transform parent, RatKind kind)
+        {
+            var custom = TryCustom(parent, "Rat_" + kind);
+            if (custom != null) return custom;
+
+            var rig = parent.gameObject.AddComponent<Rig>();
+            var model = KS.Node("Model", parent, Vector3.zero);
+            rig.model = model;
+            float s = kind == RatKind.Iri ? 1.35f : kind == RatKind.Kral ? 1.7f : 1f;
+            model.localScale = Vector3.one * s;
+            rig.scale = s;
+
+            var fur = Mat.Lit(kind == RatKind.Kral ? KS.Hex("5c5160") : kind == RatKind.Iri ? KS.Hex("4a3d33") : KS.Hex("776a5e"), 0, 0.25f);
+            var furLight = Mat.Lit(KS.Hex("b3a597"), 0, 0.25f);
+            var pinkSkin = Mat.Lit(KS.Hex("e39aa0"), 0, 0.45f);
+            var leather = Mat.Lit(kind == RatKind.Kral ? KS.Hex("4b1d6b") : KS.Hex("4d3220"), 0.05f, 0.3f);
+            var rust = Mat.Lit(KS.Hex("8c5a3b"), 0.7f, 0.35f);
+            var eyeMat = Mat.Lit(KS.Hex("ff2a2a"), 0, 0.9f, KS.Hex("ff1a1a") * 2.5f);
+            var gold = Mat.Lit(Pal.Gold, 0.95f, 0.75f, KS.Hex("402800"));
+
+            var hips = KS.Node("Kalca", model, new Vector3(0, 0.36f, 0));
+            rig.hips = hips;
+            rig.legL = Limb(hips, "BacakL", new Vector3(-0.1f, 0, 0), 0.36f, 0.13f, fur, pinkSkin, true);
+            rig.legR = Limb(hips, "BacakR", new Vector3(0.1f, 0, 0), 0.36f, 0.13f, fur, pinkSkin, true);
+
+            var torso = KS.Node("Govde", hips, new Vector3(0, 0.02f, 0));
+            rig.torso = torso;
+            KS.Part(torso, KS.Sphere, fur, new Vector3(0, 0.22f, -0.02f), new Vector3(0.44f, 0.5f, 0.42f), new Vector3(18, 0, 0));
+            KS.Part(torso, KS.Sphere, furLight, new Vector3(0, 0.2f, 0.12f), new Vector3(0.3f, 0.38f, 0.2f), new Vector3(18, 0, 0));
+            if (kind == RatKind.Kral)
+            {
+                KS.Part(hips, MeshGen.Cone(14, 0.36f, 0.75f), leather, new Vector3(0, -0.36f, 0), new Vector3(1, 0.9f, 1));
+                KS.Part(torso, KS.Sphere, leather, new Vector3(0, 0.24f, -0.02f), new Vector3(0.5f, 0.52f, 0.46f), new Vector3(18, 0, 0));
+                KS.Part(torso, KS.Cube, gold, new Vector3(0, 0.25f, 0.2f), new Vector3(0.05f, 0.4f, 0.04f), new Vector3(18, 0, 0));
+                rig.cape = AddCape(torso, rig, new Vector3(0, 0.45f, -0.18f), 0.4f, 0.7f, 0.75f, Mat.Lit(KS.Hex("2a0f3d"), 0, 0.2f));
+            }
+            else
+            {
+                // Deri yelek + kemer
+                KS.Part(torso, KS.Sphere, leather, new Vector3(0, 0.24f, -0.03f), new Vector3(0.46f, 0.4f, 0.43f), new Vector3(18, 0, 0));
+                KS.Part(torso, KS.Cylinder, Mat.Lit(KS.Hex("2b1d12"), 0, 0.3f), new Vector3(0, 0.05f, 0), new Vector3(0.42f, 0.03f, 0.4f));
+                if (kind == RatKind.Iri)
+                    foreach (var sx in new[] { -1f, 1f })
+                        KS.Part(torso, KS.Sphere, rust, new Vector3(0.2f * sx, 0.38f, 0), new Vector3(0.22f, 0.15f, 0.24f), new Vector3(0, 0, -30 * sx));
+            }
+            rig.armL = Limb(torso, "KolL", new Vector3(-0.2f, 0.34f, 0.06f), 0.3f, 0.1f, fur, pinkSkin);
+            rig.armR = Limb(torso, "KolR", new Vector3(0.2f, 0.34f, 0.06f), 0.3f, 0.1f, fur, pinkSkin);
+            rig.armLength = 0.3f;
+
+            // Silah
+            var weapon = KS.Node("Silah", torso, new Vector3(0.22f, 0.12f, 0.28f));
+            rig.weapon = weapon; rig.gripTarget = weapon;
+            rig.weaponIdlePos = weapon.localPosition;
+            rig.weaponIdleEuler = new Vector3(40, 0, -10);
+            rig.aimL = false;
+            var w = KS.Node("w", weapon, Vector3.zero);
+            switch (kind)
+            {
+                case RatKind.Asker:
+                    KS.Part(w, KS.Cylinder, Mat.Lit(KS.Hex("3a2516"), 0, 0.3f), new Vector3(0, 0, 0), new Vector3(0.035f, 0.07f, 0.035f));
+                    KS.Part(w, KS.Cube, rust, new Vector3(0, 0.07f, 0), new Vector3(0.16f, 0.025f, 0.04f));
+                    KS.Part(w, MeshGen.Blade(0.42f, 0.07f, 0.02f), rust, new Vector3(0, 0.08f, 0), Vector3.one);
+                    break;
+                case RatKind.Sapanci:
+                    KS.Part(w, KS.Cylinder, Mat.Lit(KS.Hex("6b4423"), 0, 0.3f), new Vector3(0, 0.08f, 0), new Vector3(0.03f, 0.12f, 0.03f));
+                    KS.Part(w, KS.Cube, Mat.Lit(KS.Hex("6b4423"), 0, 0.3f), new Vector3(0, 0.22f, 0), new Vector3(0.14f, 0.03f, 0.03f));
+                    KS.Part(w, KS.Sphere, Mat.Lit(KS.Hex("7d7d7d"), 0, 0.3f), new Vector3(0, 0.24f, -0.03f), Vector3.one * 0.06f);
+                    // Başında başlık
+                    break;
+                case RatKind.Iri:
+                    KS.Part(w, KS.Cylinder, Mat.Lit(KS.Hex("5a3a22"), 0, 0.3f), new Vector3(0, 0.22f, 0), new Vector3(0.06f, 0.3f, 0.06f));
+                    KS.Part(w, KS.Sphere, rust, new Vector3(0, 0.55f, 0), new Vector3(0.2f, 0.26f, 0.2f));
+                    for (int i = 0; i < 4; i++)
+                        KS.Part(w, MeshGen.Cone(4, 0.03f, 0.1f), Mat.Lit(KS.Hex("9a9a9a"), 0.8f, 0.5f), new Vector3(0, 0.55f, 0), Vector3.one, new Vector3(90, i * 90, 0));
+                    break;
+                case RatKind.Kral:
+                    KS.Part(w, KS.Cylinder, gold, new Vector3(0, 0.3f, 0), new Vector3(0.04f, 0.42f, 0.04f));
+                    KS.Part(w, KS.Sphere, Mat.Lit(KS.Hex("c27bff"), 0.1f, 0.95f, KS.Hex("9b30ff") * 3f), new Vector3(0, 0.78f, 0), Vector3.one * 0.13f);
+                    KS.Part(w, MeshGen.Torus(0.09f, 0.015f), gold, new Vector3(0, 0.78f, 0), Vector3.one, new Vector3(90, 0, 0));
+                    break;
+            }
+
+            // Kafa: sivri burun, büyük pembe kulaklar, kırmızı gözler
+            var head = KS.Node("Kafa", torso, new Vector3(0, 0.48f, 0.1f));
+            rig.head = head;
+            KS.Part(head, KS.Sphere, fur, new Vector3(0, 0.1f, 0), new Vector3(0.32f, 0.28f, 0.32f));
+            KS.Part(head, MeshGen.Cone(10, 0.13f, 0.28f), fur, new Vector3(0, 0.07f, 0.1f), new Vector3(1, 1, 0.9f), new Vector3(90, 0, 0));
+            KS.Part(head, KS.Sphere, pinkSkin, new Vector3(0, 0.07f, 0.38f), Vector3.one * 0.05f);
+            foreach (var sx in new[] { -1f, 1f })
+            {
+                KS.Part(head, KS.Sphere, fur, new Vector3(0.15f * sx, 0.27f, -0.02f), new Vector3(0.19f, 0.2f, 0.05f), new Vector3(0, 20 * sx, -20 * sx));
+                KS.Part(head, KS.Sphere, pinkSkin, new Vector3(0.15f * sx, 0.27f, 0.0f), new Vector3(0.13f, 0.14f, 0.03f), new Vector3(0, 20 * sx, -20 * sx));
+                KS.Part(head, KS.Sphere, eyeMat, new Vector3(0.08f * sx, 0.15f, 0.13f), Vector3.one * 0.045f, shadows: false);
+                for (int wi = 0; wi < 2; wi++)
+                    KS.Part(head, KS.Cube, Mat.Lit(KS.Hex("222222"), 0, 0.3f), new Vector3(0.09f * sx, 0.07f, 0.32f),
+                        new Vector3(0.16f, 0.005f, 0.005f), new Vector3(0, -10 * sx, (wi == 0 ? 8 : -8) * sx), false);
+            }
+            if (kind == RatKind.Kral)
+            {
+                // Taç
+                KS.Part(head, MeshGen.Torus(0.12f, 0.025f), gold, new Vector3(0, 0.25f, -0.02f), Vector3.one);
+                for (int i = 0; i < 6; i++)
+                {
+                    float a = i * 60f * Mathf.Deg2Rad;
+                    KS.Part(head, MeshGen.Cone(4, 0.035f, 0.12f), gold, new Vector3(Mathf.Cos(a) * 0.12f, 0.26f, Mathf.Sin(a) * 0.12f - 0.02f), Vector3.one);
+                }
+                KS.Part(head, KS.Sphere, Mat.Lit(KS.Hex("ff3355"), 0.1f, 0.95f, KS.Hex("ff0033")), new Vector3(0, 0.29f, 0.1f), Vector3.one * 0.04f);
+            }
+            else if (kind == RatKind.Sapanci)
+            {
+                KS.Part(head, KS.Sphere, Mat.Lit(KS.Hex("3d5a2a"), 0, 0.2f), new Vector3(0, 0.18f, -0.04f), new Vector3(0.36f, 0.2f, 0.36f));
+            }
+            else
+            {
+                // Paslı miğfer
+                KS.Part(head, KS.Sphere, rust, new Vector3(0, 0.19f, -0.02f), new Vector3(0.34f, 0.2f, 0.34f));
+            }
+
+            // Uzun pembe kuyruk
+            var tails = new Transform[7];
+            Transform prev = KS.Node("Kuyruk", hips, new Vector3(0, 0.02f, -0.2f));
+            for (int i = 0; i < tails.Length; i++)
+            {
+                var seg = KS.Node("k" + i, prev, i == 0 ? Vector3.zero : new Vector3(0, 0, -0.09f));
+                KS.Part(seg, KS.Capsule, pinkSkin, new Vector3(0, 0, -0.045f), new Vector3(0.05f, 0.05f, 0.05f) * Mathf.Lerp(1f, 0.5f, i / 6f), new Vector3(90, 0, 0));
+                tails[i] = seg;
+                prev = seg;
+            }
+            rig.tail = tails;
+
+            rig.CaptureBase();
+            return rig;
+        }
+
+        // ---------------------------------------------------------------- Özel modeller
+        /// <summary>
+        /// Resources/Models/{name} altında bir prefab varsa onu kullanır (Tripo/Meshy/Mixamo modeli).
+        /// Prefabın içinde Animator varsa "Speed" (float), "Attack", "Cast", "Spin", "Hit", "Die" (trigger) parametreleri beklenir.
+        /// </summary>
+        static Rig TryCustom(Transform parent, string name)
+        {
+            var prefab = Resources.Load<GameObject>("Models/" + name);
+            if (prefab == null) return null;
+            var rig = parent.gameObject.AddComponent<Rig>();
+            var model = KS.Node("Model", parent, Vector3.zero);
+            var inst = Object.Instantiate(prefab, model);
+            inst.transform.localPosition = Vector3.zero;
+            inst.transform.localRotation = Quaternion.identity;
+            rig.model = model;
+            rig.animator = inst.GetComponentInChildren<Animator>();
+            // Silah soketi: modelde "WeaponSocket" adlı bir obje varsa kılıç oraya takılır
+            var socket = FindDeep(inst.transform, "WeaponSocket");
+            if (socket != null)
+            {
+                rig.weapon = socket;
+                rig.externalWeapon = true;
+            }
+            rig.aimL = rig.aimR = false;
+            rig.CaptureBase();
+            return rig;
+        }
+
+        public static Transform FindDeep(Transform t, string name)
+        {
+            if (t.name == name) return t;
+            foreach (Transform c in t)
+            {
+                var r = FindDeep(c, name);
+                if (r != null) return r;
+            }
+            return null;
+        }
+    }
+}

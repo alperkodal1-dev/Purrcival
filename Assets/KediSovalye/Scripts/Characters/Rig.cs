@@ -1,0 +1,265 @@
+using UnityEngine;
+
+namespace KediSovalye
+{
+    /// <summary>
+    /// Prosedürel iskelet + animasyon. Modeller koddan kurulur, Rig onları canlandırır:
+    /// bekleme (nefes), koşma, saldırı, dönme, büyü, darbe alma, ölüm.
+    /// İleride gerçek FBX + Animator kullanılırsa bu sınıf devre dışı bırakılabilir.
+    /// </summary>
+    public class Rig : MonoBehaviour
+    {
+        public Transform model, hips, torso, head, armL, armR, legL, legR, weapon, gripTarget;
+        public Transform[] tail;
+        public Cape cape;
+        public bool aimL = true, aimR = true;
+        public Animator animator;        // Gerçek model (Mixamo vb.) kullanılırsa
+        public bool externalWeapon;
+        System.Collections.Generic.HashSet<string> animParams;
+        public float scale = 1f;
+        public float armLength = 0.42f;
+
+        public Vector3 weaponIdlePos = new Vector3(0, 0.3f, 0.3f);
+        public Vector3 weaponIdleEuler = Vector3.zero;
+
+        // Durum
+        [HideInInspector] public float speed01;
+        public string action = "";
+        float actionT, actionDur;
+        bool dead;
+        float deadT;
+        float hitT = 1f;
+        float phase;
+        float idleSeed;
+
+        Vector3 hipsBase, torsoBase, headBase;
+
+        void Awake()
+        {
+            idleSeed = Random.value * 10f;
+        }
+
+        public void CaptureBase()
+        {
+            if (hips) hipsBase = hips.localPosition;
+            if (torso) torsoBase = torso.localPosition;
+            if (head) headBase = head.localPosition;
+        }
+
+        public void Play(string act, float dur)
+        {
+            if (dead) return;
+            action = act; actionT = 0; actionDur = dur;
+            if (animator)
+            {
+                string trig = act == "cast" ? "Cast" : act == "spin" ? "Spin" : "Attack";
+                Trigger(trig);
+            }
+        }
+
+        void Trigger(string name)
+        {
+            if (!animator) return;
+            if (animParams == null)
+            {
+                animParams = new System.Collections.Generic.HashSet<string>();
+                foreach (var p in animator.parameters) animParams.Add(p.name);
+            }
+            if (animParams.Contains(name)) animator.SetTrigger(name);
+        }
+
+        public bool Busy => action != "" && actionT < actionDur;
+
+        public void Hit() { hitT = 0f; Trigger("Hit"); }
+
+        public void Die() { dead = true; deadT = 0f; action = ""; Trigger("Die"); }
+
+        public void Revive() { dead = false; model.localRotation = Quaternion.identity; model.localPosition = Vector3.zero; }
+
+        void LateUpdate()
+        {
+            float dt = Time.deltaTime;
+            if (dt <= 0) return;
+            phase += dt * Mathf.Lerp(2f, 11f, speed01);
+            hitT += dt;
+
+            if (animator)
+            {
+                if (animParams == null) Trigger("_");
+                if (animParams.Contains("Speed")) animator.SetFloat("Speed", speed01);
+                if (action != "") { actionT += dt; if (actionT >= actionDur) action = ""; }
+                float sp = action == "spin" ? KS.EaseInOut(Mathf.Clamp01(actionT / actionDur)) * 720f : 0f;
+                if (model) model.localRotation = Quaternion.Euler(0, sp, 0);
+                if (dead && !animParams.Contains("Die"))
+                {
+                    deadT += dt;
+                    model.localRotation = Quaternion.Euler(0, 0, 85f * KS.EaseInOut(Mathf.Clamp01(deadT / 0.6f)));
+                }
+                return;
+            }
+
+            if (dead)
+            {
+                deadT += dt;
+                float k = KS.EaseInOut(Mathf.Clamp01(deadT / 0.6f));
+                model.localRotation = Quaternion.Euler(0, 0, 85f * k);
+                model.localPosition = new Vector3(-0.25f * k * scale, -Mathf.Max(0, deadT - 1.6f) * 0.4f, 0);
+                return;
+            }
+
+            if (action != "")
+            {
+                actionT += dt;
+                if (actionT >= actionDur) action = "";
+            }
+            float at = action != "" ? Mathf.Clamp01(actionT / actionDur) : 0f;
+
+            // --- Gövde: nefes alma + koşu sallanması ---
+            float t = Time.time + idleSeed;
+            float breathe = Mathf.Sin(t * 2.2f) * 0.012f * scale;
+            float bob = Mathf.Abs(Mathf.Sin(phase)) * 0.06f * scale * speed01;
+            float squash = 1f + Mathf.Sin(t * 2.2f) * 0.012f - Mathf.Abs(Mathf.Sin(phase)) * 0.03f * speed01;
+            if (hips)
+            {
+                hips.localPosition = hipsBase + new Vector3(0, breathe + bob, 0);
+                hips.localScale = new Vector3(1f / Mathf.Sqrt(squash), squash, 1f / Mathf.Sqrt(squash));
+            }
+            float lean = 8f * speed01;
+            float twist = Mathf.Sin(phase) * 6f * speed01;
+            float flinch = hitT < 0.25f ? Mathf.Sin(hitT / 0.25f * Mathf.PI) * -14f : 0f;
+
+            Vector3 torsoEuler = new Vector3(lean + flinch, twist, 0);
+            Vector3 wPos = weaponIdlePos;
+            Vector3 wEuler = weaponIdleEuler + new Vector3(speed01 * 25f, 0, 0);
+            float modelYaw = 0;
+
+            switch (action)
+            {
+                case "attack":
+                case "attack2":
+                {
+                    bool alt = action == "attack2";
+                    float s = alt ? -1f : 1f;
+                    // 0-0.4 kaldır, 0.4-0.65 vur, sonrası toparlan
+                    if (at < 0.4f)
+                    {
+                        float k = KS.EaseInOut(at / 0.4f);
+                        wPos = Vector3.Lerp(weaponIdlePos, weaponIdlePos + new Vector3(0.18f * s, 0.25f, -0.15f) * scale, k);
+                        wEuler = Vector3.Lerp(weaponIdleEuler, new Vector3(-50, 0, 35 * s), k);
+                        torsoEuler += new Vector3(-8 * k, -25 * s * k, 0);
+                    }
+                    else if (at < 0.65f)
+                    {
+                        float k = KS.EaseInOut((at - 0.4f) / 0.25f);
+                        wPos = Vector3.Lerp(weaponIdlePos + new Vector3(0.18f * s, 0.25f, -0.15f) * scale, weaponIdlePos + new Vector3(-0.15f * s, -0.12f, 0.25f) * scale, k);
+                        wEuler = Vector3.Lerp(new Vector3(-50, 0, 35 * s), new Vector3(105, 0, -30 * s), k);
+                        torsoEuler += new Vector3(Mathf.Lerp(-8, 14, k), Mathf.Lerp(-25, 30, k) * s, 0);
+                    }
+                    else
+                    {
+                        float k = KS.EaseInOut((at - 0.65f) / 0.35f);
+                        wPos = Vector3.Lerp(weaponIdlePos + new Vector3(-0.15f * s, -0.12f, 0.25f) * scale, weaponIdlePos, k);
+                        wEuler = Vector3.Lerp(new Vector3(105, 0, -30 * s), weaponIdleEuler, k);
+                        torsoEuler += new Vector3(Mathf.Lerp(14, 0, k), Mathf.Lerp(30, 0, k) * s, 0);
+                    }
+                    break;
+                }
+                case "cleave":
+                {
+                    // Geniş yatay savuruş
+                    float k1 = KS.EaseInOut(Mathf.Clamp01(at / 0.35f));
+                    float k2 = KS.EaseInOut(KS.Smooth01(0.35f, 0.6f, at));
+                    float k3 = KS.EaseInOut(KS.Smooth01(0.6f, 1f, at));
+                    float yaw = Mathf.Lerp(Mathf.Lerp(0, -70, k1), 80, k2);
+                    yaw = Mathf.Lerp(yaw, 0, k3);
+                    float side = Mathf.Lerp(Mathf.Lerp(0, 1, k1), 0.3f, k3);
+                    wPos = weaponIdlePos + new Vector3(0, 0.05f, 0.1f) * scale * side;
+                    wEuler = Vector3.Lerp(weaponIdleEuler, new Vector3(88, yaw, 0), Mathf.Max(k1 * (1 - k3), 0));
+                    torsoEuler += new Vector3(6 * k2 * (1 - k3), yaw * 0.45f, 0);
+                    break;
+                }
+                case "spin":
+                {
+                    modelYaw = KS.EaseInOut(at) * 720f;
+                    wPos = weaponIdlePos + new Vector3(0.25f, 0.0f, 0.15f) * scale;
+                    wEuler = new Vector3(90, 70, 0);
+                    torsoEuler += new Vector3(10, 0, 0);
+                    break;
+                }
+                case "cast":
+                {
+                    float up = Mathf.Sin(Mathf.Clamp01(at * 1.4f) * Mathf.PI * 0.5f) * (1 - KS.Smooth01(0.8f, 1f, at));
+                    wPos = Vector3.Lerp(weaponIdlePos, weaponIdlePos + new Vector3(0, 0.45f, -0.05f) * scale, up);
+                    wEuler = Vector3.Lerp(weaponIdleEuler, new Vector3(-8, 0, 0), up);
+                    torsoEuler += new Vector3(-14 * up, 0, 0);
+                    break;
+                }
+                case "slam":
+                {
+                    float k1 = KS.EaseInOut(Mathf.Clamp01(at / 0.55f));
+                    float k2 = KS.EaseInOut(KS.Smooth01(0.55f, 0.7f, at));
+                    float k3 = KS.EaseInOut(KS.Smooth01(0.75f, 1f, at));
+                    wPos = weaponIdlePos + new Vector3(0, 0.5f * k1 - 0.6f * k2, -0.2f * k1 + 0.45f * k2) * scale * (1 - k3);
+                    wEuler = Vector3.Lerp(Vector3.Lerp(weaponIdleEuler, new Vector3(-60, 0, 0), k1), new Vector3(115, 0, 0), k2);
+                    wEuler = Vector3.Lerp(wEuler, weaponIdleEuler, k3);
+                    torsoEuler += new Vector3(-15 * k1 + 30 * k2, 0, 0) * (1 - k3);
+                    break;
+                }
+            }
+
+            if (torso)
+            {
+                torso.localPosition = torsoBase;
+                torso.localRotation = Quaternion.Euler(torsoEuler);
+            }
+            if (head)
+            {
+                float look = Mathf.Sin(t * 0.7f) * 6f * (1 - speed01);
+                float tilt = Mathf.Sin(t * 0.45f) * 4f * (1 - speed01);
+                head.localPosition = headBase;
+                head.localRotation = Quaternion.Euler(-torsoEuler.x * 0.4f + Mathf.Sin(phase * 2) * 2f * speed01, look, tilt);
+            }
+            if (model) model.localRotation = Quaternion.Euler(0, modelYaw, 0);
+
+            // Bacaklar
+            float swing = Mathf.Sin(phase) * 38f * speed01;
+            if (legL) legL.localRotation = Quaternion.Euler(swing, 0, 0);
+            if (legR) legR.localRotation = Quaternion.Euler(-swing, 0, 0);
+
+            // Silah
+            if (weapon)
+            {
+                weapon.localPosition = wPos;
+                weapon.localRotation = Quaternion.Euler(wEuler);
+            }
+
+            // Kollar
+            float armSwing = Mathf.Sin(phase) * 30f * speed01;
+            if (aimL && gripTarget) AimArm(armL, gripTarget.position + gripTarget.up * 0.03f * scale);
+            else if (armL) { armL.localRotation = Quaternion.Euler(-armSwing + 10, 0, -14); armL.localScale = Vector3.one; }
+            if (aimR && gripTarget) AimArm(armR, gripTarget.position - gripTarget.up * 0.05f * scale);
+            else if (armR) { armR.localRotation = Quaternion.Euler(armSwing + 10, 0, 14); armR.localScale = Vector3.one; }
+
+            // Kuyruk
+            if (tail != null)
+                for (int i = 0; i < tail.Length; i++)
+                    if (tail[i])
+                        tail[i].localRotation = Quaternion.Euler(-12f - i * 4f, Mathf.Sin(t * 3f - i * 0.6f) * (14f + 16f * speed01), 0);
+        }
+
+        void AimArm(Transform arm, Vector3 target)
+        {
+            if (!arm) return;
+            var dir = target - arm.position;
+            if (dir.sqrMagnitude < 1e-6f) return;
+            var parentRot = arm.parent ? arm.parent.rotation : Quaternion.identity;
+            // Kolun yerel "aşağı" ekseni hedefe baksın; omuz yönü gövdeyi takip etsin
+            var world = Quaternion.LookRotation(dir.normalized, parentRot * Vector3.right) * Quaternion.Euler(-90, 0, 0);
+            arm.rotation = world;
+            // Kolu mesafeye göre hafifçe uzat/kısalt (el kabzaya yetişsin)
+            float parentScale = arm.parent ? Mathf.Max(0.0001f, arm.parent.lossyScale.y) : 1f;
+            float len = dir.magnitude / Mathf.Max(0.01f, armLength * parentScale);
+            arm.localScale = new Vector3(1, Mathf.Clamp(len, 0.7f, 1.3f), 1);
+        }
+    }
+}

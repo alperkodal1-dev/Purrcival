@@ -1,0 +1,148 @@
+using System.Collections;
+using UnityEngine;
+
+namespace KediSovalye
+{
+    /// <summary>Ulti: Aldric the Undying. Kahramanı korur, büyük alan darbeleriyle savaşır, süresi dolunca ışığa dönüşür.</summary>
+    public class ArslanAI : MonoBehaviour
+    {
+        public Unit unit;
+        Hero owner;
+        public float lifetime = 25f;
+        public float remaining;
+        float attackTimer;
+        bool busy;
+        Unit target;
+        ParticleSystem aura;
+
+        static readonly string[] Lines =
+        {
+            "Yeminim hâlâ geçerli!",
+            "Ay Taşı'nın ışığı adına!",
+            "Arkanı ben kollarım, küçük şövalye!",
+            "Karanlık geri çekilsin!"
+        };
+
+        public static ArslanAI Spawn(Vector3 pos, float yaw, Hero owner)
+        {
+            var go = new GameObject("Aldric_the_Undying");
+            go.transform.position = pos;
+            go.transform.rotation = Quaternion.Euler(0, yaw, 0);
+            var u = go.AddComponent<Unit>();
+            u.team = Team.Player;
+            u.displayName = "Aldric the Undying";
+            u.maxHp = 700 + owner.Level * 60;
+            u.armor = 14;
+            u.damage = 42 + owner.Level * 6;
+            u.attackRange = 2.6f;
+            u.attackCooldown = 1.25f;
+            u.moveSpeed = 5f;
+            u.radius = 0.75f;
+            u.hpBarHeight = 3.6f;
+            var ai = go.AddComponent<ArslanAI>();
+            ai.unit = u; ai.owner = owner; ai.remaining = ai.lifetime;
+            var rig = Models.Arslan(go.transform);
+            u.Init(rig, new Color(0.4f, 0.9f, 1f), 1.6f);
+            u.Died += (a, b) => ai.StartCoroutine(ai.Vanish());
+            ai.aura = Fx.Loop(go.transform, new Vector3(0, 0.3f, 0), new Color(0.4f, 0.85f, 1f), 18, 0.8f, 0.25f, 1.4f, -0.4f, 0.8f, true);
+            FloatingText.Show(pos + Vector3.up * 4f, KS.Pick(Lines, new KS.Rng(Random.Range(0, 999))), new Color(0.6f, 0.95f, 1f), 1.2f);
+            go.AddComponent<SpawnRise>();
+            return ai;
+        }
+
+        void Update()
+        {
+            if (unit.Dead) return;
+            float dt = Time.deltaTime;
+            if (!GameManager.CanControl) { unit.Move(Vector3.zero, dt); return; }
+            remaining -= dt;
+            if (remaining <= 0) { unit.hp = 0; StartCoroutine(Vanish()); enabled = false; return; }
+            if (attackTimer > 0) attackTimer -= dt;
+            if (busy) { unit.Move(Vector3.zero, dt); return; }
+
+            if (target == null || target.Dead || KS.FlatDist(target.Pos, owner.unit.Pos) > 14f)
+                target = Unit.Nearest(unit.Pos, Team.Enemy, 12f);
+
+            if (target != null)
+            {
+                float reach = unit.attackRange + target.radius;
+                if (KS.FlatDist(unit.Pos, target.Pos) > reach) unit.MoveTo(target.Pos, reach * 0.9f, dt);
+                else
+                {
+                    unit.Move(Vector3.zero, dt);
+                    unit.Face(target.Pos - unit.Pos, dt, 12f);
+                    if (attackTimer <= 0) StartCoroutine(Strike());
+                }
+            }
+            else
+            {
+                // Kahramanın sağ arkasında dur
+                var slot = owner.unit.Pos - owner.transform.forward * 1.8f + owner.transform.right * 1.6f;
+                if (KS.FlatDist(unit.Pos, slot) > 1.2f) unit.MoveTo(slot, 0.6f, dt, 1.1f);
+                else { unit.Move(Vector3.zero, dt); unit.Face(owner.transform.forward, dt, 4f); }
+            }
+        }
+
+        IEnumerator Strike()
+        {
+            busy = true;
+            attackTimer = unit.attackCooldown;
+            bool slam = Random.value < 0.3f;
+            unit.rig.Play(slam ? "slam" : (Random.value < 0.5f ? "attack" : "attack2"), slam ? 1f : 0.6f);
+            AudioFX.Play("swing", 0.7f);
+            yield return new WaitForSeconds(slam ? 0.68f : 0.28f);
+            if (slam)
+            {
+                var c = unit.Pos + transform.forward * 1.6f;
+                Fx.Shockwave(c, new Color(0.5f, 0.9f, 1f), 3.6f, 0.45f);
+                Fx.Burst(c + Vector3.up * 0.3f, new Color(0.5f, 0.9f, 1f), 30, 4f, 0.3f, 0.6f, 1f, true, 1f);
+                foreach (var h in Unit.InRadius(c, 3.5f, Team.Enemy)) h.TakeDamage(unit.damage * 1.6f, unit);
+                CameraRig.I.Shake(0.25f, 0.3f);
+                AudioFX.Play("slam", 0.9f);
+            }
+            else
+            {
+                Fx.Slash(unit.Pos, transform.eulerAngles.y, new Color(0.55f, 0.92f, 1f), 3f, 150f, 0.28f);
+                foreach (var h in Unit.InCone(unit.Pos, transform.forward, 3f, 150f, Team.Enemy))
+                {
+                    bool crit = Random.value < 0.15f;
+                    h.TakeDamage(unit.damage * (crit ? 2 : 1), unit, crit);
+                }
+                AudioFX.Play("hit", 0.8f);
+            }
+            yield return new WaitForSeconds(0.3f);
+            busy = false;
+        }
+
+        IEnumerator Vanish()
+        {
+            FloatingText.Show(unit.Pos + Vector3.up * 4f, "Görevin bitmedi, küçük şövalye...", new Color(0.6f, 0.95f, 1f), 1f);
+            if (aura) aura.Stop();
+            Fx.Pillar(unit.Pos, new Color(0.5f, 0.9f, 1f), 14f, 1.2f, 1.6f);
+            Fx.Burst(unit.Pos + Vector3.up * 1.5f, new Color(0.6f, 0.95f, 1f), 60, 3f, 0.3f, 1.5f, -0.8f, true, 1f);
+            float t = 0;
+            var start = transform.localScale;
+            while (t < 0.8f)
+            {
+                t += Time.deltaTime;
+                transform.localScale = new Vector3(start.x * (1 - t / 0.8f), start.y * (1 + t), start.z * (1 - t / 0.8f));
+                yield return null;
+            }
+            Destroy(gameObject);
+        }
+    }
+
+    /// <summary>Yerden yükselerek belirme animasyonu.</summary>
+    public class SpawnRise : MonoBehaviour
+    {
+        float t; Transform model;
+        void Start() { model = transform.Find("Model"); }
+        void Update()
+        {
+            t += Time.deltaTime;
+            float k = KS.EaseOutBack(Mathf.Clamp01(t / 0.6f));
+            if (model) model.localScale = Vector3.one * Mathf.Max(0.01f, k);
+            if (t > 0.6f) { if (model) model.localScale = Vector3.one; Destroy(this); }
+        }
+    }
+}

@@ -1,0 +1,68 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace KediSovalye
+{
+    /// <summary>Basit çarpışma dünyası: daire engeller + bölüm sınırları. Fizik motoru gerektirmez (mobilde hızlı).</summary>
+    public static class World
+    {
+        public class Obstacle
+        {
+            public Vector3 p; public float r; public bool active = true; public object tag;
+        }
+
+        public static readonly List<Obstacle> Obstacles = new List<Obstacle>();
+        public static Rect Bounds = new Rect(-40, -40, 80, 80);
+
+        public static void Clear() { Obstacles.Clear(); }
+
+        public static Obstacle Add(Vector3 p, float r, object tag = null)
+        {
+            var o = new Obstacle { p = p.Flat(), r = r, tag = tag };
+            Obstacles.Add(o);
+            return o;
+        }
+
+        /// <summary>a'dan b'ye daire dizisi (duvar, çit).</summary>
+        public static List<Obstacle> AddLine(Vector3 a, Vector3 b, float r, object tag = null)
+        {
+            var list = new List<Obstacle>();
+            float len = KS.FlatDist(a, b);
+            int n = Mathf.Max(1, Mathf.CeilToInt(len / (r * 1.2f)));
+            for (int i = 0; i <= n; i++) list.Add(Add(Vector3.Lerp(a, b, (float)i / n), r, tag));
+            return list;
+        }
+
+        public static Vector3 Resolve(Vector3 pos, float radius)
+        {
+            for (int iter = 0; iter < 3; iter++)
+            {
+                foreach (var o in Obstacles)
+                {
+                    if (!o.active) continue;
+                    float dx = pos.x - o.p.x, dz = pos.z - o.p.z;
+                    float min = o.r + radius;
+                    float d2 = dx * dx + dz * dz;
+                    if (d2 < min * min)
+                    {
+                        float d = Mathf.Sqrt(d2);
+                        if (d < 0.0001f) { dx = 1; dz = 0; d = 1; }
+                        pos.x = o.p.x + dx / d * min;
+                        pos.z = o.p.z + dz / d * min;
+                    }
+                }
+            }
+            pos.x = Mathf.Clamp(pos.x, Bounds.xMin + radius, Bounds.xMax - radius);
+            pos.z = Mathf.Clamp(pos.z, Bounds.yMin + radius, Bounds.yMax - radius);
+            pos.y = 0;
+            return pos;
+        }
+
+        public static bool Blocked(Vector3 p, float r)
+        {
+            foreach (var o in Obstacles)
+                if (o.active && KS.FlatDist(p, o.p) < o.r + r) return true;
+            return false;
+        }
+    }
+}

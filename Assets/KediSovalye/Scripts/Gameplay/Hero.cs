@@ -1,0 +1,419 @@
+using UnityEngine;
+
+namespace KediSovalye
+{
+    public class Ability
+    {
+        public string id, name, desc, key;
+        public float cooldown, manaCost, cd;
+        public Color color;
+        public bool Ready(Hero h) => cd <= 0 && h.mana >= manaCost;
+    }
+
+    /// <summary>
+    /// Kahraman: Sir Purrcival. Warcraft 3 tarzı: dokun/tıkla-yürü, dokun-saldır, 4 yetenek (R = ulti).
+    /// </summary>
+    public class Hero : MonoBehaviour
+    {
+        public static Hero I;
+        public Unit unit;
+        public float mana, maxMana = 100, manaRegen = 3f;
+        public Ability[] abilities;
+        public SwordDef sword;
+
+        Vector3? moveTarget;
+        Unit attackTarget;
+        float attackTimer;
+        float pendingHitT = -1;
+        Unit pendingHitTarget;
+        bool altSwing;
+        float lockT;
+        public Interactable nearInteract;
+        public Vector2 joystick;
+        public ArslanAI summon;
+
+        public int Level => SaveSystem.Data.level;
+        public int XpNext => 100 + (Level - 1) * 60;
+
+        public float BaseDamage => 16 + Level * 3 + sword.bonusDamage;
+
+        public static Hero Spawn(Vector3 pos, float yaw)
+        {
+            var go = new GameObject("Hero_Purrcival");
+            go.transform.position = pos;
+            go.transform.rotation = Quaternion.Euler(0, yaw, 0);
+            var u = go.AddComponent<Unit>();
+            u.team = Team.Player;
+            u.displayName = "Sir Purrcival";
+            u.radius = 0.42f;
+            u.moveSpeed = 5.2f;
+            u.attackRange = 1.7f;
+            u.attackCooldown = 0.75f;
+            u.hpBarHeight = 2.1f;
+            u.showHpBar = false;
+            var h = go.AddComponent<Hero>();
+            h.unit = u;
+            h.sword = Items.Get(SaveSystem.Data.equipped);
+            var rig = Models.CatKnight(go.transform, new Models.CatOpts { swordId = h.sword.id });
+            u.Init(rig, new Color(0.3f, 1f, 0.4f), 1.3f);
+            h.RecalcStats(true);
+            h.abilities = new[]
+            {
+                new Ability { id = "cleave", key = "Q", name = "Kılıç Savurma", desc = "Önündeki tüm düşmanlara geniş bir yay çizerek 2x hasar verir.", cooldown = 4f, manaCost = 15, color = KS.Hex("ffd27a") },
+                new Ability { id = "spin", key = "E", name = "Fırtına Dönüşü", desc = "Kılıcıyla dönerek çevresindeki düşmanlara 3 kez hasar verir.", cooldown = 9f, manaCost = 30, color = KS.Hex("7ad7ff") },
+                new Ability { id = "light", key = "C", name = "Kutsal Işık", desc = "Canının %35'ini yeniler ve 6 sn boyunca alınan hasarı yarıya indirir.", cooldown = 14f, manaCost = 25, color = KS.Hex("fff1a8") },
+                new Ability { id = "ulti", key = "R", name = "Aldric'in Çağrısı", desc = "ULTİ: Efsanevi Aldric the Undying'i 25 saniyeliğine yanına çağırır. Gelişi şok dalgası yaratır.", cooldown = 60f, manaCost = 60, color = KS.Hex("ff9a2e") },
+            };
+            I = h;
+            return h;
+        }
+
+        public void RecalcStats(bool full = false)
+        {
+            float oldMax = unit.maxHp;
+            unit.maxHp = 220 + (Level - 1) * 35;
+            unit.armor = 3 + Level;
+            unit.damage = BaseDamage;
+            unit.critChance = 0.08f + sword.bonusCrit;
+            maxMana = 100 + (Level - 1) * 12;
+            manaRegen = 3f + sword.manaRegen;
+            if (full) { unit.hp = unit.maxHp; mana = maxMana; }
+            else unit.hp = Mathf.Min(unit.maxHp, unit.hp + (unit.maxHp - oldMax));
+        }
+
+        public void Equip(string id)
+        {
+            sword = Items.Get(id);
+            SaveSystem.Data.equipped = id;
+            SaveSystem.Save();
+            if (unit.rig && unit.rig.weapon) Models.BuildSword(unit.rig.weapon, sword);
+            RecalcStats();
+            Fx.Burst(unit.Pos + Vector3.up, sword.RarityColor, 30, 3f, 0.3f, 0.8f, -0.5f, true);
+            AudioFX.Play("chest");
+            PortraitStudio.I?.RefreshHeroSword();
+        }
+
+        public void AddXp(int xp)
+        {
+            var d = SaveSystem.Data;
+            d.xp += xp;
+            while (d.xp >= XpNext)
+            {
+                d.xp -= XpNext;
+                d.level++;
+                RecalcStats(true);
+                Fx.Pillar(unit.Pos, new Color(1f, 0.85f, 0.4f), 6f, 1f, 1.2f);
+                Fx.Burst(unit.Pos + Vector3.up, new Color(1f, 0.85f, 0.4f), 40, 4f, 0.3f, 1f, -0.5f, true);
+                FloatingText.Show(unit.Pos + Vector3.up * 2.6f, "SEVİYE " + d.level + "!", new Color(1f, 0.85f, 0.3f), 1.6f);
+                AudioFX.Play("levelup", 0.8f, 0);
+            }
+        }
+
+        void Update()
+        {
+            if (unit.Dead) return;
+            float dt = Time.deltaTime;
+            mana = Mathf.Min(maxMana, mana + manaRegen * dt);
+            foreach (var a in abilities) if (a.cd > 0) a.cd -= dt;
+            if (attackTimer > 0) attackTimer -= dt;
+            if (lockT > 0) lockT -= dt;
+
+            // Bekleyen kılıç darbesi (animasyon zamanlaması)
+            if (pendingHitT >= 0)
+            {
+                pendingHitT -= dt;
+                if (pendingHitT < 0) ResolveBasicHit();
+            }
+
+            FindInteractable();
+            if (!GameManager.CanControl) { unit.Move(Vector3.zero, dt); return; }
+
+            ReadKeyboard();
+
+            Vector3 input = new Vector3(joystick.x, 0, joystick.y);
+            if (input.sqrMagnitude > 0.02f)
+            {
+                moveTarget = null;
+                attackTarget = null;
+                if (lockT <= 0) unit.Move(CameraRig.I.ToWorldDir(input), dt, Mathf.Clamp01(input.magnitude * 1.3f));
+                return;
+            }
+
+            if (lockT > 0) { unit.Move(Vector3.zero, dt); return; }
+
+            if (attackTarget != null && (attackTarget.Dead || !attackTarget.isActiveAndEnabled)) attackTarget = null;
+
+            if (attackTarget != null)
+            {
+                float reach = unit.attackRange + attackTarget.radius;
+                if (KS.FlatDist(unit.Pos, attackTarget.Pos) > reach)
+                    unit.MoveTo(attackTarget.Pos, reach * 0.9f, dt);
+                else
+                {
+                    unit.Move(Vector3.zero, dt);
+                    unit.Face(attackTarget.Pos - unit.Pos, dt, 20f);
+                    if (attackTimer <= 0) BasicAttack(attackTarget);
+                }
+                return;
+            }
+
+            if (moveTarget.HasValue)
+            {
+                if (unit.MoveTo(moveTarget.Value, 0.15f, dt)) moveTarget = null;
+                return;
+            }
+
+            unit.Move(Vector3.zero, dt);
+            // Boşta: yakındaki düşmana otomatik saldır (WC3 "acquire")
+            var near = Unit.Nearest(unit.Pos, Team.Enemy, 4.5f);
+            if (near != null && near.isActiveAndEnabled) attackTarget = near;
+        }
+
+        void ReadKeyboard()
+        {
+            var k = Vector2.zero;
+            if (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow)) k.y += 1;
+            if (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow)) k.y -= 1;
+            if (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)) k.x -= 1;
+            if (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow)) k.x += 1;
+            if (k != Vector2.zero) joystick = k.normalized;
+            else if (!Joystick.Active) joystick = Vector2.zero;
+
+            if (Input.GetKeyDown(KeyCode.Q) || Input.GetKeyDown(KeyCode.Alpha1)) Cast(0);
+            if (Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.Alpha2)) Cast(1);
+            if (Input.GetKeyDown(KeyCode.C) || Input.GetKeyDown(KeyCode.Alpha3)) Cast(2);
+            if (Input.GetKeyDown(KeyCode.R) || Input.GetKeyDown(KeyCode.Alpha4)) Cast(3);
+            if (Input.GetKeyDown(KeyCode.Space)) AttackNearest();
+            if (Input.GetKeyDown(KeyCode.F) || Input.GetKeyDown(KeyCode.Return)) Interact();
+            if (Input.GetKeyDown(KeyCode.H)) DrinkPotion();
+        }
+
+        // ---------------------------------------------------------------- Komutlar (UI da çağırır)
+        public void CommandMove(Vector3 p)
+        {
+            moveTarget = p;
+            attackTarget = null;
+            ClickMarker.Show(p, new Color(0.4f, 1f, 0.5f));
+        }
+
+        public void CommandAttack(Unit u)
+        {
+            attackTarget = u;
+            moveTarget = null;
+            ClickMarker.Show(u.Pos, new Color(1f, 0.3f, 0.3f));
+        }
+
+        public void AttackNearest()
+        {
+            var t = Unit.Nearest(unit.Pos, Team.Enemy, 9f);
+            if (t != null) CommandAttack(t);
+            else if (attackTimer <= 0 && lockT <= 0)
+            {
+                // Boşa savuruş (eğlence için)
+                unit.rig.Play(altSwing ? "attack2" : "attack", 0.5f);
+                altSwing = !altSwing;
+                attackTimer = unit.attackCooldown;
+                AudioFX.Play("swing", 0.5f);
+            }
+        }
+
+        void BasicAttack(Unit t)
+        {
+            attackTimer = unit.attackCooldown;
+            unit.rig.Play(altSwing ? "attack2" : "attack", 0.55f);
+            altSwing = !altSwing;
+            pendingHitT = 0.24f;
+            pendingHitTarget = t;
+            AudioFX.Play("swing", 0.45f);
+        }
+
+        void ResolveBasicHit()
+        {
+            var t = pendingHitTarget;
+            if (t == null || t.Dead) return;
+            if (KS.FlatDist(unit.Pos, t.Pos) > unit.attackRange + t.radius + 0.6f) return;
+            bool crit = Random.value < unit.critChance;
+            float dmg = unit.damage * Random.Range(0.9f, 1.1f) * (crit ? 2f : 1f);
+            t.TakeDamage(dmg, unit, crit);
+            if (sword.burnDps > 0) t.SetBurn(sword.burnDps, 3f, unit);
+            Fx.Slash(unit.Pos, transform.eulerAngles.y + (altSwing ? 20 : -20), sword.glow.maxColorComponent > 0.3f ? sword.glow : new Color(1f, 0.95f, 0.8f), 1.8f, 110f);
+            AudioFX.Play(crit ? "crit" : "hit", 0.7f);
+            if (crit) CameraRig.I.Shake(0.12f, 0.15f);
+        }
+
+        public void Interact()
+        {
+            if (nearInteract != null && GameManager.CanControl) nearInteract.Use();
+        }
+
+        public void DrinkPotion()
+        {
+            var d = SaveSystem.Data;
+            if (d.potions <= 0 || unit.hp >= unit.maxHp) { AudioFX.Play("wrong", 0.3f); return; }
+            d.potions--;
+            unit.Heal(unit.maxHp * 0.5f);
+            mana = Mathf.Min(maxMana, mana + 30);
+            Fx.Burst(unit.Pos + Vector3.up, new Color(1f, 0.3f, 0.4f), 25, 2f, 0.25f, 0.8f, -0.6f);
+            AudioFX.Play("heal", 0.7f, 0);
+        }
+
+        void FindInteractable()
+        {
+            Interactable best = null;
+            float bd = 999;
+            foreach (var it in Interactable.All)
+            {
+                if (!it.available) continue;
+                float d = KS.FlatDist(unit.Pos, it.transform.position);
+                if (d <= it.range && d < bd) { bd = d; best = it; }
+            }
+            nearInteract = best;
+        }
+
+        // ---------------------------------------------------------------- Yetenekler
+        public bool Cast(int i)
+        {
+            if (!GameManager.CanControl || unit.Dead || i < 0 || i >= abilities.Length) return false;
+            var a = abilities[i];
+            if (a.cd > 0) { AudioFX.Play("wrong", 0.25f); return false; }
+            if (mana < a.manaCost) { FloatingText.Show(unit.Pos + Vector3.up * 2.3f, "Mana yetersiz", new Color(0.5f, 0.7f, 1f), 0.9f); AudioFX.Play("wrong", 0.25f); return false; }
+            if (a.id == "ulti" && summon != null && !summon.unit.Dead) { FloatingText.Show(unit.Pos + Vector3.up * 2.3f, "Aldric zaten yanında!", Pal.UIGold, 0.9f); return false; }
+
+            mana -= a.manaCost;
+            a.cd = a.cooldown;
+            moveTarget = null;
+
+            // Hedefe dön
+            var target = attackTarget ?? Unit.Nearest(unit.Pos, Team.Enemy, 6f);
+            if (target != null) unit.FaceInstant(target.Pos - unit.Pos);
+
+            switch (a.id)
+            {
+                case "cleave": StartCoroutine(DoCleave()); break;
+                case "spin": StartCoroutine(DoSpin()); break;
+                case "light": DoLight(); break;
+                case "ulti": StartCoroutine(DoUlti()); break;
+            }
+            return true;
+        }
+
+        System.Collections.IEnumerator DoCleave()
+        {
+            lockT = 0.45f;
+            unit.rig.Play("cleave", 0.5f);
+            AudioFX.Play("swing", 0.8f, 0.02f);
+            yield return new WaitForSeconds(0.2f);
+            var hits = Unit.InCone(unit.Pos, transform.forward, 2.9f, 150f, Team.Enemy);
+            Fx.Slash(unit.Pos, transform.eulerAngles.y, KS.Hex("ffd27a"), 2.9f, 150f, 0.3f);
+            foreach (var h in hits)
+            {
+                bool crit = Random.value < unit.critChance;
+                h.TakeDamage(unit.damage * 2f * (crit ? 2 : 1), unit, crit);
+                if (sword.burnDps > 0) h.SetBurn(sword.burnDps, 3f, unit);
+                // Geri itme
+                var push = (h.Pos - unit.Pos).Flat().normalized * (h.isBoss ? 0.1f : 0.8f);
+                h.transform.position = World.Resolve(h.Pos + push, h.radius);
+            }
+            if (hits.Count > 0) { AudioFX.Play("hit", 0.9f); CameraRig.I.Shake(0.15f, 0.2f); }
+        }
+
+        System.Collections.IEnumerator DoSpin()
+        {
+            lockT = 0.75f;
+            unit.rig.Play("spin", 0.8f);
+            AudioFX.Play("spin", 0.8f, 0);
+            for (int i = 0; i < 3; i++)
+            {
+                yield return new WaitForSeconds(0.22f);
+                Fx.Shockwave(unit.Pos, KS.Hex("7ad7ff"), 3.2f, 0.35f);
+                Fx.Slash(unit.Pos, transform.eulerAngles.y + i * 120f, KS.Hex("a8e6ff"), 3f, 200f, 0.25f);
+                foreach (var h in Unit.InRadius(unit.Pos, 3.1f, Team.Enemy))
+                {
+                    bool crit = Random.value < unit.critChance;
+                    h.TakeDamage(unit.damage * 1.2f * (crit ? 2 : 1), unit, crit);
+                }
+                CameraRig.I.Shake(0.08f, 0.1f);
+            }
+        }
+
+        void DoLight()
+        {
+            lockT = 0.4f;
+            unit.rig.Play("cast", 0.6f);
+            unit.Heal(unit.maxHp * 0.35f);
+            unit.shieldTime = 6f;
+            Fx.Pillar(unit.Pos, KS.Hex("fff1a8"), 7f, 0.8f, 1.6f);
+            Fx.Burst(unit.Pos + Vector3.up, KS.Hex("fff1a8"), 40, 2.5f, 0.3f, 1.2f, -0.4f, true, 0.6f);
+            ShieldBubble.Attach(unit, 6f, KS.Hex("ffe48a"));
+            AudioFX.Play("heal", 0.8f, 0);
+        }
+
+        System.Collections.IEnumerator DoUlti()
+        {
+            lockT = 1.1f;
+            unit.rig.Play("cast", 1.2f);
+            AudioFX.Play("summon", 1f, 0);
+            var spawnPos = World.Resolve(unit.Pos + transform.forward * 2.2f + transform.right * 1.2f, 0.8f);
+            Fx.Pillar(spawnPos, KS.Hex("8fe9ff"), 16f, 1.6f, 2.2f);
+            Fx.Burst(unit.Pos + Vector3.up * 1.6f, KS.Hex("ffcf6b"), 40, 3f, 0.3f, 1f, -0.3f, true);
+            CameraRig.I.Shake(0.1f, 0.8f);
+            yield return new WaitForSeconds(0.7f);
+            summon = ArslanAI.Spawn(spawnPos, transform.eulerAngles.y, this);
+            Fx.Shockwave(spawnPos, KS.Hex("8fe9ff"), 6f, 0.6f);
+            Fx.Shockwave(spawnPos, KS.Hex("ffcf6b"), 4f, 0.5f);
+            foreach (var h in Unit.InRadius(spawnPos, 5.5f, Team.Enemy))
+            {
+                h.TakeDamage(60 + Level * 12, unit, false);
+                var push = (h.Pos - spawnPos).Flat().normalized * (h.isBoss ? 0.3f : 2f);
+                h.transform.position = World.Resolve(h.Pos + push, h.radius);
+            }
+            CameraRig.I.Shake(0.45f, 0.5f);
+            AudioFX.Play("slam", 1f, 0);
+            GameManager.I.OnUltiUsed();
+        }
+    }
+
+    /// <summary>Kutsal Işık kalkan balonu.</summary>
+    public class ShieldBubble : MonoBehaviour
+    {
+        Material m; float t, dur; Color c;
+        public static void Attach(Unit u, float dur, Color c)
+        {
+            var go = new GameObject("kalkan");
+            go.transform.SetParent(u.transform, false);
+            go.transform.localPosition = Vector3.up * 0.95f;
+            go.transform.localScale = new Vector3(1.7f, 2.1f, 1.7f);
+            go.AddComponent<MeshFilter>().sharedMesh = KS.Sphere;
+            var mr = go.AddComponent<MeshRenderer>();
+            mr.sharedMaterial = Mat.FxAdd(c, Tex.SoftDot());
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            var s = go.AddComponent<ShieldBubble>();
+            s.m = mr.sharedMaterial; s.dur = dur; s.c = c;
+        }
+        void Update()
+        {
+            t += Time.deltaTime;
+            float a = 0.35f + 0.1f * Mathf.Sin(t * 6f);
+            if (t > dur - 0.5f) a *= Mathf.Clamp01((dur - t) / 0.5f);
+            Mat.SetFxColor(m, c * a);
+            transform.Rotate(0, 40 * Time.deltaTime, 0);
+            if (t >= dur) Destroy(gameObject);
+        }
+        void OnDestroy() { if (m) Destroy(m); }
+    }
+
+    /// <summary>Tıklanan yerde kısa halka.</summary>
+    public static class ClickMarker
+    {
+        public static void Show(Vector3 p, Color c)
+        {
+            var go = new GameObject("click");
+            go.transform.position = p.Flat() + Vector3.up * 0.05f;
+            go.AddComponent<MeshFilter>().sharedMesh = MeshGen.Ring(0.75f, 1f, 32);
+            var mr = go.AddComponent<MeshRenderer>();
+            mr.sharedMaterial = Mat.FxAdd(c);
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            go.AddComponent<FxFade>().Init(mr.sharedMaterial, c, 0.35f, 0.7f, 0.2f, 0f);
+        }
+    }
+}

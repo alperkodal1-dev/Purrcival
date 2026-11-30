@@ -1,0 +1,217 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace KediSovalye
+{
+    public enum Team { Player, Enemy, Neutral }
+
+    /// <summary>Tüm savaşan birimlerin ortak sınıfı: can, hasar, hareket, ölüm.</summary>
+    public class Unit : MonoBehaviour
+    {
+        public static readonly List<Unit> All = new List<Unit>();
+
+        public string displayName = "Birim";
+        public Team team = Team.Enemy;
+        public float maxHp = 100, hp = 100, armor = 0, damage = 10;
+        public float attackRange = 1.5f, attackCooldown = 1.2f, moveSpeed = 3.5f, radius = 0.45f, critChance = 0.05f;
+        public float aggroRange = 8f;
+        public int xpReward = 20, goldReward = 2;
+        public bool isBoss;
+        public bool showHpBar = true;
+        public float hpBarHeight = 2f;
+        public Rig rig;
+
+        public float shieldTime;      // Kutsal Işık: alınan hasar yarıya iner
+        public float burnTime, burnDps;
+        Unit burnSource;
+        float burnTick;
+        float stuckT;
+
+        public bool Dead => hp <= 0;
+        public Vector3 Pos => transform.position;
+
+        public event Action<Unit, Unit> Died;           // (ölen, öldüren)
+        public event Action<float, Unit> Damaged;
+
+        GameObject marker;
+
+        void OnEnable() { All.Add(this); }
+        void OnDisable() { All.Remove(this); }
+
+        public void Init(Rig r, Color minimapColor, float markerSize = 1f)
+        {
+            rig = r;
+            hp = maxHp;
+            // Minimap işareti (sadece minimap kamerası görür)
+            marker = new GameObject("minimapMarker");
+            marker.transform.SetParent(transform, false);
+            marker.transform.localPosition = new Vector3(0, 20f, 0);
+            marker.transform.localScale = Vector3.one * 1.6f * markerSize;
+            marker.AddComponent<MeshFilter>().sharedMesh = MeshGen.Ring(0f, 1f, 16);
+            var mr = marker.AddComponent<MeshRenderer>();
+            mr.sharedMaterial = Mat.FxAlpha(minimapColor);
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            marker.layer = KS.LayerMinimap;
+        }
+
+        void Update()
+        {
+            float dt = Time.deltaTime;
+            if (Dead) return;
+            if (shieldTime > 0) shieldTime -= dt;
+            if (burnTime > 0)
+            {
+                burnTime -= dt;
+                burnTick -= dt;
+                if (burnTick <= 0)
+                {
+                    burnTick = 0.5f;
+                    TakeDamage(burnDps * 0.5f, burnSource, false, true, true);
+                    Fx.Burst(Pos + Vector3.up * 0.8f, new Color(1f, 0.45f, 0.1f), 5, 1.2f, 0.25f, 0.5f, -0.3f);
+                }
+            }
+            // Birimler birbirinin içine girmesin
+            foreach (var o in All)
+            {
+                if (o == this || o.Dead) continue;
+                float dx = Pos.x - o.Pos.x, dz = Pos.z - o.Pos.z;
+                float min = radius + o.radius;
+                float d2 = dx * dx + dz * dz;
+                if (d2 < min * min && d2 > 0.00001f)
+                {
+                    float d = Mathf.Sqrt(d2);
+                    float push = (min - d) * (isBoss ? 0.1f : 0.5f);
+                    transform.position = World.Resolve(Pos + new Vector3(dx / d, 0, dz / d) * push, radius);
+                }
+            }
+        }
+
+        public void SetBurn(float dps, float dur, Unit src)
+        {
+            if (dps <= 0) return;
+            burnDps = Mathf.Max(burnDps, dps);
+            burnTime = Mathf.Max(burnTime, dur);
+            burnSource = src;
+        }
+
+        public void TakeDamage(float amount, Unit src, bool crit = false, bool showNumber = true, bool isBurn = false)
+        {
+            if (Dead || amount <= 0) return;
+            float reduced = amount * 100f / (100f + armor * 6f);
+            if (shieldTime > 0) reduced *= 0.5f;
+            reduced = Mathf.Max(1f, Mathf.Round(reduced));
+            hp -= reduced;
+            if (!isBurn && rig) rig.Hit();
+            Damaged?.Invoke(reduced, src);
+            if (showNumber)
+            {
+                Color c = team == Team.Player ? new Color(1f, 0.35f, 0.3f) : isBurn ? new Color(1f, 0.6f, 0.2f) : crit ? new Color(1f, 0.85f, 0.2f) : Color.white;
+                FloatingText.Show(Pos + Vector3.up * hpBarHeight, (crit ? "KRİTİK " : "") + reduced.ToString("0"), c, crit ? 1.35f : 1f);
+            }
+            if (!isBurn) Fx.Burst(Pos + Vector3.up * 0.8f, team == Team.Enemy ? new Color(1f, 0.9f, 0.7f) : new Color(1f, 0.4f, 0.3f), crit ? 14 : 7, 3.5f, 0.2f, 0.35f, 1f, true);
+            if (hp <= 0)
+            {
+                hp = 0;
+                Die(src);
+            }
+        }
+
+        public void Heal(float amount)
+        {
+            if (Dead) return;
+            float before = hp;
+            hp = Mathf.Min(maxHp, hp + amount);
+            if (hp - before >= 1) FloatingText.Show(Pos + Vector3.up * hpBarHeight, "+" + (hp - before).ToString("0"), new Color(0.4f, 1f, 0.5f), 1.1f);
+        }
+
+        void Die(Unit killer)
+        {
+            if (rig) rig.Die();
+            if (marker) Destroy(marker);
+            AudioFX.Play("die", 0.5f);
+            Died?.Invoke(this, killer);
+        }
+
+        /// <summary>Engellerden kayarak yönlü hareket.</summary>
+        public void Move(Vector3 dir, float dt, float speedMul = 1f)
+        {
+            dir.y = 0;
+            if (dir.sqrMagnitude < 0.0001f) { if (rig) rig.speed01 = Mathf.Lerp(rig.speed01, 0, dt * 10f); return; }
+            dir.Normalize();
+            var before = Pos;
+            var target = Pos + dir * moveSpeed * speedMul * dt;
+            transform.position = World.Resolve(target, radius);
+            Face(dir, dt);
+            float moved = KS.FlatDist(before, Pos) / Mathf.Max(0.0001f, moveSpeed * speedMul * dt);
+            if (rig) rig.speed01 = Mathf.Lerp(rig.speed01, Mathf.Clamp01(moved), dt * 10f);
+        }
+
+        /// <summary>Hedefe doğru yürü; takılırsa yana kaçarak engeli dolan.</summary>
+        public bool MoveTo(Vector3 target, float stopDist, float dt, float speedMul = 1f)
+        {
+            var to = (target - Pos).Flat();
+            if (to.magnitude <= stopDist) { Move(Vector3.zero, dt); return true; }
+            var dir = to.normalized;
+            var before = Pos;
+            if (stuckT > 0)
+            {
+                stuckT -= dt;
+                dir = (dir + Vector3.Cross(Vector3.up, dir) * 1.4f).normalized;
+            }
+            Move(dir, dt, speedMul);
+            if (KS.FlatDist(before, Pos) < moveSpeed * speedMul * dt * 0.25f && stuckT <= 0) stuckT = 0.6f;
+            return false;
+        }
+
+        public void Face(Vector3 dir, float dt, float speed = 14f)
+        {
+            dir.y = 0;
+            if (dir.sqrMagnitude < 0.0001f) return;
+            var q = Quaternion.LookRotation(dir);
+            transform.rotation = Quaternion.Slerp(transform.rotation, q, Mathf.Clamp01(dt * speed));
+        }
+
+        public void FaceInstant(Vector3 dir)
+        {
+            dir.y = 0;
+            if (dir.sqrMagnitude > 0.0001f) transform.rotation = Quaternion.LookRotation(dir);
+        }
+
+        public static Unit Nearest(Vector3 from, Team team, float maxDist, Unit except = null)
+        {
+            Unit best = null;
+            float bd = maxDist;
+            foreach (var u in All)
+            {
+                if (u.Dead || u.team != team || u == except) continue;
+                float d = KS.FlatDist(from, u.Pos);
+                if (d < bd) { bd = d; best = u; }
+            }
+            return best;
+        }
+
+        public static List<Unit> InRadius(Vector3 c, float r, Team team)
+        {
+            var list = new List<Unit>();
+            foreach (var u in All)
+                if (!u.Dead && u.team == team && KS.FlatDist(c, u.Pos) <= r + u.radius) list.Add(u);
+            return list;
+        }
+
+        /// <summary>Önündeki koni içindeki birimler.</summary>
+        public static List<Unit> InCone(Vector3 c, Vector3 fwd, float r, float angleDeg, Team team)
+        {
+            var list = new List<Unit>();
+            fwd.y = 0; fwd.Normalize();
+            foreach (var u in All)
+            {
+                if (u.Dead || u.team != team) continue;
+                var to = (u.Pos - c).Flat();
+                if (to.magnitude > r + u.radius) continue;
+                if (to.magnitude < 0.6f || Vector3.Angle(fwd, to) <= angleDeg * 0.5f) list.Add(u);
+            }
+            return list;
+        }
+    }
+}

@@ -1,0 +1,270 @@
+using UnityEngine;
+
+namespace KediSovalye
+{
+    /// <summary>
+    /// Mekân parçaları. Her parça için Resources/Props/{isim} prefabı varsa (KayKit, Quaternius, Tripo modeli) onu kullanır,
+    /// yoksa koddan stilize versiyonunu kurar.
+    /// </summary>
+    public static class Props
+    {
+        static GameObject Custom(string name, Transform parent, Vector3 pos, float yaw, float scale)
+        {
+            var prefab = Resources.Load<GameObject>("Props/" + name);
+            if (prefab == null) return null;
+            var go = Object.Instantiate(prefab, parent);
+            go.transform.position = pos;
+            go.transform.rotation = Quaternion.Euler(0, yaw, 0);
+            go.transform.localScale *= scale;
+            return go;
+        }
+
+        static Transform Root(string name, Transform parent, Vector3 pos, float yaw, float scale = 1f)
+        {
+            var t = new GameObject(name).transform;
+            t.SetParent(parent, false);
+            t.position = pos;
+            t.rotation = Quaternion.Euler(0, yaw, 0);
+            t.localScale = Vector3.one * scale;
+            return t;
+        }
+
+        public static void Tree(Transform parent, Vector3 pos, KS.Rng r, bool pine = false, Color? leafTint = null)
+        {
+            float s = r.Range(0.85f, 1.35f);
+            World.Add(pos, 0.45f * s);
+            if (Custom(pine ? "Pine" : "Tree", parent, pos, r.Range(0, 360), s) != null) return;
+            var t = Root(pine ? "Cam" : "Agac", parent, pos, r.Range(0, 360), s);
+            var bark = Mat.Lit(KS.Hex("5b3b24"), 0, 0.2f);
+            KS.Part(t, KS.Cylinder, bark, new Vector3(0, 0.9f, 0), new Vector3(0.32f, 0.9f, 0.32f), new Vector3(r.Range(-4, 4), 0, r.Range(-4, 4)));
+            var baseCol = leafTint ?? KS.Hex(pine ? "2f5e3a" : "4f8a3c");
+            if (pine)
+            {
+                for (int i = 0; i < 4; i++)
+                {
+                    var leaf = Mat.Lit(Color.Lerp(baseCol, baseCol * 1.35f, i / 4f), 0, 0.15f);
+                    KS.Part(t, MeshGen.Cone(7, 1.3f - i * 0.25f, 1.4f), leaf, new Vector3(0, 1.3f + i * 0.75f, 0), Vector3.one, new Vector3(0, i * 25, 0));
+                }
+            }
+            else
+            {
+                for (int i = 0; i < 4; i++)
+                {
+                    var leaf = Mat.Lit(Color.Lerp(baseCol, baseCol * 1.3f, r.Next()), 0, 0.15f);
+                    var off = new Vector3(r.Range(-0.5f, 0.5f), 2.1f + r.Range(0, 0.9f), r.Range(-0.5f, 0.5f));
+                    KS.Part(t, KS.Sphere, leaf, off, Vector3.one * r.Range(1.2f, 1.7f));
+                }
+            }
+        }
+
+        public static void Rock(Transform parent, Vector3 pos, KS.Rng r, float size = 1f, bool block = true)
+        {
+            float s = size * r.Range(0.7f, 1.3f);
+            if (block) World.Add(pos, 0.55f * s);
+            if (Custom("Rock", parent, pos, r.Range(0, 360), s) != null) return;
+            var t = Root("Kaya", parent, pos, r.Range(0, 360), s);
+            var m = Mat.Lit(Color.white, 0, 0.25f, default, Tex.Stone(11, KS.Hex("6d6a66"), KS.Hex("a19c95")));
+            KS.Part(t, KS.Sphere, m, new Vector3(0, 0.25f, 0), new Vector3(1.3f, 0.75f, 1.05f), new Vector3(r.Range(-10, 10), 0, r.Range(-10, 10)));
+            KS.Part(t, KS.Sphere, m, new Vector3(0.4f, 0.15f, 0.2f), new Vector3(0.6f, 0.45f, 0.6f));
+        }
+
+        public static void House(Transform parent, Vector3 pos, float yaw, KS.Rng r, Color roof)
+        {
+            World.Add(pos, 2.3f);
+            if (Custom("House", parent, pos, yaw, 1f) != null) return;
+            var t = Root("Ev", parent, pos, yaw);
+            var plaster = Mat.Lit(KS.Hex("e8dcc4"), 0, 0.1f);
+            var beam = Mat.Lit(KS.Hex("4a3020"), 0, 0.2f);
+            var stone = Mat.Lit(Color.white, 0, 0.2f, default, Tex.Stone(2, KS.Hex("6e6b67"), KS.Hex("9d9891"), 4));
+            var roofM = Mat.Lit(roof, 0, 0.25f);
+            var window = Mat.Lit(KS.Hex("ffcf7a"), 0, 0.5f, KS.Hex("ff9a2e") * 1.6f);
+            KS.Part(t, KS.Cube, stone, new Vector3(0, 0.3f, 0), new Vector3(4.2f, 0.6f, 3.4f));
+            KS.Part(t, KS.Cube, plaster, new Vector3(0, 1.75f, 0), new Vector3(4f, 2.3f, 3.2f));
+            // Ahşap çatkı
+            foreach (var x in new[] { -1.95f, 1.95f })
+                foreach (var z in new[] { -1.55f, 1.55f })
+                    KS.Part(t, KS.Cube, beam, new Vector3(x, 1.75f, z), new Vector3(0.18f, 2.35f, 0.18f));
+            KS.Part(t, KS.Cube, beam, new Vector3(0, 2.85f, 1.62f), new Vector3(4.1f, 0.15f, 0.1f));
+            KS.Part(t, KS.Cube, beam, new Vector3(-1f, 1.75f, 1.62f), new Vector3(0.12f, 2.2f, 0.08f), new Vector3(0, 0, 30));
+            KS.Part(t, KS.Cube, beam, new Vector3(1f, 1.75f, 1.62f), new Vector3(0.12f, 2.2f, 0.08f), new Vector3(0, 0, -30));
+            KS.Part(t, MeshGen.Prism(4.7f, 3.9f, 1.9f), roofM, new Vector3(0, 2.9f, 0), Vector3.one);
+            // Kapı ve pencereler
+            KS.Part(t, KS.Cube, beam, new Vector3(0, 1.2f, 1.62f), new Vector3(0.9f, 1.4f, 0.08f));
+            KS.Part(t, KS.Cube, window, new Vector3(-1.3f, 1.8f, 1.62f), new Vector3(0.5f, 0.55f, 0.06f), shadows: false);
+            KS.Part(t, KS.Cube, window, new Vector3(1.3f, 1.8f, 1.62f), new Vector3(0.5f, 0.55f, 0.06f), shadows: false);
+            // Baca
+            KS.Part(t, KS.Cube, stone, new Vector3(1.2f, 3.6f, -0.6f), new Vector3(0.5f, 1.4f, 0.5f));
+            Fx.Loop(t, new Vector3(1.2f, 4.4f, -0.6f), new Color(0.55f, 0.55f, 0.6f, 0.35f), 3, 0.6f, 0.9f, 3.5f, -0.05f, 0.15f);
+        }
+
+        public static void Fence(Transform parent, Vector3 a, Vector3 b)
+        {
+            World.AddLine(a, b, 0.25f);
+            var wood = Mat.Lit(KS.Hex("6b4a30"), 0, 0.2f);
+            float len = KS.FlatDist(a, b);
+            int posts = Mathf.Max(2, Mathf.CeilToInt(len / 1.6f) + 1);
+            var dir = (b - a).Flat().normalized;
+            float yaw = Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg;
+            var t = Root("Cit", parent, (a + b) * 0.5f, yaw);
+            for (int i = 0; i < posts; i++)
+            {
+                float z = -len / 2 + len * i / (posts - 1);
+                KS.Part(t, KS.Cube, wood, new Vector3(0, 0.5f, z), new Vector3(0.14f, 1f, 0.14f));
+            }
+            KS.Part(t, KS.Cube, wood, new Vector3(0, 0.7f, 0), new Vector3(0.07f, 0.1f, len));
+            KS.Part(t, KS.Cube, wood, new Vector3(0, 0.35f, 0), new Vector3(0.07f, 0.1f, len));
+        }
+
+        public static void Torch(Transform parent, Vector3 pos, bool light = true)
+        {
+            World.Add(pos, 0.2f);
+            var t = Root("Mesale", parent, pos, 0);
+            KS.Part(t, KS.Cylinder, Mat.Lit(KS.Hex("3e2a1a"), 0, 0.2f), new Vector3(0, 0.9f, 0), new Vector3(0.1f, 0.9f, 0.1f));
+            KS.Part(t, MeshGen.Cone(6, 0.16f, 0.25f), Mat.Lit(KS.Hex("2b2b2b"), 0.7f, 0.4f), new Vector3(0, 1.95f, 0), Vector3.one, new Vector3(180, 0, 0));
+            KS.Part(t, KS.Sphere, Mat.Lit(KS.Hex("ffb347"), 0, 0.5f, KS.Hex("ff7a1a") * 3f), new Vector3(0, 2f, 0), Vector3.one * 0.22f, shadows: false);
+            Fx.Loop(t, new Vector3(0, 2.05f, 0), new Color(1f, 0.55f, 0.15f), 18, 0.9f, 0.3f, 0.6f, -0.4f, 0.07f);
+            if (light)
+            {
+                var l = new GameObject("isik").AddComponent<Light>();
+                l.transform.SetParent(t, false);
+                l.transform.localPosition = new Vector3(0, 2.4f, 0);
+                l.type = LightType.Point; l.color = new Color(1f, 0.62f, 0.3f); l.range = 7f; l.intensity = 1.8f; l.shadows = LightShadows.None;
+                l.gameObject.AddComponent<Flicker>();
+            }
+        }
+
+        public static void Barrel(Transform parent, Vector3 pos, KS.Rng r)
+        {
+            World.Add(pos, 0.4f);
+            var t = Root("Varil", parent, pos, r.Range(0, 360));
+            KS.Part(t, KS.Cylinder, Mat.Lit(Color.white, 0, 0.25f, default, Tex.Wood()), new Vector3(0, 0.5f, 0), new Vector3(0.7f, 0.5f, 0.7f));
+            var iron = Mat.Lit(KS.Hex("3a3a3a"), 0.8f, 0.4f);
+            KS.Part(t, MeshGen.Torus(0.36f, 0.025f), iron, new Vector3(0, 0.2f, 0), Vector3.one);
+            KS.Part(t, MeshGen.Torus(0.36f, 0.025f), iron, new Vector3(0, 0.8f, 0), Vector3.one);
+        }
+
+        public static void Crate(Transform parent, Vector3 pos, KS.Rng r, float s = 1f)
+        {
+            World.Add(pos, 0.45f * s);
+            var t = Root("Sandik", parent, pos, r.Range(0, 90), s);
+            KS.Part(t, KS.Cube, Mat.Lit(Color.white, 0, 0.25f, default, Tex.Wood()), new Vector3(0, 0.4f, 0), Vector3.one * 0.8f);
+        }
+
+        public static void Well(Transform parent, Vector3 pos)
+        {
+            World.Add(pos, 1.1f);
+            var t = Root("Kuyu", parent, pos, 0);
+            var stone = Mat.Lit(Color.white, 0, 0.2f, default, Tex.Stone(4, KS.Hex("6e6b67"), KS.Hex("a29d96"), 3));
+            KS.Part(t, KS.Cylinder, stone, new Vector3(0, 0.45f, 0), new Vector3(1.8f, 0.45f, 1.8f));
+            KS.Part(t, KS.Cylinder, Mat.Lit(KS.Hex("1c3a52"), 0.2f, 0.95f), new Vector3(0, 0.88f, 0), new Vector3(1.5f, 0.02f, 1.5f));
+            var wood = Mat.Lit(KS.Hex("5a3b25"), 0, 0.2f);
+            KS.Part(t, KS.Cube, wood, new Vector3(-0.85f, 1.4f, 0), new Vector3(0.14f, 1.2f, 0.14f));
+            KS.Part(t, KS.Cube, wood, new Vector3(0.85f, 1.4f, 0), new Vector3(0.14f, 1.2f, 0.14f));
+            KS.Part(t, MeshGen.Prism(2.1f, 1.4f, 0.6f), Mat.Lit(KS.Hex("8a3b2a"), 0, 0.2f), new Vector3(0, 2f, 0), Vector3.one);
+        }
+
+        public static void Pillar(Transform parent, Vector3 pos, KS.Rng r, float h, bool broken)
+        {
+            World.Add(pos, 0.55f);
+            var t = Root("Sutun", parent, pos, r.Range(0, 360));
+            var stone = Mat.Lit(Color.white, 0, 0.2f, default, Tex.Stone(8, KS.Hex("8c8a80"), KS.Hex("bcb8ad")));
+            KS.Part(t, KS.Cube, stone, new Vector3(0, 0.15f, 0), new Vector3(1.1f, 0.3f, 1.1f));
+            KS.Part(t, KS.Cylinder, stone, new Vector3(0, h / 2, 0), new Vector3(0.75f, h / 2, 0.75f), new Vector3(broken ? r.Range(-6, 6) : 0, 0, 0));
+            if (!broken) KS.Part(t, KS.Cube, stone, new Vector3(0, h + 0.1f, 0), new Vector3(1f, 0.25f, 1f));
+            else KS.Part(t, KS.Cylinder, stone, new Vector3(r.Range(0.5f, 1.2f), 0.3f, r.Range(-1, 1)), new Vector3(0.7f, 0.5f, 0.7f), new Vector3(90, r.Range(0, 180), 0));
+            // Sarmaşık
+            if (r.Next() < 0.6f)
+                KS.Part(t, KS.Sphere, Mat.Lit(KS.Hex("3d6b34"), 0, 0.1f), new Vector3(0.3f, h * 0.4f, 0.3f), new Vector3(0.5f, h * 0.5f, 0.3f));
+        }
+
+        public static void Wall(Transform parent, Vector3 a, Vector3 b, float h, Material m, bool crenel = false)
+        {
+            World.AddLine(a, b, 0.7f);
+            float len = KS.FlatDist(a, b);
+            var dir = (b - a).Flat().normalized;
+            float yaw = Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg;
+            var t = Root("Duvar", parent, (a + b) * 0.5f, yaw);
+            KS.Part(t, KS.Cube, m, new Vector3(0, h / 2, 0), new Vector3(1.2f, h, len + 1f));
+            if (crenel)
+                for (float z = -len / 2; z <= len / 2; z += 1.4f)
+                    KS.Part(t, KS.Cube, m, new Vector3(0, h + 0.35f, z), new Vector3(1.3f, 0.7f, 0.7f));
+        }
+
+        public static void Tower(Transform parent, Vector3 pos, float h, Material m, Color roof)
+        {
+            World.Add(pos, 2f);
+            var t = Root("Kule", parent, pos, 0);
+            KS.Part(t, KS.Cylinder, m, new Vector3(0, h / 2, 0), new Vector3(3.6f, h / 2, 3.6f));
+            KS.Part(t, MeshGen.Cone(12, 2.3f, 3.2f), Mat.Lit(roof, 0, 0.3f), new Vector3(0, h, 0), Vector3.one);
+            KS.Part(t, KS.Cube, Mat.Lit(KS.Hex("ffb347"), 0, 0.5f, KS.Hex("ff7a1a") * 2f), new Vector3(0, h * 0.7f, 1.78f), new Vector3(0.4f, 0.7f, 0.1f), shadows: false);
+        }
+
+        public static void Banner(Transform parent, Vector3 pos, float yaw, Color c)
+        {
+            var t = Root("Sancak", parent, pos, yaw);
+            KS.Part(t, KS.Cylinder, Mat.Lit(KS.Hex("3a2a1a"), 0, 0.2f), new Vector3(0, 1.8f, 0), new Vector3(0.08f, 1.8f, 0.08f));
+            KS.Part(t, KS.Cube, Mat.Lit(c, 0, 0.15f), new Vector3(0, 2.6f, 0.2f), new Vector3(0.05f, 1.3f, 0.75f));
+            KS.Part(t, KS.Sphere, Mat.Lit(Pal.Gold, 0.9f, 0.7f), new Vector3(0, 3.65f, 0), Vector3.one * 0.15f);
+        }
+
+        /// <summary>Taş kedi heykeli (kahraman modelinin taş versiyonu).</summary>
+        public static void CatStatue(Transform parent, Vector3 pos, float yaw, float scale = 1.8f)
+        {
+            World.Add(pos, 1f);
+            var t = Root("Heykel", parent, pos, yaw);
+            var stone = Mat.Lit(Color.white, 0.05f, 0.25f, default, Tex.Stone(12, KS.Hex("8f8c84"), KS.Hex("c2beb4")));
+            KS.Part(t, KS.Cube, stone, new Vector3(0, 0.4f, 0), new Vector3(1.6f, 0.8f, 1.6f));
+            var holder = KS.Node("heykel", t, new Vector3(0, 0.8f, 0));
+            holder.localScale = Vector3.one * scale;
+            var rig = Models.CatKnight(holder, new Models.CatOpts { overrideMat = stone, bow = false });
+            if (rig != null) Object.Destroy(rig); // Heykel hareket etmez
+            foreach (var c in holder.GetComponentsInChildren<Cape>()) Object.Destroy(c);
+        }
+
+        public static void GrassTuft(Transform parent, Vector3 pos, KS.Rng r, Color c)
+        {
+            var t = Root("Ot", parent, pos, r.Range(0, 360), r.Range(0.6f, 1.1f));
+            var m = Mat.Lit(c, 0, 0.1f);
+            for (int i = 0; i < 3; i++)
+                KS.Part(t, MeshGen.Cone(3, 0.06f, 0.45f), m, new Vector3(r.Range(-0.1f, 0.1f), 0, r.Range(-0.1f, 0.1f)), Vector3.one, new Vector3(r.Range(-20, 20), 0, r.Range(-20, 20)), false);
+        }
+
+        public static void Flower(Transform parent, Vector3 pos, KS.Rng r)
+        {
+            var cols = new[] { KS.Hex("ffd84d"), KS.Hex("ff8fb1"), KS.Hex("ffffff"), KS.Hex("b48cff") };
+            var t = Root("Cicek", parent, pos, 0, r.Range(0.7f, 1.1f));
+            KS.Part(t, KS.Cylinder, Mat.Lit(KS.Hex("3f7a2f"), 0, 0.1f), new Vector3(0, 0.15f, 0), new Vector3(0.025f, 0.15f, 0.025f), shadows: false);
+            KS.Part(t, KS.Sphere, Mat.Lit(KS.Pick(cols, r), 0, 0.3f), new Vector3(0, 0.32f, 0), new Vector3(0.14f, 0.06f, 0.14f), shadows: false);
+        }
+
+        public static void Altar(Transform parent, Vector3 pos)
+        {
+            World.Add(pos, 1.2f);
+            var t = Root("Sunak", parent, pos, 0);
+            var stone = Mat.Lit(Color.white, 0, 0.25f, default, Tex.Stone(14, KS.Hex("7e7b74"), KS.Hex("b5b0a6")));
+            KS.Part(t, KS.Cylinder, stone, new Vector3(0, 0.2f, 0), new Vector3(2.6f, 0.2f, 2.6f));
+            KS.Part(t, KS.Cylinder, stone, new Vector3(0, 0.55f, 0), new Vector3(1.8f, 0.2f, 1.8f));
+            KS.Part(t, KS.Cube, stone, new Vector3(0, 1f, 0), new Vector3(1.2f, 0.7f, 0.8f));
+            KS.Part(t, MeshGen.Torus(1.2f, 0.05f), Mat.Lit(KS.Hex("bfe0ff"), 0, 1, KS.Hex("3d8cff") * 2f), new Vector3(0, 0.67f, 0), Vector3.one, shadows: false);
+        }
+
+        public static void Tablet(Transform parent, Vector3 pos, float yaw)
+        {
+            World.Add(pos, 0.6f);
+            var t = Root("Tablet", parent, pos, yaw);
+            var stone = Mat.Lit(Color.white, 0, 0.2f, default, Tex.Stone(6, KS.Hex("6f6c66"), KS.Hex("a7a29a")));
+            KS.Part(t, KS.Cube, stone, new Vector3(0, 1f, 0), new Vector3(1.4f, 2f, 0.35f), new Vector3(-5, 0, 0));
+            KS.Part(t, KS.Cylinder, stone, new Vector3(0, 2f, -0.08f), new Vector3(1.4f, 0.175f, 1.4f), new Vector3(90, 0, 0));
+            var glow = Mat.Lit(KS.Hex("9fe3ff"), 0, 1, KS.Hex("38b6ff") * 1.6f);
+            for (int i = 0; i < 4; i++)
+                KS.Part(t, KS.Cube, glow, new Vector3(0, 1.6f - i * 0.32f, 0.19f), new Vector3(0.9f - (i % 2) * 0.2f, 0.06f, 0.02f), new Vector3(-5, 0, 0), false);
+        }
+    }
+
+    public class Flicker : MonoBehaviour
+    {
+        Light l; float baseI; float seed;
+        void Start() { l = GetComponent<Light>(); baseI = l.intensity; seed = Random.value * 10; }
+        void Update() { l.intensity = baseI * (0.85f + 0.1f * Mathf.Sin(Time.time * 11f + seed) + 0.05f * Mathf.Sin(Time.time * 23f + seed)); }
+    }
+}
