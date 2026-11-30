@@ -113,6 +113,7 @@ namespace KediSovalye.EditorTools
             ("Armor",  new[] { "armor", "armour", "chest", "vest", "mail", "plate", "cuirass", "body", "robe", "tunic", "breast" }),
             ("Ring",   new[] { "ring" }),
             ("Amulet", new[] { "neck", "amulet", "pendant", "talisman", "jewel", "medal", "charm" }),
+            ("Boots",  new[] { "boot", "shoe", "greave", "sabaton", "feet" }),
             ("Sword",  new[] { "sword", "blade", "saber", "sabre", "dagger", "katana", "weapon", "cleaver" }),
         };
 
