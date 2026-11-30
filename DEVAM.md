@@ -12,6 +12,13 @@ Oyunun tamamı bu repodadır (Unity 6000.0.32f1, URP). Hikaye: `HIKAYE.md`, Unit
 - Karakter FBX → `Assets/KediSovalye/Resources/Models/`, dokular `Models/Tex/` (çalışma anında uygulanır).
 - Arka planlar `Resources/Backdrops/`, arena GLB'leri `Resources/Props/` (örnek: Chapter4 VolcanoArena).
 
+## Son durum (oturum sonu)
+- Aldric FBX Generic rig'e geçirildi (Humanoid bacakları bozuyordu). Kullanıcı Unity'de Aldric.fbx → Reimport + "Karakter Animasyonlarını Yenile" yapıp test edecek; düzelmediyse Blender'da yeniden retarget (`Tools/blender/retarget_char.py`).
+- Portre kadrajı model boyuna göre otomatik; oyun kamerası yaklaştırıldı (pitch 48, mesafe 11.5).
+- Bölüm Seç: editörde hepsi açık; cihazda sürüm yazısına 5 dokunuş (yayından önce kaldır).
+- ElevenLabs kredisi bitti (6 kredi) → ses/müzik bekliyor (`Resources/Audio/{id}.mp3`, `music_{tema}` otomatik kullanılır).
+- Görsel kalite: harita objeleri hâlâ prosedürel; köy için Tripo prompt listesi verilip objeler değiştirilecek.
+
 ## Sıradaki işler
 - Tripo arenaları: dağ zirvesi, ay tapınağı avlusu, köy kuzey kapısı, Gnawrath taht salonu → ilgili boss bölümlerine yerleştir.
 - Test için tüm bölümleri açan hile; tapınak/kale prop'ları; ses-müzik; Android testi; mağaza yayını.
