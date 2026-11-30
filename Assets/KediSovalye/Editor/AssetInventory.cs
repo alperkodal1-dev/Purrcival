@@ -10,14 +10,19 @@ namespace KediSovalye.EditorTools
     /// Asset Store paketlerinin dosya listesini (sadece adlar, içerik değil) Tools/AssetStoreListe.txt'ye yazar.
     /// Böylece bulut oturumu hangi efekt/müzik/model olduğunu görüp koda bağlayabilir.
     /// </summary>
+    [InitializeOnLoad]
     public static class AssetInventory
     {
+        static AssetInventory() { EditorApplication.delayCall += () => { if (!EditorApplication.isPlayingOrWillChangePlaymode) Write(false); }; }
+
         [MenuItem("Kedi Şövalye/Paket Listesini Çıkar")]
-        public static void Dump()
+        public static void Dump() => Write(true);
+
+        static void Write(bool reveal)
         {
             var sb = new StringBuilder();
-            sb.AppendLine("# Asset Store paket listesi (" + System.DateTime.Now + ")");
-            var exts = new[] { ".prefab", ".wav", ".mp3", ".ogg", ".fbx", ".mat", ".png", ".tga" };
+            sb.AppendLine("# Asset Store paket listesi");
+            var exts = new[] { ".prefab", ".wav", ".mp3", ".ogg", ".fbx", ".mat", ".png", ".tga", ".psd", ".jpg" };
             foreach (var dir in Directory.GetDirectories("Assets"))
             {
                 var name = Path.GetFileName(dir);
@@ -26,13 +31,14 @@ namespace KediSovalye.EditorTools
                 var files = Directory.GetFiles(dir, "*.*", SearchOption.AllDirectories)
                     .Where(f => exts.Contains(Path.GetExtension(f).ToLowerInvariant()))
                     .Select(f => f.Replace('\\', '/')).OrderBy(f => f).ToList();
+                bool IsImg(string f) { var e = Path.GetExtension(f).ToLowerInvariant(); return e == ".png" || e == ".tga" || e == ".psd" || e == ".jpg"; }
                 // Doku ve materyaller çok olabilir: sadece sayısını yaz
-                int tex = files.Count(f => f.EndsWith(".png") || f.EndsWith(".tga") || f.EndsWith(".mat"));
+                int tex = files.Count(f => IsImg(f) || f.EndsWith(".mat"));
                 if (tex > 0) sb.AppendLine($"(doku/materyal: {tex})");
                 // Simge paketlerinde PNG adları önemli: yolunda "icon" ya da "Jewelry" geçenleri listele
-                foreach (var f in files.Where(f => f.EndsWith(".png") && (f.ToLowerInvariant().Contains("icon") || f.Contains("Jewelry"))))
+                foreach (var f in files.Where(f => IsImg(f) && (f.ToLowerInvariant().Contains("icon") || f.Contains("Jewelry"))))
                     sb.AppendLine(f);
-                foreach (var f in files.Where(f => !(f.EndsWith(".png") || f.EndsWith(".tga") || f.EndsWith(".mat"))))
+                foreach (var f in files.Where(f => !(IsImg(f) || f.EndsWith(".mat"))))
                 {
                     string extra = "";
                     if (f.EndsWith(".wav") || f.EndsWith(".mp3") || f.EndsWith(".ogg"))
@@ -46,7 +52,7 @@ namespace KediSovalye.EditorTools
             Directory.CreateDirectory("Tools");
             File.WriteAllText("Tools/AssetStoreListe.txt", sb.ToString());
             Debug.Log("[Kedi Şövalye] Paket listesi yazıldı: Tools/AssetStoreListe.txt → GitHub Desktop'ta sadece bu dosyayı commit + push et.");
-            EditorUtility.RevealInFinder("Tools/AssetStoreListe.txt");
+            if (reveal) EditorUtility.RevealInFinder("Tools/AssetStoreListe.txt");
         }
     }
 }
