@@ -49,6 +49,21 @@ namespace KediSovalye.EditorTools
                     sb.AppendLine(f + extra);
                 }
             }
+            // Packages altına kurulan Asset Store paketleri (com.unity.* hariç): sadece skybox/prefab adları
+            foreach (var guid in AssetDatabase.FindAssets("t:Material"))
+            {
+                var p = AssetDatabase.GUIDToAssetPath(guid);
+                if (!p.StartsWith("Packages/") || p.StartsWith("Packages/com.unity.")) continue;
+                var m = AssetDatabase.LoadAssetAtPath<Material>(p);
+                if (m != null && m.shader != null && m.shader.name.ToLowerInvariant().Contains("skybox")) sb.AppendLine("[skybox] " + p);
+            }
+            foreach (var guid in AssetDatabase.FindAssets("t:Material", new[] { "Assets" }))
+            {
+                var p = AssetDatabase.GUIDToAssetPath(guid);
+                if (p.StartsWith("Assets/KediSovalye")) continue;
+                var m = AssetDatabase.LoadAssetAtPath<Material>(p);
+                if (m != null && m.shader != null && m.shader.name.ToLowerInvariant().Contains("skybox")) sb.AppendLine("[skybox] " + p);
+            }
             Directory.CreateDirectory("Tools");
             File.WriteAllText("Tools/AssetStoreListe.txt", sb.ToString());
             Debug.Log("[Kedi Şövalye] Paket listesi yazıldı: Tools/AssetStoreListe.txt → GitHub Desktop'ta sadece bu dosyayı commit + push et.");

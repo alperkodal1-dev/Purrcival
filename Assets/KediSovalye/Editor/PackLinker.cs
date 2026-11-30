@@ -201,10 +201,10 @@ namespace KediSovalye.EditorTools
         {
             links.skies.Clear();
             int n = 0;
-            foreach (var guid in AssetDatabase.FindAssets("t:Material", new[] { "Assets" }))
+            foreach (var guid in AssetDatabase.FindAssets("t:Material"))   // Assets + Packages (bazı paketler Packages'a kurulur)
             {
                 var path = AssetDatabase.GUIDToAssetPath(guid);
-                if (path.StartsWith("Assets/KediSovalye")) continue;
+                if (path.StartsWith("Assets/KediSovalye") || path.StartsWith("Packages/com.unity.")) continue;
                 var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
                 if (mat == null || mat.shader == null || !mat.shader.name.ToLowerInvariant().Contains("skybox")) continue;
                 var nm = Path.GetFileNameWithoutExtension(path).ToLowerInvariant();
