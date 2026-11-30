@@ -11,6 +11,18 @@ namespace KediSovalye
     {
         public static void Build(Transform root)
         {
+            // Hazır çizim gökyüzü (Resources/Backdrops/TitleSky): ay, yıldızlar, ufukta ağaç siluetleri.
+            // Kameranın tam arkasına dev bir pano olarak konur; sisten etkilenmeyen malzeme.
+            var art = Resources.Load<Texture2D>("Backdrops/TitleSky");
+            if (art != null)
+            {
+                float hgt = 150f, wdt = hgt * art.width / art.height;
+                var q = KS.Part(root, MeshGen.Ground(1, 1, 1), Mat.FxAlpha(Color.white, art), new Vector3(0, hgt * 0.5f - 14f, 150f),
+                    new Vector3(wdt, 1f, hgt), new Vector3(-90, 0, 0), shadows: false, name: "CizimGokyuzu");
+                var mr = q.GetComponent<MeshRenderer>(); if (mr) mr.sharedMaterial.renderQueue = 1000;   // her şeyin arkasında
+                Ridge(root, new Vector3(-6f, 0, 46f), 180f, 4.5f, 0.045f, 39, KS.Hex("26314f"), KS.Hex("8e9ec2"), 0.86f);   // yakın tepe: zeminle görsel arasında geçiş
+                return;
+            }
             // Uzaktan yakına: açık-mavi (sisli) → koyu lacivert
             Sky(root, new Vector3(0, 0, 140f));
             // Tepeler ufukla logo arasındaki bantta kalsın (kamera ~2 m yükseklikte, dikey görüş 40°)
