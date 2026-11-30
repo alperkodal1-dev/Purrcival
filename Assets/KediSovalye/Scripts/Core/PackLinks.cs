@@ -22,7 +22,7 @@ namespace KediSovalye
         /// <summary>Paket doğa modelleri: anahtar ör. "tree", "tree_snowy", "bush_fall".</summary>
         public static List<GameObject> Props(string key)
         {
-            var res = new List<GameObject>(); var p = I; if (p == null) return res;
+            var res = new List<GameObject>(); var p = I; if (p == null || !UseProps) return res;
             foreach (var l in p.props) if (l.key == key && l.prefab) res.Add(l.prefab);
             return res;
         }
@@ -34,7 +34,7 @@ namespace KediSovalye
         public static PackLinks I { get { if (inst == null) inst = Resources.Load<PackLinks>("PackLinks"); return inst; } }
 
         // Kullanıcı kararı: paket ses efektleri, büyü efektleri ve gökyüzü kapalı (oyunun kendi ses/efekt/gökyüzü kullanılır)
-        public static bool UseSounds = false, UseEffects = false, UseSkies = false;
+        public static bool UseSounds = false, UseEffects = false, UseSkies = false, UseProps = false;
 
         public static AudioClip Sound(string key) { if (!UseSounds) return null; var p = I; if (p == null) return null; foreach (var l in p.sounds) if (l.key == key && l.clip) return l.clip; return null; }
         public static AudioClip Music(string key) { var p = I; if (p == null) return null; foreach (var l in p.music) if (l.key == key && l.clip) return l.clip; return null; }

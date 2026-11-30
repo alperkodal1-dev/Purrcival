@@ -108,6 +108,7 @@ namespace KediSovalye
             music.volume = 0;
             music.mute = musicB.mute = !SaveSystem.Data.music;
             music.Play();
+            Debug.Log($"[Müzik] {theme} → {(music.clip ? music.clip.name : "YOK")} | müzik açık: {SaveSystem.Data.music}, seviye: {SaveSystem.Data.musicVol:0.00}, dinleyici: {(Object.FindAnyObjectByType<AudioListener>() != null ? "var" : "YOK")}");
             fadeSpeed = 1f / Mathf.Max(0.05f, seconds);
             fade = 0f;
         }
