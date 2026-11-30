@@ -35,6 +35,7 @@ namespace KediSovalye
         }
 
         Transform swordNode, uL, fL, hL, uR, fR, hR;
+        float pommelUp = 0.23f;
 
         void PlantSword(Rig rig)
         {
@@ -43,21 +44,28 @@ namespace KediSovalye
             uR = Models.FindDeep(transform, "mixamorig:RightArm"); fR = Models.FindDeep(transform, "mixamorig:RightForeArm"); hR = Models.FindDeep(transform, "mixamorig:RightHand");
             if (hips == null || hL == null || hR == null) return;
             if (rig != null && rig.weapon != null) rig.weapon.gameObject.SetActive(false);   // eldeki kılıç gizlenir
-            // Ağız aşağı, sadece ucu ayak tabanı hizasında yere değer (gömülmez); kabza göğüs hizasına gelir, eller oraya uzanır
-            float s = 1.55f * height / 3f;
+            // Ağız aşağı, sadece ucu ayak tabanı hizasında yere değer; boyu öyle ki kabza bel hizasında kalır
+
             float sole = float.MaxValue;
             foreach (var t in GetComponentsInChildren<Transform>())
                 if (t.name.Contains("Foot") || t.name.Contains("Toe")) sole = Mathf.Min(sole, t.position.y);
             if (sole == float.MaxValue) sole = transform.position.y;
             sole -= 0.013f * height;   // kemik, taban yüzeyinin biraz üstünde
             var sd = Models.AldricSword;
+            sd.glow *= 0.35f;   // menüde gövdeyi örtmesin: hafif parıltı
+            float hipH = Mathf.Max(0.5f, hips.position.y - sole);
+            float s = hipH * 1.02f / (0.13f + sd.bladeLength + 0.15f);   // uçtan topuza toplam boy ≈ kalça yüksekliği
             float tipLen = (0.13f + sd.bladeLength) * s;   // kabza merkezinden ağız ucuna (BuildSword ölçüleri)
             swordNode = new GameObject("YereSapliKilic").transform;
             swordNode.SetParent(transform, false);
             swordNode.rotation = Quaternion.LookRotation(transform.forward, Vector3.down);   // kılıcın +Y'si (ağız) aşağı
-            var basePos = transform.position + transform.forward * (0.19f * height);
+            var basePos = transform.position + transform.forward * (0.16f * height) + transform.right * (0.07f * height);   // hafif sağ önde: gövde görünsün
             swordNode.position = new Vector3(basePos.x, sole + tipLen, basePos.z);
             Models.BuildSword(swordNode, sd, s);
+            pommelUp = 0.15f * s;
+            // Ayaklar sabit: menüde animasyon ilk karede durur (kalça sallanınca ayaklar kayıyordu)
+            var an = rig != null ? rig.animator : GetComponentInChildren<Animator>();
+            if (an != null) an.speed = 0f;
             Fx.Loop(swordNode, Vector3.zero, new Color(0.4f, 0.85f, 1f, 0.5f), 4, 0.15f, 0.06f, 1.4f, -0.1f, 0.15f, true);
         }
 
@@ -66,7 +74,7 @@ namespace KediSovalye
             if (swordNode == null) return;
             // Bilekler kabzanın üstünde, sağ el üstte (topuz), sol el hemen altında; avuç kabzaya otursun diye bilek biraz geride
             Vector3 up = Vector3.up, back = -transform.forward * (0.03f * height), side = transform.right * (0.012f * height);
-            var top = swordNode.position + up * (0.075f * height);
+            var top = swordNode.position + up * pommelUp;
             IK.TwoBone(uR, fR, hR, top + up * (0.02f * height) + back + side, transform.right - transform.up * 0.3f);
             IK.TwoBone(uL, fL, hL, top - up * (0.03f * height) + back - side, -transform.right - transform.up * 0.3f);
         }
@@ -195,6 +203,9 @@ namespace KediSovalye
             var cap = body.AddComponent<CapsuleCollider>();
             cap.direction = 1; cap.radius = 0.13f * H; cap.height = 0.55f * H;
             cloth.capsuleColliders = new[] { cap };
+            // Ayaklar sabit: menüde animasyon durur, canlılığı pelerin verir
+            var an = GetComponentInChildren<Animator>();
+            if (an != null) an.speed = 0f;
         }
     }
 }
