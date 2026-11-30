@@ -99,6 +99,30 @@ namespace KediSovalye
             if (b) Destroy(b);
         }
 
+        /// <summary>
+        /// İşaretli rota: noktalar sırayla gösterilir ama oyuncu ilerideki bir noktaya kestirmeden ulaşırsa öncekiler sayılır
+        /// (ok, atlanmış bir noktaya geri götürmesin). Son noktaya varınca biter.
+        /// </summary>
+        protected IEnumerator WaitReachPath(Vector3[] pts, float r)
+        {
+            int next = 0;
+            while (next < pts.Length)
+            {
+                GameObject b = Beacon(pts[next]);
+                guideTarget = pts[next]; guideEnemies = null;
+                int cur = next;
+                while (next == cur)
+                {
+                    if (hero != null)
+                        for (int i = pts.Length - 1; i >= cur; i--)
+                            if (KS.FlatDist(hero.unit.Pos, pts[i]) <= r) { next = i + 1; break; }
+                    yield return null;
+                }
+                if (b) Destroy(b);
+            }
+            guideTarget = null;
+        }
+
         // ---------------------------------------------------------------- Görev yönlendirici
         // Kahramanın etrafında, görevin hedefine dönen altın ok. Hedef: gidilecek nokta / alınacak eşya / en yakın kalan düşman.
         protected Vector3? guideTarget;
@@ -210,6 +234,7 @@ namespace KediSovalye
             }
             foreach (var c in cols) Destroy(c);
             if (hs.Count > 0) { hs.Sort(); go.transform.position += Vector3.down * hs[hs.Count / 2]; }
+            LevelBuilder.ArenaGround(transform, origin, ringR * 2f + 2f, 515);   // bulanık büyütülmüş taban yerine dokulu zemin + çim
             // Sınır halkası, ışıklar, arka plan
             for (int i = 0; i < 48; i++) { float a = i / 48f * Mathf.PI * 2; World.Add(origin + new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * ringR, 1.2f); }
             foreach (var p in new[] { new Vector3(-12, 0, 0), new Vector3(12, 0, 0), new Vector3(0, 0, 14), new Vector3(0, 0, -12) })
@@ -357,7 +382,7 @@ namespace KediSovalye
             var use = Interactable.Add(socket.gameObject, socketLabel, 2.6f, () => placed = true);
             Objective(socketLabel);
             yield return WaitReach(socketPos, 2.4f, true);
-            while (!placed) yield return null;
+            placed = true;   // eşya elde, kaideye varınca kendiliğinden yerleşir (ayrıca dokunmak gerekmesin)
             use.available = false;
 
             // ---- Yerleştirme animasyonu

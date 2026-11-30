@@ -127,11 +127,86 @@ namespace KediSovalye
                 if (shakeT <= 0) shakeAmt = 0;
             }
             transform.SetPositionAndRotation(pos, rot);
+            if (!orbitMode && target) UpdateOccluders(pos, dt);
+            else if (hidden.Count > 0) ShowAll();
             if (minimapCam)
             {
                 minimapCam.transform.position = (orbitMode ? orbitCenter : focus) + Vector3.up * 40f;
                 minimapCam.transform.rotation = Quaternion.Euler(90, yaw, 0);
             }
+        }
+
+        // ---------------------------------------------------------------- Görüşü kapatan objeler
+        // Kamera ile kahraman arasına giren uzun objeler (ağaç tepesi, çatı, büyük kaya) gizlenir; gölgeleri kalır.
+        readonly System.Collections.Generic.List<MeshRenderer> occCands = new System.Collections.Generic.List<MeshRenderer>();
+        readonly System.Collections.Generic.Dictionary<MeshRenderer, UnityEngine.Rendering.ShadowCastingMode> hidden = new System.Collections.Generic.Dictionary<MeshRenderer, UnityEngine.Rendering.ShadowCastingMode>();
+        readonly System.Collections.Generic.List<MeshRenderer> gone = new System.Collections.Generic.List<MeshRenderer>();
+        readonly System.Collections.Generic.List<MeshRenderer> tmp = new System.Collections.Generic.List<MeshRenderer>();
+        float occScanT, occCheckT;
+
+        void UpdateOccluders(Vector3 camPos, float dt)
+        {
+            occScanT -= dt; occCheckT -= dt;
+            if (occScanT <= 0f)
+            {
+                occScanT = 3f;
+                occCands.Clear();
+                foreach (var mr in FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
+                {
+                    if (!mr.enabled || mr.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly && !hidden.ContainsKey(mr)) continue;
+                    var b = mr.bounds;
+                    if (b.max.y < 2.2f || b.extents.x > 12f || b.extents.z > 12f) continue;      // alçak süs / zemin değil
+                    if (mr.GetComponentInParent<Unit>() != null) continue;                      // karakterler hariç
+                    occCands.Add(mr);
+                }
+            }
+            if (occCheckT > 0f) return;
+            occCheckT = 0.1f;
+            var head = target.position + Vector3.up * 1.1f;
+            var feet = target.position + Vector3.up * 0.3f;
+            tmp.Clear();
+            foreach (var mr in occCands)
+            {
+                if (mr == null) continue;
+                if (Blocks(mr, camPos, head) || Blocks(mr, camPos, feet)) tmp.Add(mr);
+            }
+            foreach (var mr in tmp)
+            {
+                if (hidden.ContainsKey(mr)) continue;
+                hidden[mr] = mr.shadowCastingMode;
+                if (mr.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.Off) mr.forceRenderingOff = true;
+                else mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
+            }
+            gone.Clear();
+            foreach (var kv in hidden) if (kv.Key == null || !tmp.Contains(kv.Key)) gone.Add(kv.Key);
+            foreach (var mr in gone) Restore(mr);
+        }
+
+        /// <summary>Kamera→kahraman doğrusu objenin kendi (döndürülmüş) kutusundan geçiyor mu? Dünya eksenli kutu
+        /// döndürülmüş evlerde çok geniş kalıp kahramanın arkasındakileri de gizliyordu.</summary>
+        static bool Blocks(MeshRenderer mr, Vector3 from, Vector3 to)
+        {
+            if (!mr.bounds.IntersectRay(new Ray(from, to - from), out float wHit) || wHit > (to - from).magnitude) return false;   // ucuz ön eleme
+            var t = mr.transform;
+            Vector3 a = t.InverseTransformPoint(from), b = t.InverseTransformPoint(to);
+            var lb = mr.localBounds;
+            lb.Expand(-lb.size * 0.08f);   // kenar payı: köşeye sürtünce gizlenmesin
+            var d = b - a; float len = d.magnitude;
+            if (len < 1e-4f) return false;
+            float margin = 0.6f * len / Mathf.Max(0.01f, (to - from).magnitude);   // kahramana 0.6 m kalana kadar
+            return lb.IntersectRay(new Ray(a, d / len), out float hit) && hit < len - margin;   // kahraman ağacın altında olsa da tepe gizlenir
+        }
+
+        void ShowAll()
+        {
+            gone.Clear(); gone.AddRange(hidden.Keys);
+            foreach (var mr in gone) Restore(mr);
+        }
+
+        void Restore(MeshRenderer mr)
+        {
+            if (mr != null && hidden.TryGetValue(mr, out var mode)) { mr.shadowCastingMode = mode; mr.forceRenderingOff = false; }
+            hidden.Remove(mr);
         }
     }
 }

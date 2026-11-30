@@ -29,7 +29,7 @@ namespace KediSovalye
         {
             name = "Village",
             grassDensity = 7, grassHealthy = KS.Hex("8fbf4a"), grassDry = KS.Hex("b9b25a"),
-            grade = new Color(1f, 0.97f, 0.92f), saturation = 16f, contrast = 16f, exposure = 0.2f, splitShadows = KS.Hex("5a6a8a"), splitHighlights = KS.Hex("c9a27a"),
+            grade = new Color(1f, 0.98f, 0.95f), saturation = 6f, contrast = 14f, exposure = 0.2f, splitShadows = KS.Hex("5f6b82"), splitHighlights = KS.Hex("b39f86"),
             grassA = KS.Hex("4f7d34"), grassB = KS.Hex("88a94a"), dirt = KS.Hex("9a7a52"), fog = KS.Hex("e0b98a"),
             ambientSky = KS.Hex("ffd9b0"), ambientEquator = KS.Hex("b88f6e"), ambientGround = KS.Hex("4a3b2f"),
             sun = KS.Hex("ffd7a1"), sunIntensity = 1.35f, sunEuler = new Vector3(38, -40, 0), tuft = KS.Hex("6a9a3a")
@@ -197,7 +197,7 @@ namespace KediSovalye
         /// Rüzgârda sallanan çim (Terrain detayı): yollara, engellere (ev, kaya, ağaç...) girmez; gürültüyle öbek öbek dağılır.
         /// Köyde çiçekli öbekler de karışır. Grafik kalitesine göre yoğunluk ve görüş mesafesi düşer.
         /// </summary>
-        static void AddGrass(Terrain t, Theme th, float size, List<Vector2[]> paths, float pathWidth, int seed)
+        static void AddGrass(Terrain t, Theme th, float size, List<Vector2[]> paths, float pathWidth, int seed, float densityMul = 1f)
         {
             if (th.grassDensity <= 0) return;
             var blades = GroundTex("GrassBlades");
@@ -213,7 +213,10 @@ namespace KediSovalye
             if (flowersTex != null) protos.Add(Proto(flowersTex, 0.3f, 0.5f));
             var td = t.terrainData;
             td.detailPrototypes = protos.ToArray();
-            const int R = 256;
+            size = td.size.x;   // Terrain oynanış alanından büyük (GroundMargin): çim tüm zemine yayılır
+            var c0 = t.transform.position + new Vector3(size / 2, 0, size / 2);   // terrain merkezi (arena uzakta olabilir)
+            c0.y = 0;
+            const int R = 384;
             td.SetDetailResolution(R, 16);
             td.wavingGrassAmount = 0.35f; td.wavingGrassSpeed = 0.45f; td.wavingGrassStrength = 0.45f;
             td.wavingGrassTint = Color.Lerp(th.grassHealthy, Color.white, 0.5f);
@@ -225,12 +228,12 @@ namespace KediSovalye
                 for (int x = 0; x < R; x++)
                 {
                     float wx = ((x + 0.5f) / R - 0.5f) * size, wz = ((y + 0.5f) / R - 0.5f) * size;
-                    var p = new Vector3(wx, 0, wz);
+                    var p = new Vector3(wx, 0, wz) + c0;
                     if (NearPath(p, paths, pathWidth + 0.7f)) continue;
                     if (World.Blocked(p, 0.25f)) continue;
                     float n = Tex.Fbm(wx * 0.18f, wz * 0.18f, seed, 3);
                     float k = Mathf.Clamp01((n - 0.32f) * 2.2f);   // öbekler ve arada açık çim
-                    grass[y, x] = Mathf.RoundToInt(k * th.grassDensity * (0.7f + 0.3f * rng.Next()));
+                    grass[y, x] = Mathf.RoundToInt(k * th.grassDensity * densityMul * (0.7f + 0.3f * rng.Next()));
                     if (flowersTex != null && n > 0.62f && rng.Next() < 0.35f) flower[y, x] = 1;
                 }
             td.SetDetailLayer(0, 0, 0, grass);
@@ -251,7 +254,22 @@ namespace KediSovalye
         /// yollar maskeyle yumuşakça harmanlanır (kenarı gürültüyle doğal). URP Terrain/Lit kullanır, mobilde hızlıdır.
         /// Dokular: Resources/Ground/{bölge}_Grass|_Floor|_Rock|_Ground, {bölge}_Path, {bölge}_Dirt (+ isteğe bağlı _Normal).
         /// </summary>
-        static bool TiledGround(Transform root, Theme th, float size, List<Vector2[]> paths, float pathWidth, int seed)
+        /// <summary>
+        /// Boss arenası zemini: büyütülmüş arena modelinin bulanık tabanının üstüne bölgenin dokulu zemini ve rüzgârda çim.
+        /// Arena merkezinde, kenar payı olmadan; arenanın duvarları/yapıları üstünde kalır.
+        /// </summary>
+        public static void ArenaGround(Transform root, Vector3 center, float size, int seed)
+        {
+            var th = Current;
+            if (th == null) return;
+            var keep = lastTerrain;
+            if (!TiledGround(root, th, size, null, 0f, seed, 0f, center + Vector3.up * 0.04f)) { lastTerrain = keep; return; }
+            var t = lastTerrain;
+            lastTerrain = keep;
+            AddGrass(t, th, size, null, 0f, seed + 3, 0.6f);
+        }
+
+        static bool TiledGround(Transform root, Theme th, float size, List<Vector2[]> paths, float pathWidth, int seed, float margin = GroundMargin, Vector3? center = null)
         {
             if (string.IsNullOrEmpty(th.name)) return false;
             string baseName = null;
@@ -272,7 +290,9 @@ namespace KediSovalye
             if (pathTex != null) { pathIdx = layers.Count; layers.Add(Layer(pathTex, GroundTex(th.name + "_Path_Normal"), 3.5f)); }
             if (dirtTex != null) { dirtIdx = layers.Count; layers.Add(Layer(dirtTex, GroundTex(th.name + "_Dirt_Normal"), 4f)); }
 
-            var td = new TerrainData { heightmapResolution = 33, alphamapResolution = 512 };
+            // Zemin oynanış alanının ötesine de uzanır: kenara gelince düz boş zemin değil, devam eden çim/toprak görünür
+            float play = size; size += 2f * margin;
+            var td = new TerrainData { heightmapResolution = 33, alphamapResolution = 768 };
             td.size = new Vector3(size, 1f, size);
             td.terrainLayers = layers.ToArray();
 
@@ -296,6 +316,9 @@ namespace KediSovalye
                         pathMix = 1 - Mathf.Clamp01((pd - edge) / 1.1f);
                     }
                     float dirtMix = dirtIdx >= 0 ? Mathf.Clamp01((Tex.Fbm(wx * 0.07f, wz * 0.07f, seed + 7, 3) - 0.58f) * 3f) * (1 - pathMix) : 0;
+                    // Oynanış alanı dışında yol izi sönümlenir (yollar sınırda bitiyormuş gibi görünmesin diye hafifçe devam eder)
+                    float outside = Mathf.Max(Mathf.Abs(wx), Mathf.Abs(wz)) - play / 2f;
+                    if (outside > 0) pathMix *= Mathf.Clamp01(1f - outside / 10f);
                     // Yol kenarına doğru hafif toprak geçişi (yol çimin içine "batmış" görünür)
                     if (dirtIdx >= 0 && pathIdx >= 0) dirtMix = Mathf.Max(dirtMix, Mathf.Sin(pathMix * Mathf.PI) * 0.35f);
                     float baseW = Mathf.Max(0, 1 - pathMix - dirtMix);
@@ -311,7 +334,8 @@ namespace KediSovalye
             var go = Terrain.CreateTerrainGameObject(td);
             go.name = "Zemin";
             go.transform.SetParent(root, false);
-            go.transform.localPosition = new Vector3(-size / 2, 0, -size / 2);
+            if (center.HasValue) go.transform.position = center.Value + new Vector3(-size / 2, 0, -size / 2);
+            else go.transform.localPosition = new Vector3(-size / 2, 0, -size / 2);
             // Oyun fizik kullanmaz (World), çarpıştırıcıya gerek yok. TerrainCollider tipi ayrı bir modülde
             // (terrainphysics) olduğu için doğrudan adıyla değil, temel Collider olarak kaldırılır.
             foreach (var col in go.GetComponents<Collider>()) Object.Destroy(col);
@@ -324,6 +348,9 @@ namespace KediSovalye
             terrain.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             return true;
         }
+
+        /// <summary>Terrain'in oynanış alanının her kenarından taşan payı (m): arka plan silindirine kadar zemin dolu görünür.</summary>
+        public const float GroundMargin = 26f;
 
         static TerrainLayer Layer(Texture2D diffuse, Texture2D normal, float tile)
         {
@@ -371,6 +398,29 @@ namespace KediSovalye
                     Props.Tree(root, pos, r, pine || r.Next() < 0.3f);
                     if (r.Next() < 0.5f) Props.Tree(root, pos + new Vector3(r.Range(-2, 2), 0, r.Range(-2, 2)) * 1.2f + (pos.normalized * 2.5f), r, pine);
                 }
+            }
+            // Dış sıralar: sınırın arkası boş kalmasın, orman derinleşsin (çıkış yollarının hizası açık kalır)
+            for (int row = 0; row < 2; row++)
+            {
+                float dist = h + 3.5f + row * 5f;
+                float step = (row == 0 ? 3.4f : 4.6f) / density;
+                for (float p = -dist; p <= dist; p += step)
+                    foreach (var side in new[] { 0, 1, 2, 3 })
+                    {
+                        Vector3 pos = side switch
+                        {
+                            0 => new Vector3(p, 0, dist),
+                            1 => new Vector3(p, 0, -dist),
+                            2 => new Vector3(dist, 0, p),
+                            _ => new Vector3(-dist, 0, p)
+                        };
+                        pos += new Vector3(r.Range(-1.4f, 1.4f), 0, r.Range(-1.4f, 1.4f));
+                        var edge = new Vector2(Mathf.Clamp(pos.x, -h + 1.5f, h - 1.5f), Mathf.Clamp(pos.z, -h + 1.5f, h - 1.5f));
+                        bool inGap = false;
+                        if (gaps != null) foreach (var g in gaps) if (Vector2.Distance(edge, g) < 5f) inGap = true;
+                        if (inGap) continue;
+                        Props.Tree(root, pos, r, pine || r.Next() < 0.35f);
+                    }
             }
         }
 

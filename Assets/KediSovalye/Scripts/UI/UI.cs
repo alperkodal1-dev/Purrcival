@@ -183,6 +183,7 @@ namespace KediSovalye
             var box = UISkin.Rect("Hedef", hud, new Vector2(0, 1), new Vector2(0, 1), new Vector2(24, -24), new Vector2(700, 130));
             UISkin.Img(box, UISkin.Panel, new Color(1, 1, 1, 0.92f));
             objectiveText = UISkin.Label(UISkin.Stretch("t", box, 22), "", 28, UISkin.Parchment, TextAnchor.MiddleLeft);
+            objectiveBox = box.gameObject; objectiveBox.SetActive(false);   // görev gelene kadar boş kutu görünmesin
             // Çanta (envanter) ve duraklatma
             var bag = UISkin.Button(hud, "Bag", new Vector2(0, 1), new Vector2(120, -212), new Vector2(190, 80), ShowInventory, 30);
             var pause = UISkin.Button(hud, "II", new Vector2(0, 1), new Vector2(240, -200), new Vector2(70, 70), () => GameManager.I.Pause(true), 28);
@@ -199,10 +200,12 @@ namespace KediSovalye
             minimap.texture = CameraRig.I.minimapRT;
             minimap.raycastTarget = false;
             UISkin.Img(UISkin.Stretch("halka", mm, 2), UISkin.Ring, UISkin.GoldDark);
-            var res = UISkin.Rect("Kaynaklar", hud, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-24, -316), new Vector2(280, 56));
+            var res = UISkin.Rect("Kaynaklar", hud, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-24, -316), new Vector2(330, 56));
             UISkin.Img(res, UISkin.Panel, Color.white);
-            goldText = UISkin.Label(UISkin.Rect("altin", res, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(18, 0), new Vector2(150, 52)), "", 30, UISkin.Gold, TextAnchor.MiddleLeft, true);
-            potionText = UISkin.Label(UISkin.Rect("iksir", res, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-18, 0), new Vector2(130, 52)), "", 30, KS.Hex("ff8a9a"), TextAnchor.MiddleRight, true);
+            goldText = UISkin.Label(UISkin.Rect("altin", res, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(16, 0), new Vector2(150, 52)), "", 26, UISkin.Gold, TextAnchor.MiddleLeft, true);
+            goldText.horizontalOverflow = HorizontalWrapMode.Overflow;
+            potionText = UISkin.Label(UISkin.Rect("iksir", res, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-16, 0), new Vector2(160, 52)), "", 26, KS.Hex("ff8a9a"), TextAnchor.MiddleRight, true);
+            potionText.horizontalOverflow = HorizontalWrapMode.Overflow;   // "2 POTIONS" satıra bölünmesin
         }
 
         void BuildAbilities()
@@ -284,7 +287,14 @@ namespace KediSovalye
             barTop.sizeDelta = barBottom.sizeDelta = new Vector2(4000, h);
         }
 
-        public void SetObjective(string text) { if (objectiveText) objectiveText.text = "<color=#e2bd6a>" + Loc.T("Quest:") + "</color> " + Loc.T(text); }
+        GameObject objectiveBox;
+        public void SetObjective(string text)
+        {
+            if (!objectiveText) return;
+            bool on = !string.IsNullOrEmpty(text);
+            if (objectiveBox) objectiveBox.SetActive(on);
+            objectiveText.text = on ? "<color=#e2bd6a>" + Loc.T("Quest:") + "</color> " + Loc.T(text) : "";
+        }
 
         public void Toast(string text)
         {
@@ -304,6 +314,10 @@ namespace KediSovalye
         void Update()
         {
             if (toastT > 0) { toastT -= Time.unscaledDeltaTime; if (toastT <= 0 && toastBox) toastBox.gameObject.SetActive(false); }
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            // Geliştirici: ana menüde F2 = bölüm seçimi (sürüm yazısına 5 dokunuşun klavye karşılığı)
+            if (Input.GetKeyDown(KeyCode.F2) && GameManager.I != null && GameManager.I.state == GameManager.State.Title) ShowChapterSelect();
+#endif
             if (hero == null || !hud.gameObject.activeSelf) return;
             var u = hero.unit;
             var d = SaveSystem.Data;
@@ -401,6 +415,9 @@ namespace KediSovalye
         // ================================================================== Diyalog
         public void Dialogue(Line[] lines, Action onDone) => StartCoroutine(DialogueCo(lines, onDone));
 
+        // Skip'e basılınca hemen ardından gelen konuşma blokları da atlanır (sahnede peş peşe Say çağrıları)
+        float skipUntil = -1f;
+
         IEnumerator DialogueCo(Line[] lines, Action onDone)
         {
             var gm = GameManager.I;
@@ -418,7 +435,7 @@ namespace KediSovalye
             var nameT = UISkin.Label(UISkin.Rect("ad", panel, new Vector2(0, 1), new Vector2(0, 1), new Vector2(300, -20), new Vector2(1100, 54)), "", 36, UISkin.Gold, TextAnchor.MiddleLeft, true);
             var body = UISkin.Label(UISkin.Rect("metin", panel, new Vector2(0, 1), new Vector2(0, 1), new Vector2(300, -80), new Vector2(1160, 190)), "", 32, UISkin.Parchment, TextAnchor.UpperLeft);
             var hint = UISkin.Label(UISkin.Rect("ipucu", panel, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-28, 14), new Vector2(400, 40)), "Continue ▸", 24, new Color(1, 1, 1, 0.5f), TextAnchor.LowerRight);
-            bool skipAll = false;
+            bool skipAll = Time.unscaledTime < skipUntil;
             UISkin.Button(panel, "Skip", new Vector2(1, 1), new Vector2(-90, -40), new Vector2(140, 56), () => skipAll = true, 24);
             foreach (var line in lines)
             {
@@ -440,14 +457,16 @@ namespace KediSovalye
                     t += Time.unscaledDeltaTime * 55f;
                     shown = Mathf.Min(full.Length, (int)t);
                     body.text = full.Substring(0, shown);
+                    if (Input.GetKeyDown(KeyCode.Escape)) skipAll = true;
                     if (Advance() || skipAll) { shown = full.Length; body.text = full; }
                     yield return null;
                 }
                 yield return null;
-                while (!Advance() && !skipAll) yield return null;
+                while (!Advance() && !skipAll) { if (Input.GetKeyDown(KeyCode.Escape)) skipAll = true; yield return null; }
                 AudioFX.Play("click", 0.3f, 0);
             }
             Destroy(panel.gameObject);
+            if (skipAll) skipUntil = Time.unscaledTime + 6f;    // kısa ara ile gelen sonraki blok da atlansın
             if (gm.state == GameManager.State.Dialogue) gm.SetState(prev == GameManager.State.Dialogue ? GameManager.State.Playing : prev);
             onDone?.Invoke();
         }
@@ -750,20 +769,20 @@ namespace KediSovalye
 
             // Hikâye Modu: ilerleme varsa kaldığı bölümden devam eder
             var d = SaveSystem.Data;
-            var story = UISkin.Button(t, "Story Mode", new Vector2(0.2f, 0), new Vector2(0, 300), new Vector2(500, 110), () => GameManager.I.PlayStory(), 44);
+            var story = UISkin.Button(t, "Story Mode", new Vector2(0.2f, 0), new Vector2(0, 330), new Vector2(500, 110), () => GameManager.I.PlayStory(), 44);
             anim.items.Add((RectTransform)story.transform);
             if (SaveSystem.HasProgress)
             {
                 int ch = Mathf.Clamp(d.currentChapter, 0, GameManager.ChapterNames.Length - 1);
-                var cap = UISkin.Rect("devam", t, new Vector2(0.2f, 0), new Vector2(0.5f, 0.5f), new Vector2(0, 226), new Vector2(700, 40));
+                var cap = UISkin.Rect("devam", t, new Vector2(0.2f, 0), new Vector2(0.5f, 0.5f), new Vector2(0, 256), new Vector2(700, 40));
                 UISkin.Label(cap, "Continue · " + GameManager.ChapterNames[ch], 24, new Color(UISkin.Parchment.r, UISkin.Parchment.g, UISkin.Parchment.b, 0.85f), TextAnchor.MiddleCenter);
                 anim.items.Add(cap);
                 // Baştan başlamak için (onay ister): bölüm seçimi değil, sadece yeni oyun
-                var ng = UISkin.Button(t, "New Game", new Vector2(0.2f, 0), new Vector2(0, 150), new Vector2(500, 80), () => ConfirmRestart(true), 30);
+                var ng = UISkin.Button(t, "New Game", new Vector2(0.2f, 0), new Vector2(0, 182), new Vector2(500, 78), () => ConfirmRestart(true), 30);
                 anim.items.Add((RectTransform)ng.transform);
             }
             bool prog = SaveSystem.HasProgress;
-            var settings = UISkin.Button(t, "Settings", new Vector2(0.2f, 0), new Vector2(0, prog ? 58 : 140), new Vector2(500, prog ? 80 : 96), () => ShowSettings(true), prog ? 30 : 36);
+            var settings = UISkin.Button(t, "Settings", new Vector2(0.2f, 0), new Vector2(0, prog ? 96 : 170), new Vector2(500, prog ? 78 : 96), () => ShowSettings(true), prog ? 30 : 36);
             anim.items.Add((RectTransform)settings.transform);
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD

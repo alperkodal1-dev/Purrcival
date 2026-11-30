@@ -110,6 +110,7 @@ namespace KediSovalye
             boss.alerted = true;
             UI.I.SetBoss(boss.unit);
             UI.I.SetObjective(objective);
+            string prevMusic = AudioFX.BaseTheme;
             AudioFX.PlayMusic(GameManager.I != null && GameManager.I.Chapter >= GameManager.ChapterNames.Length - 1 ? "final" : "boss");
             while (boss != null && !boss.unit.Dead) yield return null;
             UI.I.SetBoss(null);
@@ -118,6 +119,8 @@ namespace KediSovalye
             Time.timeScale = 0.35f;
             yield return new WaitForSecondsRealtime(1.2f);
             Time.timeScale = 1f;
+            // Zafer: boss müziği söner, bölümün kendi müziğine dönülür (son bölümün finali kendi müziğini seçer)
+            if (!string.IsNullOrEmpty(prevMusic) && prevMusic != "boss" && prevMusic != "final") AudioFX.PlayMusic(prevMusic);
         }
 
         /// <summary>Boss'un gelişi: ışık sütunu + kükreme + kısa sarsıntı.</summary>

@@ -113,6 +113,9 @@ namespace KediSovalye
             I.sfx.PlayOneShot(c, vol * SaveSystem.Data.sfxVol);
         }
 
+        /// <summary>Şu an çalan bölüm teması (boss sonrası geri dönmek için).</summary>
+        public static string BaseTheme => I != null ? I.baseTheme : "";
+
         public static void PlayMusic(string theme)
         {
             if (I == null) return;

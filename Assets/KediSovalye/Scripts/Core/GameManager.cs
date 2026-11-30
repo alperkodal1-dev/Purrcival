@@ -61,6 +61,15 @@ namespace KediSovalye
                 if (state == State.Playing) Pause(!Paused);
                 else if (state == State.Menu && Paused) Pause(false);
             }
+            // Geliştirici kısayolu (sadece editör / development build): F9 = kahramanın çevresindeki düşmanları öldür (hızlı test)
+            if (Debug.isDebugBuild && state == State.Playing && Input.GetKeyDown(KeyCode.F9))
+            {
+                Unit heroU = null;
+                foreach (var u in Unit.All) if (u != null && u.team == Team.Player) { heroU = u; break; }
+                foreach (var u in Unit.All.ToArray())
+                    if (u != null && !u.Dead && u.team == Team.Enemy && (heroU == null || KS.FlatDist(u.Pos, heroU.Pos) < 30f))
+                        u.TakeDamage(99999f, heroU, false, false);
+            }
         }
 
         public void SetState(State s) => state = s;
@@ -132,8 +141,8 @@ namespace KediSovalye
             T.position = c;
             // Ay ışıklı gece: soğuk mavi ortam, arkadan kenar ışığı, önde sıcak fener ışığı
             LevelBuilder.ApplyTheme(LevelBuilder.TitleNight);
-            RenderSettings.fogStartDistance = 25; RenderSettings.fogEndDistance = 140;
-            LevelBuilder.Backdrop(T, "Pawhaven", 95f, 55f, -4f);
+            RenderSettings.fogStartDistance = 45; RenderSettings.fogEndDistance = 320;   // dağlar puslu ama silinmez
+            TitleScenery.Build(T);   // gece: katmanlı karlı dağlar, ay, yıldızlar
 
             // Zemin: orman çimi dokusu (yoksa düz renk)
             var grassTex = Resources.Load<Texture2D>("Ground/Forest_Grass");
@@ -149,14 +158,6 @@ namespace KediSovalye
                 KS.Part(T, KS.Cylinder, stone, new Vector3(0, 0.2f, 0), new Vector3(4.6f, 0.2f, 3.2f));
             }
 
-            // Çok uzakta, sakin yanardağ: sönük kızıl ağız ve tembelce yükselen ince duman
-            var vPos = new Vector3(-18f, -2f, 80f);
-            var rock = Mat.Lit(KS.Hex("4b3f45"), 0, 0.15f);
-            KS.Part(T, MeshGen.Cone(28, 0.5f, 1f), rock, vPos, new Vector3(56f, 30f, 56f), shadows: false);
-            KS.Part(T, MeshGen.Cone(20, 0.5f, 1f), Mat.Lit(KS.Hex("5a4c52"), 0, 0.15f), vPos + new Vector3(22f, 0, 6f), new Vector3(34f, 15f, 30f), shadows: false);
-            var crater = vPos + Vector3.up * 26.5f;
-            KS.Part(T, MeshGen.Torus(3.2f, 0.9f), Mat.Lit(KS.Hex("3a2a2a"), 0, 0.3f, KS.Hex("ff6a1a") * 1.4f), crater, Vector3.one, shadows: false);
-            Fx.Loop(T, crater + Vector3.up * 2f, new Color(0.85f, 0.82f, 0.8f, 0.35f), 5, 1.2f, 6f, 12f, -0.05f, 2f, false);
 
             // Yakın çekim: solda menü, sağda iki kahraman. Kamera hafifçe alttan, göğüs hizasından bakar.
             var camCenter = c + new Vector3(-0.1f, 1.75f, 0);
@@ -193,7 +194,7 @@ namespace KediSovalye
             var key = new GameObject("titleLight").AddComponent<Light>();
             key.transform.SetParent(T, false);
             key.transform.localPosition = new Vector3(-1.2f, 3.2f, -3.2f);
-            key.type = LightType.Point; key.range = 14; key.intensity = 2.5f; key.color = KS.Hex("ffe2b8");
+            key.type = LightType.Point; key.range = 14; key.intensity = 2.1f; key.color = KS.Hex("d6e2ff");   // ay ışığı (sıcak ışık zırhı turuncuya boyuyordu)
             CameraRig.I.target = null;
             CameraRig.I.Showcase(camCenter, camDist, camPitch);
             // Ayakları zemine oturt (havada süzülmesinler): poz oturduktan sonra bir kare bekle
@@ -236,7 +237,6 @@ namespace KediSovalye
                 }
                 else foot -= 0.04f;   // kemik ayak tabanının biraz üstündedir
                 ch.position += Vector3.up * (floor - foot);
-                foreach (var cl in ch.GetComponentsInChildren<Cloth>()) cl.ClearTransformMotion();   // pelerin ışınlanmaya tepki vermesin
             }
             foreach (var c in cols) if (c) Destroy(c);
         }

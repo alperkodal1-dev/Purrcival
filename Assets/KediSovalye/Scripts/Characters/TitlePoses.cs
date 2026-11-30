@@ -85,7 +85,7 @@ namespace KediSovalye
             // Kabza: iki bileğin ortası, avuç içine doğru biraz aşağı ve öne
             var grip = (hL.position + hR.position) * 0.5f - Vector3.up * (0.025f * height) + transform.forward * (0.012f * height);
             var sd = Models.AldricSword;
-            sd.glow *= 0.35f;   // menüde gövdeyi örtmesin: hafif parıltı
+            sd.glow *= 0.18f;   // menüde gövdeyi örtmesin: hafif parıltı
             float s = Mathf.Max(0.2f, (grip.y - sole) / (0.13f + sd.bladeLength));   // ucu tam yere değsin
             planted = new GameObject("YereSapliKilic").transform;
             planted.SetParent(transform, false);
@@ -142,22 +142,31 @@ namespace KediSovalye
             lgo.transform.position = center + fwd * 0.08f;
             lgo.transform.SetParent(head, true);
             var l = lgo.AddComponent<Light>();
-            l.type = LightType.Point; l.color = KS.Hex("ff2a1a"); l.range = 0.55f; l.intensity = 0.9f; l.shadows = LightShadows.None;   // sadece vizör çevresi
+            l.type = LightType.Point; l.color = KS.Hex("ff2a1a"); l.range = 0.4f; l.intensity = 0.5f; l.shadows = LightShadows.None;   // sadece vizör çevresi
             lgo.AddComponent<Flicker>();
             Fx.Loop(head, head.InverseTransformPoint(center), new Color(1f, 0.25f, 0.1f, 0.6f), 2, 0.06f, 0.035f, 1.0f, -0.05f, 0.04f, true, false);
         }
     }
 
     /// <summary>
-    /// Ana menüde Purrcival: ayakta, sol yumruk belde, kılıç sırtta ("TitleStand" klibi, ayaklar sabit); pelerini Unity Cloth ile
-    /// rüzgârda dalgalanır (omuzda sabit, eteğe doğru serbest). Story Mode'a basınca kılıcını çeker ve savurur, rüzgâr sertleşir.
+    /// Ana menüde Purrcival: ayakta, kılıç sırtta ("TitleStand" klibi, ayaklar sabit); pelerini rüzgârda dalgalanır
+    /// (CapeWind, pelerin kemikleri). Story Mode'a basınca kılıcını çeker ve savurur, rüzgâr sertleşir.
     /// </summary>
     public class TitleCape : MonoBehaviour
     {
-        public Vector3 wind = new Vector3(1.6f, 0f, -0.6f);   // yan rüzgâr: pelerin kameradan görünecek şekilde yana savrulur
-        Cloth cloth;
         PlayableGraph graph;
         Rig rig;
+        CapeWind cape;
+
+        IEnumerator Start()
+        {
+            rig = GetComponent<Rig>();
+            TitleClip.Play(this, rig != null ? rig.animator : GetComponentInChildren<Animator>(), "titlestand", "Assets/KediSovalye/Resources/Models/CatKnight.fbx", out graph);
+            yield return null;
+            if (rig != null) rig.SetSheathed(true);   // kılıç sırtta, eller serbest
+            cape = GetComponent<CapeWind>();
+            if (cape != null) cape.wind = 1.3f;       // menüde gece rüzgârı
+        }
 
         /// <summary>Story Mode'a basınca: kılıç sırttan ele, saldırı savuruşu, altın parıltı, sert rüzgâr.</summary>
         public IEnumerator Action()
@@ -169,7 +178,7 @@ namespace KediSovalye
                 if (rig.animator != null) rig.animator.speed = 1f;
                 rig.Play("attack", 0.75f);
             }
-            if (cloth != null) { cloth.externalAcceleration = wind * 3.2f; cloth.randomAcceleration *= 2.2f; }
+            if (cape != null) cape.wind = 2.6f;
             AudioFX.Play("swing", 0.55f, 0);
             yield return new WaitForSecondsRealtime(0.35f);
             var p = rig != null && rig.weapon != null ? rig.weapon.position : transform.position + Vector3.up;
@@ -178,66 +187,5 @@ namespace KediSovalye
         }
 
         void OnDestroy() { if (graph.IsValid()) graph.Destroy(); }
-
-        IEnumerator Start()
-        {
-            rig = GetComponent<Rig>();
-            TitleClip.Play(this, rig != null ? rig.animator : GetComponentInChildren<Animator>(), "titlestand", "Assets/KediSovalye/Resources/Models/CatKnight.fbx", out graph);
-            yield return null;
-            if (rig != null) rig.SetSheathed(true);   // kılıç sırtta, eller serbest
-            var smr = GetComponentInChildren<SkinnedMeshRenderer>();
-            var hips = Models.FindDeep(transform, "mixamorig:Hips");
-            var neck = Models.FindDeep(transform, "mixamorig:Neck");
-            var spine2 = Models.FindDeep(transform, "mixamorig:Spine2");
-            if (smr == null || hips == null || neck == null || spine2 == null) yield break;
-
-            var cloth = smr.gameObject.AddComponent<Cloth>();
-            yield return null;   // Cloth köşe listesini hazırlasın
-            var verts = cloth.vertices;
-            if (verts == null || verts.Length == 0) { Destroy(cloth); yield break; }
-
-            var b = smr.bounds;
-            float H = Mathf.Max(0.1f, b.size.y);
-            float top = spine2.position.y + 0.02f * H;
-            Vector3 back = -transform.forward;
-            var m = smr.transform.localToWorldMatrix;
-            var coef = new ClothSkinningCoefficient[verts.Length];
-            int free = 0;
-            for (int i = 0; i < verts.Length; i++)
-            {
-                var p = m.MultiplyPoint3x4(verts[i]);
-                float t = Mathf.Clamp01((p.y - hips.position.y) / Mathf.Max(0.0001f, neck.position.y - hips.position.y));
-                var axis = Vector3.Lerp(hips.position, neck.position, t);
-                float behind = Vector3.Dot(p - axis, back) / H;
-                float d = 0f;
-                if (p.y < top && behind > 0.10f)
-                {
-                    float k = Mathf.Clamp01((top - p.y) / (0.45f * H));
-                    d = k * k * 0.32f * H;   // omuzda sabit, eteğe doğru serbest
-                    free++;
-                }
-                coef[i].maxDistance = d;
-                coef[i].collisionSphereDistance = float.MaxValue;
-            }
-            if (free == 0) { Destroy(cloth); yield break; }
-            cloth.coefficients = coef;
-            this.cloth = cloth;
-            cloth.stretchingStiffness = 0.9f;
-            cloth.bendingStiffness = 0.4f;
-            cloth.damping = 0.15f;
-            cloth.useGravity = true;
-            cloth.externalAcceleration = wind;
-            cloth.randomAcceleration = new Vector3(2.2f, 0.6f, 1.4f);   // rüzgâr esintisi
-            cloth.worldVelocityScale = 0f;
-
-            // Gövde: pelerin içinden geçmesin
-            var body = new GameObject("PelerinGovde");
-            body.transform.SetParent(hips, false);
-            body.transform.position = Vector3.Lerp(hips.position, neck.position, 0.45f);
-            body.transform.rotation = Quaternion.identity;
-            var cap = body.AddComponent<CapsuleCollider>();
-            cap.direction = 1; cap.radius = 0.13f * H; cap.height = 0.55f * H;
-            cloth.capsuleColliders = new[] { cap };
-        }
     }
 }

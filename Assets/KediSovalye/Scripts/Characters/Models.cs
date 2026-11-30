@@ -198,6 +198,7 @@ namespace KediSovalye
                 if (custom != null)
                 {
                     if (custom.weapon != null && !o.elder) BuildSword(custom.weapon, Items.Get(o.swordId));
+                    if (!o.elder) custom.gameObject.AddComponent<CapeWind>();   // pelerin kemikleri rüzgârda
                     return custom;
                 }
             }

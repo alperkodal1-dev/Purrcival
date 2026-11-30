@@ -137,9 +137,7 @@ namespace KediSovalye
 
             // Batı sokağından dolaşma: işaretli adımlar
             Objective("Take the west lane around the poison");
-            yield return WaitReach(new Vector3(-18, 0, -8), 3f);
-            yield return WaitReach(new Vector3(-28, 0, -1), 3f);
-            yield return WaitReach(new Vector3(-20, 0, 8), 3.5f);
+            yield return WaitReachPath(new[] { new Vector3(-18, 0, -8), new Vector3(-28, 0, -1), new Vector3(-20, 0, 8) }, 3.5f);
             UI.I.Toast("You made it past the poison!");
             Objective("Clear the rats from the village");
             yield return Fight(all, "Clear the rats from the village");   // görev oku en yakın kalan fareyi gösterir

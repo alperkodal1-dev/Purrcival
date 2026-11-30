@@ -19,14 +19,14 @@ namespace KediSovalye
             f.a = a; f.b = b;
             World.AddLine(a, b, 1.7f, f);
             var col = new Color(0.45f, 0.8f, 0.3f);
-            var pool = Mat.Lit(KS.Hex("2c3f1a"), 0.2f, 0.95f, KS.Hex("1f4a0c") * 0.35f);       // koyu, ıslak bataklık
-            var scum = Mat.Lit(KS.Hex("4d6b22"), 0f, 0.6f, KS.Hex("3a7a12") * 0.25f);         // üstte yosunlu köpük
+            var pool = Mat.Lit(KS.Hex("2f4a14"), 0.2f, 0.95f, KS.Hex("5bd11a") * 0.55f);       // ıslak, içten parlayan zehirli bataklık (çimden ayrışsın)
+            var scum = Mat.Lit(KS.Hex("9be03c"), 0f, 0.6f, KS.Hex("9be03c") * 0.45f);         // üstte parlak zehir köpüğü
             int n = Mathf.CeilToInt(Vector3.Distance(a, b) / 1.6f);
             for (int i = 0; i <= n; i++)
             {
                 var p = Vector3.Lerp(a, b, (float)i / n) + new Vector3(Random.Range(-0.4f, 0.4f), 0.03f, Random.Range(-0.8f, 0.8f));
                 KS.Part(go.transform, KS.Cylinder, pool, p - parent.position, new Vector3(Random.Range(2.0f, 3.0f), 0.02f, Random.Range(2.2f, 3.2f)), new Vector3(0, Random.Range(0, 360), 0), shadows: false);
-                if (Random.value < 0.6f) KS.Part(go.transform, KS.Cylinder, scum, p - parent.position + new Vector3(Random.Range(-0.6f, 0.6f), 0.025f, Random.Range(-0.6f, 0.6f)), new Vector3(Random.Range(0.5f, 1.1f), 0.01f, Random.Range(0.4f, 0.9f)), shadows: false);
+                if (Random.value < 0.85f) KS.Part(go.transform, KS.Cylinder, scum, p - parent.position + new Vector3(Random.Range(-0.6f, 0.6f), 0.025f, Random.Range(-0.6f, 0.6f)), new Vector3(Random.Range(0.5f, 1.1f), 0.01f, Random.Range(0.4f, 0.9f)), shadows: false);
                 if (i % 2 == 0)
                 {
                     Fx.Loop(go.transform, p - parent.position + Vector3.up * 0.3f, new Color(0.35f, 0.55f, 0.25f, 0.28f), 4, 0.35f, 1.4f, 3f, -0.1f, 1.2f, false);   // ağır, soluk zehir sisi
