@@ -556,7 +556,12 @@ namespace KediSovalye
             int pages = Mathf.Max(1, (items.Count + 11) / 12);
             invPage = Mathf.Clamp(invPage, 0, pages - 1);
             float[] xs = { 742, 925, 1108, 1290 }; float[] ys = { 252, 435, 618 };
-            Text info = UISkin.Label(Norm("bilgi", panel, 560, 850, 1480, 960, W, H), "Tap an item to equip it", 22, UISkin.Parchment);
+            // Alt bilgi kartı: seçilen eşyanın adı, statları, karşılaştırması ve büyük "Kuşan" düğmesi
+            var card = Norm("bilgiKarti", panel, 560, 840, 1480, 975, W, H);
+            Text info = UISkin.Label(UISkin.Rect("yazi", card, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(10, 0), new Vector2(card.rect.width > 10 ? card.rect.width - 230 : 640, 120)),
+                "Tap an item to see it. Drag it onto your hero, or press Equip.", 21, UISkin.Parchment, TextAnchor.MiddleLeft);
+            var equipBtn = UISkin.Button(card, "Equip", new Vector2(1, 0.5f), new Vector2(-105, 0), new Vector2(200, 76), () => { }, 28);
+            equipBtn.gameObject.SetActive(false);
             var dropZone = Norm("takmaAlani", panel, 100, 140, 720, 860, W, H);   // Karakter + yuvalar: buraya bırakılan eşya kuşanılır
             for (int i = 0; i < 12 && invPage * 12 + i < items.Count; i++)
             {
@@ -594,13 +599,28 @@ namespace KediSovalye
                     ? $"<color=#{ColorUtility.ToHtmlStringRGB(rc)}>{Loc.T(nm)}</color>  {gd.StatLine()}"
                     : $"<color=#{ColorUtility.ToHtmlStringRGB(rc)}>{Loc.T(nm)}</color>  +{s2.bonusDamage} {Loc.T("damage")}, +{Mathf.RoundToInt(s2.bonusCrit * 100)}% {Loc.T("crit")}")
                     + (diff != "" ? "\n<size=20>" + diff + "</size>" : "\n<size=18><i>" + Loc.T(gd != null ? gd.lore : s2.lore) + "</i></size>");
+                if (on)
+                {
+                    // Kuşanılı: yeşil onay rozeti
+                    var chk = UISkin.Label(UISkin.Rect("kusanili", cell, new Vector2(0, 1), new Vector2(0, 1), new Vector2(6, -6), new Vector2(40, 40)), "✓", 30, new Color(0.4f, 1f, 0.45f), TextAnchor.UpperLeft, true);
+                    chk.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.8f);
+                }
                 var b = cell.gameObject.AddComponent<Button>();
                 b.onClick.AddListener(() =>
                 {
-                    // İlk dokunuş bilgiyi gösterir, ikinci dokunuş kuşanır
-                    if (invSelected != id) { invSelected = id; info.text = detail; return; }
-                    if (gd != null) Gear.Equip(id); else hero.Equip(id);
-                    Destroy(dim.gameObject); GameManager.Paused = false; Time.timeScale = 1f; ShowInventory();
+                    // Tek dokunuş: bilgi kartı + Kuşan düğmesi (kuşanılıysa "Kuşanıldı")
+                    invSelected = id;
+                    info.text = detail;
+                    AudioFX.Play("click", 0.5f);
+                    equipBtn.gameObject.SetActive(true);
+                    equipBtn.interactable = !on;
+                    equipBtn.GetComponentInChildren<Text>().text = Loc.T(on ? "Equipped" : "Equip");
+                    equipBtn.onClick.RemoveAllListeners();
+                    equipBtn.onClick.AddListener(() =>
+                    {
+                        if (gd != null) Gear.Equip(id); else hero.Equip(id);
+                        Destroy(dim.gameObject); GameManager.Paused = false; Time.timeScale = 1f; ShowInventory();
+                    });
                 });
                 cell.gameObject.AddComponent<ButtonPop>();
                 // Sürükle-bırak: eşyayı sol taraftaki karaktere/yuvalara sürükleyince kuşanır
