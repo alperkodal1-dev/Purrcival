@@ -6,143 +6,123 @@ using UnityEngine.Playables;
 namespace KediSovalye
 {
     /// <summary>
-    /// Ana menü sahnesi için Aldric: diz çökmüş ("Kneel" klibi), kızıl parlayan gözlerle kameraya bakar,
-    /// kılıcı elinde ucu yere saplı. Sadece giriş ekranında kullanılır.
+    /// Ana menü pozları: Blender'da hazırlanan "TitleStand" (veya "Kneel") klibi animatör durumundan bağımsız döngüde oynar.
+    /// Kalça klipte sabittir → ayaklar zeminde kaymaz. Klibi bırakınca animatör kontrolcüsü (Idle/Attack) kaldığı yerden sürer.
     /// </summary>
-    [DefaultExecutionOrder(100)]   // StoicPose ve TwoHandedGrip'ten sonra: kollar kabzaya en son yerleşir
+    public static class TitleClip
+    {
+        public static bool Play(Component owner, Animator anim, string key, string fbxPath, out PlayableGraph graph)
+        {
+            graph = default;
+            if (anim == null) return false;
+            AnimationClip clip = null;
+            if (anim.runtimeAnimatorController != null)
+                foreach (var c in anim.runtimeAnimatorController.animationClips)
+                    if (c.name.ToLowerInvariant().Contains(key)) { clip = c; break; }
+#if UNITY_EDITOR
+            if (clip == null)   // kontrolcü henüz yenilenmediyse FBX'in kendisinden
+                foreach (var a in UnityEditor.AssetDatabase.LoadAllAssetsAtPath(fbxPath))
+                    if (a is AnimationClip ac && ac.name.ToLowerInvariant().Contains(key) && !ac.name.StartsWith("__preview__")) { clip = ac; break; }
+#endif
+            if (clip == null) return false;
+            var p = AnimationPlayableUtilities.PlayClip(anim, clip, out graph);
+            p.SetDuration(double.MaxValue);
+            if (owner is MonoBehaviour mb) mb.StartCoroutine(Loop(p, clip.length));
+            return true;
+        }
+
+        static IEnumerator Loop(AnimationClipPlayable p, float len)
+        {
+            while (p.IsValid())
+            {
+                if (len > 0.01f && p.GetTime() >= len) p.SetTime(p.GetTime() % len);
+                yield return null;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Ana menüde Aldric: ayakta, iki eli önünde kılıcın kabzasında, kılıcın ucu yere değer; kızıl gözleri kameraya bakar.
+    /// Kılıç pozdaki iki elin tam ortasına konur ve ucu ayak tabanına değecek şekilde ölçeklenir (IK yok, el-kabza teması kesin).
+    /// Story Mode'a basınca: kılıcı yerden alır, gözleri parlar, iki elle saldırı savuruşu yapar.
+    /// </summary>
     public class TitleKnight : MonoBehaviour
     {
         public float height = 3f;   // Models.Arslan ölçüsü (TryCustom yüksekliği)
-        public bool kneel;          // true: diz çökmüş poz ("Kneel" klibi); false: ayakta, ciddi duruş
+        public bool kneel;          // true: diz çökmüş ("Kneel" klibi, kılıç elde ucu yerde)
         PlayableGraph graph;
+        Transform planted;
+        Rig rig;
 
         IEnumerator Start()
         {
-            var rig = GetComponent<Rig>();
-            if (kneel) PlayKneel(rig);
-            else gameObject.AddComponent<StoicPose>();   // ayakta: geniş duruş, göğüs önde, çene hafif yukarı
-            // Animasyonun ilk karesi uygulansın
-            yield return null; yield return null;
+            rig = GetComponent<Rig>();
+            var anim = rig != null ? rig.animator : GetComponentInChildren<Animator>();
+            TitleClip.Play(this, anim, kneel ? "kneel" : "titlestand", "Assets/KediSovalye/Resources/Models/Aldric.fbx", out graph);
+            yield return null; yield return null;   // poz otursun
 
             var head = Models.FindDeep(transform, "mixamorig:Head") ?? Models.FindDeep(transform, "Head");
             if (head != null) AddEyes(head);
-
-            // Diz çökmüşken kılıç elde, ucu yere saplı
-            if (kneel && rig != null && rig.weapon != null)
-                rig.weapon.rotation = Quaternion.AngleAxis(-8f, transform.right) * Quaternion.LookRotation(transform.forward, Vector3.down);
-            // Ayakta: kılıç önünde ucu yere saplı, iki eli kabzanın üstünde
-            if (!kneel) PlantSword(rig);
+            if (kneel)
+            {
+                if (rig != null && rig.weapon != null)
+                    rig.weapon.rotation = Quaternion.AngleAxis(-8f, transform.right) * Quaternion.LookRotation(transform.forward, Vector3.down);
+            }
+            else PlantSword();
         }
 
-        Transform swordNode, uL, fL, hL, uR, fR, hR;
-        float pommelUp = 0.23f;
-
-        void PlantSword(Rig rig)
+        void PlantSword()
         {
-            var hips = Models.FindDeep(transform, "mixamorig:Hips");
-            uL = Models.FindDeep(transform, "mixamorig:LeftArm"); fL = Models.FindDeep(transform, "mixamorig:LeftForeArm"); hL = Models.FindDeep(transform, "mixamorig:LeftHand");
-            uR = Models.FindDeep(transform, "mixamorig:RightArm"); fR = Models.FindDeep(transform, "mixamorig:RightForeArm"); hR = Models.FindDeep(transform, "mixamorig:RightHand");
-            if (hips == null || hL == null || hR == null) return;
-            if (rig != null && rig.weapon != null) rig.weapon.gameObject.SetActive(false);   // eldeki kılıç gizlenir
-            // Ağız aşağı, sadece ucu ayak tabanı hizasında yere değer; boyu öyle ki kabza bel hizasında kalır
-
+            var hL = Models.FindDeep(transform, "mixamorig:LeftHand");
+            var hR = Models.FindDeep(transform, "mixamorig:RightHand");
+            if (hL == null || hR == null) return;
+            if (rig != null && rig.weapon != null) rig.weapon.gameObject.SetActive(false);   // eldeki kılıç gizli (yerdeki kullanılır)
             float sole = float.MaxValue;
             foreach (var t in GetComponentsInChildren<Transform>())
                 if (t.name.Contains("Foot") || t.name.Contains("Toe")) sole = Mathf.Min(sole, t.position.y);
             if (sole == float.MaxValue) sole = transform.position.y;
             sole -= 0.013f * height;   // kemik, taban yüzeyinin biraz üstünde
+            // Kabza: iki bileğin ortası, avuç içine doğru biraz aşağı ve öne
+            var grip = (hL.position + hR.position) * 0.5f - Vector3.up * (0.025f * height) + transform.forward * (0.012f * height);
             var sd = Models.AldricSword;
             sd.glow *= 0.35f;   // menüde gövdeyi örtmesin: hafif parıltı
-            float hipH = Mathf.Max(0.5f, hips.position.y - sole);
-            float s = hipH * 1.02f / (0.13f + sd.bladeLength + 0.15f);   // uçtan topuza toplam boy ≈ kalça yüksekliği
-            float tipLen = (0.13f + sd.bladeLength) * s;   // kabza merkezinden ağız ucuna (BuildSword ölçüleri)
-            swordNode = new GameObject("YereSapliKilic").transform;
-            swordNode.SetParent(transform, false);
-            swordNode.rotation = Quaternion.LookRotation(transform.forward, Vector3.down);   // kılıcın +Y'si (ağız) aşağı
-            var basePos = transform.position + transform.forward * (0.16f * height) + transform.right * (0.07f * height);   // hafif sağ önde: gövde görünsün
-            swordNode.position = new Vector3(basePos.x, sole + tipLen, basePos.z);
-            Models.BuildSword(swordNode, sd, s);
-            pommelUp = 0.15f * s;
-            // Ayaklar sabit: menüde animasyon ilk karede durur (kalça sallanınca ayaklar kayıyordu)
-            var an = rig != null ? rig.animator : GetComponentInChildren<Animator>();
-            if (an != null) an.speed = 0f;
-            Fx.Loop(swordNode, Vector3.zero, new Color(0.4f, 0.85f, 1f, 0.5f), 4, 0.15f, 0.06f, 1.4f, -0.1f, 0.15f, true);
+            float s = Mathf.Max(0.2f, (grip.y - sole) / (0.13f + sd.bladeLength));   // ucu tam yere değsin
+            planted = new GameObject("YereSapliKilic").transform;
+            planted.SetParent(transform, false);
+            planted.SetPositionAndRotation(grip, Quaternion.LookRotation(transform.forward, Vector3.down));   // ağız aşağı
+            Models.BuildSword(planted, sd, s);
+            Fx.Loop(planted, Vector3.zero, new Color(0.4f, 0.85f, 1f, 0.45f), 3, 0.12f, 0.05f, 1.4f, -0.1f, 0.12f, true);
         }
 
-        /// <summary>Story Mode'a basınca: kılıcı topraktan çeker, ucunu öne-yukarı savurup göğe kaldırır; gözler parlar.</summary>
-        public IEnumerator RaiseSword()
+        /// <summary>Story Mode'a basınca: kılıcı yerden alır (toprak + mavi parıltı), gözler parlar, iki elle savuruş.</summary>
+        public IEnumerator Action()
         {
-            if (swordNode == null || uL == null || uR == null) yield break;
-            float tipLen = pommelUp / 0.15f * (0.13f + Models.AldricSword.bladeLength);
-            var q0 = swordNode.rotation; var p0 = swordNode.position;
-            var tip0 = p0 + swordNode.up * tipLen;
-            var p1 = p0 + Vector3.up * (0.12f * height);
-            AudioFX.Play("swing", 0.5f, 0);
-            Fx.Burst(tip0 + Vector3.up * 0.05f, new Color(0.55f, 0.45f, 0.35f, 0.8f), 22, 1.6f, 0.22f, 0.7f, -0.6f, false, 0.25f);   // toprak
-            float t = 0;
-            while (t < 0.3f) { t += Time.unscaledDeltaTime; swordNode.position = Vector3.Lerp(p0, p1, KS.EaseInOut(Mathf.Clamp01(t / 0.3f))); yield return null; }
-            var shoulders = (uL.position + uR.position) * 0.5f;
-            var p2 = shoulders + Vector3.up * (0.16f * height) + transform.forward * (0.1f * height);
-            t = 0;
-            while (t < 0.55f)
+            if (planted != null)
             {
-                t += Time.unscaledDeltaTime;
-                float k = KS.EaseInOut(Mathf.Clamp01(t / 0.55f));
-                swordNode.rotation = Quaternion.AngleAxis(-180f * k, transform.right) * q0;   // uç öne, sonra göğe
-                swordNode.position = Vector3.Lerp(p1, p2, k);
-                yield return null;
+                Fx.Burst(new Vector3(planted.position.x, transform.position.y + 0.05f, planted.position.z), new Color(0.55f, 0.45f, 0.35f, 0.8f), 24, 1.8f, 0.22f, 0.7f, -0.6f, false, 0.3f);
+                Fx.Burst(planted.position, new Color(0.45f, 0.85f, 1f), 40, 3f, 0.18f, 0.6f, 0f, true, 0.25f);
+                Destroy(planted.gameObject);
             }
-            Fx.Burst(swordNode.position + swordNode.up * tipLen, new Color(0.45f, 0.85f, 1f), 60, 4.5f, 0.2f, 0.8f, 0f, true, 0.3f);
-            AudioFX.Play("summon", 0.6f, 0);
-            CameraRig.I?.Shake(0.12f, 0.35f);
+            if (graph.IsValid()) graph.Destroy();   // poz biter, animatör kontrolcüsü sürer
+            if (rig != null)
+            {
+                if (rig.weapon != null) rig.weapon.gameObject.SetActive(true);
+                if (rig.animator != null) rig.animator.speed = 1f;
+                rig.Play("attack", 0.9f);
+            }
+            AudioFX.Play("swing", 0.55f, 0);
             foreach (var l in GetComponentsInChildren<Light>()) if (l.name == "GozIsigi") { l.intensity *= 3f; l.range *= 1.8f; }
-        }
-
-        void LateUpdate()
-        {
-            if (swordNode == null) return;
-            // Bilekler kabzanın üstünde, sağ el üstte (topuz), sol el hemen altında; avuç kabzaya otursun diye bilek biraz geride
-            Vector3 up = Vector3.up, back = -transform.forward * (0.03f * height), side = transform.right * (0.012f * height);
-            var axis = -swordNode.up;   // ağızdan topuza (kılıç yere bakarken yukarı, kalkınca aşağı)
-            var top = swordNode.position + axis * pommelUp;
-            IK.TwoBone(uR, fR, hR, top + axis * (0.02f * height) + back + side, transform.right - transform.up * 0.3f);
-            IK.TwoBone(uL, fL, hL, top - axis * (0.03f * height) + back - side, -transform.right - transform.up * 0.3f);
-        }
-
-        /// <summary>"Kneel" klibini animatör durumundan bağımsız, doğrudan döngüde oynatır (kontrolcü yenilenmemiş olsa da çalışır).</summary>
-        void PlayKneel(Rig rig)
-        {
-            var anim = rig != null ? rig.animator : GetComponentInChildren<Animator>();
-            if (anim == null) return;
-            AnimationClip clip = null;
-            if (anim.runtimeAnimatorController != null)
-                foreach (var c in anim.runtimeAnimatorController.animationClips)
-                    if (c.name.ToLowerInvariant().Contains("kneel")) { clip = c; break; }
-#if UNITY_EDITOR
-            if (clip == null)   // kontrolcüde yoksa FBX'in kendisinden
-                foreach (var a in UnityEditor.AssetDatabase.LoadAllAssetsAtPath("Assets/KediSovalye/Resources/Models/Aldric.fbx"))
-                    if (a is AnimationClip ac && ac.name.ToLowerInvariant().Contains("kneel") && !ac.name.StartsWith("__preview__")) { clip = ac; break; }
-#endif
-            if (clip == null) return;
-            var p = AnimationPlayableUtilities.PlayClip(anim, clip, out graph);
-            p.SetDuration(double.MaxValue);
-            StartCoroutine(LoopClip(p, clip.length));
-        }
-
-        IEnumerator LoopClip(AnimationClipPlayable p, float len)
-        {
-            while (p.IsValid())
-            {
-                if (p.GetTime() >= len) p.SetTime(p.GetTime() % len);
-                yield return null;
-            }
+            yield return new WaitForSecondsRealtime(0.45f);
+            if (rig != null && rig.weapon != null) Fx.Burst(rig.weapon.position, new Color(0.45f, 0.85f, 1f), 55, 4f, 0.2f, 0.7f, 0f, true, 0.3f);
+            AudioFX.Play("summon", 0.55f, 0);
+            CameraRig.I?.Shake(0.12f, 0.35f);
         }
 
         void OnDestroy() { if (graph.IsValid()) graph.Destroy(); }
 
         void AddEyes(Transform head)
         {
-            // Vizör hizası (Blender'da ölçüldü): kafa kemiğinden boyun %4.5'i yukarı, %6.6'sı öne, gözler arası %4.8
+            // Vizör hizası (Blender'da ölçüldü): kafa kemiğinden boyun %4.5'i yukarı, %6.7'si öne, gözler arası %4.8
             Vector3 up = transform.up, fwd = transform.forward, right = transform.right;
             var center = head.position + up * (0.045f * height) + fwd * (0.067f * height);
             var glow = Mat.Lit(KS.Hex("ff2a1a"), 0, 0.9f, KS.Hex("ff1a0a") * 3.5f);
@@ -158,7 +138,6 @@ namespace KediSovalye
                 eye.transform.rotation = transform.rotation;
                 eye.transform.SetParent(head, true);
             }
-            // Kırmızı ışık ve vizörden süzülen kıvılcımlar
             var lgo = new GameObject("GozIsigi");
             lgo.transform.position = center + fwd * 0.08f;
             lgo.transform.SetParent(head, true);
@@ -170,23 +149,27 @@ namespace KediSovalye
     }
 
     /// <summary>
-    /// Ana menü sahnesi için Purrcival'ın pelerini: modelin sırtındaki pelerin köşeleri Unity Cloth ile rüzgârda dalgalanır.
-    /// Omuz hizası sabit, eteğe doğru serbest. Seçim kuralı Blender'da bu modelde denendi (Tools/blender: pelerin = sırtta,
-    /// gövde ekseninin %10'undan fazla arkada ve Spine2 hizasının altındaki köşeler).
+    /// Ana menüde Purrcival: ayakta, sol yumruk belde, kılıç sırtta ("TitleStand" klibi, ayaklar sabit); pelerini Unity Cloth ile
+    /// rüzgârda dalgalanır (omuzda sabit, eteğe doğru serbest). Story Mode'a basınca kılıcını çeker ve savurur, rüzgâr sertleşir.
     /// </summary>
     public class TitleCape : MonoBehaviour
     {
         public Vector3 wind = new Vector3(1.6f, 0f, -0.6f);   // yan rüzgâr: pelerin kameradan görünecek şekilde yana savrulur
         Cloth cloth;
+        PlayableGraph graph;
+        Rig rig;
 
-        /// <summary>Story Mode'a basınca: animasyon açılır, kılıç savrulur, altın parıltı, rüzgâr sertleşir.</summary>
+        /// <summary>Story Mode'a basınca: kılıç sırttan ele, saldırı savuruşu, altın parıltı, sert rüzgâr.</summary>
         public IEnumerator Action()
         {
-            var rig = GetComponent<Rig>();
-            var an = rig != null ? rig.animator : GetComponentInChildren<Animator>();
-            if (an != null) an.speed = 1f;
+            if (graph.IsValid()) graph.Destroy();
+            if (rig != null)
+            {
+                rig.SetSheathed(false);
+                if (rig.animator != null) rig.animator.speed = 1f;
+                rig.Play("attack", 0.75f);
+            }
             if (cloth != null) { cloth.externalAcceleration = wind * 3.2f; cloth.randomAcceleration *= 2.2f; }
-            if (rig != null) rig.Play("attack", 0.75f);
             AudioFX.Play("swing", 0.55f, 0);
             yield return new WaitForSecondsRealtime(0.35f);
             var p = rig != null && rig.weapon != null ? rig.weapon.position : transform.position + Vector3.up;
@@ -194,9 +177,14 @@ namespace KediSovalye
             AudioFX.Play("magic", 0.5f, 0);
         }
 
+        void OnDestroy() { if (graph.IsValid()) graph.Destroy(); }
+
         IEnumerator Start()
         {
+            rig = GetComponent<Rig>();
+            TitleClip.Play(this, rig != null ? rig.animator : GetComponentInChildren<Animator>(), "titlestand", "Assets/KediSovalye/Resources/Models/CatKnight.fbx", out graph);
             yield return null;
+            if (rig != null) rig.SetSheathed(true);   // kılıç sırtta, eller serbest
             var smr = GetComponentInChildren<SkinnedMeshRenderer>();
             var hips = Models.FindDeep(transform, "mixamorig:Hips");
             var neck = Models.FindDeep(transform, "mixamorig:Neck");
@@ -209,7 +197,7 @@ namespace KediSovalye
             if (verts == null || verts.Length == 0) { Destroy(cloth); yield break; }
 
             var b = smr.bounds;
-            float H = Mathf.Max(0.1f, b.size.y), floor = b.min.y;
+            float H = Mathf.Max(0.1f, b.size.y);
             float top = spine2.position.y + 0.02f * H;
             Vector3 back = -transform.forward;
             var m = smr.transform.localToWorldMatrix;
@@ -250,9 +238,6 @@ namespace KediSovalye
             var cap = body.AddComponent<CapsuleCollider>();
             cap.direction = 1; cap.radius = 0.13f * H; cap.height = 0.55f * H;
             cloth.capsuleColliders = new[] { cap };
-            // Ayaklar sabit: menüde animasyon durur, canlılığı pelerin verir
-            var an = GetComponentInChildren<Animator>();
-            if (an != null) an.speed = 0f;
         }
     }
 }

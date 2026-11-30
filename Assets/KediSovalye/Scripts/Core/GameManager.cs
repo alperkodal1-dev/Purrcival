@@ -106,7 +106,7 @@ namespace KediSovalye
         {
             storyStarting = true;
             StartCoroutine(UI.I.HideTitleMenu());
-            if (titleAldric != null) StartCoroutine(titleAldric.RaiseSword());
+            if (titleAldric != null) StartCoroutine(titleAldric.Action());
             if (titleCape != null) StartCoroutine(titleCape.Action());
             var cam = CameraRig.I;
             float d0 = cam.distance, t = 0;

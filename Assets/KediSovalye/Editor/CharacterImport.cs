@@ -102,7 +102,7 @@ namespace KediSovalye.EditorTools
             foreach (var c in clips)
             {
                 string n = c.name.ToLowerInvariant();
-                bool loop = n.Contains("idle") || n.Contains("run") || n.Contains("walk") || n.Contains("victory") || n.Contains("kneel");
+                bool loop = n.Contains("idle") || n.Contains("run") || n.Contains("walk") || n.Contains("victory") || n.Contains("kneel") || n.Contains("titlestand");
                 c.loopTime = loop;
                 c.loopPose = loop;
                 c.lockRootRotation = true;
@@ -166,9 +166,12 @@ namespace KediSovalye.EditorTools
 
             var idle = sm.AddState("Idle"); idle.motion = idleClip;
             sm.defaultState = idle;
-            // Ana menü pozu (Aldric): koddan animator.Play("Kneel") ile başlatılır, geçişi yok
-            var kneelClip = Find(clips, "kneel");
-            if (kneelClip != null) sm.AddState("Kneel").motion = kneelClip;
+            // Ana menü pozları (TitleStand, Kneel): geçişsiz durumlar; klip kontrolcüde bulunsun diye (mağaza derlemesinde de)
+            foreach (var key in new[] { "titlestand", "kneel" })
+            {
+                var c = Find(clips, key);
+                if (c != null) sm.AddState(key == "kneel" ? "Kneel" : "TitleStand").motion = c;
+            }
             if (runClip != null)
             {
                 var run = sm.AddState("Run"); run.motion = runClip;

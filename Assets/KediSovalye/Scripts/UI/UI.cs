@@ -529,6 +529,14 @@ namespace KediSovalye
             if (relics != "")
                 UISkin.Label(UISkin.Rect("esyalar", panel, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 120), new Vector2(1100, 170)), relics, 22, UISkin.Parchment, TextAnchor.UpperLeft);
             UISkin.Button(panel, "Close", new Vector2(0.5f, 0), new Vector2(0, 54), new Vector2(280, 74), () => CloseModal(panel));
+            BagToggle((RectTransform)panel.parent, () => CloseModal(panel));
+        }
+
+        /// <summary>Çanta açıkken karartma HUD'daki Bag düğmesini örter: aynı yere aynı düğme konur, tekrar basınca çanta kapanır.</summary>
+        void BagToggle(RectTransform dim, System.Action close)
+        {
+            var b = UISkin.Button(dim, "Bag", new Vector2(0, 1), new Vector2(120, -212), new Vector2(190, 80), () => close(), 30);
+            b.transform.SetAsLastSibling();
         }
 
         /// <summary>El çizimi çanta ekranı: solda 3D kahraman, ortada ekipman yuvaları (kılıç, pelerin, mühür), sağda 4x3 eşya ızgarası.</summary>
@@ -705,7 +713,9 @@ namespace KediSovalye
                 UISkin.Label(UISkin.Rect("sayfa", panel, new Vector2(0.5f, 0), new Vector2(0.5f, 0.5f), new Vector2(220, 150), new Vector2(120, 50)), $"{invPage + 1}/{pages}", 24, UISkin.Parchment);
                 UISkin.Button(panel, "▶", new Vector2(0.5f, 0), new Vector2(320, 150), new Vector2(80, 64), () => { invPage = (invPage + 1) % pages; invReopen = true; Destroy(dim.gameObject); GameManager.Paused = false; Time.timeScale = 1f; ShowInventory(); }, 30);
             }
-            UISkin.Button(dim, "Close", new Vector2(0.5f, 0), new Vector2(0, 50), new Vector2(260, 70), () => { AudioFX.Play("bag_close", 0.8f, 0.05f); Destroy(dim.gameObject); GameManager.Paused = false; Time.timeScale = 1f; }, 26);
+            void CloseBag() { AudioFX.Play("bag_close", 0.8f, 0.05f); Destroy(dim.gameObject); GameManager.Paused = false; Time.timeScale = 1f; }
+            UISkin.Button(dim, "Close", new Vector2(0.5f, 0), new Vector2(0, 50), new Vector2(260, 70), CloseBag, 26);
+            BagToggle(dim, CloseBag);
         }
 
         // ================================================================== Menüler
