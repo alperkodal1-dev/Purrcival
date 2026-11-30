@@ -569,7 +569,18 @@ namespace KediSovalye
             UISkin.Button(t, "Yeni Oyun", new Vector2(0.15f, 0), new Vector2(0, y), new Vector2(440, 96), () => GameManager.I.NewGame(), 38); y -= 112;
             UISkin.Button(t, "Bölüm Seç", new Vector2(0.15f, 0), new Vector2(0, y), new Vector2(440, 96), ShowChapterSelect, 38); y -= 112;
             UISkin.Button(t, "Ayarlar", new Vector2(0.15f, 0), new Vector2(0, y), new Vector2(440, 96), ShowSettings, 38);
-            UISkin.Label(UISkin.Rect("surum", t, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-20, 10), new Vector2(600, 40)), "Geliştirme sürümü 0.1", 20, new Color(1, 1, 1, 0.4f), TextAnchor.LowerRight);
+            var ver = UISkin.Label(UISkin.Rect("surum", t, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-20, 10), new Vector2(600, 40)), "Geliştirme sürümü 0.1", 20, new Color(1, 1, 1, 0.4f), TextAnchor.LowerRight);
+            // Test hilesi: sürüm yazısına 5 kez dokun → tüm bölümler açılır
+            int taps = 0;
+            var vb = ver.gameObject.AddComponent<Button>();
+            vb.onClick.AddListener(() =>
+            {
+                if (++taps < 5) return;
+                taps = 0;
+                d.unlockedChapter = GameManager.ChapterNames.Length - 1;
+                SaveSystem.Save();
+                ver.text = "Tüm bölümler açıldı (test)";
+            });
         }
 
         void ShowChapterSelect()
