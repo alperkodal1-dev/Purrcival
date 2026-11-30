@@ -84,6 +84,10 @@ Oyunun tamamı bu repodadır (Unity 6000.0.32f1, URP). Hikaye: `HIKAYE.md`, Unit
 - Bölüm 3 aydınlatıldı; görüntü kalitesi (`PostFX.ApplyQuality`): masaüstünde %100 çözünürlük, 4x MSAA + SMAA, 4 gölge kademesi, anizotropik.
 - Sıradaki: kullanıcı testi (çanta/ekipman fotoğrafı), Android, seslendirme, mağaza.
 
+## Bilgisayardaki oturuma devir (30.11 gece)
+- Bulut oturumu son olarak giriş ekranı gökyüzünü ekledi: `Resources/Backdrops/TitleSky.jpg` (kullanıcının verdiği çizim, üst %47), `TitleScenery.Build` bunu kameranın arkasına dev pano olarak koyar (Sprites/Default, sis etkilemez); yoksa eski prosedürel gökyüzü. Unity'de doğrulanmadı: pano boyu/yüksekliği (hgt=150, alt kenar y=-14, z=150) ekrana göre ayarlanmalı.
+- Bilgisayardaki oturumun yapacağı: giriş ekranını kontrol et (gökyüzü panosu), sonra bölümleri sırayla oynayıp hataları düzelt (B1 zehir + batı geçidi, bölüm sonu çıkışları, boss teaser'ları, Nyxmaw Cehennem Girdabı, final sinematiği, çanta, ekipman görünümü).
+
 ## Gece çalışması (1.12)
 - Mağaza: `MAGAZA.md` (TR/EN açıklamalar, kategori, görsel listesi), `docs/privacy.html` (gizlilik politikası; GitHub Pages ile yayınlanabilir).
 - Player ayarları 1.0.0, Android 7.0+ (API 24), hedef API otomatik, iOS IL2CPP; `Resources/UI/AppIcon.png` konursa simge otomatik.
