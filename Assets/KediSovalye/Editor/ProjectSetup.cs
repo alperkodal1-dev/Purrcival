@@ -98,6 +98,7 @@ namespace KediSovalye.EditorTools
             Make("KS_Standard", "Standard", m => m.EnableKeyword("_EMISSION"));
             Make("KS_FxAdd", "Legacy Shaders/Particles/Additive", null);
             Make("KS_FxAlpha", "Sprites/Default", null);
+            Make("KS_Unlit", "Universal Render Pipeline/Unlit", null);
         }
 
         static void Make(string name, string shader, System.Action<Material> setup)

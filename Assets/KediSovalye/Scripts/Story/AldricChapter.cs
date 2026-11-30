@@ -47,6 +47,7 @@ namespace KediSovalye
             Fx.Loop(stone, Vector3.zero, KS.Hex("8fd0ff"), 20, 0.8f, 0.3f, 1.2f, -0.4f, 0.4f, true);
             LevelBuilder.Scatter(transform, th, size, rng, 200, paths, 2.8f);
             LevelBuilder.Ambient(transform, new Color(1f, 0.9f, 0.7f, 0.5f), size);
+            LevelBuilder.Backdrop(transform, "Mountain", 66f, 40f);
         }
 
         EnemyAI Whelp(Vector3 p) => EnemyAI.SpawnCustom("Ejderha Yavrusu", p, transform, Models.Whelp, 140, 16, 4.2f, 1.5f, 0.6f, 0, 1.6f);

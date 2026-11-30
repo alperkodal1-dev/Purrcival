@@ -105,6 +105,7 @@ namespace KediSovalye
             }
             LevelBuilder.Scatter(transform, th, size, rng, 380, paths, 2f);
             LevelBuilder.Ambient(transform, new Color(0.55f, 1f, 0.8f, 0.6f), size);
+            LevelBuilder.Backdrop(transform, "Temple", 62f, 40f);
         }
 
         public override IEnumerator Run()

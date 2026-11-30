@@ -71,6 +71,7 @@ namespace KediSovalye
             }
             LevelBuilder.Scatter(transform, th, size, rng, 420, paths, 1.8f);
             LevelBuilder.Ambient(transform, new Color(1f, 0.85f, 0.5f, 0.5f), size);
+            LevelBuilder.Backdrop(transform, "Pawhaven", 60f, 40f);
 
             // Gizli sandıklar (yoldan uzak, evlerin/ağaçların arkasında)
             Chest.Spawn(transform, "c1_silver", new Vector3(26, 0, 29), 200, "gumus", 25, 0, true);

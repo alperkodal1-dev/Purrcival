@@ -100,6 +100,17 @@ namespace KediSovalye
             return m;
         }
 
+        static Material unlitBase;
+        /// <summary>Işıktan etkilenmeyen dokulu materyal (arka plan perdeleri).</summary>
+        public static Material Unlit(Texture tex)
+        {
+            if (unlitBase == null) unlitBase = LoadBase("Materials/KS_Unlit", "Universal Render Pipeline/Unlit", "Unlit/Texture");
+            var m = new Material(unlitBase);
+            m.SetTexture("_BaseMap", tex); m.SetTexture("_MainTex", tex);
+            m.SetColor("_BaseColor", Color.white); m.color = Color.white;
+            return m;
+        }
+
         public static void SetFxColor(Material m, Color c)
         {
             if (m.HasProperty("_TintColor")) m.SetColor("_TintColor", c * 0.5f);

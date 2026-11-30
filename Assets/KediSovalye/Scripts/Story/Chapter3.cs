@@ -67,6 +67,7 @@ namespace KediSovalye
             Props.Crate(transform, new Vector3(24.5f, 0, -24), rng, 1.1f);
             LevelBuilder.Scatter(transform, th, size, rng, 160, paths, 2.6f);
             LevelBuilder.Ambient(transform, new Color(0.7f, 0.5f, 1f, 0.5f), size);
+            LevelBuilder.Backdrop(transform, "Castle", 62f, 40f);
         }
 
         public override IEnumerator Run()

@@ -146,6 +146,43 @@ namespace KediSovalye
             return false;
         }
 
+        /// <summary>
+        /// Uzak arka plan: Resources/Backdrops/{name} panoramik görseli, haritayı çevreleyen içten görünen silindire sarılır.
+        /// Görsel yoksa hiçbir şey yapmaz.
+        /// </summary>
+        public static void Backdrop(Transform root, string name, float radius, float height, float baseY = -2f)
+        {
+            var tex = Resources.Load<Texture2D>("Backdrops/" + name);
+            if (tex == null) return;
+            const int seg = 64;
+            var v = new List<Vector3>(); var uv = new List<Vector2>(); var t = new List<int>();
+            for (int i = 0; i <= seg; i++)
+            {
+                float a = (float)i / seg * Mathf.PI * 2f;
+                var d = new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a));
+                v.Add(d * radius + Vector3.up * baseY); v.Add(d * radius + Vector3.up * (baseY + height));
+                float u = (float)i / seg * 2f;   // panorama iki kez tekrar eder
+                uv.Add(new Vector2(u, 0)); uv.Add(new Vector2(u, 1));
+            }
+            for (int i = 0; i < seg; i++)
+            {
+                int a = i * 2;
+                t.Add(a); t.Add(a + 1); t.Add(a + 2); t.Add(a + 1); t.Add(a + 3); t.Add(a + 2);   // içe bakan yüzler
+            }
+            var m = new Mesh { name = "Backdrop" };
+            m.SetVertices(v); m.SetUVs(0, uv); m.SetTriangles(t, 0); m.RecalculateBounds();
+            var go = new GameObject("ArkaPlan_" + name);
+            go.transform.SetParent(root, false);
+            go.AddComponent<MeshFilter>().sharedMesh = m;
+            var mr = go.AddComponent<MeshRenderer>();
+            mr.sharedMaterial = Mat.Unlit(tex);
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            mr.receiveShadows = false;
+            tex.wrapMode = TextureWrapMode.Repeat;
+            if (CameraRig.I) CameraRig.I.cam.farClipPlane = Mathf.Max(CameraRig.I.cam.farClipPlane, radius * 2.5f);
+            RenderSettings.fogEndDistance = Mathf.Max(RenderSettings.fogEndDistance, radius * 1.3f);
+        }
+
         /// <summary>Ateş böcekleri / uçuşan kıvılcımlar (atmosfer).</summary>
         public static void Ambient(Transform root, Color c, float size)
         {
