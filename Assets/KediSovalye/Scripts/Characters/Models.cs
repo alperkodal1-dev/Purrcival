@@ -10,7 +10,7 @@ namespace KediSovalye
     {
         public class CatOpts
         {
-            public Color fur = Pal.Cream;
+            public Color fur = KS.Hex("e08a3c");   // Turuncu tekir
             public bool elder;          // Elder Moonwhisker (cüppeli, asalı)
             public Material overrideMat; // Taş heykel vb.
             public string swordId = "patikoy";
@@ -209,29 +209,45 @@ namespace KediSovalye
             KS.Part(head, KS.Sphere, fur, new Vector3(0, 0.27f, 0), new Vector3(0.64f, 0.56f, 0.58f), name: "kafatasi");
             KS.Part(head, KS.Sphere, fur, new Vector3(-0.12f, 0.17f, 0.13f), new Vector3(0.34f, 0.27f, 0.3f), name: "yanak");
             KS.Part(head, KS.Sphere, fur, new Vector3(0.12f, 0.17f, 0.13f), new Vector3(0.34f, 0.27f, 0.3f), name: "yanak");
-            KS.Part(head, KS.Sphere, furLight, new Vector3(0, 0.165f, 0.245f), new Vector3(0.2f, 0.13f, 0.12f), name: "agiz");
-            KS.Part(head, KS.Sphere, pink, new Vector3(0, 0.215f, 0.302f), new Vector3(0.05f, 0.033f, 0.035f), name: "burun");
+            var whiteFur = M(o, Mat.Lit(KS.Hex("f7f1e8"), 0f, 0.25f));
+            var stripe = M(o, Mat.Lit(o.elder ? o.fur * 0.8f : KS.Hex("b8561c"), 0f, 0.25f));
+            KS.Part(head, KS.Sphere, o.elder ? furLight : whiteFur, new Vector3(0, 0.165f, 0.245f), new Vector3(0.22f, 0.14f, 0.12f), name: "agizCevresi");
+            KS.Part(head, KS.Sphere, pink, new Vector3(0, 0.215f, 0.305f), new Vector3(0.05f, 0.033f, 0.035f), name: "burun");
+            // Küçük gülümseyen ağız
+            KS.Part(head, KS.Cube, M(o, Mat.Lit(KS.Hex("5a2a1c"), 0, 0.3f)), new Vector3(-0.02f, 0.15f, 0.3f), new Vector3(0.04f, 0.008f, 0.01f), new Vector3(0, 0, -25), false);
+            KS.Part(head, KS.Cube, M(o, Mat.Lit(KS.Hex("5a2a1c"), 0, 0.3f)), new Vector3(0.02f, 0.15f, 0.3f), new Vector3(0.04f, 0.008f, 0.01f), new Vector3(0, 0, 25), false);
+            if (!o.elder && o.overrideMat == null)
+                for (int i = 0; i < 3; i++) // Alında tekir çizgileri
+                    KS.Part(head, KS.Cube, stripe, new Vector3((i - 1) * 0.07f, 0.47f - Mathf.Abs(i - 1) * 0.03f, 0.2f), new Vector3(0.03f, 0.1f, 0.03f), new Vector3(-35, 0, (i - 1) * -15), false);
+            var eyeGreen = M(o, Mat.Lit(o.elder ? KS.Hex("8fb6d8") : KS.Hex("3fbf5a"), 0.1f, 0.9f, o.elder ? default : KS.Hex("0d3a14")));
             foreach (var sx in new[] { -1f, 1f })
             {
-                // Büyük siyah oval gözler (referanstaki gibi)
-                KS.Part(head, KS.Sphere, eye, new Vector3(0.135f * sx, 0.285f, 0.252f), new Vector3(0.1f, 0.13f, 0.05f), new Vector3(0, -24 * sx, 0), name: "goz");
-                KS.Part(head, KS.Sphere, white, new Vector3(0.115f * sx, 0.315f, 0.278f), Vector3.one * 0.028f, name: "parilti");
+                // Parlak yeşil gözler + siyah göz bebeği + parıltı
+                KS.Part(head, KS.Sphere, eyeGreen, new Vector3(0.13f * sx, 0.285f, 0.25f), new Vector3(0.11f, 0.13f, 0.05f), new Vector3(0, -24 * sx, 0), name: "goz");
+                KS.Part(head, KS.Sphere, eye, new Vector3(0.135f * sx, 0.283f, 0.268f), new Vector3(0.05f, 0.09f, 0.03f), new Vector3(0, -24 * sx, 0), name: "gozBebegi");
+                KS.Part(head, KS.Sphere, white, new Vector3(0.115f * sx, 0.315f, 0.28f), Vector3.one * 0.028f, name: "parilti");
                 // Kulaklar
                 KS.Part(head, MeshGen.Cone(4, 0.12f, 0.22f), fur, new Vector3(0.19f * sx, 0.45f, -0.02f), new Vector3(1f, 1f, 0.55f), new Vector3(0, 45, -22 * sx), name: "kulak");
-                KS.Part(head, MeshGen.Cone(4, 0.075f, 0.15f), pink, new Vector3(0.188f * sx, 0.46f, 0.012f), new Vector3(1f, 1f, 0.3f), new Vector3(0, 45, -22 * sx), name: "icKulak");
-                // Bıyık
+                KS.Part(head, MeshGen.Cone(4, 0.075f, 0.15f), o.elder ? pink : whiteFur, new Vector3(0.188f * sx, 0.46f, 0.012f), new Vector3(1f, 1f, 0.3f), new Vector3(0, 45, -22 * sx), name: "icKulak");
+                // Yanak çizgileri ve bıyık
+                if (!o.elder && o.overrideMat == null)
+                    KS.Part(head, KS.Cube, stripe, new Vector3(0.27f * sx, 0.24f, 0.12f), new Vector3(0.08f, 0.025f, 0.03f), new Vector3(0, -50 * sx, 10 * sx), false);
                 if (o.overrideMat == null)
                     for (int w = 0; w < 2; w++)
-                        KS.Part(head, KS.Cube, M(o, Mat.Lit(KS.Hex("d9c4aa"), 0, 0.3f)), new Vector3(0.17f * sx, 0.17f - w * 0.03f, 0.25f),
+                        KS.Part(head, KS.Cube, M(o, Mat.Lit(KS.Hex("f4efe6"), 0, 0.3f)), new Vector3(0.17f * sx, 0.17f - w * 0.03f, 0.25f),
                             new Vector3(0.14f, 0.006f, 0.006f), new Vector3(0, -15 * sx, (w == 0 ? 6 : -6) * sx), false);
             }
             if (o.bow && !o.elder)
             {
-                // Pembe fiyonk (sol kulak)
-                var bow = KS.Node("Fiyonk", head, new Vector3(-0.2f, 0.43f, 0.08f), new Vector3(0, 0, 20));
-                KS.Part(bow, KS.Sphere, pink, new Vector3(-0.045f, 0, 0), new Vector3(0.075f, 0.055f, 0.03f), new Vector3(0, 0, 18));
-                KS.Part(bow, KS.Sphere, pink, new Vector3(0.045f, 0, 0), new Vector3(0.075f, 0.055f, 0.03f), new Vector3(0, 0, -18));
-                KS.Part(bow, KS.Sphere, M(o, Mat.Lit(Pal.Pink * 0.85f, 0, 0.4f)), Vector3.zero, Vector3.one * 0.035f);
+                // Gümüş taç bandı + ay taşı + kırmızı tüy
+                var silver = M(o, Mat.Lit(KS.Hex("cfd6df"), 0.9f, 0.75f));
+                KS.Part(head, MeshGen.Torus(0.3f, 0.018f), silver, new Vector3(0, 0.36f, 0.0f), new Vector3(1.04f, 1f, 0.97f), new Vector3(-12, 0, 0), name: "tac");
+                var gem = KS.Part(head, KS.Sphere, M(o, Mat.LitUnique(KS.Hex("bfe4ff"), 0.1f, 0.95f, KS.Hex("1a4a80"))), new Vector3(0, 0.42f, 0.27f), new Vector3(0.06f, 0.07f, 0.035f), name: "ayTasi");
+                rig.crownGem = gem.GetComponent<MeshRenderer>();
+                var feather = KS.Node("tuy", head, new Vector3(0.24f, 0.42f, -0.05f), new Vector3(-30, 0, -35));
+                var red = M(o, Mat.Lit(KS.Hex("c8202a"), 0, 0.3f));
+                for (int i = 0; i < 4; i++)
+                    KS.Part(feather, KS.Sphere, red, new Vector3(0, 0.05f + i * 0.06f, -i * 0.012f), new Vector3(0.05f, 0.07f, 0.02f) * (1f - i * 0.12f));
             }
             if (o.elder)
             {
@@ -324,7 +340,7 @@ namespace KediSovalye
         }
 
         // ---------------------------------------------------------------- Fareler
-        public enum RatKind { Asker, Sapanci, Iri, Kral }
+        public enum RatKind { Asker, Sapanci, Iri, Kral, Kaptan }
 
         public static Rig Rat(Transform parent, RatKind kind)
         {
@@ -334,7 +350,7 @@ namespace KediSovalye
             var rig = parent.gameObject.AddComponent<Rig>();
             var model = KS.Node("Model", parent, Vector3.zero);
             rig.model = model;
-            float s = kind == RatKind.Iri ? 1.35f : kind == RatKind.Kral ? 1.7f : 1f;
+            float s = kind == RatKind.Iri ? 1.35f : kind == RatKind.Kral ? 1.7f : kind == RatKind.Kaptan ? 2.1f : 1f;
             model.localScale = Vector3.one * s;
             rig.scale = s;
 
@@ -367,7 +383,7 @@ namespace KediSovalye
                 // Deri yelek + kemer
                 KS.Part(torso, KS.Sphere, leather, new Vector3(0, 0.24f, -0.03f), new Vector3(0.46f, 0.4f, 0.43f), new Vector3(18, 0, 0));
                 KS.Part(torso, KS.Cylinder, Mat.Lit(KS.Hex("2b1d12"), 0, 0.3f), new Vector3(0, 0.05f, 0), new Vector3(0.42f, 0.03f, 0.4f));
-                if (kind == RatKind.Iri)
+                if (kind == RatKind.Iri || kind == RatKind.Kaptan)
                     foreach (var sx in new[] { -1f, 1f })
                         KS.Part(torso, KS.Sphere, rust, new Vector3(0.2f * sx, 0.38f, 0), new Vector3(0.22f, 0.15f, 0.24f), new Vector3(0, 0, -30 * sx));
             }
@@ -401,6 +417,12 @@ namespace KediSovalye
                     for (int i = 0; i < 4; i++)
                         KS.Part(w, MeshGen.Cone(4, 0.03f, 0.1f), Mat.Lit(KS.Hex("9a9a9a"), 0.8f, 0.5f), new Vector3(0, 0.55f, 0), Vector3.one, new Vector3(90, i * 90, 0));
                     break;
+                case RatKind.Kaptan:
+                    // Dev satır
+                    KS.Part(w, KS.Cylinder, Mat.Lit(KS.Hex("3a2516"), 0, 0.3f), new Vector3(0, 0.05f, 0), new Vector3(0.05f, 0.12f, 0.05f));
+                    KS.Part(w, KS.Cube, rust, new Vector3(0.06f, 0.55f, 0), new Vector3(0.26f, 0.8f, 0.03f));
+                    KS.Part(w, KS.Cube, Mat.Lit(KS.Hex("c9c9c9"), 0.9f, 0.6f), new Vector3(0.19f, 0.55f, 0), new Vector3(0.02f, 0.8f, 0.035f));
+                    break;
                 case RatKind.Kral:
                     KS.Part(w, KS.Cylinder, gold, new Vector3(0, 0.3f, 0), new Vector3(0.04f, 0.42f, 0.04f));
                     KS.Part(w, KS.Sphere, Mat.Lit(KS.Hex("c27bff"), 0.1f, 0.95f, KS.Hex("9b30ff") * 3f), new Vector3(0, 0.78f, 0), Vector3.one * 0.13f);
@@ -433,6 +455,12 @@ namespace KediSovalye
                     KS.Part(head, MeshGen.Cone(4, 0.035f, 0.12f), gold, new Vector3(Mathf.Cos(a) * 0.12f, 0.26f, Mathf.Sin(a) * 0.12f - 0.02f), Vector3.one);
                 }
                 KS.Part(head, KS.Sphere, Mat.Lit(KS.Hex("ff3355"), 0.1f, 0.95f, KS.Hex("ff0033")), new Vector3(0, 0.29f, 0.1f), Vector3.one * 0.04f);
+            }
+            else if (kind == RatKind.Kaptan)
+            {
+                // Kırmızı bandana + göz bandı
+                KS.Part(head, KS.Sphere, Mat.Lit(KS.Hex("a3141e"), 0, 0.25f), new Vector3(0, 0.19f, -0.02f), new Vector3(0.35f, 0.2f, 0.35f));
+                KS.Part(head, KS.Cube, Mat.Lit(KS.Hex("111111"), 0, 0.3f), new Vector3(0.08f, 0.15f, 0.15f), new Vector3(0.08f, 0.07f, 0.02f));
             }
             else if (kind == RatKind.Sapanci)
             {

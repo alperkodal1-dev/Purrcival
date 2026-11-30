@@ -15,7 +15,8 @@ namespace KediSovalye
         public bool aimL = true, aimR = true;
         public Animator animator;        // Gerçek model (Mixamo vb.) kullanılırsa
         public bool externalWeapon;
-        public Transform backSocket;     // Büyük kılıçlar savaş dışında sırtta taşınır
+        public Transform backSocket;
+        public MeshRenderer crownGem;   // Mühür kazanılınca parlar     // Büyük kılıçlar savaş dışında sırtta taşınır
         public bool sheathed;
         System.Collections.Generic.HashSet<string> animParams;
         public float scale = 1f;

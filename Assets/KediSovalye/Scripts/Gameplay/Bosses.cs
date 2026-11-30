@@ -1,0 +1,399 @@
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace KediSovalye
+{
+    /// <summary>
+    /// Boss ortak altyapısı: uyarı daireleri, evreler, öfke modu.
+    /// Kural: her güçlü saldırı önce yerde uyarı gösterir; dikkatli oyuncu kaçabilir, dikkatsiz olan ağır bedel öder.
+    /// </summary>
+    public abstract class BossAI : EnemyAI
+    {
+        protected float skillT = 3f;
+        protected int phase;
+        protected bool enraged;
+        public System.Action<int> onPhase;
+
+        protected float HpPct => unit.hp / unit.maxHp;
+        protected Unit Target => Unit.Nearest(unit.Pos, Team.Player, 60f);
+
+        protected override void Update()
+        {
+            if (unit.Dead) return;
+            base.Update();
+            if (!alerted || busy || !GameManager.CanControl || unit.stunTime > 0) return;
+            if (!enraged && HpPct < 0.25f) { enraged = true; StartCoroutine(Enrage()); return; }
+            CheckPhases();
+            if (busy) return;
+            skillT -= Time.deltaTime * (enraged ? 1.5f : 1f);
+            if (skillT <= 0) { skillT = SkillInterval(); StartCoroutine(UseSkill()); }
+        }
+
+        protected virtual float SkillInterval() => 4f;
+        protected virtual void CheckPhases() { }
+        protected abstract IEnumerator UseSkill();
+
+        protected virtual IEnumerator Enrage()
+        {
+            busy = true;
+            unit.moveSpeed *= 1.3f;
+            unit.attackCooldown *= 0.7f;
+            unit.damage *= 1.25f;
+            FloatingText.Show(unit.Pos + Vector3.up * (unit.hpBarHeight + 0.5f), "ÖFKELENDİ!", new Color(1f, 0.2f, 0.15f), 1.8f);
+            UI.I.Toast(unit.displayName + " öfkelendi! Saldırıları hızlandı.");
+            AudioFX.Play("roar", 1f, 0);
+            CameraRig.I.Shake(0.3f, 0.8f);
+            Fx.Loop(transform, new Vector3(0, 1f, 0), new Color(1f, 0.15f, 0.1f), 25, 1f, 0.5f, 1f, -0.4f, unit.radius);
+            unit.rig.Play("cast", 1.2f);
+            yield return new WaitForSeconds(1.2f);
+            busy = false;
+        }
+
+        /// <summary>Yerde uyarı dairesi, gecikme sonrası hasar.</summary>
+        protected IEnumerator CircleStrike(Vector3 pos, float r, float delay, float dmg, Color c, bool waitHere = true)
+        {
+            Fx.Telegraph(pos, r, delay, new Color(c.r, c.g, c.b, 0.75f));
+            if (waitHere) yield return new WaitForSeconds(delay);
+            else { StartCoroutine(DelayedStrike(pos, r, delay, dmg, c)); yield break; }
+            Strike(pos, r, dmg, c);
+        }
+
+        IEnumerator DelayedStrike(Vector3 pos, float r, float delay, float dmg, Color c)
+        {
+            yield return new WaitForSeconds(delay);
+            if (!unit.Dead) Strike(pos, r, dmg, c);
+        }
+
+        protected void Strike(Vector3 pos, float r, float dmg, Color c)
+        {
+            Fx.Shockwave(pos, c, r, 0.4f);
+            Fx.Burst(pos + Vector3.up * 0.3f, c, 25, 4.5f, 0.35f, 0.6f, 1f, true, r * 0.4f);
+            AudioFX.Play("slam", 0.7f);
+            CameraRig.I.Shake(0.15f, 0.2f);
+            foreach (var u in Unit.InRadius(pos, r, Team.Player)) u.TakeDamage(dmg, unit);
+        }
+
+        protected IEnumerator SummonAdds(params Models.RatKind[] kinds)
+        {
+            busy = true;
+            unit.rig.Play("cast", 1.2f);
+            AudioFX.Play("roar", 0.9f, 0);
+            yield return new WaitForSeconds(0.7f);
+            for (int i = 0; i < kinds.Length; i++)
+            {
+                float a = i * Mathf.PI * 2 / kinds.Length + Random.value;
+                var p = World.Resolve(unit.Pos + new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * 4.5f, 0.4f);
+                var e = Spawn(kinds[i], p, 180, transform.parent);
+                e.alerted = true;
+                Fx.Burst(p + Vector3.up * 0.5f, new Color(0.6f, 0.2f, 1f), 20, 3f, 0.3f, 0.6f, 0, true);
+            }
+            yield return new WaitForSeconds(0.5f);
+            busy = false;
+        }
+    }
+
+    // =====================================================================================
+    /// <summary>Bölüm I boss'u: Captain Gnasher. Hücum, yer sarsma, asker çağırma.</summary>
+    public class CaptainAI : BossAI
+    {
+        protected override void CheckPhases()
+        {
+            if (phase == 0 && HpPct < 0.5f)
+            {
+                phase = 1;
+                onPhase?.Invoke(1);
+                StartCoroutine(SummonAdds(Models.RatKind.Asker, Models.RatKind.Asker, Models.RatKind.Sapanci));
+            }
+        }
+
+        protected override IEnumerator UseSkill()
+        {
+            float r = Random.value;
+            if (r < 0.45f) return Charge();
+            if (r < 0.85f) return Slam();
+            return TripleSlam();
+        }
+
+        IEnumerator Charge()
+        {
+            busy = true;
+            var t = Target; if (t == null) { busy = false; yield break; }
+            var start = unit.Pos;
+            var dir = (t.Pos - start).Flat().normalized;
+            float len = 11f;
+            // Hücum hattını yerde göster
+            for (float d = 1.5f; d <= len; d += 1.5f) Fx.Telegraph(start + dir * d, 1.1f, 1f, new Color(1f, 0.25f, 0.1f, 0.7f));
+            unit.FaceInstant(dir);
+            AudioFX.Play("roar", 0.8f, 0);
+            yield return new WaitForSeconds(1f);
+            var hit = new HashSet<Unit>();
+            float tt = 0, dur = 0.45f;
+            while (tt < dur)
+            {
+                tt += Time.deltaTime;
+                transform.position = World.Resolve(unit.Pos + dir * len / dur * Time.deltaTime, unit.radius);
+                unit.rig.speed01 = 1;
+                foreach (var u in Unit.InRadius(unit.Pos, 1.4f, Team.Player))
+                    if (hit.Add(u))
+                    {
+                        u.TakeDamage(38, unit);
+                        u.transform.position = World.Resolve(u.Pos + Vector3.Cross(Vector3.up, dir) * 2f, u.radius);
+                    }
+                yield return null;
+            }
+            CameraRig.I.Shake(0.2f, 0.2f);
+            yield return new WaitForSeconds(0.6f); // Hücumdan sonra yorulur: saldırma fırsatı
+            busy = false;
+        }
+
+        IEnumerator Slam()
+        {
+            busy = true;
+            unit.rig.Play("slam", 1.3f);
+            yield return CircleStrike(unit.Pos, 4f, 1.1f, 42, new Color(1f, 0.55f, 0.2f));
+            yield return new WaitForSeconds(0.3f);
+            busy = false;
+        }
+
+        IEnumerator TripleSlam()
+        {
+            busy = true;
+            for (int i = 0; i < 3; i++)
+            {
+                var t = Target; if (t == null) break;
+                unit.FaceInstant(t.Pos - unit.Pos);
+                unit.rig.Play("slam", 0.9f);
+                yield return CircleStrike(t.Pos, 2.6f, 0.8f, 30, new Color(1f, 0.4f, 0.2f));
+            }
+            busy = false;
+        }
+    }
+
+    // =====================================================================================
+    /// <summary>Bölüm II boss'u: Bozulmuş Muhafız. Gnawrath'ın büyüsüyle canlanan dev taş kedi heykeli.</summary>
+    public class GuardianAI : BossAI
+    {
+        public static GuardianAI SpawnGuardian(Vector3 pos, Transform parent)
+        {
+            var go = new GameObject("Bozulmus_Muhafiz");
+            go.transform.SetParent(parent, false);
+            go.transform.position = pos;
+            go.transform.rotation = Quaternion.Euler(0, 180, 0);
+            var u = go.AddComponent<Unit>();
+            u.team = Team.Enemy;
+            u.displayName = "Bozulmuş Muhafız";
+            u.maxHp = 1700; u.damage = 28; u.armor = 12; u.moveSpeed = 2.4f; u.attackRange = 2.6f; u.attackCooldown = 2f;
+            u.radius = 1.1f; u.isBoss = true; u.showHpBar = false; u.hpBarHeight = 4.5f; u.aggroRange = 14f; u.xpReward = 400; u.goldReward = 90;
+            var ai = go.AddComponent<GuardianAI>();
+            ai.unit = u; ai.home = pos; ai.kind = Models.RatKind.Iri;
+            var holder = KS.Node("dev", go.transform, Vector3.zero);
+            holder.localScale = Vector3.one * 2.6f;
+            var stone = Mat.Lit(Color.white, 0.05f, 0.25f, default, Tex.Stone(12, KS.Hex("6f6a7a"), KS.Hex("a49eb0")));
+            var rig = Models.CatKnight(go.transform, new Models.CatOpts { overrideMat = stone, bow = false });
+            var model = go.transform.Find("Model");
+            if (model) { model.SetParent(holder, false); }
+            rig.model = holder;
+            // Mor parlayan gözler ve çatlaklar
+            if (rig.head)
+                foreach (var sx in new[] { -1f, 1f })
+                    KS.Part(rig.head, KS.Sphere, Mat.Lit(KS.Hex("d38bff"), 0, 1, KS.Hex("9b30ff") * 4f), new Vector3(0.13f * sx, 0.285f, 0.27f), new Vector3(0.1f, 0.06f, 0.04f), shadows: false);
+            Fx.Loop(go.transform, new Vector3(0, 2f, 0), new Color(0.6f, 0.2f, 1f), 12, 0.6f, 0.4f, 1.2f, -0.3f, 1.2f);
+            u.Init(rig, new Color(1f, 0.25f, 0.25f), 2.2f);
+            u.Died += ai.OnDied;
+            return ai;
+        }
+
+        protected override float SkillInterval() => phase >= 1 ? 3.2f : 4.2f;
+
+        protected override void CheckPhases()
+        {
+            if (phase == 0 && HpPct < 0.55f)
+            {
+                phase = 1;
+                onPhase?.Invoke(1);
+                StartCoroutine(SummonAdds(Models.RatKind.Sapanci, Models.RatKind.Sapanci, Models.RatKind.Asker));
+            }
+        }
+
+        protected override IEnumerator UseSkill()
+        {
+            float r = Random.value;
+            if (r < 0.35f) return RockThrow();
+            if (r < 0.75f) return SpikeField();
+            return Stomp();
+        }
+
+        IEnumerator RockThrow()
+        {
+            busy = true;
+            unit.rig.Play("cast", 1.2f);
+            for (int i = 0; i < (phase >= 1 ? 5 : 3); i++)
+            {
+                yield return new WaitForSeconds(0.28f);
+                var t = Target; if (t == null) break;
+                unit.FaceInstant(t.Pos - unit.Pos);
+                Projectile.Fire(unit, unit.Pos + Vector3.up * 3.5f, t, 10f, 24, new Color(0.55f, 0.5f, 0.6f), false);
+                AudioFX.Play("swing", 0.6f);
+            }
+            yield return new WaitForSeconds(0.4f);
+            busy = false;
+        }
+
+        IEnumerator SpikeField()
+        {
+            busy = true;
+            unit.rig.Play("slam", 1.4f);
+            var t = Target; if (t == null) { busy = false; yield break; }
+            int n = phase >= 1 ? 8 : 5;
+            for (int i = 0; i < n; i++)
+            {
+                var p = t.Pos + (i == 0 ? Vector3.zero : new Vector3(Random.Range(-5f, 5f), 0, Random.Range(-5f, 5f)));
+                yield return CircleStrike(p, 1.7f, 1.2f, 34, new Color(0.7f, 0.3f, 1f), false);
+                yield return new WaitForSeconds(0.08f);
+            }
+            yield return new WaitForSeconds(1.3f);
+            busy = false;
+        }
+
+        IEnumerator Stomp()
+        {
+            busy = true;
+            unit.rig.Play("slam", 1.4f);
+            yield return CircleStrike(unit.Pos, 5f, 1.2f, 50, new Color(0.7f, 0.3f, 1f));
+            busy = false;
+        }
+    }
+
+    // =====================================================================================
+    /// <summary>Final boss: Nyxmaw, the Eclipse Wyrm. Ay Taşı'nın karartılmış gücünden doğan gölge yılan-ejder.</summary>
+    public class WyrmAI : BossAI
+    {
+        public static WyrmAI SpawnWyrm(Vector3 pos, Transform parent)
+        {
+            var go = new GameObject("Nyxmaw_Eclipse_Wyrm");
+            go.transform.SetParent(parent, false);
+            go.transform.position = pos;
+            go.transform.rotation = Quaternion.Euler(0, 180, 0);
+            var u = go.AddComponent<Unit>();
+            u.team = Team.Enemy;
+            u.displayName = "Nyxmaw, the Eclipse Wyrm";
+            u.maxHp = 7000; u.damage = 40; u.armor = 14; u.moveSpeed = 2.2f; u.attackRange = 3.6f; u.attackCooldown = 2.2f;
+            u.radius = 1.8f; u.isBoss = true; u.showHpBar = false; u.hpBarHeight = 6f; u.aggroRange = 30f; u.xpReward = 1500; u.goldReward = 500;
+            var ai = go.AddComponent<WyrmAI>();
+            ai.unit = u; ai.home = pos; ai.kind = Models.RatKind.Kral; ai.leash = 999f;
+            var rig = Models.Wyrm(go.transform);
+            u.Init(rig, new Color(1f, 0.25f, 0.25f), 3f);
+            u.Died += ai.OnDied;
+            return ai;
+        }
+
+        protected override float SkillInterval() => phase >= 2 ? 2.6f : phase == 1 ? 3.3f : 4f;
+
+        protected override void CheckPhases()
+        {
+            if (phase == 0 && HpPct < 0.7f)
+            {
+                phase = 1;
+                onPhase?.Invoke(1);
+                StartCoroutine(SummonAdds(Models.RatKind.Iri, Models.RatKind.Asker, Models.RatKind.Asker, Models.RatKind.Sapanci));
+            }
+            else if (phase == 1 && HpPct < 0.4f)
+            {
+                phase = 2;
+                onPhase?.Invoke(2);
+                StartCoroutine(Eclipse());
+            }
+        }
+
+        protected override IEnumerator UseSkill()
+        {
+            float r = Random.value;
+            if (r < 0.3f) return Breath();
+            if (r < 0.55f) return TailSweep();
+            if (r < 0.8f) return Meteors();
+            return Bolts();
+        }
+
+        IEnumerator Breath()
+        {
+            busy = true;
+            var t = Target; if (t == null) { busy = false; yield break; }
+            var dir = (t.Pos - unit.Pos).Flat().normalized;
+            unit.FaceInstant(dir);
+            // Koni şeklinde uyarı
+            var tele = new GameObject("nefesUyari");
+            tele.transform.position = unit.Pos + Vector3.up * 0.06f;
+            tele.transform.rotation = Quaternion.LookRotation(dir);
+            tele.AddComponent<MeshFilter>().sharedMesh = MeshGen.Arc(1.5f, 11f, -30, 30);
+            var mr = tele.AddComponent<MeshRenderer>(); mr.sharedMaterial = Mat.FxAlpha(new Color(0.6f, 0.1f, 1f, 0.6f));
+            tele.AddComponent<TelegraphFx>().Init(mr.sharedMaterial, new Color(0.6f, 0.1f, 1f, 0.6f), 1.3f, 1f);
+            unit.rig.Play("cast", 2.2f);
+            AudioFX.Play("roar", 1f, 0);
+            yield return new WaitForSeconds(1.3f);
+            float tt = 0;
+            while (tt < 0.9f)
+            {
+                tt += 0.15f;
+                Fx.Burst(unit.Pos + Vector3.up * 3f + dir * 3f, new Color(0.55f, 0.15f, 1f), 18, 9f, 0.6f, 0.7f, 0.5f, false, 0.6f);
+                foreach (var u in Unit.InCone(unit.Pos, dir, 11f, 60f, Team.Player)) u.TakeDamage(14, unit, false);
+                yield return new WaitForSeconds(0.15f);
+            }
+            busy = false;
+        }
+
+        IEnumerator TailSweep()
+        {
+            busy = true;
+            unit.rig.Play("spin", 1.6f);
+            yield return CircleStrike(unit.Pos, 6.5f, 1.3f, 55, new Color(0.5f, 0.1f, 0.9f));
+            yield return new WaitForSeconds(0.4f);
+            busy = false;
+        }
+
+        IEnumerator Meteors()
+        {
+            busy = true;
+            unit.rig.Play("cast", 1.5f);
+            AudioFX.Play("magic", 1f, 0);
+            int n = phase >= 2 ? 14 : 9;
+            foreach (var p in Unit.All)
+                if (!p.Dead && p.team == Team.Player) StartCoroutine(CircleStrike(p.Pos, 2.2f, 1.4f, 40, new Color(0.4f, 0.15f, 0.9f), false));
+            for (int i = 0; i < n; i++)
+            {
+                var c = unit.Pos + new Vector3(Random.Range(-14f, 14f), 0, Random.Range(-14f, 14f));
+                StartCoroutine(CircleStrike(c, 2.2f, 1.4f + i * 0.08f, 40, new Color(0.4f, 0.15f, 0.9f), false));
+            }
+            yield return new WaitForSeconds(2.2f);
+            busy = false;
+        }
+
+        IEnumerator Bolts()
+        {
+            busy = true;
+            unit.rig.Play("cast", 1.4f);
+            for (int i = 0; i < 6; i++)
+            {
+                yield return new WaitForSeconds(0.22f);
+                var t = Target; if (t == null) break;
+                Projectile.Fire(unit, unit.Pos + Vector3.up * 4f, t, 9f, 22, new Color(0.65f, 0.25f, 1f), true);
+            }
+            yield return new WaitForSeconds(0.4f);
+            busy = false;
+        }
+
+        IEnumerator Eclipse()
+        {
+            busy = true;
+            UI.I.Toast("TUTULMA! Gökyüzü karardı. Kombo yeteneğini (T) kullan!");
+            AudioFX.Play("roar", 1f, 0);
+            if (LevelBuilder.Sun) LevelBuilder.Sun.intensity *= 0.45f;
+            RenderSettings.ambientSkyColor *= 0.6f;
+            CameraRig.I.Shake(0.35f, 1.4f);
+            unit.rig.Play("cast", 2f);
+            yield return new WaitForSeconds(1f);
+            yield return SummonAdds(Models.RatKind.Iri, Models.RatKind.Iri, Models.RatKind.Sapanci, Models.RatKind.Sapanci);
+            busy = false;
+        }
+    }
+}

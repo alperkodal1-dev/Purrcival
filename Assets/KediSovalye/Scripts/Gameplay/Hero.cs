@@ -7,7 +7,9 @@ namespace KediSovalye
         public string id, name, desc, key;
         public float cooldown, manaCost, cd;
         public Color color;
-        public bool Ready(Hero h) => cd <= 0 && h.mana >= manaCost;
+        public string requiresRelic;   // Bu eşya kazanılmadan kilitli
+        public bool Unlocked => string.IsNullOrEmpty(requiresRelic) || Relics.Has(requiresRelic);
+        public bool Ready(Hero h) => Unlocked && cd <= 0 && h.mana >= manaCost;
     }
 
     /// <summary>
@@ -80,12 +82,14 @@ namespace KediSovalye
             u.Init(rig, new Color(0.3f, 1f, 0.4f), 1.3f);
             h.RecalcStats(true);
             u.Damaged += (dmg, src) => h.lastCombat = Time.time;
+            h.ApplyRelicVisuals();
             h.abilities = new[]
             {
                 new Ability { id = "cleave", key = "Q", name = "Kılıç Savurma", desc = "Önündeki tüm düşmanlara geniş bir yay çizerek 2x hasar verir.", cooldown = 4f, manaCost = 15, color = KS.Hex("ffd27a") },
                 new Ability { id = "spin", key = "E", name = "Fırtına Dönüşü", desc = "Kılıcıyla dönerek çevresindeki düşmanlara 3 kez hasar verir.", cooldown = 9f, manaCost = 30, color = KS.Hex("7ad7ff") },
                 new Ability { id = "light", key = "C", name = "Kutsal Işık", desc = "Canının %35'ini yeniler ve 6 sn boyunca alınan hasarı yarıya indirir.", cooldown = 14f, manaCost = 25, color = KS.Hex("fff1a8") },
-                new Ability { id = "ulti", key = "R", name = "Aldric'in Çağrısı", desc = "ULTİ: Efsanevi Aldric the Undying'i 25 saniyeliğine yanına çağırır. Gelişi şok dalgası yaratır.", cooldown = 60f, manaCost = 60, color = KS.Hex("ff9a2e") },
+                new Ability { id = "dash", key = "Shift", name = "Ay Adımı", desc = "Ay Pelerini'nin gücü: baktığın yöne hızla atılırsın, atılırken hasar almazsın ve yolundaki düşmanlara çarparsın.", cooldown = 5f, manaCost = 10, color = KS.Hex("6f9bff"), requiresRelic = Relics.MoonCloak },
+                new Ability { id = "ulti", requiresRelic = Relics.OathSigil, key = "R", name = "Aldric'in Çağrısı", desc = "ULTİ: Efsanevi Aldric the Undying'i 25 saniyeliğine yanına çağırır. Gelişi şok dalgası yaratır.", cooldown = 60f, manaCost = 60, color = KS.Hex("ff9a2e") },
             };
             I = h;
             return h;
@@ -94,9 +98,10 @@ namespace KediSovalye
         public void RecalcStats(bool full = false)
         {
             float oldMax = unit.maxHp;
-            unit.maxHp = 220 + (Level - 1) * 35;
+            unit.maxHp = 220 + (Level - 1) * 35 + (Relics.Has(Relics.MoonCloak) ? 60 : 0);
+            unit.moveSpeed = 5.2f * (Relics.Has(Relics.MoonCloak) ? 1.15f : 1f);
             unit.armor = 3 + Level;
-            unit.damage = BaseDamage;
+            unit.damage = BaseDamage * (Relics.Has(Relics.OathSigil) ? 1.1f : 1f);
             unit.critChance = 0.08f + sword.bonusCrit;
             maxMana = 100 + (Level - 1) * 12;
             manaRegen = 3f + sword.manaRegen;
@@ -210,7 +215,8 @@ namespace KediSovalye
             if (Input.GetKeyDown(KeyCode.Q) || Input.GetKeyDown(KeyCode.Alpha1)) Cast(0);
             if (Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.Alpha2)) Cast(1);
             if (Input.GetKeyDown(KeyCode.C) || Input.GetKeyDown(KeyCode.Alpha3)) Cast(2);
-            if (Input.GetKeyDown(KeyCode.R) || Input.GetKeyDown(KeyCode.Alpha4)) Cast(3);
+            if (Input.GetKeyDown(KeyCode.LeftShift) || Input.GetKeyDown(KeyCode.Alpha4)) Cast(3);
+            if (Input.GetKeyDown(KeyCode.R) || Input.GetKeyDown(KeyCode.Alpha5)) Cast(4);
             if (Input.GetKeyDown(KeyCode.Space)) AttackNearest();
             if (Input.GetKeyDown(KeyCode.F) || Input.GetKeyDown(KeyCode.Return)) Interact();
             if (Input.GetKeyDown(KeyCode.H)) DrinkPotion();
@@ -304,6 +310,7 @@ namespace KediSovalye
         {
             if (!GameManager.CanControl || unit.Dead || i < 0 || i >= abilities.Length) return false;
             var a = abilities[i];
+            if (!a.Unlocked) { FloatingText.Show(unit.Pos + Vector3.up * 2.3f, "Kilitli: " + (Relics.Get(a.requiresRelic)?.name ?? ""), new Color(0.7f, 0.7f, 0.8f), 0.9f); AudioFX.Play("wrong", 0.25f); return false; }
             if (a.cd > 0) { AudioFX.Play("wrong", 0.25f); return false; }
             if (mana < a.manaCost) { FloatingText.Show(unit.Pos + Vector3.up * 2.3f, "Mana yetersiz", new Color(0.5f, 0.7f, 1f), 0.9f); AudioFX.Play("wrong", 0.25f); return false; }
             if (a.id == "ulti" && summon != null && !summon.unit.Dead) { FloatingText.Show(unit.Pos + Vector3.up * 2.3f, "Aldric zaten yanında!", Pal.UIGold, 0.9f); return false; }
@@ -323,6 +330,7 @@ namespace KediSovalye
                 case "spin": StartCoroutine(DoSpin()); break;
                 case "light": DoLight(); break;
                 case "ulti": StartCoroutine(DoUlti()); break;
+                case "dash": StartCoroutine(DoDash()); break;
             }
             return true;
         }
@@ -376,6 +384,71 @@ namespace KediSovalye
             Fx.Burst(unit.Pos + Vector3.up, KS.Hex("fff1a8"), 40, 2.5f, 0.3f, 1.2f, -0.4f, true, 0.6f);
             ShieldBubble.Attach(unit, 6f, KS.Hex("ffe48a"));
             AudioFX.Play("heal", 0.8f, 0);
+        }
+
+        System.Collections.IEnumerator DoDash()
+        {
+            Vector3 dir = joystick.sqrMagnitude > 0.05f ? CameraRig.I.ToWorldDir(new Vector3(joystick.x, 0, joystick.y)) : transform.forward;
+            dir.y = 0; dir.Normalize();
+            unit.FaceInstant(dir);
+            lockT = 0.25f;
+            unit.invulnerable = 0.35f;
+            AudioFX.Play("spin", 0.5f, 0);
+            var hit = new System.Collections.Generic.HashSet<Unit>();
+            float t = 0, dur = 0.2f, dist = 6.5f;
+            while (t < dur)
+            {
+                float dt = Time.deltaTime;
+                t += dt;
+                transform.position = World.Resolve(unit.Pos + dir * dist / dur * dt, unit.radius);
+                if (unit.rig) unit.rig.speed01 = 1f;
+                Fx.Burst(unit.Pos + Vector3.up * 0.8f, KS.Hex("6f9bff"), 4, 0.6f, 0.4f, 0.4f, 0, false, 0.3f);
+                foreach (var e in Unit.InRadius(unit.Pos, 1.3f, Team.Enemy))
+                    if (hit.Add(e)) e.TakeDamage(unit.damage * 1.2f, unit);
+                yield return null;
+            }
+            Fx.Shockwave(unit.Pos, KS.Hex("6f9bff"), 1.8f, 0.3f);
+        }
+
+        /// <summary>Kazanılan eşyaları karakterin üstünde göster: lacivert ay pelerini, parlayan mühür.</summary>
+        public void ApplyRelicVisuals()
+        {
+            var rig = unit.rig;
+            if (rig == null || rig.animator != null) return;
+            if (Relics.Has(Relics.MoonCloak) && rig.cape != null && transform.Find("ayAuraFx") == null)
+            {
+                var mr = rig.cape.GetComponent<MeshRenderer>();
+                if (mr) mr.sharedMaterial = Mat.Lit(KS.Hex("1f3a9e"), 0.1f, 0.35f, KS.Hex("0a1a55"));
+                var emblem = KS.Node("ayArmasi", rig.torso, new Vector3(0, 0.36f, -0.27f), new Vector3(90, 0, 0));
+                KS.Part(emblem, MeshGen.Torus(0.09f, 0.022f), Mat.Lit(KS.Hex("dfe8ff"), 0.9f, 0.8f, KS.Hex("5a7dff")), Vector3.zero, Vector3.one, shadows: false);
+                var aura = Fx.Loop(transform, new Vector3(0, 0.2f, 0), KS.Hex("6f9bff"), 6, 0.3f, 0.15f, 1.6f, -0.3f, 0.4f, true);
+                aura.gameObject.name = "ayAuraFx";
+            }
+            if (Relics.Has(Relics.OathSigil) && transform.Find("muhurFx") == null)
+            {
+                if (rig.crownGem) Mat.SetEmission(rig.crownGem.sharedMaterial, KS.Hex("7fc8ff") * 3f);
+                KS.Part(rig.torso, KS.Sphere, Mat.Lit(KS.Hex("ffd77a"), 0.9f, 0.85f, KS.Hex("ffb020") * 2f), new Vector3(0, 0.33f, 0.23f), new Vector3(0.12f, 0.12f, 0.04f), shadows: false, name: "muhur");
+                var fx = Fx.Loop(transform, new Vector3(0, 1.1f, 0.2f), KS.Hex("ffcf6b"), 4, 0.2f, 0.12f, 1.2f, -0.2f, 0.15f, true);
+                fx.gameObject.name = "muhurFx";
+            }
+        }
+
+        /// <summary>Yeni bir bölüm eşyası kazan: sinematik efekt + kalıcı güç.</summary>
+        public void GainRelic(string id)
+        {
+            if (Relics.Has(id)) return;
+            SaveSystem.Data.relics.Add(id);
+            SaveSystem.Save();
+            var r = Relics.Get(id);
+            RecalcStats(true);
+            ApplyRelicVisuals();
+            Fx.Pillar(unit.Pos, r.color, 14f, 1.6f, 2f);
+            Fx.Burst(unit.Pos + Vector3.up, r.color, 70, 5f, 0.35f, 1.4f, -0.6f, true, 0.6f);
+            Fx.Shockwave(unit.Pos, r.color, 6f, 0.6f);
+            CameraRig.I.Shake(0.2f, 0.5f);
+            AudioFX.Play("levelup", 1f, 0);
+            AudioFX.Play("summon", 0.6f, 0);
+            UI.I.ShowRelic(r);
         }
 
         System.Collections.IEnumerator DoUlti()

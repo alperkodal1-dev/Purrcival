@@ -22,6 +22,8 @@ namespace KediSovalye
         public float hpBarHeight = 2f;
         public Rig rig;
 
+        public float stunTime;         // Sersemlemiş: hareket/saldırı yok
+        public float invulnerable;     // Ay Adımı sırasında hasar alınmaz
         public float shieldTime;      // Kutsal Işık: alınan hasar yarıya iner
         public float burnTime, burnDps;
         Unit burnSource;
@@ -60,6 +62,8 @@ namespace KediSovalye
             float dt = Time.deltaTime;
             if (Dead) return;
             if (shieldTime > 0) shieldTime -= dt;
+            if (invulnerable > 0) invulnerable -= dt;
+            if (stunTime > 0) stunTime -= dt;
             if (burnTime > 0)
             {
                 burnTime -= dt;
@@ -98,6 +102,7 @@ namespace KediSovalye
         public void TakeDamage(float amount, Unit src, bool crit = false, bool showNumber = true, bool isBurn = false)
         {
             if (Dead || amount <= 0) return;
+            if (invulnerable > 0) { if (showNumber && !isBurn) FloatingText.Show(Pos + Vector3.up * hpBarHeight, "Kaçtı!", new Color(0.6f, 0.75f, 1f), 0.8f); return; }
             float reduced = amount * 100f / (100f + armor * 6f);
             if (shieldTime > 0) reduced *= 0.5f;
             reduced = Mathf.Max(1f, Mathf.Round(reduced));
@@ -115,6 +120,13 @@ namespace KediSovalye
                 hp = 0;
                 Die(src);
             }
+        }
+
+        public void Stun(float dur)
+        {
+            if (Dead) return;
+            stunTime = Mathf.Max(stunTime, isBoss ? dur * 0.4f : dur);
+            FloatingText.Show(Pos + Vector3.up * (hpBarHeight + 0.2f), "SERSEMLEDİ", new Color(1f, 0.95f, 0.5f), 0.9f);
         }
 
         public void Heal(float amount)

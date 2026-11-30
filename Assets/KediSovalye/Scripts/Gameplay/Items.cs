@@ -29,6 +29,37 @@ namespace KediSovalye
         };
     }
 
+    /// <summary>Bölüm sonu eşyaları: her biri yeni bir güç ve görünüş kazandırır.</summary>
+    public class RelicDef
+    {
+        public string id, name, power, lore;
+        public Color color;
+    }
+
+    public static class Relics
+    {
+        public const string MoonCloak = "aypelerini";
+        public const string OathSigil = "muhur";
+
+        public static readonly RelicDef[] All =
+        {
+            new RelicDef { id = MoonCloak, name = "Ay Pelerini", color = KS.Hex("3d6bff"),
+                power = "Yeni yetenek: AY ADIMI (Shift). Hızla atılırsın ve atılırken hasar almazsın. +%15 hareket hızı, +60 can.",
+                lore = "Pawhaven'ın ilk şövalyelerinden kalan, ay ışığıyla dokunmuş pelerin." },
+            new RelicDef { id = OathSigil, name = "Aldric'in Mührü", color = KS.Hex("ffcf6b"),
+                power = "ULTİ AÇILDI: Aldric'in Çağrısı (R). Kadim şövalye Aldric 25 saniye yanında savaşır. +%10 hasar.",
+                lore = "Aldric'in ölümsüz yemininin mührü. Taşıyanın çağrısına ruhu cevap verir." },
+        };
+
+        public static RelicDef Get(string id)
+        {
+            foreach (var r in All) if (r.id == id) return r;
+            return null;
+        }
+
+        public static bool Has(string id) => SaveSystem.Data.relics.Contains(id);
+    }
+
     public static class Items
     {
         public static readonly Dictionary<string, SwordDef> Swords = new Dictionary<string, SwordDef>();

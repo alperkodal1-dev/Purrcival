@@ -16,6 +16,7 @@ namespace KediSovalye
         public string equipped = "patikoy";
         public List<string> swords = new List<string> { "patikoy" };
         public List<string> openedChests = new List<string>();
+        public List<string> relics = new List<string>();   // Bölüm eşyaları: aypelerini, muhur
         public bool sound = true;
         public bool music = true;
         public int quality = 1; // 0 düşük, 1 orta, 2 yüksek
@@ -41,6 +42,7 @@ namespace KediSovalye
             }
             if (Data.swords == null || Data.swords.Count == 0) Data.swords = new List<string> { "patikoy" };
             if (Data.openedChests == null) Data.openedChests = new List<string>();
+            if (Data.relics == null) Data.relics = new List<string>();
         }
 
         public static void Save()
