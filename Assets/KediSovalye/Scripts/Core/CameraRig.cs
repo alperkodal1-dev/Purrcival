@@ -9,7 +9,7 @@ namespace KediSovalye
         public Camera cam, minimapCam;
         public RenderTexture minimapRT;
         public Transform target;
-        public float pitch = 52f, yaw = 0f, distance = 14f;
+        public float pitch = 48f, yaw = 0f, distance = 11.5f;
         public float minDist = 9f, maxDist = 20f;
         Vector3 focus;
         float shakeAmt, shakeT;

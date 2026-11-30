@@ -73,6 +73,24 @@ namespace KediSovalye
 
         static void Frame(Transform slot, float headHeight, float dist)
         {
+            // Gerçek (Tripo) modellerin boyu farklı: görünen sınırlardan baş yüksekliğini bul
+            var model = slot.Find("model");
+            if (model != null)
+            {
+                bool any = false; var b = new Bounds();
+                foreach (var r in model.GetComponentsInChildren<Renderer>())
+                {
+                    if (r is ParticleSystemRenderer) continue;
+                    if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
+                }
+                if (any && b.size.y > 0.1f)
+                {
+                    float top = b.max.y - slot.position.y;
+                    float scale = headHeight / Mathf.Max(0.01f, top);
+                    headHeight = top * 0.84f;
+                    dist = dist / Mathf.Max(0.01f, scale) * 1.05f;
+                }
+            }
             var cam = slot.Find("kamera");
             cam.localPosition = new Vector3(0, headHeight, dist);
             cam.LookAt(slot.position + Vector3.up * headHeight * 0.97f);
