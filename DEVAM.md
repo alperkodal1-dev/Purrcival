@@ -94,6 +94,7 @@ Oyunun tamamı bu repodadır (Unity 6000.0.32f1, URP). Hikaye: `HIKAYE.md`, Unit
 - **Uygulama simgesi yapıldı:** `Tools/blender/app_icon.py` (Purrcival modelinden Eevee yakın plan + hilal + gece göğü) → `Resources/UI/AppIcon.png` (1024, her editör açılışında atanır `ProjectSetup.ApplyIcon`), Play Store kopyası `docs/store/icon_512.png`.
 - **Giriş ekranı yeniden tasarlandı:** iki karakter de Blender'da hazırlanan `TitleStand` klibini oynar (`Tools/blender/title_stand.py aldric|cat`; kalça sabit → ayaklar kaymaz, sadece gövde nefes alır). Aldric: iki eli önünde kabzada, kılıç iki elin ortasına konup ucu yere değecek şekilde ölçeklenir (IK yok). Purrcival: kılıç sırtta, sağlam duruş, pelerin Cloth. Story Mode → `TitleKnight/TitleCape.Action`: poz biter, kılıçlar ele, saldırı savuruşu + parıltı + sert rüzgâr, kamera yaklaşır, kararır, bölüm başlar (`GameManager.StoryIntroCo`). İlerleme varsa menüde **New Game** (onaylı, Bölüm I). Bölüm başında kamera mesafesi sıfırlanır (`CameraRig.DefaultDistance`).
 - Çanta: HUD'daki Bag düğmesine tekrar basınca kapanır (`UI.BagToggle`).
+- **Görev yönlendirici** (`ChapterBase.LateUpdate`): kahramanın etrafında hedefe dönen altın ok; hedef `WaitReach` noktası, alınacak eşya (artık ışık sütunu da var) ya da `Fight` sırasında en yakın kalan düşman (12 m'den uzaksa). Bölüm 1 fare temizleme artık `Fight` kullanır.
 - Eksik: tanıtım görseli + ekran görüntüleri, Android testi, seslendirme, Google Play hesabı.
 
 ## Ganimet ve ekipman (eklendi)

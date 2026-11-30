@@ -93,8 +93,67 @@ namespace KediSovalye
         protected IEnumerator WaitReach(Vector3 p, float r, bool beacon = true)
         {
             GameObject b = beacon ? Beacon(p) : null;
+            guideTarget = p; guideEnemies = null;
             while (hero == null || KS.FlatDist(hero.unit.Pos, p) > r) yield return null;
+            guideTarget = null;
             if (b) Destroy(b);
+        }
+
+        // ---------------------------------------------------------------- Görev yönlendirici
+        // Kahramanın etrafında, görevin hedefine dönen altın ok. Hedef: gidilecek nokta / alınacak eşya / en yakın kalan düşman.
+        protected Vector3? guideTarget;
+        protected List<EnemyAI> guideEnemies;
+        Transform guideArrow;
+        Material guideMat;
+
+        void LateUpdate()
+        {
+            if (hero == null || hero.unit == null || hero.unit.Dead || !GameManager.CanControl) { SetArrow(false); return; }
+            Vector3? t = guideTarget;
+            float hideNear = 5f;
+            if (t == null && guideEnemies != null)
+            {
+                // Düşman temizleme: yakında (12 m) düşman yoksa en yakın kalanı göster
+                EnemyAI best = null; float bd = float.MaxValue;
+                foreach (var e in guideEnemies)
+                {
+                    if (e == null || e.unit.Dead) continue;
+                    float d = KS.FlatDist(e.unit.Pos, hero.unit.Pos);
+                    if (d < bd) { bd = d; best = e; }
+                }
+                if (best != null) { t = best.unit.Pos; hideNear = 12f; }
+            }
+            if (t == null) { SetArrow(false); return; }
+            var to = (t.Value - hero.unit.Pos).Flat();
+            if (to.magnitude < hideNear) { SetArrow(false); return; }
+            if (guideArrow == null) BuildArrow();
+            SetArrow(true);
+            var dir = to.normalized;
+            float pulse = 0.5f + 0.5f * Mathf.Sin(Time.time * 5f);
+            guideArrow.position = hero.unit.Pos + dir * (1.7f + pulse * 0.25f) + Vector3.up * 0.08f;
+            guideArrow.rotation = Quaternion.LookRotation(dir);
+            guideMat.color = new Color(Pal.UIGold.r, Pal.UIGold.g, Pal.UIGold.b, 0.55f + 0.4f * pulse);
+        }
+
+        void SetArrow(bool on) { if (guideArrow != null && guideArrow.gameObject.activeSelf != on) guideArrow.gameObject.SetActive(on); }
+
+        void BuildArrow()
+        {
+            // Düz altın ok (iki yüzlü üçgen ok başı), zeminde
+            var m = new Mesh { name = "yonOku" };
+            var v = new[] { new Vector3(0, 0, 0.75f), new Vector3(-0.5f, 0, -0.2f), new Vector3(0, 0, 0.05f), new Vector3(0.5f, 0, -0.2f) };
+            m.vertices = v;
+            m.triangles = new[] { 0, 2, 1, 0, 3, 2, 0, 1, 2, 0, 2, 3 };
+            m.RecalculateNormals(); m.RecalculateBounds();
+            var go = new GameObject("GorevOku");
+            go.transform.SetParent(transform, false);
+            go.AddComponent<MeshFilter>().sharedMesh = m;
+            var mr = go.AddComponent<MeshRenderer>();
+            guideMat = new Material(Mat.FxAdd(Pal.UIGold));
+            mr.sharedMaterial = guideMat;
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            go.transform.localScale = Vector3.one * 1.3f;
+            guideArrow = go.transform;
         }
 
         /// <summary>Hedef noktasını gösteren altın ışık sütunu.</summary>
@@ -113,11 +172,13 @@ namespace KediSovalye
         protected IEnumerator Fight(List<EnemyAI> g, string label)
         {
             int total = g.Count;
+            guideTarget = null; guideEnemies = g;
             while (!AllDead(g))
             {
                 UI.I.SetObjective($"{label} ({total - AliveCount(g)}/{total})");
                 yield return new WaitForSeconds(0.2f);
             }
+            guideEnemies = null;
             UI.I.SetObjective($"{label} ({total}/{total}) - Done");
         }
 
@@ -288,7 +349,11 @@ namespace KediSovalye
                 item.gameObject.SetActive(false);
             });
             Objective("Take the " + itemName);
+            var itemBeacon = Beacon(item.position);   // alınacak eşya: ışık sütunu + ok
+            guideTarget = item.position; guideEnemies = null;
             while (!taken) yield return null;
+            guideTarget = null;
+            if (itemBeacon) Destroy(itemBeacon);
             var use = Interactable.Add(socket.gameObject, socketLabel, 2.6f, () => placed = true);
             Objective(socketLabel);
             yield return WaitReach(socketPos, 2.4f, true);

@@ -214,14 +214,18 @@ namespace KediSovalye
             foreach (var ch in chars)
             {
                 if (ch == null) continue;
-                // Zemin: karakterin çevresine birkaç ışın, en alçak isabet (dioramadaki ot öbekleri zemini yüksek gösterir)
-                float floor = float.MaxValue;
+                // Zemin: çevreye ışınlar; sadece diorama yüzeyine gelen isabetler (karakterin kendi çarpıştırıcısı, alttaki düzlem
+                // ya da modeldeki bir boşluk sayılmaz), ortancası alınır ve meydanın bilinen yüksekliğine yakın tutulur.
+                float surfaceY = titleStage != null ? titleStage.transform.position.y + 0.4f : 0f;   // FitDiorama hedefi
+                var hs = new List<float>();
                 for (int i = 0; i < 13; i++)
                 {
                     var o = ch.position + (i == 0 ? Vector3.zero : Quaternion.Euler(0, i * 30f, 0) * Vector3.forward * (i % 2 == 0 ? 0.55f : 0.3f));
-                    if (Physics.Raycast(o + Vector3.up * 5f, Vector3.down, out var hit, 20f)) floor = Mathf.Min(floor, hit.point.y);
+                    foreach (var hit in Physics.RaycastAll(o + Vector3.up * 5f, Vector3.down, 20f))
+                        if (hit.collider is MeshCollider mc && cols.Contains(mc) && Mathf.Abs(hit.point.y - surfaceY) < 0.35f) { hs.Add(hit.point.y); break; }
                 }
-                if (floor == float.MaxValue) floor = titleStage != null ? titleStage.transform.position.y + 0.4f : 0f;
+                float floor = surfaceY;
+                if (hs.Count > 0) { hs.Sort(); floor = Mathf.Clamp(hs[hs.Count / 2], surfaceY - 0.08f, surfaceY + 0.15f); }
                 float foot = float.MaxValue;
                 foreach (var t in ch.GetComponentsInChildren<Transform>())
                     if (t.name.Contains("Foot") || t.name.Contains("Toe")) foot = Mathf.Min(foot, t.position.y);
@@ -232,6 +236,7 @@ namespace KediSovalye
                 }
                 else foot -= 0.04f;   // kemik ayak tabanının biraz üstündedir
                 ch.position += Vector3.up * (floor - foot);
+                foreach (var cl in ch.GetComponentsInChildren<Cloth>()) cl.ClearTransformMotion();   // pelerin ışınlanmaya tepki vermesin
             }
             foreach (var c in cols) if (c) Destroy(c);
         }

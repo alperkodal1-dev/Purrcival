@@ -142,12 +142,7 @@ namespace KediSovalye
             yield return WaitReach(new Vector3(-20, 0, 8), 3.5f);
             UI.I.Toast("You made it past the poison!");
             Objective("Clear the rats from the village");
-            int total = all.Count;
-            while (!AllDead(all))
-            {
-                UI.I.SetObjective($"Clear the rats from the village ({total - AliveCount(all)}/{total})");
-                yield return new WaitForSeconds(0.25f);
-            }
+            yield return Fight(all, "Clear the rats from the village");   // görev oku en yakın kalan fareyi gösterir
 
             // ---- BOSS: Captain Gnasher kuzey kapısını tutuyor
             yield return new WaitForSeconds(0.8f);
