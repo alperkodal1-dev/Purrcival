@@ -18,6 +18,10 @@ namespace KediSovalye
         public float bladeWidth = 0.085f;
         public Color flame = Color.clear;   // Ağızdan yükselen büyülü alev (ör. mavi)
         public bool backCarry;              // Savaş dışında sırtta taşınır
+        // Tripo modeli hizalama (Resources/Models/Sword_{id})
+        public bool modelTipDown = true;    // Tripo kılıçları ucu aşağıda gelir
+        public float modelGripFrac = 0.13f; // Kabza merkezi: kabza ucundan itibaren toplam boyun oranı
+        public float modelHiltLength = 0.32f;
 
         public Color RarityColor => Items.RarityColor(rarity);
         public string RarityName => rarity switch

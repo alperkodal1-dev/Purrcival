@@ -55,6 +55,14 @@ namespace KediSovalye
             for (int i = pivot.childCount - 1; i >= 0; i--) Object.Destroy(pivot.GetChild(i).gameObject);
             var root = KS.Node("Kilic_" + d.id, pivot, Vector3.zero);
             root.localScale = Vector3.one * s;
+            // Tripo modeli varsa (Resources/Models/Sword_{id}) onu kullan
+            var customSword = over == null ? Resources.Load<GameObject>("Models/Sword_" + d.id) : null;
+            if (customSword != null)
+            {
+                PlaceCustomSword(root, customSword, d);
+                AddSwordEffects(root, d);
+                return root;
+            }
             var steel = over ?? Mat.Lit(d.bladeColor, 0.9f, 0.82f, d.glow);
             var guard = over ?? Mat.Lit(d.guardColor, 0.35f, 0.5f);
             var grip = over ?? Mat.Lit(Pal.Leather, 0f, 0.3f);
@@ -107,6 +115,76 @@ namespace KediSovalye
             }
             blade.name = "agiz";
             return root;
+        }
+
+        /// <summary>
+        /// Tripo kılıç modelini hizala: Tripo kılıçları ucu aşağıda, kabzası yukarıda gelir (yükseklik 0..1).
+        /// Ters çevirip kabzayı pivot noktasına (ellerin tuttuğu yere) getiriyoruz.
+        /// </summary>
+        static void PlaceCustomSword(Transform root, GameObject prefab, SwordDef d)
+        {
+            var inst = Object.Instantiate(prefab, root);
+            inst.name = "TripoKilic";
+            inst.transform.localPosition = Vector3.zero;
+            inst.transform.localRotation = Quaternion.identity;
+            inst.transform.localScale = Vector3.one;
+            var rends = inst.GetComponentsInChildren<Renderer>();
+            if (rends.Length == 0) return;
+            // Ölçüleri kılıcın kendi (yerel) uzayında hesapla: animasyon sırasında takılsa bile doğru çıkar
+            var lb = LocalBounds(root, inst);
+            float k = (d.bladeLength + d.modelHiltLength) / Mathf.Max(0.0001f, lb.size.y);
+            inst.transform.localScale = Vector3.one * k;
+            inst.transform.localRotation = d.modelTipDown ? Quaternion.Euler(0, 0, 180) : Quaternion.identity;
+            lb = LocalBounds(root, inst);
+            // Ters çevrildikten sonra kabza ucu altta (min.y), kılıç ucu üstte (max.y)
+            var grip = new Vector3(lb.center.x, Mathf.Lerp(lb.min.y, lb.max.y, d.modelGripFrac), lb.center.z);
+            inst.transform.localPosition -= grip;
+            foreach (var r in rends)
+            {
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+                r.gameObject.layer = root.gameObject.layer;
+            }
+        }
+
+        static Bounds LocalBounds(Transform root, GameObject inst)
+        {
+            bool any = false;
+            var bb = new Bounds();
+            foreach (var mf in inst.GetComponentsInChildren<MeshFilter>())
+            {
+                if (mf.sharedMesh == null) continue;
+                var mb = mf.sharedMesh.bounds;
+                for (int i = 0; i < 8; i++)
+                {
+                    var c = mb.center + Vector3.Scale(mb.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
+                    var p = root.InverseTransformPoint(mf.transform.TransformPoint(c));
+                    if (!any) { bb = new Bounds(p, Vector3.zero); any = true; } else bb.Encapsulate(p);
+                }
+            }
+            return bb;
+        }
+
+        /// <summary>Işık + alev efektleri (hem prosedürel hem Tripo kılıçlarda).</summary>
+        static void AddSwordEffects(Transform root, SwordDef d)
+        {
+            if (d.flame.a > 0)
+            {
+                var ps = Fx.Loop(root, new Vector3(0, 0.13f + d.bladeLength * 0.5f, 0), d.flame, 55, 0.5f, 0.22f, 0.55f, -0.6f, 0.05f, false, false);
+                var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Box; sh.scale = new Vector3(d.bladeWidth, d.bladeLength * 0.9f, 0.02f);
+                var ps2 = Fx.Loop(root, new Vector3(0, 0.13f + d.bladeLength * 0.5f, 0), Color.Lerp(d.flame, Color.white, 0.5f), 12, 0.9f, 0.08f, 0.9f, -0.5f, 0.05f, true, false);
+                var sh2 = ps2.shape; sh2.shapeType = ParticleSystemShapeType.Box; sh2.scale = new Vector3(d.bladeWidth * 1.5f, d.bladeLength, 0.05f);
+            }
+            if (d.glow.maxColorComponent > 0.5f)
+            {
+                var lg = new GameObject("isik").AddComponent<Light>();
+                lg.transform.SetParent(root, false);
+                lg.transform.localPosition = new Vector3(0, 0.6f, 0);
+                lg.type = LightType.Point;
+                lg.color = d.glow / d.glow.maxColorComponent;
+                lg.intensity = 1.6f;
+                lg.range = 3f;
+                lg.shadows = LightShadows.None;
+            }
         }
 
         // ---------------------------------------------------------------- Kedi Şövalye
