@@ -24,6 +24,26 @@ namespace KediSovalye
             paths = new List<Vector2[]> { new[] { new Vector2(0, -35), new Vector2(0, 35) } };
             LevelBuilder.Ground(transform, th, size, paths, 3f, 99);
             var stone = Mat.Lit(Color.white, 0, 0.22f, default, Tex.Stone(55, KS.Hex("2e2836"), KS.Hex("58506a"), 5), new Vector2(4, 2));
+            // Tripo volkan arenası: varsa sütun halkası yerine o kullanılır
+            const float S = 60f;
+            var arena = Props.Decor("VolcanoArena", transform, new Vector3(0, -0.342f * S, 4), 0, S);
+            if (arena != null)
+            {
+                var g = transform.Find("Zemin"); if (g) g.gameObject.SetActive(false);
+                for (int i = 0; i < 48; i++) { float a = i / 48f * Mathf.PI * 2; World.Add(new Vector3(Mathf.Cos(a) * 21f, 0, Mathf.Sin(a) * 21f + 4), 1.2f); }
+                heroSpawn = new Vector3(0, 0, -13);
+                foreach (var p in new[] { new Vector3(-14, 0, 4), new Vector3(14, 0, 4), new Vector3(0, 0, 18) })
+                {
+                    var l = new GameObject("lavIsigi").AddComponent<Light>(); l.transform.SetParent(transform, false); l.transform.position = p + Vector3.up * 2;
+                    l.type = LightType.Point; l.color = new Color(1f, 0.45f, 0.1f); l.range = 16; l.intensity = 2.5f; l.shadows = LightShadows.None; l.gameObject.AddComponent<Flicker>();
+                }
+                var seal0 = KS.Node("Muhur", transform, new Vector3(0, 0, 6));
+                KS.Part(seal0, MeshGen.Torus(3.6f, 0.08f), Mat.Lit(KS.Hex("b35cff"), 0, 1, KS.Hex("8a2be2") * 2.5f), new Vector3(0, 0.1f, 0), Vector3.one, shadows: false);
+                LevelBuilder.Ambient(transform, new Color(1f, 0.5f, 0.15f, 0.8f), 40);
+                LevelBuilder.Backdrop(transform, "Volcano", 60f, 40f);
+                PostFX.I?.SetEclipse(true);
+                return;
+            }
             // Yıkık kale avlusu: kırık sütun halkası
             for (int i = 0; i < 14; i++)
             {
