@@ -24,6 +24,9 @@ namespace KediSovalye.EditorTools
         {
             EditorApplication.delayCall += () =>
             {
+                // Gökyüzü materyali her açılışta denetlenir (sonradan eklendi)
+                if (!EditorApplication.isPlayingOrWillChangePlaymode && AssetDatabase.IsValidFolder(Root + "/Resources/Materials"))
+                    Make("KS_Sky", "Skybox/Procedural", m => { m.SetFloat("_SunDisk", 2); });
                 // Materyaller her açılışta denetlenir (eksik olan eklenir, var olana dokunulmaz)
                 try { EnsureFolders(); EnsureMaterials(); } catch (System.Exception e) { Debug.LogWarning("[Kedi Şövalye] Materyal denetimi: " + e.Message); }
                 if (EditorPrefs.GetBool(DoneKey + Application.dataPath, false)) return;
@@ -103,6 +106,7 @@ namespace KediSovalye.EditorTools
             Make("KS_FxAdd", "Legacy Shaders/Particles/Additive", null);
             Make("KS_FxAlpha", "Sprites/Default", null);
             Make("KS_Unlit", "Universal Render Pipeline/Unlit", null);
+            Make("KS_Sky", "Skybox/Procedural", m => { m.SetFloat("_SunDisk", 2); });
             // Dokulu zemin (LevelBuilder.TiledGround). Resources'ta durduğu için shader mağaza derlemesine de girer.
             Make("KS_TerrainLit", "Universal Render Pipeline/Terrain/Lit", null);
         }

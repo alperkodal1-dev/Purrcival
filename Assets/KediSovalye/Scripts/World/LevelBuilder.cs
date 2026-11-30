@@ -93,7 +93,7 @@ namespace KediSovalye
         /// </summary>
         public static void ApplySky(string kind)
         {
-            var m = PackLinks.Sky(kind) ?? PackLinks.Sky("day");
+            var m = PackLinks.Sky(kind) ?? PackLinks.Sky("day") ?? OwnSky(kind);
             var cam = CameraRig.I != null ? CameraRig.I.cam : null;
             if (m != null)
             {
@@ -101,6 +101,32 @@ namespace KediSovalye
                 if (cam) cam.clearFlags = CameraClearFlags.Skybox;
             }
             else if (cam) cam.clearFlags = CameraClearFlags.SolidColor;
+        }
+
+        static Material ownSky;
+        /// <summary>Kendi gökyüzümüz: Unity'nin yerleşik Skybox/Procedural shader'ı, bölüme göre renklendirilir.</summary>
+        static Material OwnSky(string kind)
+        {
+            if (ownSky == null)
+            {
+                var baseMat = Resources.Load<Material>("Materials/KS_Sky");
+                if (baseMat == null) return null;
+                ownSky = new Material(baseMat);
+            }
+            // (gökyüzü tonu, yer rengi, parlaklık, atmosfer kalınlığı, güneş boyu)
+            var (tint, ground, exposure, thick, sun) = kind switch
+            {
+                "dusk"  => (KS.Hex("e08a5a"), KS.Hex("4a3328"), 1.05f, 1.9f, 0.08f),
+                "night" => (KS.Hex("4a5ea8"), KS.Hex("10131c"), 0.28f, 0.7f, 0.03f),
+                "dark"  => (KS.Hex("7a4a8a"), KS.Hex("1c1018"), 0.55f, 2.4f, 0.0f),
+                _       => (KS.Hex("8fb8ff"), KS.Hex("5a6a50"), 1.25f, 0.9f, 0.05f),
+            };
+            ownSky.SetColor("_SkyTint", tint);
+            ownSky.SetColor("_GroundColor", ground);
+            ownSky.SetFloat("_Exposure", exposure);
+            ownSky.SetFloat("_AtmosphereThickness", thick);
+            ownSky.SetFloat("_SunSize", sun);
+            return ownSky;
         }
 
         public static void ApplyTheme(Theme th)
