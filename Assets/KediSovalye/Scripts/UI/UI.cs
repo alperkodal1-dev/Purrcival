@@ -93,8 +93,51 @@ namespace KediSovalye
             BuildToast();
         }
 
+        static RectTransform Norm(string name, Transform parent, float x0, float y0, float x1, float y1, float W = 1774, float H = 887)
+        {
+            var rt = UISkin.Stretch(name, parent);
+            rt.anchorMin = new Vector2(x0 / W, 1 - y1 / H);
+            rt.anchorMax = new Vector2(x1 / W, 1 - y0 / H);
+            rt.offsetMin = rt.offsetMax = Vector2.zero;
+            return rt;
+        }
+
+        Image ArtBar(Transform parent, float x0, float y0, float x1, float y1, Color c, out Text label, bool withText = true)
+        {
+            var bg = Norm("bar", parent, x0, y0, x1, y1);
+            UISkin.Img(bg, UISkin.Bar, new Color(0, 0, 0, 0.85f));
+            var f = UISkin.Stretch("dolum", bg, 1).gameObject.AddComponent<Image>();
+            f.sprite = UISkin.Bar; f.type = Image.Type.Filled; f.fillMethod = Image.FillMethod.Horizontal; f.color = c; f.raycastTarget = false;
+            var gl = UISkin.Img(f.transform, UISkin.Bar, new Color(1, 1, 1, 0.15f)); gl.rectTransform.anchorMin = new Vector2(0, 0.55f);
+            label = withText ? UISkin.Label(bg, "", 22, Color.white) : null;
+            return f;
+        }
+
         void BuildHeroFrame()
         {
+            var art = Resources.Load<Texture2D>("UI/HeroFrame");
+            if (art != null)
+            {
+                var fr = UISkin.Rect("KahramanCercevesi", hud, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-230, 10), new Vector2(780, 390));
+                var pr = Norm("portre", fr, 110, 195, 590, 675);
+                pr.gameObject.AddComponent<Image>().sprite = UISkin.Round;
+                pr.gameObject.AddComponent<Mask>().showMaskGraphic = false;
+                portrait = UISkin.Stretch("rt", pr).gameObject.AddComponent<RawImage>();
+                portrait.texture = PortraitStudio.I != null ? PortraitStudio.I.heroRT : null;
+                portrait.raycastTarget = false;
+                hpFill = ArtBar(fr, 690, 312, 1655, 408, KS.Hex("2fbf4d"), out hpText);
+                mpFill = ArtBar(fr, 690, 474, 1655, 573, KS.Hex("3b7bff"), out mpText);
+                xpFill = ArtBar(fr, 822, 628, 1595, 655, KS.Hex("e2bd6a"), out _, false);
+                var frameImg = UISkin.Stretch("cerceve", fr).gameObject.AddComponent<Image>();
+                frameImg.sprite = Sprite.Create(art, new Rect(0, 0, art.width, art.height), new Vector2(0.5f, 0.5f));
+                frameImg.raycastTarget = false;
+                nameText = UISkin.Label(Norm("ad", fr, 700, 60, 1700, 180), "", 28, UISkin.Gold, TextAnchor.MiddleLeft, true);
+                var lvl = Norm("seviye", fr, 280, 700, 420, 840);
+                UISkin.Img(lvl, UISkin.Round, UISkin.Gold);
+                UISkin.Img(UISkin.Stretch("i", lvl, 4), UISkin.Round, UISkin.Ink);
+                levelText = UISkin.Label(lvl, "1", 26, UISkin.Gold, TextAnchor.MiddleCenter, true);
+                return;
+            }
             var frame = UISkin.Rect("KahramanCercevesi", hud, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-260, 18), new Vector2(660, 190));
             UISkin.Img(frame, UISkin.Panel, Color.white);
             var pr = UISkin.Rect("portre", frame, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(14, 0), new Vector2(162, 162));
