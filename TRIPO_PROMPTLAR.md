@@ -58,6 +58,8 @@ Her model `Assets/KediSovalye/Resources/Props/{Dosya}.glb` olarak kaydedilir.
 Çözüm: her bölge için **dikişsiz (tileable) dokular**. Bunlar Tripo'dan değil, görsel üreten bir yapay zekâdan gelir
 (Midjourney, Leonardo, ChatGPT görsel, Krea...). Oyun bunları haritada tekrar ettirip patikaları maskeyle harmanlayacak (kodu Claude yazar).
 
+> **Durum:** 11 zemin dokusu `Tools/blender/ground_textures.py` ile prosedürel olarak üretildi ve projede (kusursuz dikişsiz). Aşağıdaki promptlarla daha iyi bir görsel üretirsen aynı adla üzerine yazman yeterli.
+
 - Kaydetme yeri: `Assets/KediSovalye/Resources/Ground/{Dosya}.png`
 - Boyut: **1024×1024**, kare, **dikişsiz** (kenarlar birbirine uymalı; üreticide "tile/seamless" seçeneği varsa aç).
 - Kontrol: görseli 2×2 yan yana koyunca çizgi görünmemeli.

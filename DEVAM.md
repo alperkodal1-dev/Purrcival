@@ -34,6 +34,7 @@ Oyunun tamamı bu repodadır (Unity 6000.0.32f1, URP). Hikaye: `HIKAYE.md`, Unit
 - **Prompt listesi:** `TRIPO_PROMPTLAR.md` (Tripo objeleri + zemin dokuları). Zemin dokuları gelince `LevelBuilder.Ground` tileable doku + patika maskesi ile yeniden yazılacak.
 - Unity'de henüz test edilmedi: giriş sinematiği, menü, düzeltilmiş animasyonlar.
 - **Dokulu zemin:** `LevelBuilder.TiledGround`: `Resources/Ground/{Bölge}_Grass|_Floor|_Rock|_Ground`, `_Path`, `_Dirt` varsa Unity Terrain (URP Terrain/Lit, `KS_TerrainLit` materyali) ile tekrar eden dokular + gürültülü yol maskesi; yoksa eski prosedürel doku. Terrain modülü `Packages/manifest.json`'a eklendi.
+- **Zemin dokuları üretildi:** `Tools/blender/ground_textures.py` (Blender + numpy; periyodik gürültü + Voronoi) 11 dikişsiz doku → `Resources/Ground`. Canva görsel kredisi bitmişti. Yeniden üretmek: `blender -b --python Tools/blender/ground_textures.py -- <klasör> Village Forest Castle Mountain Volcano`.
 - **Tripo kancaları:** `Props.Fit` (hedef boya ölçekler, zemine oturtur), `Segmented` (çit/duvar), `Scatter`/`PathEdges` (bölge dekoru, `LevelBuilder.DecorateLast` ile bölüm kurulduktan sonra). Liste: `TRIPO_PROMPTLAR.md`.
 
 ## Sıradaki işler (sırayla)
