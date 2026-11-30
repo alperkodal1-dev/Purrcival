@@ -77,6 +77,13 @@ Oyunun tamamı bu repodadır (Unity 6000.0.32f1, URP). Hikaye: `HIKAYE.md`, Unit
 - Görünür ekipman `Characters/GearVisuals.cs`: h_horned→Gear_Helm (Head), a_oath→Gear_Armor (Spine2), b_moonstride→Gear_BootL/R (ayaklar). Boy/ofset/yön tabloda; kullanıcı fotoğrafına göre ayarlanacak. Test: geliştirici bölüm seçiminde "Test: Legendary Gear".
 - Arayüz: GUI Fantasy Kit (pop-up-window-01, button-1, inventory-slot-medium) `UISkin` Panel/PanelLight/Slot.
 
+## 30.11 son eklenenler
+- Çanta Warcraft tarzı (`UI.ShowInventoryArt`): sol Miğfer/Kolye/Zırh, sağ Yüzük/Çizme/Kalıntı, silah ortada altta; tam boy 3D önizleme (`PortraitStudio.heroFullRT`) ekipmanla; tek dokunuş bilgi kartı + Kuşan/Çıkar, ✓ kuşanılı, ▲/▼ karşılaştırma (`Gear.Compare/DiffLine`), sürükle-bırak (`UI/ItemDrag.cs`).
+- Görünür ekipman boyutları büyütüldü (`GearVisuals` tablosu); kullanıcı fotoğrafına göre ince ayar bekliyor.
+- Fare kahkahaları + replikler (`Gameplay/Barks.cs`, `Resources/Audio/rat_laugh1-5`); şövalye yetenek replikleri yazı (seslendirme `Resources/Audio/vo_{yetenek}.ogg` eklenince çalar).
+- Bölüm 3 aydınlatıldı; görüntü kalitesi (`PostFX.ApplyQuality`): masaüstünde %100 çözünürlük, 4x MSAA + SMAA, 4 gölge kademesi, anizotropik.
+- Sıradaki: kullanıcı testi (çanta/ekipman fotoğrafı), Android, seslendirme, mağaza.
+
 ## Ganimet ve ekipman (eklendi)
 - `Gameplay/Loot.cs`: 20 ekipman (`Gear`: Miğfer/Zırh/Kolye/Yüzük, nadirlik + `tier` = en erken bölüm), 5 ganimet kılıcı (`SwordDef.droppable/dropTier`: Gnawbone Cleaver, Captain's Cutlass, Thornwood Saber, Shadowfang, Emberheart).
 - Düşme: boss %100 (+ikinci eşya şansı; bölüm 2+ destansı ve üstü), elit %40, sıradan %4; sahip olunmayanlardan seçilir. `LootDrop`: nadirlik renginde ışık sütunu, yaklaşınca toplanır.
