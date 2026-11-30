@@ -325,15 +325,6 @@ namespace KediSovalye
             rig.armL = Limb(torso, "KolL", new Vector3(-0.42f, 0.72f, 0.02f), 0.8f, 0.22f, steel, steelLight);
             rig.armR = Limb(torso, "KolR", new Vector3(0.42f, 0.72f, 0.02f), 0.8f, 0.22f, steel, steelLight);
             rig.armLength = 0.8f;
-            // Aslan armalı kalkan (Tripo modeli varsa) sırtında taşınır
-            var shieldPrefab = Resources.Load<GameObject>("Props/LionShield");
-            if (shieldPrefab != null)
-            {
-                var sh = Object.Instantiate(shieldPrefab, torso);
-                sh.transform.localPosition = new Vector3(0, 0.45f, -0.42f);
-                sh.transform.localRotation = Quaternion.Euler(0, 180, 0);
-                sh.transform.localScale = Vector3.one * 1.1f;
-            }
 
             var weapon = KS.Node("Silah", torso, new Vector3(0, 0.32f, 0.55f));
             rig.weapon = weapon; rig.gripTarget = weapon; rig.weaponIdlePos = weapon.localPosition;

@@ -19,17 +19,6 @@ namespace KediSovalye
             return go;
         }
 
-        /// <summary>
-        /// Tripo'dan gelen dekor modeli (Resources/Props/{name}). Dosya yoksa hiçbir şey koymaz.
-        /// Örn: DragonTurtle (tapınak heykeli), LionShield (kalkan), TrollBust (kale ganimeti).
-        /// </summary>
-        public static GameObject Decor(string name, Transform parent, Vector3 pos, float yaw, float scale, float blockRadius = 0f, float y = 0f)
-        {
-            var go = Custom(name, parent, pos + Vector3.up * y, yaw, scale);
-            if (go != null && blockRadius > 0) World.Add(pos, blockRadius);
-            return go;
-        }
-
         static Transform Root(string name, Transform parent, Vector3 pos, float yaw, float scale = 1f)
         {
             var t = new GameObject(name).transform;

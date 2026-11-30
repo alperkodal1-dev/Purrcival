@@ -52,9 +52,6 @@ namespace KediSovalye
             Props.Tablet(transform, new Vector3(-3.6f, 0, -21), 25);
             Props.CatStatue(transform, new Vector3(-9, 0, -12), 90, 1.6f);
             Props.CatStatue(transform, new Vector3(9, 0, -12), -90, 1.6f);
-            // Tripo dekorları: tapınağın girişini bekleyen ejder-kaplumbağa heykelleri
-            Props.Decor("DragonTurtle", transform, new Vector3(-6, 0, -26), 30, 2.2f, 1.6f);
-            Props.Decor("DragonTurtle", transform, new Vector3(6, 0, -26), -30, 2.2f, 1.6f);
             var platePos = new[] { new Vector3(4.5f, 0, -15.5f), new Vector3(4.5f, 0, -8.5f), new Vector3(-4.5f, 0, -15.5f), new Vector3(-4.5f, 0, -8.5f) };
             // Konumlar sırayı ele vermesin: Ay sağ-alt, Yıldız sağ-üst, Rüzgâr sol-alt, Güneş sol-üst
             for (int i = 0; i < 4; i++)
