@@ -90,6 +90,7 @@ Oyunun tamamı bu repodadır (Unity 6000.0.32f1, URP). Hikaye: `HIKAYE.md`, Unit
 - Görsel: SSAO (editörde otomatik eklenir), 4096 yumuşak gölge, ara sahnede DOF, bölge atmosfer parçacıkları.
 - Nyxmaw Cehennem Girdabı; boss ganimeti yana fırlar; final Warcraft tarzı sinematik; bölüm sonu çıkışları (Doors/Portal/Crumble/Bridge); B1 zehir tam engel + batı geçidi.
 - Portre: kafa kemiğine hizalı; giriş ekranı ayak hizalama (`GameManager.SnapFeetLater`).
+- Müzik: epik orkestral paket (Free Epic Fantasy Music Pack, kullanıcının hesabında, henüz import edilmedi) `PackLinker.LinkEpicMusic` ile giriş/boss/final'e otomatik bağlanır; yoksa giriş = Resources/Audio/music_title (orkestral).
 - Eksik: AppIcon + tanıtım görseli + ekran görüntüleri, Android testi, seslendirme, Google Play hesabı.
 
 ## Ganimet ve ekipman (eklendi)
