@@ -129,7 +129,8 @@ namespace KediSovalye
 
             // ---- BOSS: Captain Gnasher kuzey kapısını tutuyor
             yield return new WaitForSeconds(0.8f);
-            var cap = (BossAI)EnemyAI.Spawn(Models.RatKind.Kaptan, new Vector3(0, 0, 24), 180, transform);
+            yield return EnterArena("VillageGate", "Pawhaven", new Color(1f, 0.8f, 0.55f));
+            var cap = (BossAI)EnemyAI.Spawn(Models.RatKind.Kaptan, AP(new Vector3(0, 0, 8), new Vector3(0, 0, 24)), 180, transform);
             Story.Entrance(cap.unit, new Color(1f, 0.4f, 0.2f));
             yield return Say(
                 new Line("rat", "Kaptan Gnasher geldi! Kral kaçarken arkasını ben kollarım, kedicik!"),
@@ -137,6 +138,7 @@ namespace KediSovalye
             UI.I.Toast("İpucu: Kaptan hücum etmeden önce yere kırmızı çizgi çizer — yana kaç!");
             cap.onPhase = ph => UI.I.Toast("Gnasher tayfasını çağırdı!");
             yield return Story.BossFight(cap, "Captain Gnasher'ı yen");
+            yield return LeaveArena(new Vector3(0, 0, 18));
 
             // ---- Ödül: Ay Pelerini
             yield return Say(

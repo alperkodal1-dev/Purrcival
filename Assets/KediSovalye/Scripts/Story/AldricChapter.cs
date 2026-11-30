@@ -77,7 +77,8 @@ namespace KediSovalye
             // ---- Zirve: Nyxmaw
             Objective("Zirveye çık");
             yield return WaitReach(new Vector3(0, 0, 22), 4f);
-            var nyx = WyrmAI.SpawnWyrm(new Vector3(0, 0, 30), transform);
+            yield return EnterArena("MountainArena", "Mountain", new Color(0.75f, 0.85f, 1f));
+            var nyx = WyrmAI.SpawnWyrm(AP(new Vector3(0, 0, 9), new Vector3(0, 0, 30)), transform);
             nyx.unit.maxHp = 3600; nyx.unit.hp = 3600;
             Story.Entrance(nyx.unit, new Color(0.6f, 0.2f, 1f));
             yield return Say(new Line("", "NYXMAW, karanlığın ejderhası."),
@@ -94,7 +95,7 @@ namespace KediSovalye
             yield return Say(
                 new Line("aldric", "Onu yenemem... ama durdurabilirim."),
                 new Line("aldric", "Ay Taşı! Ruhumu al, bu karanlığı içine hapset!"));
-            var center = new Vector3(0, 0, 34);
+            var center = AP(new Vector3(0, 0, 12), new Vector3(0, 0, 34));
             Fx.Pillar(center, KS.Hex("8fd0ff"), 30f, 3f, 4f);
             Fx.Pillar(hero.unit.Pos, KS.Hex("ffd56b"), 20f, 3f, 2f);
             CameraRig.I.Shake(0.5f, 3f);

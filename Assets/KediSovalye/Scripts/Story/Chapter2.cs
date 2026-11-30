@@ -164,13 +164,15 @@ namespace KediSovalye
             // ---- BOSS: Bozulmuş Muhafız (Gnawrath'ın büyüsüyle canlanan taş kedi)
             Objective("Sunağa yaklaş");
             yield return WaitReach(new Vector3(0, 0, 23), 3f, false);
-            var guard = GuardianAI.SpawnGuardian(new Vector3(0, 0, 27), transform);
+            yield return EnterArena("TempleArena", "Temple", new Color(0.6f, 0.75f, 1f));
+            var guard = GuardianAI.SpawnGuardian(AP(new Vector3(0, 0, 8), new Vector3(0, 0, 27)), transform);
             Story.Entrance(guard.unit, new Color(0.6f, 0.2f, 1f));
             yield return Say(
                 new Line("aldric", "Dikkat! Gnawrath tapınağın muhafızını karanlık büyüyle uyandırmış!"),
                 new Line("hero", "Taş bir kedi... ama gözleri mor yanıyor."),
                 new Line("aldric", "Yerdeki mor dairelerden uzak dur. Ve yorulduğunda vur!"));
             yield return Story.BossFight(guard, "Bozulmuş Muhafız'ı yen");
+            yield return LeaveArena(new Vector3(0, 0, 21));
 
             if (!swordTaken)
             {

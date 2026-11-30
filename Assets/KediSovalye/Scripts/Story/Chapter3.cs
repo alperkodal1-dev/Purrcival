@@ -108,7 +108,8 @@ namespace KediSovalye
             // ---- Taht odası: final
             Objective("Taht odasına gir");
             yield return WaitReach(new Vector3(0, 0, 18), 4f);
-            var boss = (RatKingAI)EnemyAI.Spawn(Models.RatKind.Kral, new Vector3(0, 0, 23), 180, transform);
+            yield return EnterArena("ThroneArena", "Castle", new Color(0.75f, 0.45f, 1f));
+            var boss = (RatKingAI)EnemyAI.Spawn(Models.RatKind.Kral, AP(new Vector3(0, 0, 8), new Vector3(0, 0, 23)), 180, transform);
             Story.Entrance(boss.unit, new Color(0.7f, 0.3f, 1f));
             yield return Say(
                 new Line("king", "Pekâlâ! Köşeye sıkıştırdın beni... ama sıkışan fare ısırır!"),
@@ -122,7 +123,7 @@ namespace KediSovalye
                     fled = true;
                     // Sinsi numara: duman bombası atıp taht odasının diğer ucunda belirir
                     FleeingKing.SmokeBomb(boss.unit.Pos);
-                    boss.transform.position = World.Resolve(new Vector3(Random.value < 0.5f ? -10 : 10, 0, 22), boss.unit.radius);
+                    boss.transform.position = World.Resolve(AP(new Vector3(Random.value < 0.5f ? -10 : 10, 0, 6), new Vector3(Random.value < 0.5f ? -10 : 10, 0, 22)), boss.unit.radius);
                     FleeingKing.SmokeBomb(boss.unit.Pos);
                     FloatingText.Show(boss.unit.Pos + Vector3.up * 3.6f, "Burada değilim! Hihihi!", KS.Hex("d59cff"), 1.1f);
                 }
@@ -130,7 +131,7 @@ namespace KediSovalye
             yield return Story.BossFight(boss, "King Gnawrath'ı yen");
 
             // ---- Ödül: Moonstone Oathblade + mühür kırılıyor
-            var deathPos = boss != null ? boss.unit.Pos : new Vector3(0, 0, 22);
+            var deathPos = boss != null ? boss.unit.Pos : AP(new Vector3(0, 0, 6), new Vector3(0, 0, 22));
             yield return Say(
                 new Line("king", "Hı... hıh... beni yendin kedicik... ama son gülen... ben olacağım..."),
                 new Line("king", "Ay Taşı'nın mühründen... son bir parça kaldı... KIRILSIN!"));

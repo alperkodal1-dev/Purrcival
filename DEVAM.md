@@ -15,3 +15,7 @@ Oyunun tamamı bu repodadır (Unity 6000.0.32f1, URP). Hikaye: `HIKAYE.md`, Unit
 ## Sıradaki işler
 - Tripo arenaları: dağ zirvesi, ay tapınağı avlusu, köy kuzey kapısı, Gnawrath taht salonu → ilgili boss bölümlerine yerleştir.
 - Test için tüm bölümleri açan hile; tapınak/kale prop'ları; ses-müzik; Android testi; mağaza yayını.
+
+## Boss arenaları (eklendi)
+`ChapterBase.EnterArena(prop, backdrop, ışık)` arenayı (600,0,0)'da kurar, zemini ışınla ölçer, kahramanı kararmayla taşır; `AP()` arena içi konum, `LeaveArena()` geri döndürür.
+- Bölüm 1 Gnasher → `VillageGate`, Bölüm 2 Muhafız → `TempleArena`, Aldric/Nyxmaw → `MountainArena`, Bölüm 3 Gnawrath → `ThroneArena`, Bölüm 4 → `VolcanoArena` (eski yöntem).

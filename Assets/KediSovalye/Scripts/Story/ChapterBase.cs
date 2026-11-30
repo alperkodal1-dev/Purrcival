@@ -116,6 +116,70 @@ namespace KediSovalye
             UI.I.SetObjective($"{label} ({total}/{total}) - Tamam");
         }
 
+
+        // ------------------------------------------------------------------ Boss arenası
+        /// <summary>Arena yüklendiyse merkezi (dünya); yoksa null ve bölüm eski düzenle devam eder.</summary>
+        protected Vector3? arena;
+
+        /// <summary>
+        /// Tripo arena modelini ana haritadan uzakta kurar, zemin yüksekliğini ışın atarak bulur,
+        /// ekranı karartıp kahramanı (ve yakındaki dostları) arenaya taşır.
+        /// </summary>
+        protected IEnumerator EnterArena(string prop, string backdrop, Color lightColor, float scale = 60f, float ringR = 21f)
+        {
+            var origin = new Vector3(600f, 0, 0);
+            var go = Props.Decor(prop, transform, origin, 0, scale);
+            if (go == null) { arena = null; yield break; }
+            yield return UI.I.FadeTo(1f, 0.45f, Color.black);
+            // Zemin yüksekliği: merkezin etrafına yukarıdan ışın at, ortanca değeri al
+            var cols = new List<MeshCollider>();
+            foreach (var mf in go.GetComponentsInChildren<MeshFilter>())
+                if (mf.sharedMesh != null) { var mc = mf.gameObject.AddComponent<MeshCollider>(); mc.sharedMesh = mf.sharedMesh; cols.Add(mc); }
+            Physics.SyncTransforms();
+            var hs = new List<float>();
+            for (int i = 0; i < 9; i++)
+            {
+                var o = origin + (i == 0 ? Vector3.zero : Quaternion.Euler(0, i * 45f, 0) * Vector3.forward * scale * 0.12f);
+                if (Physics.Raycast(o + Vector3.up * scale, Vector3.down, out var hit, scale * 2f)) hs.Add(hit.point.y);
+            }
+            foreach (var c in cols) Destroy(c);
+            if (hs.Count > 0) { hs.Sort(); go.transform.position += Vector3.down * hs[hs.Count / 2]; }
+            // Sınır halkası, ışıklar, arka plan
+            for (int i = 0; i < 48; i++) { float a = i / 48f * Mathf.PI * 2; World.Add(origin + new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * ringR, 1.2f); }
+            foreach (var p in new[] { new Vector3(-12, 0, 0), new Vector3(12, 0, 0), new Vector3(0, 0, 14), new Vector3(0, 0, -12) })
+            {
+                var l = new GameObject("arenaIsigi").AddComponent<Light>(); l.transform.SetParent(transform, false); l.transform.position = origin + p + Vector3.up * 3;
+                l.type = LightType.Point; l.color = lightColor; l.range = 18; l.intensity = 1.8f; l.shadows = LightShadows.None;
+            }
+            var bd = KS.Node("ArenaArkaPlan", transform, origin);
+            LevelBuilder.Backdrop(bd, backdrop, 70f, 45f);
+            // Kahraman ve yakındaki dostlar arenanın güneyine
+            var start = origin + new Vector3(0, 0, -ringR * 0.6f);
+            var from = hero.unit.Pos;
+            foreach (var u in Unit.InRadius(from, 25f, Team.Player))
+                u.transform.position = start + (u.Pos - from).normalized * (u == hero.unit ? 0 : 2f);
+            hero.transform.rotation = Quaternion.identity;
+            CameraRig.I.SnapTo(hero.transform.position);
+            arena = origin;
+            yield return new WaitForSeconds(0.2f);
+            yield return UI.I.FadeTo(0f, 0.6f, Color.black);
+        }
+
+        /// <summary>Arena içindeki konum (arena yoksa verilen yedek konum).</summary>
+        protected Vector3 AP(Vector3 arenaLocal, Vector3 fallback) => arena.HasValue ? arena.Value + arenaLocal : fallback;
+
+        protected IEnumerator LeaveArena(Vector3 back)
+        {
+            if (!arena.HasValue) yield break;
+            yield return UI.I.FadeTo(1f, 0.45f, Color.black);
+            foreach (var u in Unit.InRadius(hero.unit.Pos, 30f, Team.Player))
+                u.transform.position = back + (u == hero.unit ? Vector3.zero : new Vector3(1.5f, 0, -1.5f));
+            CameraRig.I.SnapTo(hero.transform.position);
+            arena = null;
+            yield return new WaitForSeconds(0.2f);
+            yield return UI.I.FadeTo(0f, 0.6f, Color.black);
+        }
+
         protected void Complete() => GameManager.I.CompleteChapter();
     }
 
