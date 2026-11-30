@@ -572,6 +572,7 @@ namespace KediSovalye
             var ver = UISkin.Label(UISkin.Rect("surum", t, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-20, 10), new Vector2(600, 40)), "Geliştirme sürümü 0.1", 20, new Color(1, 1, 1, 0.4f), TextAnchor.LowerRight);
             // Test hilesi: sürüm yazısına 5 kez dokun → tüm bölümler açılır
             int taps = 0;
+            ver.raycastTarget = true;
             var vb = ver.gameObject.AddComponent<Button>();
             vb.onClick.AddListener(() =>
             {
@@ -592,7 +593,7 @@ namespace KediSovalye
             {
                 int idx = i;
                 var b = UISkin.Button(panel, GameManager.ChapterNames[i], new Vector2(0.5f, 1), new Vector2(0, -140 - i * 104), new Vector2(860, 88), () => { CloseModal(panel); GameManager.I.StartChapter(idx); }, 30);
-                b.interactable = i <= d.unlockedChapter;
+                b.interactable = i <= d.unlockedChapter || Application.isEditor;   // editörde test için hepsi açık
             }
             UISkin.Button(panel, "Geri", new Vector2(0.5f, 0), new Vector2(0, 56), new Vector2(260, 74), () => CloseModal(panel));
         }
