@@ -3,7 +3,7 @@
 #
 # Kullanım:
 #   blender -b --python ground_textures.py -- <çıktı klasörü> [bölge ...]
-#   bölgeler: Village (varsayılan), Forest, Castle, Mountain, Volcano
+#   bölgeler: Village (varsayılan), Forest, Castle, Mountain, Volcano, Grass (Terrain çim yaprakları)
 import bpy, sys, os
 import numpy as np
 
@@ -203,7 +203,64 @@ def lava(name, seed):
     save(img, name)
 
 
+
+# ------------------------------------------------------------------ çim yaprakları (Terrain detay dokusu, saydam)
+def blades_tex(name, seed, flowers=False):
+    """Alttan yelpaze gibi açılan çim yaprakları; açık ve renksize yakın (Terrain renk tonuyla boyar). 512'de çizip 256'ya iner."""
+    S = 512
+    rng = np.random.default_rng(seed)
+    rgb = np.zeros((S, S, 3), np.float32); a = np.zeros((S, S), np.float32)
+    yy, xx = np.mgrid[0:S, 0:S].astype(np.float32)
+    tips = []
+    for i in range(26):
+        x0 = rng.uniform(S * 0.25, S * 0.75)
+        L = rng.uniform(S * 0.45, S * 0.92)
+        lean = rng.normal(0, 0.32) + (x0 - S / 2) / S * 0.9
+        w0 = rng.uniform(9, 15)
+        shade = rng.uniform(0.78, 1.0)
+        steps = int(L)
+        for s in range(0, steps, 2):
+            t = s / L
+            cx = x0 + np.sin(lean) * s + lean * 40 * t * t
+            cy = S - 1 - np.cos(lean) * s
+            w = w0 * (1 - t) ** 0.8 + 0.8
+            y0i, y1i = int(cy - 3), int(cy + 3)
+            x0i, x1i = int(cx - w - 1), int(cx + w + 1)
+            if y1i < 0 or y0i >= S: continue
+            ys = slice(max(0, y0i), min(S, y1i)); xs = slice(max(0, x0i), min(S, x1i))
+            d = np.abs(xx[ys, xs] - cx) / w
+            m = np.clip(1.4 - d, 0, 1)
+            col = np.array([0.62, 0.78, 0.45]) * (0.75 + 0.25 * t) * shade + np.array([0.25, 0.2, 0.25]) * t * t
+            sel = m > a[ys, xs] * 0.98
+            for c in range(3):
+                rgb[ys, xs, c] = np.where(sel, col[c] * (0.85 + 0.15 * (1 - d)), rgb[ys, xs, c])
+            a[ys, xs] = np.maximum(a[ys, xs], m)
+        tips.append((cx, cy))
+    if flowers:
+        cols = [np.array([1.0, 0.92, 0.35]), np.array([1, 1, 1]), np.array([1.0, 0.62, 0.78]), np.array([0.78, 0.66, 1.0])]
+        for (cx, cy) in rng.permutation(np.array(tips))[:6]:
+            col = cols[rng.integers(0, len(cols))]
+            r = rng.uniform(15, 21)
+            d = np.sqrt((xx - cx) ** 2 + (yy - cy) ** 2) / r
+            m = np.clip(1.3 - d, 0, 1)
+            centre = np.clip(1.0 - d * 2.4, 0, 1)[..., None]
+            petal = col * (0.85 + 0.15 * (1 - d))[..., None]
+            c2 = petal * (1 - centre) + np.array([1.0, 0.8, 0.2]) * centre
+            sel = (m > 0.05)[..., None]
+            rgb = np.where(sel, c2 * m[..., None] + rgb * (1 - m[..., None]), rgb)
+            a = np.maximum(a, m)
+    # 2x küçült (kenar yumuşatma)
+    rgb = rgb.reshape(S // 2, 2, S // 2, 2, 3).mean(axis=(1, 3)); a = a.reshape(S // 2, 2, S // 2, 2).mean(axis=(1, 3))
+    n = S // 2
+    rgba = np.zeros((n, n, 4), np.float32); rgba[..., :3] = np.clip(rgb / np.maximum(a[..., None], 1e-3), 0, 1); rgba[..., 3] = np.clip(a * 1.15, 0, 1)
+    im = bpy.data.images.new(name, n, n, alpha=True)
+    im.pixels = rgba[::-1].ravel()
+    im.filepath_raw = os.path.join(OUT, name + ".png"); im.file_format = 'PNG'; im.save()
+    print("KAYDET", name)
+
 for reg in REGIONS:
+    if reg == "Grass":
+        blades_tex("GrassBlades", 7); blades_tex("GrassFlowers", 8, flowers=True)
     if reg == "Village":
         grass("Village_Grass", hexc("355a26"), hexc("557f34"), hexc("8aab4c"), 11)
         cobble("Village_Path", hexc("8d8474"), hexc("c4b79c"), hexc("6e5538"), hexc("5f8f36"), 21)

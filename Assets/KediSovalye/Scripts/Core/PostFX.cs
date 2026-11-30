@@ -12,7 +12,9 @@ namespace KediSovalye
         Bloom bloom;
         ColorAdjustments color;
         Vignette vignette;
-        float baseSat = 12f, baseContrast = 14f;
+        SplitToning split;
+        float baseSat = 12f, baseContrast = 14f, baseExposure = 0.25f;
+        Color baseFilter = Color.white;
 
         public static void Create(Camera cam)
         {
@@ -43,6 +45,7 @@ namespace KediSovalye
             if (tone != null) tone.mode.Override(TonemappingMode.ACES);
             color = profile.Add<ColorAdjustments>(true);
             if (color != null) { color.saturation.Override(baseSat); color.contrast.Override(baseContrast); color.postExposure.Override(0.25f); }
+            split = profile.Add<SplitToning>(true);
             vignette = profile.Add<Vignette>(true);
             if (vignette != null) { vignette.intensity.Override(0.28f); vignette.smoothness.Override(0.45f); }
             ApplyQuality();
@@ -61,12 +64,24 @@ namespace KediSovalye
             }
         }
 
+        /// <summary>Bölgenin sinematik renk ayarı: genel ton, doygunluk, kontrast, pozlama, gölgelerde soğuk/ışıkta sıcak ayrım.</summary>
+        public void SetTheme(LevelBuilder.Theme th)
+        {
+            if (color == null || th == null) return;
+            baseSat = th.saturation; baseContrast = th.contrast; baseExposure = th.exposure; baseFilter = th.grade;
+            color.saturation.Override(baseSat);
+            color.contrast.Override(baseContrast);
+            color.postExposure.Override(baseExposure);
+            color.colorFilter.Override(baseFilter);
+            if (split != null) { split.shadows.Override(th.splitShadows); split.highlights.Override(th.splitHighlights); split.balance.Override(-10f); }
+        }
+
         /// <summary>Geçmiş sahneleri (Aldric bölümü): soluk, sıcak sepya ton.</summary>
         public void SetFlashback(bool on)
         {
             if (color == null) return;
             color.saturation.Override(on ? -55f : baseSat);
-            color.colorFilter.Override(on ? new Color(1f, 0.88f, 0.7f) : Color.white);
+            color.colorFilter.Override(on ? new Color(1f, 0.88f, 0.7f) : baseFilter);
             color.contrast.Override(on ? 22f : baseContrast);
             if (vignette != null) vignette.intensity.Override(on ? 0.45f : 0.28f);
         }
@@ -75,8 +90,8 @@ namespace KediSovalye
         public void SetEclipse(bool on)
         {
             if (color == null) return;
-            color.colorFilter.Override(on ? new Color(0.8f, 0.7f, 1f) : Color.white);
-            color.postExposure.Override(on ? -0.2f : 0.25f);
+            color.colorFilter.Override(on ? new Color(0.88f, 0.8f, 1f) : baseFilter);
+            color.postExposure.Override(on ? baseExposure - 0.15f : baseExposure);
             if (bloom != null) bloom.intensity.Override(on ? 1.5f : 0.9f);
             if (vignette != null) vignette.intensity.Override(on ? 0.45f : 0.28f);
         }

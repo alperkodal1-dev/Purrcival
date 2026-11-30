@@ -29,6 +29,8 @@ namespace KediSovalye
             var arena = Props.Decor("VolcanoArena", transform, new Vector3(0, -0.342f * S, 4), 0, S);
             if (arena != null)
             {
+                // Zemini ölç ve kahramanın bastığı yüksekliğe (y=0) oturt (sabit ofset bazı modellerde zemini yukarıda bırakıyordu)
+                Props.SnapFloor(arena, new Vector3(0, 0, 4), 12f, 0f);
                 var g = transform.Find("Zemin"); if (g) g.gameObject.SetActive(false);
                 for (int i = 0; i < 48; i++) { float a = i / 48f * Mathf.PI * 2; World.Add(new Vector3(Mathf.Cos(a) * 21f, 0, Mathf.Sin(a) * 21f + 4), 1.2f); }
                 heroSpawn = new Vector3(0, 0, -13);

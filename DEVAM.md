@@ -5,7 +5,8 @@ Oyunun tamamı bu repodadır (Unity 6000.0.32f1, URP). Hikaye: `HIKAYE.md`, Unit
 ## Araçlar (`Tools/`)
 - `compile-check/` — Unity açmadan derleme kontrolü: `cd Tools/compile-check && dotnet build` (0 Error beklenir).
 - `blender/` — Tripo GLB → otomatik rig (Mixamo kemik adları) + UAL animasyon aktarımı → FBX (`auto_rig.py`, `retarget_char.py`; ejderhalar `nyx_rig.py`, `wyvern_rig.py`). Blender + numpy gerekir.
-- `gltf/` — gltf-transform ile model küçültme / doku çıkarma.
+- `gltf/` — gltf-transform ile model küçültme / doku çıkarma. Tripo prop: `node Tools/gltf/prop.mjs <indirilen.glb> <Ad> <hedefÜçgen> [dokuBoyu]`.
+- `compile-check` artık sadece manifest'te açık Unity modüllerini görür (`modules.py`); Unity'de derlenmeyecek kod burada da hata verir.
 
 ## Bilgisayar kurulumu (30.11.2026'da tamamlandı)
 - Repo: `C:\Users\halp2\Documents\GitHub\Purrcival` (GitHub: `alperkodal1-dev/Purrcival`, dal `main`).
@@ -30,21 +31,31 @@ Oyunun tamamı bu repodadır (Unity 6000.0.32f1, URP). Hikaye: `HIKAYE.md`, Unit
 - **Animasyonlar onarıldı:** UAL (T-poz) → karakter aktarımındaki rest-poz farkı yürüyüşü kambur/çarpık yapıyordu. `Tools/blender/fix_rest_mismatch.py` 8 karakteri düzeltti (Aldric `tam=1` ile gövde/boyun/omuz dahil; diğerleri sadece uzuvlar, anatomik farklar korunur). UAL kaynağı: OpenGameArt `universal_animation_librarystandard.zip` (CC0) → `Godot/AnimationLibrary_Godot_Standard.glb`. Tüm karakterler artık Generic import.
 - **Oyun İngilizce:** tüm oyun içi metinler çevrildi (editör menüleri Türkçe). Çoklu dil sonraki iş: İngilizce metinler anahtar olarak kullanılıp tablo ile çevrilebilir.
 - **Ana menü:** sadece Story Mode (kaldığı yerden devam, `SaveSystem.HasProgress`) + Settings (ana menüden açılınca "Restart Story"). Bölüm seçimi sadece geliştirici için (sürüm yazısına 5 dokunuş, editör/Development Build).
-- **Ana menü sahnesi (giriş sinematiği kaldırıldı):** oyun doğrudan menüyle açılır. Arkada yakın çekim: Purrcival ayakta, pelerini Unity Cloth ile rüzgârda (`TitleCape`); Aldric diz çökmüş (`Kneel` klibi, `Tools/blender/pose_kneel.py`), kızıl gözlü, kılıcı yere saplı (`TitleKnight`). Menü solda tek sütun, `UI.TitleAnim` canlandırır. Cloth modülü manifest'e eklendi.
+- **Ana menü sahnesi (giriş sinematiği kaldırıldı):** oyun doğrudan menüyle açılır. Tripo `TitleDiorama` (ay tapınağı, `GameManager.FitDiorama` ışınla ay taşını kameranın karşısına döndürür, meydanı zemine oturtur). Yakın çekim: Purrcival ayakta, pelerini Unity Cloth ile rüzgârda (`TitleCape`); Aldric **ayakta** (`StoicPose`), kızıl gözlü (`TitleKnight`; `kneel=true` ile diz çökmüş `Kneel` klibi de var, `Tools/blender/pose_kneel.py`). Ay ışığı teması `LevelBuilder.TitleNight`. Menü solda tek sütun, `UI.TitleAnim`. Cloth + Terrain modülleri manifest'te.
 - **Prompt listesi:** `TRIPO_PROMPTLAR.md` (Tripo objeleri + zemin dokuları). Zemin dokuları gelince `LevelBuilder.Ground` tileable doku + patika maskesi ile yeniden yazılacak.
-- Unity'de henüz test edilmedi: giriş sinematiği, menü, düzeltilmiş animasyonlar.
 - **Dokulu zemin:** `LevelBuilder.TiledGround`: `Resources/Ground/{Bölge}_Grass|_Floor|_Rock|_Ground`, `_Path`, `_Dirt` varsa Unity Terrain (URP Terrain/Lit, `KS_TerrainLit` materyali) ile tekrar eden dokular + gürültülü yol maskesi; yoksa eski prosedürel doku. Terrain modülü `Packages/manifest.json`'a eklendi.
 - **Zemin dokuları üretildi:** `Tools/blender/ground_textures.py` (Blender + numpy; periyodik gürültü + Voronoi) 11 dikişsiz doku → `Resources/Ground`. Canva görsel kredisi bitmişti. Yeniden üretmek: `blender -b --python Tools/blender/ground_textures.py -- <klasör> Village Forest Castle Mountain Volcano`.
+- **Tripo prop işleme:** `node Tools/gltf/prop.mjs <indirilen.glb> <Ad> <hedefÜçgen> [dokuBoyu]` → sadeleştirir (meshoptimizer), metal/pürüzlülük dokusunu atar, dokuları 1024'e indirir; `Resources/Props/{Ad}.glb` + `Models/Tex/{Ad}_Base|_Normal`. İşlenenler: Barrel, House, Crate, Rock, Pine, Tree, TitleDiorama.
 - **Tripo kancaları:** `Props.Fit` (hedef boya ölçekler, zemine oturtur), `Segmented` (çit/duvar), `Scatter`/`PathEdges` (bölge dekoru, `LevelBuilder.DecorateLast` ile bölüm kurulduktan sonra). Liste: `TRIPO_PROMPTLAR.md`.
 
+- **Sallanan çim:** `LevelBuilder.AddGrass` (Terrain detayı, `Ground/GrassBlades|GrassFlowers.png`), yollara/engellere girmez; tema `grassDensity`. Dokulu zeminde eski koddan çim külahı/çiçek çizilmez.
+- **Renk ayarı:** her temada `grade/saturation/contrast/exposure/splitShadows/splitHighlights` → `PostFX.SetTheme`. Karanlık bölgelerde `heroLight` (kahramanı takip eden ışık).
+- **Bölüm 4:** VolcanoArena artık `Props.SnapFloor` ile zemine oturtuluyor (eski sabit ofset zemini yukarıda bırakıp kahramanı gizliyordu, sahne kararıyordu). Unity'de doğrulanmadı.
+- **Geliştirici bölüm seçimi** (sürüm yazısına 5 dokunuş) artık kaydı değiştirmez (`GameManager.devRun`).
+- Kahraman çerçevesi (HUD) %70 (`UI.HeroFrameScale`).
+- **Unity 6000.6 uyarısı:** proje bir kez 6000.6 ile açılmış, manifest'i bozmuştu (düzeltildi). `Assets/UniversalRenderPipelineGlobalSettings.asset` ve `Assets/DefaultVolumeProfile.asset` hâlâ 6000.6'dan (repoda değil, "Missing types" uyarısı) → silinip Unity'nin yeniden oluşturması gerekebilir. Projeyi hep **6000.0.32f1** ile aç.
+- Editör kaydı test sırasında Bölüm IV'te kalmıştı: Settings → Restart Story.
+
 ## Sıradaki işler (sırayla)
-1. **Unity testi** (kullanıcı): Aldric ve diğer karakterlerin yürüyüşü, giriş sinematiği, yeni menü.
+0. **Kullanıcı testi:** Bölüm 4 aydınlık mı, karakter görünüyor mu? Giriş ekranında Aldric ayakta mı, kırmızılık sadece gözlerde mi? Karakter barı boyutu uygun mu? (Kullanıcıya göre Bölüm 1-3 ve ara bölüm düzgün, Bölüm 2 referans.)
+   - Bölüm 4 hâlâ karanlıksa: F12 ile ekran görüntüsü + ışık/PostFX raporu kaydeden teşhis aracı ekle.
 2. **Android modülü** (kullanıcı, Hub'dan) → ardından Android testi.
-3. **Köy + tapınak/kale objeleri:** Claude Tripo prompt listesi hazırlar → kullanıcı Tripo'da üretir → GLB'ler `Resources/Props/`'a, prosedürel objelerle değiştirilir.
-4. Ses-müzik (ElevenLabs kredisi gelince).
-5. Mağaza yayını.
+3. **Tripo:** kullanıcı kredi az olduğu için sadece gerekli modeller (`TRIPO_PROMPTLAR.md`). İndirilen GLB'ler `prop.mjs` ile işlenir. Kalanlar: `Brazier`, `CageTrap`, `Throne` elle yerleştirilecek.
+4. Çoklu dil (çeviri tablosu + Settings'e dil seçeneği, ilk ek dil Türkçe).
+5. Ses-müzik (ElevenLabs kredisi gelince).
+6. Mağaza yayını.
 - Tamamlananlar: boss arenaları (VillageGate/Temple/Mountain/Throne/Volcano), tüm bölümleri açan test hilesi.
 
 ## Boss arenaları (eklendi)
 `ChapterBase.EnterArena(prop, backdrop, ışık)` arenayı (600,0,0)'da kurar, zemini ışınla ölçer, kahramanı kararmayla taşır; `AP()` arena içi konum, `LeaveArena()` geri döndürür.
-- Bölüm 1 Gnasher → `VillageGate`, Bölüm 2 Muhafız → `TempleArena`, Aldric/Nyxmaw → `MountainArena`, Bölüm 3 Gnawrath → `ThroneArena`, Bölüm 4 → `VolcanoArena` (eski yöntem).
+- Bölüm 1 Gnasher → `VillageGate`, Bölüm 2 Muhafız → `TempleArena`, Aldric/Nyxmaw → `MountainArena`, Bölüm 3 Gnawrath → `ThroneArena`, Bölüm 4 → `VolcanoArena` (bölüm zemini olarak, `Props.SnapFloor`).

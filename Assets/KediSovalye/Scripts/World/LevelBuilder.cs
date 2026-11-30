@@ -14,11 +14,22 @@ namespace KediSovalye
             public Vector3 sunEuler = new Vector3(50, -35, 0);
             public Color tuft;
             public bool flowers = true;
+            // Sallanan çim (Terrain detayı): hücre başına en fazla çim, sağlıklı/kuru renk tonu (0 = çim yok)
+            public int grassDensity;
+            public Color grassHealthy = Color.white, grassDry = Color.white;
+            // Sinematik renk ayarı (PostFX): genel ton, doygunluk, kontrast, pozlama, gölge/ışık renk ayrımı
+            public Color grade = Color.white;
+            public float saturation = 12f, contrast = 14f, exposure = 0.25f;
+            public Color splitShadows = Color.grey, splitHighlights = Color.grey;
+            // Karanlık bölgelerde kahramanı takip eden yumuşak ışık (0 = yok)
+            public float heroLight;
         }
 
         public static readonly Theme Village = new Theme
         {
             name = "Village",
+            grassDensity = 7, grassHealthy = KS.Hex("8fbf4a"), grassDry = KS.Hex("b9b25a"),
+            grade = new Color(1f, 0.97f, 0.92f), saturation = 16f, contrast = 16f, exposure = 0.2f, splitShadows = KS.Hex("5a6a8a"), splitHighlights = KS.Hex("c9a27a"),
             grassA = KS.Hex("4f7d34"), grassB = KS.Hex("88a94a"), dirt = KS.Hex("9a7a52"), fog = KS.Hex("e0b98a"),
             ambientSky = KS.Hex("ffd9b0"), ambientEquator = KS.Hex("b88f6e"), ambientGround = KS.Hex("4a3b2f"),
             sun = KS.Hex("ffd7a1"), sunIntensity = 1.35f, sunEuler = new Vector3(38, -40, 0), tuft = KS.Hex("6a9a3a")
@@ -27,6 +38,8 @@ namespace KediSovalye
         public static readonly Theme Forest = new Theme
         {
             name = "Forest",
+            grassDensity = 6, grassHealthy = KS.Hex("5f9a55"), grassDry = KS.Hex("7f9a4a"),
+            grade = new Color(0.94f, 1f, 0.98f), saturation = 10f, contrast = 18f, exposure = 0.15f, splitShadows = KS.Hex("3f6a72"), splitHighlights = KS.Hex("bfb48a"),
             grassA = KS.Hex("2c5a3a"), grassB = KS.Hex("4d7a45"), dirt = KS.Hex("6f6a5a"), fog = KS.Hex("5f8f8c"),
             ambientSky = KS.Hex("9fd6e0"), ambientEquator = KS.Hex("4f7d76"), ambientGround = KS.Hex("1e2e2a"),
             sun = KS.Hex("c9f0ff"), sunIntensity = 1.0f, sunEuler = new Vector3(55, 20, 0), tuft = KS.Hex("3f7a4a"), fogStart = 22, fogEnd = 60
@@ -35,14 +48,17 @@ namespace KediSovalye
         public static readonly Theme Castle = new Theme
         {
             name = "Castle",
+            heroLight = 1.4f, grade = new Color(0.94f, 0.9f, 1f), saturation = 0f, contrast = 14f, exposure = 0.4f, splitShadows = KS.Hex("4a3a6a"), splitHighlights = KS.Hex("9a9ab8"),
             grassA = KS.Hex("3a3640"), grassB = KS.Hex("5a5560"), dirt = KS.Hex("4a4048"), fog = KS.Hex("2a1f3d"),
             ambientSky = KS.Hex("7e6aa8"), ambientEquator = KS.Hex("3d3150"), ambientGround = KS.Hex("16121c"),
-            sun = KS.Hex("b9a6ff"), sunIntensity = 0.75f, sunEuler = new Vector3(60, 140, 0), tuft = KS.Hex("4a4a3a"), flowers = false, fogStart = 25, fogEnd = 65
+            sun = KS.Hex("c9b9ff"), sunIntensity = 1.1f, sunEuler = new Vector3(60, 140, 0), tuft = KS.Hex("4a4a3a"), flowers = false, fogStart = 25, fogEnd = 65
         };
 
         public static readonly Theme Mountain = new Theme
         {
             name = "Mountain",
+            grassDensity = 2, grassHealthy = KS.Hex("a6a05a"), grassDry = KS.Hex("c7b27a"),
+            grade = new Color(1f, 0.96f, 0.9f), saturation = 6f, contrast = 15f, exposure = 0.25f, splitShadows = KS.Hex("55658a"), splitHighlights = KS.Hex("caa77f"),
             grassA = KS.Hex("5b5a55"), grassB = KS.Hex("8a8880"), dirt = KS.Hex("6e6250"), fog = KS.Hex("c9b79a"),
             ambientSky = KS.Hex("ffe2b8"), ambientEquator = KS.Hex("9c8a72"), ambientGround = KS.Hex("3a3128"),
             sun = KS.Hex("ffd7a1"), sunIntensity = 1.25f, sunEuler = new Vector3(28, 60, 0), tuft = KS.Hex("7a7a5a"), flowers = false, fogStart = 30, fogEnd = 80
@@ -51,12 +67,26 @@ namespace KediSovalye
         public static readonly Theme Eclipse = new Theme
         {
             name = "Volcano",
+            heroLight = 1.8f, grade = new Color(1f, 0.93f, 0.88f), saturation = 8f, contrast = 13f, exposure = 0.5f, splitShadows = KS.Hex("5a2a3a"), splitHighlights = KS.Hex("e08a4a"),
             grassA = KS.Hex("2a1d1a"), grassB = KS.Hex("4a2e22"), dirt = KS.Hex("5a2a14"), fog = KS.Hex("4a1608"),
             ambientSky = KS.Hex("ff8a4a"), ambientEquator = KS.Hex("8a3a1e"), ambientGround = KS.Hex("1a0a06"),
-            sun = KS.Hex("ffb070"), sunIntensity = 0.9f, sunEuler = new Vector3(65, -120, 0), tuft = KS.Hex("3a2a20"), flowers = false, fogStart = 28, fogEnd = 75
+            sun = KS.Hex("ffc08a"), sunIntensity = 1.35f, sunEuler = new Vector3(78, -120, 0), tuft = KS.Hex("3a2a20"), flowers = false, fogStart = 28, fogEnd = 75
+        };
+
+        /// <summary>Ana menü: ay ışıklı gece. Güneş (ay) arkadan vurur, kahramanların kenarını aydınlatır.</summary>
+        public static readonly Theme TitleNight = new Theme
+        {
+            grassA = KS.Hex("2a4a34"), grassB = KS.Hex("3d6a48"), dirt = KS.Hex("4a4a44"), fog = KS.Hex("1c2a44"),
+            ambientSky = KS.Hex("5a78b8"), ambientEquator = KS.Hex("34466a"), ambientGround = KS.Hex("141a24"),
+            sun = KS.Hex("b9ceff"), sunIntensity = 1.3f, sunEuler = new Vector3(32, 160, 0), tuft = KS.Hex("3f6a4a"), flowers = false,
+            fogStart = 25, fogEnd = 140,
+            grade = new Color(0.95f, 0.97f, 1.03f), saturation = 10f, contrast = 12f, exposure = 0.55f,
+            splitShadows = KS.Hex("3a4f8a"), splitHighlights = KS.Hex("d9a96a")
         };
 
         public static Light Sun;
+        /// <summary>Son uygulanan bölge teması.</summary>
+        public static Theme Current;
 
         public static void ApplyTheme(Theme th)
         {
@@ -84,6 +114,8 @@ namespace KediSovalye
             Sun.shadowNormalBias = 0.3f;
             RenderSettings.sun = Sun;
             if (CameraRig.I) CameraRig.I.cam.backgroundColor = th.fog;
+            Current = th;
+            PostFX.I?.SetTheme(th);
         }
 
         public static void Ground(Transform root, Theme th, float size, List<Vector2[]> paths, float pathWidth, int seed)
@@ -109,7 +141,61 @@ namespace KediSovalye
         {
             if (last.root == null || last.th == null) return;
             Props.Scatter(last.root, last.th.name, last.size, last.paths, last.pathWidth, heroSpawn, last.seed + 404);
+            if (lastTerrain != null) AddGrass(lastTerrain, last.th, last.size, last.paths, last.pathWidth, last.seed + 77);
             last = default;
+            lastTerrain = null;
+        }
+
+        static Terrain lastTerrain;
+        /// <summary>Dokulu Terrain zemin kullanılıyor mu (eski koddan çim külahları ve çiçekler o zaman çizilmez).</summary>
+        public static bool TiledGroundActive => lastTerrain != null;
+
+        /// <summary>
+        /// Rüzgârda sallanan çim (Terrain detayı): yollara, engellere (ev, kaya, ağaç...) girmez; gürültüyle öbek öbek dağılır.
+        /// Köyde çiçekli öbekler de karışır. Grafik kalitesine göre yoğunluk ve görüş mesafesi düşer.
+        /// </summary>
+        static void AddGrass(Terrain t, Theme th, float size, List<Vector2[]> paths, float pathWidth, int seed)
+        {
+            if (th.grassDensity <= 0) return;
+            var blades = GroundTex("GrassBlades");
+            if (blades == null) return;
+            var flowersTex = th.flowers ? GroundTex("GrassFlowers") : null;
+            DetailPrototype Proto(Texture2D tex, float minH, float maxH) => new DetailPrototype
+            {
+                prototypeTexture = tex, renderMode = DetailRenderMode.Grass, usePrototypeMesh = false,
+                minWidth = 0.45f, maxWidth = 0.8f, minHeight = minH, maxHeight = maxH, noiseSpread = 0.35f,
+                healthyColor = th.grassHealthy, dryColor = th.grassDry
+            };
+            var protos = new List<DetailPrototype> { Proto(blades, 0.28f, 0.55f) };
+            if (flowersTex != null) protos.Add(Proto(flowersTex, 0.3f, 0.5f));
+            var td = t.terrainData;
+            td.detailPrototypes = protos.ToArray();
+            const int R = 256;
+            td.SetDetailResolution(R, 16);
+            td.wavingGrassAmount = 0.35f; td.wavingGrassSpeed = 0.45f; td.wavingGrassStrength = 0.45f;
+            td.wavingGrassTint = Color.Lerp(th.grassHealthy, Color.white, 0.5f);
+
+            var grass = new int[R, R];
+            var flower = new int[R, R];
+            var rng = new KS.Rng(seed);
+            for (int y = 0; y < R; y++)
+                for (int x = 0; x < R; x++)
+                {
+                    float wx = ((x + 0.5f) / R - 0.5f) * size, wz = ((y + 0.5f) / R - 0.5f) * size;
+                    var p = new Vector3(wx, 0, wz);
+                    if (NearPath(p, paths, pathWidth + 0.7f)) continue;
+                    if (World.Blocked(p, 0.25f)) continue;
+                    float n = Tex.Fbm(wx * 0.18f, wz * 0.18f, seed, 3);
+                    float k = Mathf.Clamp01((n - 0.32f) * 2.2f);   // öbekler ve arada açık çim
+                    grass[y, x] = Mathf.RoundToInt(k * th.grassDensity * (0.7f + 0.3f * rng.Next()));
+                    if (flowersTex != null && n > 0.62f && rng.Next() < 0.35f) flower[y, x] = 1;
+                }
+            td.SetDetailLayer(0, 0, 0, grass);
+            if (flowersTex != null) td.SetDetailLayer(0, 0, 1, flower);
+            int q = SaveSystem.Data.quality;
+            t.drawTreesAndFoliage = true;
+            t.detailObjectDistance = q == 0 ? 22f : q == 1 ? 32f : 45f;
+            t.detailObjectDensity = q == 0 ? 0.45f : q == 1 ? 0.75f : 1f;
         }
 
         // ------------------------------------------------------------------ Dokulu zemin (Terrain)
@@ -183,13 +269,15 @@ namespace KediSovalye
             go.name = "Zemin";
             go.transform.SetParent(root, false);
             go.transform.localPosition = new Vector3(-size / 2, 0, -size / 2);
-            var col = go.GetComponent<TerrainCollider>();
-            if (col) Object.Destroy(col);   // oyun fizik kullanmaz (World), çarpıştırıcıya gerek yok
+            // Oyun fizik kullanmaz (World), çarpıştırıcıya gerek yok. TerrainCollider tipi ayrı bir modülde
+            // (terrainphysics) olduğu için doğrudan adıyla değil, temel Collider olarak kaldırılır.
+            foreach (var col in go.GetComponents<Collider>()) Object.Destroy(col);
             var terrain = go.GetComponent<Terrain>();
             terrain.materialTemplate = mat;
             terrain.basemapDistance = 400f;     // uzakta düşük çözünürlüklü taban haritasına geçmesin
             terrain.heightmapPixelError = 8f;
-            terrain.drawTreesAndFoliage = false;
+            terrain.drawTreesAndFoliage = false;   // çim eklenince açılır (AddGrass)
+            lastTerrain = terrain;
             terrain.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             return true;
         }
@@ -252,6 +340,8 @@ namespace KediSovalye
                 if (NearPath(p, avoidPaths, pathWidth + 0.5f)) continue;
                 if (World.Blocked(p, 0.3f)) continue;
                 float k = r.Next();
+                // Dokulu zeminde gerçek (sallanan) çim var; koddan çim külahı ve çiçek çizme
+                if (TiledGroundActive && k < 0.85f) continue;
                 if (k < 0.6f) Props.GrassTuft(root, p, r, th.tuft);
                 else if (k < 0.85f && th.flowers) Props.Flower(root, p, r);
                 else Props.Rock(root, p, r, 0.35f, false);

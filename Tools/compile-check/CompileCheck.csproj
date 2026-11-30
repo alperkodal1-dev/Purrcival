@@ -23,4 +23,15 @@
     <!-- Paket DLL'leri (URP, UI...): Unity projeyi bir kez açınca Library'de oluşur. stubs/ artık kullanılmıyor. -->
     <Reference Include="$(ProjectRoot)Library\ScriptAssemblies\*.dll" Exclude="$(ProjectRoot)Library\ScriptAssemblies\Assembly-CSharp*.dll" Private="false" />
   </ItemGroup>
+
+  <!-- Projede kapalı Unity modüllerini (manifest.json) referanslardan çıkar: Unity'de derlenmeyecek kod burada da hata versin -->
+  <Target Name="DisableModules" BeforeTargets="ResolveAssemblyReferences">
+    <Exec Command="python -I &quot;$(MSBuildThisFileDirectory)modules.py&quot; &quot;$(ProjectRoot.TrimEnd('\'))&quot; &quot;$(UnityManaged)&quot; &quot;$(IntermediateOutputPath)disabled_modules.txt&quot;" />
+    <ReadLinesFromFile File="$(IntermediateOutputPath)disabled_modules.txt">
+      <Output TaskParameter="Lines" ItemName="DisabledModule" />
+    </ReadLinesFromFile>
+    <ItemGroup>
+      <Reference Remove="@(DisabledModule)" />
+    </ItemGroup>
+  </Target>
 </Project>

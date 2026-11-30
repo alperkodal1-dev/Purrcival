@@ -51,6 +51,30 @@ namespace KediSovalye
             return go;
         }
 
+        /// <summary>
+        /// Büyük sahne modelini (arena/diorama) zeminine göre oturtur: merkez çevresine yukarıdan ışın atar,
+        /// ortanca yüksekliği targetY'ye taşır. Sabit ofsetle yerleştirmenin aksine her modelde doğru çalışır.
+        /// </summary>
+        public static void SnapFloor(GameObject go, Vector3 center, float radius, float targetY = 0f)
+        {
+            var cols = new System.Collections.Generic.List<MeshCollider>();
+            foreach (var mf in go.GetComponentsInChildren<MeshFilter>())
+                if (mf.sharedMesh != null) { var mc = mf.gameObject.AddComponent<MeshCollider>(); mc.sharedMesh = mf.sharedMesh; cols.Add(mc); }
+            Physics.SyncTransforms();
+            var hs = new System.Collections.Generic.List<float>();
+            float top = BoundsOf(go).max.y + 5f;
+            for (int i = 0; i < 17; i++)
+            {
+                var p = center + (i == 0 ? Vector3.zero : Quaternion.Euler(0, i * 22.5f, 0) * Vector3.forward * radius * (i % 2 == 0 ? 1f : 0.5f));
+                p.y = top;
+                if (Physics.Raycast(p, Vector3.down, out var hit, top + 500f)) hs.Add(hit.point.y);
+            }
+            foreach (var c in cols) Object.Destroy(c);
+            if (hs.Count == 0) return;
+            hs.Sort();
+            go.transform.position += Vector3.up * (targetY - hs[hs.Count / 2]);
+        }
+
         static Bounds BoundsOf(GameObject go)
         {
             var rends = go.GetComponentsInChildren<Renderer>();

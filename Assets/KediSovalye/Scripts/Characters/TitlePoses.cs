@@ -1,5 +1,7 @@
 using System.Collections;
 using UnityEngine;
+using UnityEngine.Animations;
+using UnityEngine.Playables;
 
 namespace KediSovalye
 {
@@ -10,29 +12,62 @@ namespace KediSovalye
     public class TitleKnight : MonoBehaviour
     {
         public float height = 3f;   // Models.Arslan ölçüsü (TryCustom yüksekliği)
+        public bool kneel;          // true: diz çökmüş poz ("Kneel" klibi); false: ayakta, ciddi duruş
+        PlayableGraph graph;
 
         IEnumerator Start()
         {
             var rig = GetComponent<Rig>();
-            if (rig != null && rig.animator != null && rig.animator.runtimeAnimatorController != null)
-                rig.animator.Play("Kneel", 0, 0f);
+            if (kneel) PlayKneel(rig);
+            else gameObject.AddComponent<StoicPose>();   // ayakta: geniş duruş, göğüs önde, çene hafif yukarı
             // Animasyonun ilk karesi uygulansın
             yield return null; yield return null;
 
             var head = Models.FindDeep(transform, "mixamorig:Head") ?? Models.FindDeep(transform, "Head");
             if (head != null) AddEyes(head);
 
-            // Kılıç: sağ elde, ucu aşağıda (yere saplı), hafifçe kameraya doğru eğik
-            if (rig != null && rig.weapon != null)
+            // Diz çökmüşken kılıç ucu yere saplı; ayaktayken elinde kendi duruşunda kalır
+            if (kneel && rig != null && rig.weapon != null)
                 rig.weapon.rotation = Quaternion.AngleAxis(-8f, transform.right) * Quaternion.LookRotation(transform.forward, Vector3.down);
         }
+
+        /// <summary>"Kneel" klibini animatör durumundan bağımsız, doğrudan döngüde oynatır (kontrolcü yenilenmemiş olsa da çalışır).</summary>
+        void PlayKneel(Rig rig)
+        {
+            var anim = rig != null ? rig.animator : GetComponentInChildren<Animator>();
+            if (anim == null) return;
+            AnimationClip clip = null;
+            if (anim.runtimeAnimatorController != null)
+                foreach (var c in anim.runtimeAnimatorController.animationClips)
+                    if (c.name.ToLowerInvariant().Contains("kneel")) { clip = c; break; }
+#if UNITY_EDITOR
+            if (clip == null)   // kontrolcüde yoksa FBX'in kendisinden
+                foreach (var a in UnityEditor.AssetDatabase.LoadAllAssetsAtPath("Assets/KediSovalye/Resources/Models/Aldric.fbx"))
+                    if (a is AnimationClip ac && ac.name.ToLowerInvariant().Contains("kneel") && !ac.name.StartsWith("__preview__")) { clip = ac; break; }
+#endif
+            if (clip == null) return;
+            var p = AnimationPlayableUtilities.PlayClip(anim, clip, out graph);
+            p.SetDuration(double.MaxValue);
+            StartCoroutine(LoopClip(p, clip.length));
+        }
+
+        IEnumerator LoopClip(AnimationClipPlayable p, float len)
+        {
+            while (p.IsValid())
+            {
+                if (p.GetTime() >= len) p.SetTime(p.GetTime() % len);
+                yield return null;
+            }
+        }
+
+        void OnDestroy() { if (graph.IsValid()) graph.Destroy(); }
 
         void AddEyes(Transform head)
         {
             // Vizör hizası (Blender'da ölçüldü): kafa kemiğinden boyun %4.5'i yukarı, %6.6'sı öne, gözler arası %4.8
             Vector3 up = transform.up, fwd = transform.forward, right = transform.right;
             var center = head.position + up * (0.045f * height) + fwd * (0.067f * height);
-            var glow = Mat.Lit(KS.Hex("ff2a1a"), 0, 0.9f, KS.Hex("ff1a0a") * 7f);
+            var glow = Mat.Lit(KS.Hex("ff2a1a"), 0, 0.9f, KS.Hex("ff1a0a") * 3.5f);
             foreach (var side in new[] { -1f, 1f })
             {
                 var eye = GameObject.CreatePrimitive(PrimitiveType.Sphere);
@@ -50,9 +85,9 @@ namespace KediSovalye
             lgo.transform.position = center + fwd * 0.08f;
             lgo.transform.SetParent(head, true);
             var l = lgo.AddComponent<Light>();
-            l.type = LightType.Point; l.color = KS.Hex("ff2a1a"); l.range = 1.6f; l.intensity = 2.2f; l.shadows = LightShadows.None;
+            l.type = LightType.Point; l.color = KS.Hex("ff2a1a"); l.range = 0.55f; l.intensity = 0.9f; l.shadows = LightShadows.None;   // sadece vizör çevresi
             lgo.AddComponent<Flicker>();
-            Fx.Loop(head, head.InverseTransformPoint(center), new Color(1f, 0.25f, 0.1f, 0.8f), 5, 0.08f, 0.05f, 1.2f, -0.05f, 0.05f, true, false);
+            Fx.Loop(head, head.InverseTransformPoint(center), new Color(1f, 0.25f, 0.1f, 0.6f), 2, 0.06f, 0.035f, 1.0f, -0.05f, 0.04f, true, false);
         }
     }
 

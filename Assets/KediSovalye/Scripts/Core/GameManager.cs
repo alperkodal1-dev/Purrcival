@@ -99,15 +99,24 @@ namespace KediSovalye
             var c = new Vector3(2000, 0, 0);
             var T = titleStage.transform;
             T.position = c;
-            // Huzurlu altın saat: yumuşak orman ışığı, hafif sis
-            LevelBuilder.ApplyTheme(LevelBuilder.Forest);
+            // Ay ışıklı gece: soğuk mavi ortam, arkadan kenar ışığı, önde sıcak fener ışığı
+            LevelBuilder.ApplyTheme(LevelBuilder.TitleNight);
             RenderSettings.fogStartDistance = 25; RenderSettings.fogEndDistance = 140;
             LevelBuilder.Backdrop(T, "Pawhaven", 95f, 55f, -4f);
 
-            // Zemin: çimenli tepe ve taş kaide
-            KS.Part(T, MeshGen.Ground(200, 200, 6), Mat.Lit(KS.Hex("2f4a2c"), 0, 0.1f), Vector3.zero, Vector3.one, shadows: false);
-            var stone = Mat.Lit(Color.white, 0, 0.25f, default, Tex.Stone(3, KS.Hex("4a4d54"), KS.Hex("7b7f88"), 4));
-            KS.Part(T, KS.Cylinder, stone, new Vector3(0, 0.2f, 0), new Vector3(4.6f, 0.2f, 3.2f));
+            // Zemin: orman çimi dokusu (yoksa düz renk)
+            var grassTex = Resources.Load<Texture2D>("Ground/Forest_Grass");
+            var groundMat = grassTex != null ? Mat.Lit(Color.white, 0, 0.08f, default, grassTex, new Vector2(40, 40)) : Mat.Lit(KS.Hex("2f4a2c"), 0, 0.1f);
+            KS.Part(T, MeshGen.Ground(200, 200, 6), groundMat, Vector3.zero, Vector3.one, shadows: false);
+            // Ay tapınağı dioraması (Tripo): kahramanlar ortadaki düz meydanda, ay taşı ikisinin arkasında
+            var dioCenter = c + new Vector3(1.4f, 0, 0);
+            var dio = Props.Decor("TitleDiorama", T, dioCenter, 0, 10f);
+            if (dio != null) FitDiorama(dio, dioCenter, 10f, 0.4f);
+            else
+            {
+                var stone = Mat.Lit(Color.white, 0, 0.25f, default, Tex.Stone(3, KS.Hex("4a4d54"), KS.Hex("7b7f88"), 4));
+                KS.Part(T, KS.Cylinder, stone, new Vector3(0, 0.2f, 0), new Vector3(4.6f, 0.2f, 3.2f));
+            }
 
             // Çok uzakta, sakin yanardağ: sönük kızıl ağız ve tembelce yükselen ince duman
             var vPos = new Vector3(-18f, -2f, 80f);
@@ -119,8 +128,8 @@ namespace KediSovalye
             Fx.Loop(T, crater + Vector3.up * 2f, new Color(0.85f, 0.82f, 0.8f, 0.35f), 5, 1.2f, 6f, 12f, -0.05f, 2f, false);
 
             // Yakın çekim: solda menü, sağda iki kahraman. Kamera hafifçe alttan, göğüs hizasından bakar.
-            var camCenter = c + new Vector3(-0.1f, 1.45f, 0);
-            const float camDist = 3.4f, camPitch = 3f;
+            var camCenter = c + new Vector3(-0.1f, 1.75f, 0);
+            const float camDist = 4.2f, camPitch = 3f;
             var camPos = camCenter - Quaternion.Euler(camPitch, 0, 0) * Vector3.forward * camDist;
             float YawTo(Vector3 from) { var d = camPos - from; d.y = 0; return Quaternion.LookRotation(d).eulerAngles.y; }
 
@@ -131,10 +140,10 @@ namespace KediSovalye
             heroGo.transform.rotation = Quaternion.Euler(0, YawTo(heroGo.transform.position) + 6f, 0);
             Models.CatKnight(heroGo.transform, new Models.CatOpts { swordId = SaveSystem.Data.equipped });
             heroGo.AddComponent<TitleCape>();
-            // Aldric: yanında diz çökmüş, kızıl gözleri kameraya kilitli, kılıcı yere saplı
+            // Aldric: yanında ayakta, ciddi duruş, kızıl gözleri kameraya kilitli
             var aldGo = new GameObject("TitleAldric");
             aldGo.transform.SetParent(T, false);
-            aldGo.transform.localPosition = new Vector3(1.45f, 0.4f, 0.4f);
+            aldGo.transform.localPosition = new Vector3(1.5f, 0.4f, 1.2f);
             aldGo.transform.rotation = Quaternion.Euler(0, YawTo(aldGo.transform.position), 0);
             Models.Arslan(aldGo.transform);
             aldGo.AddComponent<TitleKnight>();
@@ -158,14 +167,60 @@ namespace KediSovalye
             CameraRig.I.Showcase(camCenter, camDist, camPitch);
         }
 
+        /// <summary>
+        /// Dioramayı yerleştirir: ışınla en yüksek noktayı (ay taşı) bulup kameranın karşısına (+Z) döndürür,
+        /// ortadaki meydanın yüzeyini surfaceY yüksekliğine oturtur. Model eksen yönüne güvenmez.
+        /// </summary>
+        static void FitDiorama(GameObject dio, Vector3 center, float scale, float surfaceY)
+        {
+            var cols = new List<MeshCollider>();
+            foreach (var mf in dio.GetComponentsInChildren<MeshFilter>())
+                if (mf.sharedMesh != null) { var mc = mf.gameObject.AddComponent<MeshCollider>(); mc.sharedMesh = mf.sharedMesh; cols.Add(mc); }
+            Physics.SyncTransforms();
+            float Cast(Vector3 p) => Physics.Raycast(p + Vector3.up * scale * 2f, Vector3.down, out var hit, scale * 4f) ? hit.point.y : float.MinValue;
+            // 1) Ay taşı: halka üzerinde en yüksek nokta
+            float best = float.MinValue, bestAng = 0;
+            for (int i = 0; i < 48; i++)
+            {
+                float a = i * 7.5f;
+                foreach (var r in new[] { 0.3f, 0.36f, 0.42f })
+                {
+                    float h = Cast(center + Quaternion.Euler(0, a, 0) * Vector3.forward * (scale * r));
+                    if (h > best) { best = h; bestAng = a; }
+                }
+            }
+            dio.transform.rotation = Quaternion.Euler(0, -bestAng, 0) * dio.transform.rotation;
+            Physics.SyncTransforms();
+            // 2) Meydan yüzeyi: merkez çevresinin ortanca yüksekliği
+            var hs = new List<float>();
+            for (int i = 0; i < 9; i++)
+            {
+                var p = center + (i == 0 ? Vector3.zero : Quaternion.Euler(0, i * 40f, 0) * Vector3.forward * scale * 0.07f);
+                float h = Cast(p);
+                if (h > float.MinValue) hs.Add(h);
+            }
+            foreach (var col in cols) Destroy(col);
+            if (hs.Count > 0) { hs.Sort(); dio.transform.position += Vector3.up * (surfaceY + center.y - hs[hs.Count / 2]); }
+        }
+
         // ------------------------------------------------------------------ Bölümler
         public void NewGame()
         {
+            devRun = false;
             SaveSystem.NewGame();
             StartChapter(0);
         }
 
-        public void Continue() => StartChapter(Mathf.Clamp(SaveSystem.Data.currentChapter, 0, ChapterOrder.Length - 1));
+        public void Continue() { devRun = false; StartChapter(Mathf.Clamp(SaveSystem.Data.currentChapter, 0, ChapterOrder.Length - 1)); }
+
+        /// <summary>Geliştirici bölüm seçimiyle başlatılan oyun: hikâye ilerlemesi (bölüm) kayda yazılmaz.</summary>
+        bool devRun;
+
+        public void StartChapter(int index, bool dev)
+        {
+            devRun = dev;
+            StartChapter(index);
+        }
 
         public void StartChapter(int index)
         {
@@ -174,8 +229,11 @@ namespace KediSovalye
             if (titleStage != null) Destroy(titleStage);
             ClearLevel();
             Chapter = index;
-            SaveSystem.Data.currentChapter = index;
-            SaveSystem.Save();
+            if (!devRun)
+            {
+                SaveSystem.Data.currentChapter = index;
+                SaveSystem.Save();
+            }
             chapterTime = 0; chestsThisChapter = 0;
 
             levelRoot = new GameObject("Level_" + index);
@@ -185,11 +243,21 @@ namespace KediSovalye
             LevelBuilder.DecorateLast(current.heroSpawn);
             bool asAldric = current is AldricChapter;
             var hero = Hero.Spawn(current.heroSpawn, current.heroYaw, asAldric);
+            // Karanlık bölgeler: kahramanı her zaman görünür kılan, onu takip eden yumuşak ışık
+            var th = LevelBuilder.Current;
+            if (th != null && th.heroLight > 0)
+            {
+                var hl = new GameObject("KahramanIsigi").AddComponent<Light>();
+                hl.transform.SetParent(hero.transform, false);
+                hl.transform.localPosition = new Vector3(0, 3.2f, -1.6f);
+                hl.type = LightType.Point; hl.range = 7f; hl.intensity = th.heroLight; hl.shadows = LightShadows.None;
+                hl.color = Color.Lerp(Color.white, th.sun, 0.35f);
+            }
             hero.unit.Died += (u, k) => StartCoroutine(HeroDied());
             CameraRig.I.target = hero.transform;
             CameraRig.I.SnapTo(hero.transform.position);
-            PostFX.I?.SetFlashback(asAldric);
             PostFX.I?.SetEclipse(false);
+            PostFX.I?.SetFlashback(asAldric);   // tutulmadan sonra: sepya tonu silinmesin
             PortraitStudio.I?.SetHero(asAldric);
             AudioFX.PlayMusic(current.Music);
             UI.I.ShowHUD(hero);
@@ -227,9 +295,12 @@ namespace KediSovalye
             state = State.Results;
             var d = SaveSystem.Data;
             int next = Chapter + 1;
-            d.unlockedChapter = Mathf.Max(d.unlockedChapter, Mathf.Min(next, ChapterOrder.Length - 1));
-            d.currentChapter = Mathf.Min(next, ChapterOrder.Length - 1);
-            SaveSystem.Save();
+            if (!devRun)
+            {
+                d.unlockedChapter = Mathf.Max(d.unlockedChapter, Mathf.Min(next, ChapterOrder.Length - 1));
+                d.currentChapter = Mathf.Min(next, ChapterOrder.Length - 1);
+                SaveSystem.Save();
+            }
             AudioFX.Play("levelup", 0.9f, 0);
             bool last = next >= ChapterOrder.Length;
             bool done = false;

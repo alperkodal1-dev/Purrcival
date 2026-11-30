@@ -113,12 +113,16 @@ namespace KediSovalye
             return f;
         }
 
+        /// <summary>Kahraman çerçevesinin (portre + can/mana) ekrandaki boyutu.</summary>
+        const float HeroFrameScale = 0.7f;
+
         void BuildHeroFrame()
         {
             var art = Resources.Load<Texture2D>("UI/HeroFrame");
             if (art != null)
             {
-                var fr = UISkin.Rect("KahramanCercevesi", hud, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-230, 10), new Vector2(780, 390));
+                var fr = UISkin.Rect("KahramanCercevesi", hud, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-170, 6), new Vector2(780, 390));
+                fr.localScale = Vector3.one * HeroFrameScale;
                 var apr = Norm("portre", fr, 110, 195, 590, 675);
                 apr.gameObject.AddComponent<Image>().sprite = UISkin.Round;
                 apr.gameObject.AddComponent<Mask>().showMaskGraphic = false;
@@ -138,7 +142,8 @@ namespace KediSovalye
                 levelText = UISkin.Label(alv, "1", 26, UISkin.Gold, TextAnchor.MiddleCenter, true);
                 return;
             }
-            var frame = UISkin.Rect("KahramanCercevesi", hud, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-260, 18), new Vector2(660, 190));
+            var frame = UISkin.Rect("KahramanCercevesi", hud, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-190, 10), new Vector2(660, 190));
+            frame.localScale = Vector3.one * HeroFrameScale;
             UISkin.Img(frame, UISkin.Panel, Color.white);
             var pr = UISkin.Rect("portre", frame, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(14, 0), new Vector2(162, 162));
             UISkin.Img(pr, UISkin.Round, UISkin.GoldDark);
@@ -607,7 +612,7 @@ namespace KediSovalye
             for (int i = 0; i < GameManager.ChapterNames.Length; i++)
             {
                 int idx = i;
-                UISkin.Button(panel, GameManager.ChapterNames[i], new Vector2(0.5f, 1), new Vector2(0, -140 - i * 104), new Vector2(860, 88), () => { CloseModal(panel); GameManager.I.StartChapter(idx); }, 30);
+                UISkin.Button(panel, GameManager.ChapterNames[i], new Vector2(0.5f, 1), new Vector2(0, -140 - i * 104), new Vector2(860, 88), () => { CloseModal(panel); GameManager.I.StartChapter(idx, true); }, 30);
             }
             UISkin.Button(panel, "Back", new Vector2(0.5f, 0), new Vector2(0, 56), new Vector2(260, 74), () => CloseModal(panel));
         }
@@ -820,7 +825,7 @@ namespace KediSovalye
             logoHome = logo.anchoredPosition; subHome = sub.anchoredPosition;
             foreach (var it in items)
             {
-                var cg = it.gameObject.GetComponent<CanvasGroup>() ?? it.gameObject.AddComponent<CanvasGroup>();
+                if (!it.gameObject.TryGetComponent<CanvasGroup>(out var cg)) cg = it.gameObject.AddComponent<CanvasGroup>();   // Unity nesnelerinde ?? çalışmaz
                 rows.Add((it, cg, it.anchoredPosition));
             }
             Apply();

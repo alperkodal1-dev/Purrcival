@@ -482,8 +482,8 @@ namespace KediSovalye
             busy = true;
             UI.I.Toast("ECLIPSE! The sky has gone dark. Use your Combo ability (T)!");
             AudioFX.Play("roar", 1f, 0);
-            if (LevelBuilder.Sun) LevelBuilder.Sun.intensity *= 0.45f;
-            RenderSettings.ambientSkyColor *= 0.6f;
+            if (LevelBuilder.Sun) LevelBuilder.Sun.intensity *= 0.7f;
+            RenderSettings.ambientSkyColor *= 0.8f;
             CameraRig.I.Shake(0.35f, 1.4f);
             unit.rig.Play("cast", 2f);
             yield return new WaitForSeconds(1f);
