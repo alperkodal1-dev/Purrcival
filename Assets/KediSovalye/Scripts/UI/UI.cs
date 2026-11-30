@@ -465,6 +465,8 @@ namespace KediSovalye
         void ShowInventory()
         {
             if (!GameManager.CanControl) return;
+            var art = Resources.Load<Texture2D>("UI/InventoryPanel");
+            if (art != null) { ShowInventoryArt(art); return; }
             var panel = Modal("Çanta", 1200, 760);
             var d = SaveSystem.Data;
             float y = -110;
@@ -488,6 +490,49 @@ namespace KediSovalye
             if (relics != "")
                 UISkin.Label(UISkin.Rect("esyalar", panel, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 120), new Vector2(1100, 170)), relics, 22, UISkin.Parchment, TextAnchor.UpperLeft);
             UISkin.Button(panel, "Kapat", new Vector2(0.5f, 0), new Vector2(0, 54), new Vector2(280, 74), () => CloseModal(panel));
+        }
+
+        /// <summary>El çizimi çanta ekranı: solda 3D kahraman, ortada ekipman yuvaları (kılıç, pelerin, mühür), sağda 4x3 eşya ızgarası.</summary>
+        void ShowInventoryArt(Texture2D art)
+        {
+            const float W = 1536, H = 1024;
+            GameManager.Paused = true; Time.timeScale = 0f;
+            var dim = UISkin.Stretch("modalKarartma", menuLayer);
+            UISkin.Img(dim, UISkin.Square, new Color(0, 0, 0, 0.6f)).raycastTarget = true;
+            var panel = UISkin.Rect("canta", dim, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 20), new Vector2(1380, 920));
+            panel.gameObject.AddComponent<PopIn>();
+            var bg = UISkin.Stretch("arka", panel).gameObject.AddComponent<Image>();
+            bg.sprite = Sprite.Create(art, new Rect(0, 0, art.width, art.height), new Vector2(0.5f, 0.5f)); bg.raycastTarget = true;
+            var d = SaveSystem.Data;
+            UISkin.Label(Norm("baslik", panel, 735, 85, 1245, 175, W, H), "Çanta", 40, UISkin.Gold, TextAnchor.MiddleCenter, true);
+            // Kahraman önizlemesi (canlı 3D)
+            var prev = Norm("onizleme", panel, 115, 160, 505, 830, W, H);
+            var raw = prev.gameObject.AddComponent<RawImage>(); raw.texture = PortraitStudio.I != null ? PortraitStudio.I.heroRT : null; raw.uvRect = new Rect(0.15f, 0, 0.7f, 1f);
+            var sw = Items.Get(d.equipped);
+            UISkin.Label(Norm("istat", panel, 120, 700, 500, 830, W, H),
+                $"<color=#{ColorUtility.ToHtmlStringRGB(sw.RarityColor)}>{sw.name}</color>\nSeviye {d.level} · Hasar {Mathf.RoundToInt(hero.unit.damage)} · Can {Mathf.RoundToInt(hero.unit.maxHp)}", 22, UISkin.Parchment);
+            // Ekipman yuvaları: kuşanılan kılıç / pelerin / mühür
+            void Glow(float cy, bool on, Color c) { if (on) { var g = UISkin.Img(Norm("parilti", panel, 550, cy - 85, 710, cy + 85, W, H), UISkin.Ring, c); } }
+            Glow(330, true, sw.RarityColor);
+            Glow(515, Relics.Has(Relics.MoonCloak), KS.Hex("3d6bff"));
+            Glow(700, Relics.Has(Relics.OathSigil), KS.Hex("ffcf6b"));
+            // Eşya ızgarası: sahip olunan kılıçlar
+            float[] xs = { 742, 925, 1108, 1290 }; float[] ys = { 252, 435, 618 };
+            Text info = UISkin.Label(Norm("bilgi", panel, 560, 850, 1480, 960, W, H), "Bir kılıca dokun: kuşan", 22, UISkin.Parchment);
+            for (int i = 0; i < d.swords.Count && i < 12; i++)
+            {
+                var s2 = Items.Get(d.swords[i]); string id = s2.id;
+                float x = xs[i % 4], y = ys[i / 4];
+                var cell = Norm("yuva_" + id, panel, x + 10, y + 10, x + 150, y + 150, W, H);
+                var im = cell.gameObject.AddComponent<Image>(); im.sprite = UISkin.Panel; im.type = Image.Type.Sliced;
+                im.color = id == d.equipped ? new Color(1.2f, 1.1f, 0.7f) : new Color(1, 1, 1, 0.9f);
+                UISkin.Img(UISkin.Stretch("kenar", cell, 2), UISkin.Ring, new Color(s2.RarityColor.r, s2.RarityColor.g, s2.RarityColor.b, 0.6f));
+                UISkin.Label(cell, s2.name, 18, s2.RarityColor, TextAnchor.MiddleCenter, true);
+                var b = cell.gameObject.AddComponent<Button>();
+                b.onClick.AddListener(() => { hero.Equip(id); Destroy(dim.gameObject); GameManager.Paused = false; Time.timeScale = 1f; ShowInventory(); });
+                cell.gameObject.AddComponent<ButtonPop>();
+            }
+            UISkin.Button(dim, "Kapat", new Vector2(0.5f, 0), new Vector2(0, 50), new Vector2(260, 70), () => { Destroy(dim.gameObject); GameManager.Paused = false; Time.timeScale = 1f; }, 26);
         }
 
         // ================================================================== Menüler
