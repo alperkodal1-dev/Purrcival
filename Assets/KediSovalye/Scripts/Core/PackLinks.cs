@@ -29,8 +29,8 @@ namespace KediSovalye
         public List<ClipLink> music = new List<ClipLink>();
         public List<FxLink> effects = new List<FxLink>();
 
-        static PackLinks inst; static bool tried;
-        public static PackLinks I { get { if (!tried) { tried = true; inst = Resources.Load<PackLinks>("PackLinks"); } return inst; } }
+        static PackLinks inst;
+        public static PackLinks I { get { if (inst == null) inst = Resources.Load<PackLinks>("PackLinks"); return inst; } }
 
         public static AudioClip Sound(string key) { var p = I; if (p == null) return null; foreach (var l in p.sounds) if (l.key == key && l.clip) return l.clip; return null; }
         public static AudioClip Music(string key) { var p = I; if (p == null) return null; foreach (var l in p.music) if (l.key == key && l.clip) return l.clip; return null; }

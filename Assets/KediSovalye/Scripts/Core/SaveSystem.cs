@@ -49,6 +49,14 @@ namespace KediSovalye
             if (Data.swords == null || Data.swords.Count == 0) Data.swords = new List<string> { "patikoy" };
             if (Data.openedChests == null) Data.openedChests = new List<string>();
             if (Data.relics == null) Data.relics = new List<string>();
+            // Eski kayıtlarda olmayan yeni alanlar (JsonUtility bunları 0/boş okur)
+            if (Data.gear == null) Data.gear = new List<string>();
+            if (Data.equippedGear == null) Data.equippedGear = new List<string>();
+            var raw = PlayerPrefs.GetString(Key, "");
+            if (!raw.Contains("\"musicVol\"")) Data.musicVol = 1f;
+            if (!raw.Contains("\"sfxVol\"")) Data.sfxVol = 1f;
+            // Bu güncellemeden önce kaydedilmiş 0 değerleri (ikisi birden 0 ise kullanıcı ayarı değil)
+            if (Data.musicVol <= 0f && Data.sfxVol <= 0f) { Data.musicVol = 1f; Data.sfxVol = 1f; }
         }
 
         public static void Save()
