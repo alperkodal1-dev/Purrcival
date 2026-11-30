@@ -32,8 +32,8 @@ namespace KediSovalye
             if (data != null)
             {
                 data.renderPostProcessing = true;
-                data.antialiasing = AntialiasingMode.FastApproximateAntialiasing;
             }
+            cameraData = data;
             volume = gameObject.AddComponent<Volume>();
             volume.isGlobal = true;
             volume.priority = 10;
@@ -51,17 +51,33 @@ namespace KediSovalye
             ApplyQuality();
         }
 
+        UniversalAdditionalCameraData cameraData;
+
+        /// <summary>
+        /// Görüntü kalitesi. Yüksek: tam çözünürlük, 4x MSAA + SMAA (keskin kenarlar), 4 kademeli gölge, keskin dokular.
+        /// Orta: tam çözünürlük, 2x MSAA + SMAA. Düşük (eski telefonlar): %80 çözünürlük, FXAA.
+        /// Bilgisayarda/editörde her zaman Yüksek.
+        /// </summary>
         public void ApplyQuality()
         {
             if (bloom == null) return;
-            int q = SaveSystem.Data.quality;
+            int q = Application.isMobilePlatform ? SaveSystem.Data.quality : 2;
             bloom.active = q > 0;
             var urp = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
             if (urp != null)
             {
-                urp.shadowDistance = q == 0 ? 25f : q == 1 ? 40f : 60f;
-                urp.renderScale = q == 0 ? 0.75f : q == 1 ? 0.9f : 1f;
+                urp.shadowDistance = q == 0 ? 25f : q == 1 ? 45f : 70f;
+                urp.renderScale = q == 0 ? 0.8f : 1f;                       // Bulanıklığın asıl sebebi 0.9 idi
+                urp.msaaSampleCount = q == 0 ? 1 : q == 1 ? 2 : 4;
+                urp.shadowCascadeCount = q == 0 ? 1 : q == 1 ? 2 : 4;
             }
+            if (cameraData != null)
+            {
+                cameraData.antialiasing = q == 0 ? AntialiasingMode.FastApproximateAntialiasing : AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+                cameraData.antialiasingQuality = AntialiasingQuality.High;
+            }
+            QualitySettings.anisotropicFiltering = q == 0 ? AnisotropicFiltering.Enable : AnisotropicFiltering.ForceEnable;   // Eğik bakılan zemin dokuları keskin
+            QualitySettings.lodBias = q == 0 ? 0.8f : 2f;
         }
 
         /// <summary>Bölgenin sinematik renk ayarı: genel ton, doygunluk, kontrast, pozlama, gölgelerde soğuk/ışıkta sıcak ayrım.</summary>
