@@ -18,6 +18,7 @@ namespace KediSovalye
             "elder" => "Elder Moonwhisker",
             "king" => "King Gnawrath",
             "aldric" => "Aldric the Undying",
+            "nyxmaw" => "Nyxmaw",
             "rat" => "Gnawling",
             _ => ""
         };
@@ -28,6 +29,7 @@ namespace KediSovalye
             "elder" => KS.Hex("b8e6a0"),
             "king" => KS.Hex("d59cff"),
             "aldric" => KS.Hex("8fe9ff"),
+            "nyxmaw" => KS.Hex("c08aff"),
             "rat" => KS.Hex("ff9a8a"),
             _ => KS.Hex("e2bd6a")
         };
@@ -420,6 +422,13 @@ namespace KediSovalye
             yield return new WaitForSeconds(0.8f);
             CameraRig.I.target = hero.transform;
             GameManager.I.Cutscene(false);
+        }
+
+        /// <summary>Warcraft tarzı sinematik replik: kamera konuşana yakın çekim yapar.</summary>
+        protected IEnumerator CineSay(Transform focus, float height, float dist, params Line[] lines)
+        {
+            if (focus != null) CameraRig.I.Showcase(focus.position + Vector3.up * height, dist, 10f);
+            yield return Say(lines);
         }
 
         protected void Complete() => GameManager.I.CompleteChapter();

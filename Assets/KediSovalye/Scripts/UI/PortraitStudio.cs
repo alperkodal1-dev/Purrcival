@@ -51,7 +51,7 @@ namespace KediSovalye
             fullCam.fieldOfView = 24f; fullCam.nearClipPlane = 0.1f; fullCam.farClipPlane = 30f;
             fullCam.targetTexture = heroFullRT; fullCam.depth = -10;
             BuildHero();
-            string[] ids = { "hero", "elder", "king", "aldric", "rat" };
+            string[] ids = { "hero", "elder", "king", "aldric", "rat", "nyxmaw" };
             for (int i = 0; i < ids.Length; i++)
             {
                 var rt = MakeRT();
@@ -156,6 +156,7 @@ namespace KediSovalye
                 case "elder": Models.CatKnight(holder, new Models.CatOpts { elder = true, fur = KS.Hex("c9c4bd") }); Frame(slot, 1.45f, 1.6f); break;
                 case "king": Models.Rat(holder, Models.RatKind.Kral); Frame(slot, 1.55f, 1.8f); break;
                 case "aldric": Models.Arslan(holder); Frame(slot, 2.55f, 1.9f); break;
+                case "nyxmaw": Models.Wyrm(holder); Frame(slot, 4f, 4.5f); break;
                 default: Models.Rat(holder, Models.RatKind.Asker); Frame(slot, 0.95f, 1.3f); break;
             }
             KS.SetLayerRecursive(holder.gameObject, KS.LayerPortrait);

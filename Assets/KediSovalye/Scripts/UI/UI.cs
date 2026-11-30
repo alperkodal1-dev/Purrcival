@@ -258,6 +258,32 @@ namespace KediSovalye
             toastBox.gameObject.SetActive(false);
         }
 
+        RectTransform barTop, barBottom;
+        /// <summary>Warcraft tarzı ara sahne: üstte ve altta siyah sinema bantları kayarak gelir.</summary>
+        public void Letterbox(bool on)
+        {
+            if (barTop == null)
+            {
+                barTop = UISkin.Rect("bantUst", overlayLayer, new Vector2(0.5f, 1), new Vector2(0.5f, 1), Vector2.zero, new Vector2(4000, 0));
+                barBottom = UISkin.Rect("bantAlt", overlayLayer, new Vector2(0.5f, 0), new Vector2(0.5f, 0), Vector2.zero, new Vector2(4000, 0));
+                foreach (var b in new[] { barTop, barBottom }) { var im = b.gameObject.AddComponent<Image>(); im.color = Color.black; im.raycastTarget = false; b.SetAsFirstSibling(); }
+            }
+            StopCoroutine("AnimBars");
+            StartCoroutine(AnimBars(on ? 120f : 0f));
+            hud.gameObject.SetActive(!on);
+        }
+        IEnumerator AnimBars(float h)
+        {
+            float from = barTop.sizeDelta.y;
+            for (float t = 0; t < 1f; t += Time.unscaledDeltaTime / 0.6f)
+            {
+                float y = Mathf.Lerp(from, h, Mathf.SmoothStep(0, 1, t));
+                barTop.sizeDelta = barBottom.sizeDelta = new Vector2(4000, y);
+                yield return null;
+            }
+            barTop.sizeDelta = barBottom.sizeDelta = new Vector2(4000, h);
+        }
+
         public void SetObjective(string text) { if (objectiveText) objectiveText.text = "<color=#e2bd6a>" + Loc.T("Quest:") + "</color> " + Loc.T(text); }
 
         public void Toast(string text)

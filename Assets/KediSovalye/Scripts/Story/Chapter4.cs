@@ -133,21 +133,68 @@ namespace KediSovalye
                 if (ph == 1) UI.I.Toast("Nyxmaw called its whelps!");
                 if (ph == 2) PostFX.I?.SetEclipse(true);
             };
-            yield return Story.BossFight(nyx, "Defeat Nyxmaw");
+            // Nyxmaw ölmez: son nefesinde çöker ve konuşur (Warcraft tarzı final sinematiği)
+            nyx.alerted = true;
+            UI.I.SetBoss(nyx.unit);
+            UI.I.SetObjective("Defeat Nyxmaw");
+            AudioFX.PlayMusic("final");
+            while (nyx != null && !nyx.unit.Dead && nyx.unit.hp / nyx.unit.maxHp > 0.04f) yield return null;
+            UI.I.SetBoss(null);
+            var nyxT = nyx != null ? nyx.transform : null;
+            var nyxPos = nyxT != null ? nyxT.position : new Vector3(0, 0, 8);
+            if (nyx != null) { nyx.unit.invulnerable = 999f; nyx.enabled = false; nyx.unit.rig?.Play("hit", 2f); }
+            foreach (var u in new List<Unit>(Unit.All)) if (u != null && u.team == Team.Enemy && !u.Dead && (nyx == null || u != nyx.unit)) u.TakeDamage(99999f, hero.unit);
 
-            // ---- Final
+            // ---- Final sinematiği
+            GameManager.I.Cutscene(true);
+            UI.I.Letterbox(true);
+            AudioFX.PlayMusic("farewell");
+            CameraRig.I.Shake(0.5f, 1.5f);
+            AudioFX.Play("roar", 0.8f, 0);
+            Fx.Burst(nyxPos + Vector3.up, new Color(0.3f, 0.25f, 0.3f, 0.8f), 60, 4f, 1f, 1.5f, -0.2f, false, 2f);
+            yield return new WaitForSeconds(1.5f);
+            var aldT = ald != null ? ald.transform : hero.transform;
+            yield return CineSay(nyxT, 3.5f, 9f,
+                new Line("nyxmaw", "Little cat... and the undying knight. Three hundred years I waited in the dark..."),
+                new Line("nyxmaw", "...and you STILL stand against me."));
+            yield return CineSay(aldT, 2.2f, 5f,
+                new Line("aldric", "And I always will. Your darkness ends tonight, Nyxmaw."));
+            yield return CineSay(nyxT, 3.5f, 8f,
+                new Line("nyxmaw", "Fools... the eclipse is not mine alone. Wherever a moon rises, a shadow follows."));
+            yield return CineSay(hero.transform, 1.3f, 4f,
+                new Line("hero", "Then wherever the shadow rises, I'll be there. Sword in paw."));
+            yield return CineSay(nyxT, 3.5f, 9f,
+                new Line("nyxmaw", "Hah... hahaha... Then guard your moon well... little knight..."));
+            // Nyxmaw karanlık bir girdap halinde Ay Taşı'na çekilir
+            AudioFX.Play("roar", 1f, 0);
+            for (int i = 0; i < 6; i++) { Fx.Burst(nyxPos + Vector3.up * (1 + i * 0.6f), new Color(0.55f, 0.2f, 1f), 40, 5f, 0.4f, 1f, -1f, true, 1.2f); yield return new WaitForSeconds(0.2f); }
+            Fx.Pillar(nyxPos, new Color(0.6f, 0.25f, 1f), 30f, 3f, 2f);
+            CameraRig.I.Shake(0.7f, 1.2f);
+            if (nyx != null) Destroy(nyx.gameObject);
+            yield return new WaitForSeconds(1.0f);
+
+            // ---- Tutulma biter
             PostFX.I?.SetEclipse(false);
             if (LevelBuilder.Sun) LevelBuilder.Sun.intensity = 1.2f;
             Fx.Pillar(new Vector3(0, 0, 6), KS.Hex("cfe8ff"), 40f, 3f, 5f);
-            AudioFX.PlayMusic("title");
-            yield return Say(
-                new Line("", "The eclipse has ended. The Moonstone shines once more."),
-                new Line("aldric", "My oath... is finally fulfilled. Now I can rest."),
-                new Line("hero", "Don't go, Sir Aldric! We were going to return to Pawhaven together..."),
-                new Line("aldric", "I will always be in the seal of your sword, little knight. One day you will call me again."),
+            yield return CineSay(hero.transform, 1.5f, 7f,
+                new Line("", "The eclipse has ended. The Moonstone shines once more."));
+            yield return CineSay(aldT, 2.2f, 5f,
+                new Line("aldric", "My oath... is finally fulfilled. Now I can rest."));
+            yield return CineSay(hero.transform, 1.3f, 4f,
+                new Line("hero", "Don't go, Sir Aldric! We were going to return to Pawhaven together..."));
+            if (ald != null) Fx.Loop(ald.transform, new Vector3(0, 1.5f, 0), KS.Hex("bfe8ff"), 30, 1f, 0.2f, 1.5f, -0.8f, 1f, true);
+            yield return CineSay(aldT, 2.2f, 5f,
+                new Line("aldric", "I will always be in the seal of your sword, little knight. One day you will call me again."));
+            if (ald != null) { Fx.Pillar(ald.transform.position, KS.Hex("bfe8ff"), 25f, 1.5f, 2f); Destroy(ald.gameObject, 0.1f); }
+            yield return new WaitForSeconds(1.2f);
+            yield return CineSay(hero.transform, 1.3f, 6f,
                 new Line("elder", "Purrcival! The Moonstone is back! All of Pawhaven is waiting for you!"),
                 new Line("hero", "We're going home."));
-            if (ald != null) Destroy(ald.gameObject, 0.1f);
+            UI.I.Letterbox(false);
+            CameraRig.I.SnapTo(hero.unit.Pos);
+            CameraRig.I.target = hero.transform;
+            GameManager.I.Cutscene(false);
             Complete();
         }
 
