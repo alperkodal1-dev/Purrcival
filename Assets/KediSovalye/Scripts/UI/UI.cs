@@ -532,13 +532,13 @@ namespace KediSovalye
             Glow(515, Relics.Has(Relics.MoonCloak), KS.Hex("3d6bff"));
             Glow(700, Relics.Has(Relics.OathSigil), KS.Hex("ffcf6b"));
             // Ekipman yuvaları (miğfer, zırh, kolye, yüzük): önizlemenin altında küçük şerit
-            var slots = new[] { GearSlot.Helm, GearSlot.Armor, GearSlot.Amulet, GearSlot.Ring };
-            for (int k = 0; k < 4; k++)
+            var slots = new[] { GearSlot.Helm, GearSlot.Armor, GearSlot.Amulet, GearSlot.Ring, GearSlot.Boots };
+            for (int k = 0; k < slots.Length; k++)
             {
                 GearDef eqg = null;
                 foreach (var g in Gear.Equipped()) if (g.slot == slots[k]) eqg = g;
-                float sx = 120 + k * 96;
-                var sc = Norm("ekipman_" + k, panel, sx, 600, sx + 88, 688, W, H);
+                float sx = 118 + k * 78;
+                var sc = Norm("ekipman_" + k, panel, sx, 604, sx + 72, 676, W, H);
                 var si = sc.gameObject.AddComponent<Image>(); si.sprite = UISkin.Panel; si.type = Image.Type.Sliced;
                 si.color = eqg != null ? Color.white : new Color(1, 1, 1, 0.45f);
                 if (eqg != null) UISkin.Img(UISkin.Stretch("kenar", sc, 2), UISkin.Ring, eqg.RarityColor);

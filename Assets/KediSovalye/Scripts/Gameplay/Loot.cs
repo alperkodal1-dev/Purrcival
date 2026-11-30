@@ -4,7 +4,7 @@ using Random = UnityEngine.Random;
 
 namespace KediSovalye
 {
-    public enum GearSlot { Helm, Armor, Amulet, Ring }
+    public enum GearSlot { Helm, Armor, Amulet, Ring, Boots }
 
     /// <summary>Kılıç dışındaki ekipman: miğfer, zırh, kolye, yüzük. Her biri küçük ama hissedilir statlar verir.</summary>
     public class GearDef
@@ -15,7 +15,7 @@ namespace KediSovalye
         public int tier;            // Hangi bölümden itibaren düşebilir (0-4)
         public float hp, armor, dmgPct, crit, speedPct, manaRegen, lifesteal;
         public Color RarityColor => Items.RarityColor(rarity);
-        public string SlotName => slot switch { GearSlot.Helm => "Helm", GearSlot.Armor => "Armor", GearSlot.Amulet => "Amulet", _ => "Ring" };
+        public string SlotName => slot switch { GearSlot.Helm => "Helm", GearSlot.Armor => "Armor", GearSlot.Amulet => "Amulet", GearSlot.Boots => "Boots", _ => "Ring" };
 
         public string StatLine()
         {
@@ -43,6 +43,9 @@ namespace KediSovalye
             A(new GearDef { id = "h_guard", name = "Village Guard Helm", slot = GearSlot.Helm, rarity = Rarity.Nadir, tier = 0, hp = 45, armor = 3, lore = "Dented, but it has stopped many a rat club." });
             A(new GearDef { id = "h_moon", name = "Moonsilver Helm", slot = GearSlot.Helm, rarity = Rarity.Destansi, tier = 1, hp = 70, armor = 4, manaRegen = 1f, lore = "The temple's light still lingers in its silver." });
             A(new GearDef { id = "h_lion", name = "Lionmane Crown", slot = GearSlot.Helm, rarity = Rarity.Efsanevi, tier = 3, hp = 110, armor = 6, dmgPct = 0.08f, lore = "Worn by the knights who stood beside Aldric." });
+            A(new GearDef { id = "h_horned", name = "Horned Warhelm", slot = GearSlot.Helm, rarity = Rarity.Efsanevi, tier = 3, hp = 120, armor = 7, crit = 0.06f, lore = "Its great horns were carved from Nyxmaw's shed crown. Enemies flee at the sight of it." });
+            // ---- Çizme (destansı)
+            A(new GearDef { id = "b_moonstride", name = "Moonstride Boots", slot = GearSlot.Boots, rarity = Rarity.Destansi, tier = 1, speedPct = 0.12f, armor = 3, hp = 30, lore = "Light as moonlight; every step leaves a faint silver glow." });
             A(new GearDef { id = "h_whisker", name = "Whisker Visor", slot = GearSlot.Helm, rarity = Rarity.Nadir, tier = 2, hp = 40, crit = 0.04f, lore = "Lets a cat's whiskers feel the wind of every blow." });
             // ---- Zırhlar
             A(new GearDef { id = "a_padded", name = "Padded Vest", slot = GearSlot.Armor, rarity = Rarity.Siradan, tier = 0, hp = 30, armor = 2, lore = "Stitched by Elder Moonwhisker herself." });
