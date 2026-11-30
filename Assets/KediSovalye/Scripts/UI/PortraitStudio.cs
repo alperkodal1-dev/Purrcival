@@ -11,6 +11,8 @@ namespace KediSovalye
     {
         public static PortraitStudio I;
         public RenderTexture heroRT;
+        public RenderTexture heroFullRT;   // Çanta: karakterin tamamı (ekipmanla)
+        Camera fullCam;
         readonly Dictionary<string, RenderTexture> speakerRT = new Dictionary<string, RenderTexture>();
         readonly Dictionary<string, Transform> slots = new Dictionary<string, Transform>();
         Transform heroSlot;
@@ -39,6 +41,15 @@ namespace KediSovalye
             key.shadows = LightShadows.None;
             heroRT = MakeRT();
             heroSlot = MakeSlot("hero", 0, heroRT, out heroCam);
+            heroFullRT = new RenderTexture(512, 768, 16) { name = "TamBoy", antiAliasing = 2 };
+            var fgo = new GameObject("tamBoyKamera");
+            fgo.transform.SetParent(heroSlot, false);
+            fullCam = fgo.AddComponent<Camera>();
+            fullCam.cullingMask = 1 << KS.LayerPortrait;
+            fullCam.clearFlags = CameraClearFlags.SolidColor;
+            fullCam.backgroundColor = new Color(0, 0, 0, 0);
+            fullCam.fieldOfView = 24f; fullCam.nearClipPlane = 0.1f; fullCam.farClipPlane = 30f;
+            fullCam.targetTexture = heroFullRT; fullCam.depth = -10;
             BuildHero();
             string[] ids = { "hero", "elder", "king", "aldric", "rat" };
             for (int i = 0; i < ids.Length; i++)
@@ -98,10 +109,25 @@ namespace KediSovalye
             cam.LookAt(slot.position + Vector3.up * headHeight * 0.97f);
         }
 
+        /// <summary>Tam boy kamera: modelin gövdesini (kılıç hariç) baştan ayağa sığdırır, hafif açıyla.</summary>
+        void FrameFull(Transform model)
+        {
+            if (fullCam == null) return;
+            var rends = model.GetComponentsInChildren<SkinnedMeshRenderer>();
+            Bounds b = new Bounds(model.position + Vector3.up * 0.7f, Vector3.one * 1.4f);
+            bool any = false;
+            foreach (var r in rends) { if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds); }
+            float h = Mathf.Max(0.5f, b.size.y) * 1.15f;
+            float dist = h * 0.5f / Mathf.Tan(fullCam.fieldOfView * 0.5f * Mathf.Deg2Rad) * 1.05f;
+            var dir = Quaternion.Euler(8f, -20f, 0) * Vector3.forward;   // Hafif yandan, hafif yukarıdan
+            fullCam.transform.position = b.center + dir * dist;
+            fullCam.transform.LookAt(b.center);
+        }
+
         void Clear(Transform slot)
         {
             for (int i = slot.childCount - 1; i >= 0; i--)
-                if (slot.GetChild(i).name != "kamera") Destroy(slot.GetChild(i).gameObject);
+                if (slot.GetChild(i).name != "kamera" && slot.GetChild(i).name != "tamBoyKamera") Destroy(slot.GetChild(i).gameObject);
         }
 
         void BuildHero()
@@ -110,8 +136,14 @@ namespace KediSovalye
             var holder = new GameObject("model").transform;
             holder.SetParent(heroSlot, false);
             if (heroIsAldric) { Models.Arslan(holder); Frame(heroSlot, 2.55f, 1.9f); }
-            else { Models.CatKnight(holder, new Models.CatOpts { swordId = SaveSystem.Data.equipped }); Frame(heroSlot, 1.45f, 1.6f); }
+            else
+            {
+                Models.CatKnight(holder, new Models.CatOpts { swordId = SaveSystem.Data.equipped });
+                Frame(heroSlot, 1.45f, 1.6f);
+                GearVisuals.Refresh(holder.gameObject);   // Kuşanılan miğfer/zırh/çizme önizlemede de görünsün
+            }
             KS.SetLayerRecursive(holder.gameObject, KS.LayerPortrait);
+            FrameFull(holder);
         }
 
         void BuildSpeaker(string id, Transform slot)

@@ -522,7 +522,7 @@ namespace KediSovalye
             UISkin.Label(Norm("baslik", panel, 735, 85, 1245, 175, W, H), "Bag", 40, UISkin.Gold, TextAnchor.MiddleCenter, true);
             // Kahraman önizlemesi (canlı 3D)
             var prev = Norm("onizleme", panel, 115, 160, 505, 830, W, H);
-            var raw = prev.gameObject.AddComponent<RawImage>(); raw.texture = PortraitStudio.I != null ? PortraitStudio.I.heroRT : null; raw.uvRect = new Rect(0.15f, 0, 0.7f, 1f);
+            var raw = prev.gameObject.AddComponent<RawImage>(); raw.texture = PortraitStudio.I != null ? (PortraitStudio.I.heroFullRT ?? PortraitStudio.I.heroRT) : null; raw.uvRect = new Rect(0, 0, 1, 1);
             var sw = Items.Get(d.equipped);
             UISkin.Label(Norm("istat", panel, 120, 700, 500, 830, W, H),
                 $"<color=#{ColorUtility.ToHtmlStringRGB(sw.RarityColor)}>{sw.name}</color>\nLevel {d.level} · Damage {Mathf.RoundToInt(hero.unit.damage)} · Health {Mathf.RoundToInt(hero.unit.maxHp)}", 22, UISkin.Parchment);

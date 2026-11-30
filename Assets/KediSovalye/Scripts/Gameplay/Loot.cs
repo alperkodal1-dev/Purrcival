@@ -84,6 +84,7 @@ namespace KediSovalye
             SaveSystem.Save();
             AudioFX.Play("equip", 0.7f);
             Hero.I?.RecalcStats();
+            PortraitStudio.I?.RefreshHeroSword();
         }
 
         /// <summary>Kabaca eşya gücü (karşılaştırma oku için).</summary>
@@ -133,7 +134,7 @@ namespace KediSovalye
             return string.Join("   ", parts);
         }
 
-        public static void Unequip(string id) { SaveSystem.Data.equippedGear.Remove(id); SaveSystem.Save(); Hero.I?.RecalcStats(); }
+        public static void Unequip(string id) { SaveSystem.Data.equippedGear.Remove(id); SaveSystem.Save(); Hero.I?.RecalcStats(); PortraitStudio.I?.RefreshHeroSword(); }
         public static bool IsEquipped(string id) => SaveSystem.Data.equippedGear.Contains(id);
     }
 
