@@ -24,7 +24,9 @@ namespace KediSovalye.EditorTools
         {
             if (!IsCharacter(assetPath)) return;
             var mi = (ModelImporter)assetImporter;
-            mi.animationType = ModelImporterAnimationType.Human;
+            // Aldric: Humanoid yeniden hedefleme bacaklarını büküyordu → kemik verisini birebir oynatan Generic
+            bool generic = Path.GetFileNameWithoutExtension(assetPath) == "Aldric";
+            mi.animationType = generic ? ModelImporterAnimationType.Generic : ModelImporterAnimationType.Human;
             mi.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
             mi.importAnimation = true;
             mi.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;

@@ -31,7 +31,8 @@ namespace KediSovalye
         void Start()
         {
             anim = GetComponentInChildren<Animator>();
-            if (anim == null || anim.avatar == null || !anim.avatar.isHuman) { enabled = false; return; }
+            if (anim == null) { enabled = false; return; }
+            if (anim.avatar == null || !anim.avatar.isHuman) { SetupGeneric(); return; }
             anim.speed = 0.6f;   // sakin nefes
             handler = new HumanPoseHandler(anim.avatar, anim.transform);
             var names = new List<string>(HumanTrait.MuscleName);
@@ -42,8 +43,27 @@ namespace KediSovalye
             }
         }
 
+        // Generic iskelet (Aldric): kemik adlarıyla doğrudan ek dönüş
+        readonly List<(Transform t, Quaternion q)> boneOffsets = new List<(Transform, Quaternion)>();
+        void SetupGeneric()
+        {
+            anim.speed = 0.6f;
+            void Add(string n, Vector3 e)
+            {
+                foreach (var t in anim.GetComponentsInChildren<Transform>())
+                    if (t.name.EndsWith(n)) { boneOffsets.Add((t, Quaternion.Euler(e))); return; }
+            }
+            Add("Spine2", new Vector3(-6, 0, 0));
+            Add("Head", new Vector3(-8, 0, 0));
+            Add("LeftUpLeg", new Vector3(0, 0, -7));
+            Add("RightUpLeg", new Vector3(0, 0, 7));
+            Add("LeftArm", new Vector3(0, 0, -10));
+            Add("RightArm", new Vector3(0, 0, 10));
+        }
+
         void LateUpdate()
         {
+            foreach (var b in boneOffsets) b.t.localRotation *= b.q;
             if (handler == null) return;
             handler.GetHumanPose(ref pose);
             foreach (var t in targets)
