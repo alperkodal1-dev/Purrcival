@@ -168,6 +168,38 @@ namespace KediSovalye
             key.type = LightType.Point; key.range = 14; key.intensity = 2.5f; key.color = KS.Hex("ffe2b8");
             CameraRig.I.target = null;
             CameraRig.I.Showcase(camCenter, camDist, camPitch);
+            // Ayakları zemine oturt (havada süzülmesinler): poz oturduktan sonra bir kare bekle
+            StartCoroutine(SnapFeetLater(new[] { heroGo.transform, aldGo.transform }, dio));
+        }
+
+        /// <summary>
+        /// Karakterin en alttaki ayak/parmak kemiğini altındaki zemine (diorama yüzeyi ya da düz zemin) hizalar.
+        /// </summary>
+        System.Collections.IEnumerator SnapFeetLater(Transform[] chars, GameObject surface)
+        {
+            yield return null; yield return null;   // Animator ilk pozu uygulasın
+            var cols = new List<MeshCollider>();
+            if (surface != null)
+                foreach (var mf in surface.GetComponentsInChildren<MeshFilter>())
+                    if (mf.sharedMesh != null) { var mc = mf.gameObject.AddComponent<MeshCollider>(); mc.sharedMesh = mf.sharedMesh; cols.Add(mc); }
+            Physics.SyncTransforms();
+            foreach (var ch in chars)
+            {
+                if (ch == null) continue;
+                float floor = titleStage != null ? titleStage.transform.position.y : 0f;
+                if (Physics.Raycast(ch.position + Vector3.up * 5f, Vector3.down, out var hit, 20f)) floor = hit.point.y;
+                float foot = float.MaxValue;
+                foreach (var t in ch.GetComponentsInChildren<Transform>())
+                    if (t.name.Contains("Foot") || t.name.Contains("Toe")) foot = Mathf.Min(foot, t.position.y);
+                if (foot == float.MaxValue)
+                {
+                    var b = Props.BoundsOf(ch.gameObject);
+                    foot = b.min.y;
+                }
+                else foot -= 0.04f;   // kemik ayak tabanının biraz üstündedir
+                ch.position += Vector3.up * (floor - foot);
+            }
+            foreach (var c in cols) if (c) Destroy(c);
         }
 
         /// <summary>
