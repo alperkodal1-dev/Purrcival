@@ -11,6 +11,8 @@ namespace KediSovalye
     {
         [System.Serializable] public class ClipLink { public string key; public AudioClip clip; }
         [System.Serializable] public class FxLink { public string key; public GameObject prefab; }
+        [System.Serializable] public class IconLink { public string key; public Texture2D tex; }
+        public List<IconLink> icons = new List<IconLink>();
         public List<ClipLink> sounds = new List<ClipLink>();
         public List<ClipLink> music = new List<ClipLink>();
         public List<FxLink> effects = new List<FxLink>();
@@ -20,6 +22,8 @@ namespace KediSovalye
 
         public static AudioClip Sound(string key) { var p = I; if (p == null) return null; foreach (var l in p.sounds) if (l.key == key && l.clip) return l.clip; return null; }
         public static AudioClip Music(string key) { var p = I; if (p == null) return null; foreach (var l in p.music) if (l.key == key && l.clip) return l.clip; return null; }
+        /// <summary>Eşya simgesi (eşya kimliğiyle). Yoksa null.</summary>
+        public static Texture2D Icon(string itemId) { var p = I; if (p == null) return null; foreach (var l in p.icons) if (l.key == itemId && l.tex) return l.tex; return null; }
         public static GameObject Effect(string key) { var p = I; if (p == null) return null; foreach (var l in p.effects) if (l.key == key && l.prefab) return l.prefab; return null; }
     }
 

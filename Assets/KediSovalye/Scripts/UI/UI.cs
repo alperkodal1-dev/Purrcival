@@ -542,7 +542,9 @@ namespace KediSovalye
                 var si = sc.gameObject.AddComponent<Image>(); si.sprite = UISkin.Panel; si.type = Image.Type.Sliced;
                 si.color = eqg != null ? Color.white : new Color(1, 1, 1, 0.45f);
                 if (eqg != null) UISkin.Img(UISkin.Stretch("kenar", sc, 2), UISkin.Ring, eqg.RarityColor);
-                UISkin.Label(sc, eqg != null ? eqg.name : Loc.T(new GearDef { slot = slots[k] }.SlotName), 13, eqg != null ? eqg.RarityColor : new Color(1, 1, 1, 0.5f), TextAnchor.MiddleCenter, true);
+                var eicon = eqg != null ? PackLinks.Icon(eqg.id) : null;
+                if (eicon != null) { var er = UISkin.Stretch("simge", sc, 8).gameObject.AddComponent<RawImage>(); er.texture = eicon; er.raycastTarget = false; }
+                else UISkin.Label(sc, eqg != null ? eqg.name : Loc.T(new GearDef { slot = slots[k] }.SlotName), 13, eqg != null ? eqg.RarityColor : new Color(1, 1, 1, 0.5f), TextAnchor.MiddleCenter, true);
                 if (eqg != null)
                 {
                     string gid = eqg.id;
@@ -568,7 +570,14 @@ namespace KediSovalye
                 var im = cell.gameObject.AddComponent<Image>(); im.sprite = UISkin.Panel; im.type = Image.Type.Sliced;
                 im.color = on ? new Color(1.2f, 1.1f, 0.7f) : new Color(1, 1, 1, 0.9f);
                 UISkin.Img(UISkin.Stretch("kenar", cell, 2), UISkin.Ring, new Color(rc.r, rc.g, rc.b, on ? 1f : 0.6f));
-                UISkin.Label(cell, nm, 17, rc, TextAnchor.MiddleCenter, true);
+                var icon = PackLinks.Icon(id);
+                if (icon != null)
+                {
+                    var ir = UISkin.Stretch("simge", cell, 14).gameObject.AddComponent<RawImage>();
+                    ir.texture = icon; ir.raycastTarget = false;
+                    UISkin.Label(UISkin.Rect("ad", cell, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -12), new Vector2(136, 22)), nm, 12, rc, TextAnchor.MiddleCenter, true);
+                }
+                else UISkin.Label(cell, nm, 17, rc, TextAnchor.MiddleCenter, true);
                 UISkin.Label(UISkin.Rect("tur", cell, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 14), new Vector2(130, 24)),
                     gd != null ? gd.SlotName : "Sword", 13, new Color(1, 1, 1, 0.6f));
                 string detail = gd != null

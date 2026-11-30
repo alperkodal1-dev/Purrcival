@@ -94,6 +94,60 @@ namespace KediSovalye.EditorTools
             ("charge_slash", HV + "Slash effects/Charge slash blue.prefab"),
         };
 
+        // ---- Eşya simgeleri: simge paketlerindeki resimleri adlarındaki kelimelere göre yuvalara dağıt
+        static readonly string[] IconFolders = { "Assets/CaptainCatSparrow", "Assets/RPG_inventory_icons" };
+        static readonly (string slot, string[] words)[] SlotWords =
+        {
+            ("Helm",   new[] { "helm", "hat", "cap", "crown", "hood", "head", "mask", "circlet" }),
+            ("Armor",  new[] { "armor", "armour", "chest", "vest", "mail", "plate", "cuirass", "body", "robe", "tunic", "breast" }),
+            ("Ring",   new[] { "ring" }),
+            ("Amulet", new[] { "neck", "amulet", "pendant", "talisman", "jewel", "medal", "charm" }),
+            ("Sword",  new[] { "sword", "blade", "saber", "sabre", "dagger", "katana", "weapon", "cleaver" }),
+        };
+
+        static int LinkIcons(PackLinks links, bool log)
+        {
+            links.icons.Clear();
+            var buckets = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.List<Texture2D>>();
+            foreach (var (slot, _) in SlotWords) buckets[slot] = new System.Collections.Generic.List<Texture2D>();
+            foreach (var folder in IconFolders)
+            {
+                if (!AssetDatabase.IsValidFolder(folder)) continue;
+                foreach (var guid in AssetDatabase.FindAssets("t:Texture2D", new[] { folder }))
+                {
+                    var path = AssetDatabase.GUIDToAssetPath(guid);
+                    var n = Path.GetFileNameWithoutExtension(path).ToLowerInvariant();
+                    var dir = Path.GetDirectoryName(path).ToLowerInvariant();
+                    if (dir.Contains("texture") && !dir.Contains("icon")) continue;
+                    foreach (var (slot, words) in SlotWords)
+                    {
+                        bool hit = false;
+                        foreach (var w in words) if (n.Contains(w) || Path.GetFileName(dir).Contains(w)) { hit = true; break; }
+                        if (!hit) continue;
+                        // "ring" kelimesi "string"/"earring" gibi yerlerde de geçer: kolye önce, yüzük sonra eşleşir
+                        if (slot == "Ring" && (n.Contains("earring") || n.Contains("spring"))) continue;
+                        var t = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+                        if (t != null) buckets[slot].Add(t);
+                        break;
+                    }
+                }
+            }
+            int found = 0;
+            void Give(string id, string slot, int idx)
+            {
+                var b = buckets[slot];
+                if (b.Count == 0) return;
+                links.icons.Add(new PackLinks.IconLink { key = id, tex = b[idx % b.Count] });
+                found++;
+            }
+            var counters = new System.Collections.Generic.Dictionary<string, int>();
+            int Next(string slot) { counters.TryGetValue(slot, out var c); counters[slot] = c + 1; return c; }
+            foreach (var g in Gear.All.Values) Give(g.id, g.SlotName, Next(g.SlotName));
+            foreach (var s in Items.Swords.Values) Give(s.id, "Sword", Next("Sword"));
+            if (log) foreach (var kv in buckets) Debug.Log($"[Simge] {kv.Key}: {kv.Value.Count} resim");
+            return found;
+        }
+
         static PackLinker() { EditorApplication.delayCall += () => Build(false); }
 
         [MenuItem("Kedi Şövalye/Paketleri Bağla")]
@@ -105,15 +159,16 @@ namespace KediSovalye.EditorTools
             var links = AssetDatabase.LoadAssetAtPath<PackLinks>(Out);
             bool isNew = links == null;
             if (isNew) links = ScriptableObject.CreateInstance<PackLinks>();
-            links.music.Clear(); links.sounds.Clear(); links.effects.Clear();
+            links.music.Clear(); links.sounds.Clear(); links.effects.Clear(); links.icons.Clear();
             int found = 0, total = 0;
             foreach (var (k, p) in Music) { total++; var c = AssetDatabase.LoadAssetAtPath<AudioClip>(p); if (c) { found++; links.music.Add(new PackLinks.ClipLink { key = k, clip = c }); } else if (log) Debug.LogWarning("[Paket] bulunamadı: " + p); }
             foreach (var (k, p) in Sounds) { total++; var c = AssetDatabase.LoadAssetAtPath<AudioClip>(p); if (c) { found++; links.sounds.Add(new PackLinks.ClipLink { key = k, clip = c }); } else if (log) Debug.LogWarning("[Paket] bulunamadı: " + p); }
             foreach (var (k, p) in Effects) { if (links.effects.Exists(e => e.key == k)) continue; total++; var g = AssetDatabase.LoadAssetAtPath<GameObject>(p); if (g) { found++; links.effects.Add(new PackLinks.FxLink { key = k, prefab = g }); } else if (log) Debug.LogWarning("[Paket] bulunamadı: " + p); }
+            found += LinkIcons(links, log);
             if (isNew) { if (found == 0) return; AssetDatabase.CreateAsset(links, Out); }
             else EditorUtility.SetDirty(links);
             AssetDatabase.SaveAssets();
-            if (log || isNew) Debug.Log($"[Kedi Şövalye] Paketler bağlandı: {found}/{total} (müzik {links.music.Count}, ses {links.sounds.Count}, efekt {links.effects.Count})");
+            if (log || isNew) Debug.Log($"[Kedi Şövalye] Paketler bağlandı: {found}/{total} (müzik {links.music.Count}, ses {links.sounds.Count}, efekt {links.effects.Count}, simge {links.icons.Count})");
         }
     }
 }
