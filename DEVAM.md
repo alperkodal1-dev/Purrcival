@@ -57,6 +57,12 @@ Oyunun tamamı bu repodadır (Unity 6000.0.32f1, URP). Hikaye: `HIKAYE.md`, Unit
 6. Mağaza yayını.
 - Tamamlananlar: boss arenaları (VillageGate/Temple/Mountain/Throne/Volcano), tüm bölümleri açan test hilesi.
 
+## Ganimet ve ekipman (eklendi)
+- `Gameplay/Loot.cs`: 20 ekipman (`Gear`: Miğfer/Zırh/Kolye/Yüzük, nadirlik + `tier` = en erken bölüm), 5 ganimet kılıcı (`SwordDef.droppable/dropTier`: Gnawbone Cleaver, Captain's Cutlass, Thornwood Saber, Shadowfang, Emberheart).
+- Düşme: boss %100 (+ikinci eşya şansı; bölüm 2+ destansı ve üstü), elit %40, sıradan %4; sahip olunmayanlardan seçilir. `LootDrop`: nadirlik renginde ışık sütunu, yaklaşınca toplanır.
+- Statlar `Hero.RecalcStats` (can, zırh, hasar%, kritik, hız%, mana, can çalma). Kayıt: `gear`, `equippedGear`.
+- Çanta: önizleme altında 4 ekipman yuvası (dokun = çıkar), ızgara 12'lik sayfalar, ilk dokunuş bilgi / ikinci kuşan. Unity'de doğrulanmadı.
+
 ## Boss arenaları (eklendi)
 `ChapterBase.EnterArena(prop, backdrop, ışık)` arenayı (600,0,0)'da kurar, zemini ışınla ölçer, kahramanı kararmayla taşır; `AP()` arena içi konum, `LeaveArena()` geri döndürür.
 - Bölüm 1 Gnasher → `VillageGate`, Bölüm 2 Muhafız → `TempleArena`, Aldric/Nyxmaw → `MountainArena`, Bölüm 3 Gnawrath → `ThroneArena`, Bölüm 4 → `VolcanoArena` kullanılmıyor (Bölüm 4 kendi sahnesinde).

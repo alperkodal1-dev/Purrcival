@@ -98,6 +98,7 @@ namespace KediSovalye
                 AudioFX.Play("coin", 0.4f);
             }
             Fx.Burst(unit.Pos + Vector3.up * 0.5f, Pal.UIGold, 12, 2.5f, 0.18f, 0.7f, 1.5f, true);
+            Loot.OnEnemyDied(unit);
             onDeath?.Invoke(this);
             Destroy(gameObject, 3f);
             enabled = false;

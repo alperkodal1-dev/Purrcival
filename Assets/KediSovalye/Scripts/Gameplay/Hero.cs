@@ -127,6 +127,8 @@ namespace KediSovalye
             return h;
         }
 
+        public float lifesteal;   // Ekipmandan: verilen hasarın bu oranı kadar can
+
         public void RecalcStats(bool full = false)
         {
             float oldMax = unit.maxHp;
@@ -144,6 +146,16 @@ namespace KediSovalye
             unit.critChance = 0.08f + sword.bonusCrit;
             maxMana = 100 + (Level - 1) * 12;
             manaRegen = 3f + sword.manaRegen;
+            // Ekipman (miğfer, zırh, kolye, yüzük)
+            lifesteal = 0;
+            float dmgPct = 0, spdPct = 0;
+            foreach (var g in Gear.Equipped())
+            {
+                unit.maxHp += g.hp; unit.armor += g.armor; unit.critChance += g.crit; manaRegen += g.manaRegen;
+                dmgPct += g.dmgPct; spdPct += g.speedPct; lifesteal += g.lifesteal;
+            }
+            unit.damage *= 1f + dmgPct;
+            unit.moveSpeed *= 1f + spdPct;
             if (full) { unit.hp = unit.maxHp; mana = maxMana; }
             else unit.hp = Mathf.Min(unit.maxHp, unit.hp + (unit.maxHp - oldMax));
         }
@@ -310,6 +322,7 @@ namespace KediSovalye
             bool crit = Random.value < unit.critChance;
             float dmg = unit.damage * Random.Range(0.9f, 1.1f) * (crit ? 2f : 1f);
             t.TakeDamage(dmg, unit, crit);
+            if (lifesteal > 0) unit.hp = Mathf.Min(unit.maxHp, unit.hp + dmg * lifesteal);
             if (sword.burnDps > 0) t.SetBurn(sword.burnDps, 3f, unit);
             Fx.Slash(unit.Pos, transform.eulerAngles.y + (altSwing ? 20 : -20), sword.glow.maxColorComponent > 0.3f ? sword.glow : new Color(1f, 0.95f, 0.8f), 1.8f, 110f);
             AudioFX.Play(crit ? "crit" : "hit", 0.7f);

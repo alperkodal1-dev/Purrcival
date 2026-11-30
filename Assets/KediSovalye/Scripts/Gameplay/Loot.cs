@@ -1,0 +1,196 @@
+using System.Collections.Generic;
+using UnityEngine;
+using Random = UnityEngine.Random;
+
+namespace KediSovalye
+{
+    public enum GearSlot { Helm, Armor, Amulet, Ring }
+
+    /// <summary>Kılıç dışındaki ekipman: miğfer, zırh, kolye, yüzük. Her biri küçük ama hissedilir statlar verir.</summary>
+    public class GearDef
+    {
+        public string id, name, lore;
+        public GearSlot slot;
+        public Rarity rarity;
+        public int tier;            // Hangi bölümden itibaren düşebilir (0-4)
+        public float hp, armor, dmgPct, crit, speedPct, manaRegen, lifesteal;
+        public Color RarityColor => Items.RarityColor(rarity);
+        public string SlotName => slot switch { GearSlot.Helm => "Helm", GearSlot.Armor => "Armor", GearSlot.Amulet => "Amulet", _ => "Ring" };
+
+        public string StatLine()
+        {
+            var l = new List<string>();
+            if (hp > 0) l.Add($"+{hp:0} " + Loc.T("health"));
+            if (armor > 0) l.Add($"+{armor:0} " + Loc.T("armor"));
+            if (dmgPct > 0) l.Add($"+{dmgPct * 100:0}% " + Loc.T("damage"));
+            if (crit > 0) l.Add($"+{crit * 100:0}% " + Loc.T("crit"));
+            if (speedPct > 0) l.Add($"+{speedPct * 100:0}% " + Loc.T("speed"));
+            if (manaRegen > 0) l.Add($"+{manaRegen:0.#} " + Loc.T("mana/s"));
+            if (lifesteal > 0) l.Add($"{lifesteal * 100:0}% " + Loc.T("lifesteal"));
+            return string.Join(", ", l);
+        }
+    }
+
+    public static class Gear
+    {
+        public static readonly Dictionary<string, GearDef> All = new Dictionary<string, GearDef>();
+        static void A(GearDef g) => All[g.id] = g;
+
+        static Gear()
+        {
+            // ---- Miğferler
+            A(new GearDef { id = "h_leather", name = "Leather Cap", slot = GearSlot.Helm, rarity = Rarity.Siradan, tier = 0, hp = 25, armor = 1, lore = "Smells of hay and courage." });
+            A(new GearDef { id = "h_guard", name = "Village Guard Helm", slot = GearSlot.Helm, rarity = Rarity.Nadir, tier = 0, hp = 45, armor = 3, lore = "Dented, but it has stopped many a rat club." });
+            A(new GearDef { id = "h_moon", name = "Moonsilver Helm", slot = GearSlot.Helm, rarity = Rarity.Destansi, tier = 1, hp = 70, armor = 4, manaRegen = 1f, lore = "The temple's light still lingers in its silver." });
+            A(new GearDef { id = "h_lion", name = "Lionmane Crown", slot = GearSlot.Helm, rarity = Rarity.Efsanevi, tier = 3, hp = 110, armor = 6, dmgPct = 0.08f, lore = "Worn by the knights who stood beside Aldric." });
+            A(new GearDef { id = "h_whisker", name = "Whisker Visor", slot = GearSlot.Helm, rarity = Rarity.Nadir, tier = 2, hp = 40, crit = 0.04f, lore = "Lets a cat's whiskers feel the wind of every blow." });
+            // ---- Zırhlar
+            A(new GearDef { id = "a_padded", name = "Padded Vest", slot = GearSlot.Armor, rarity = Rarity.Siradan, tier = 0, hp = 30, armor = 2, lore = "Stitched by Elder Moonwhisker herself." });
+            A(new GearDef { id = "a_chain", name = "Pawhaven Chainmail", slot = GearSlot.Armor, rarity = Rarity.Nadir, tier = 0, hp = 55, armor = 5, lore = "Every ring was forged by Master Scratch." });
+            A(new GearDef { id = "a_temple", name = "Temple Warden Plate", slot = GearSlot.Armor, rarity = Rarity.Destansi, tier = 1, hp = 90, armor = 8, lore = "Taken from the guardian's own stone heart." });
+            A(new GearDef { id = "a_scale", name = "Dragonscale Mail", slot = GearSlot.Armor, rarity = Rarity.Destansi, tier = 2, hp = 80, armor = 7, lifesteal = 0.03f, lore = "Warm to the touch, as if it still breathes." });
+            A(new GearDef { id = "a_oath", name = "Oathkeeper Plate", slot = GearSlot.Armor, rarity = Rarity.Efsanevi, tier = 3, hp = 150, armor = 11, lore = "Aldric's oath is engraved on every plate." });
+            // ---- Kolyeler
+            A(new GearDef { id = "m_fang", name = "Rat Fang Necklace", slot = GearSlot.Amulet, rarity = Rarity.Siradan, tier = 0, dmgPct = 0.04f, lore = "A trophy from the first rat you ever beat." });
+            A(new GearDef { id = "m_moon", name = "Moonbead Amulet", slot = GearSlot.Amulet, rarity = Rarity.Nadir, tier = 0, manaRegen = 1.5f, hp = 20, lore = "Hums softly whenever the moon is out." });
+            A(new GearDef { id = "m_star", name = "Starlight Pendant", slot = GearSlot.Amulet, rarity = Rarity.Destansi, tier = 1, dmgPct = 0.08f, crit = 0.04f, lore = "A sliver of a fallen star, set in silver." });
+            A(new GearDef { id = "m_heart", name = "Heart of the Wyrm", slot = GearSlot.Amulet, rarity = Rarity.Efsanevi, tier = 3, dmgPct = 0.12f, lifesteal = 0.05f, lore = "It beats once for every enemy you fell." });
+            A(new GearDef { id = "m_bell", name = "Silver Collar Bell", slot = GearSlot.Amulet, rarity = Rarity.Nadir, tier = 1, speedPct = 0.08f, hp = 25, lore = "Its chime is the last thing a rat hears." });
+            // ---- Yüzükler
+            A(new GearDef { id = "r_copper", name = "Copper Paw Ring", slot = GearSlot.Ring, rarity = Rarity.Siradan, tier = 0, crit = 0.03f, lore = "Fits a paw perfectly. Mostly." });
+            A(new GearDef { id = "r_swift", name = "Ring of Swift Paws", slot = GearSlot.Ring, rarity = Rarity.Nadir, tier = 0, speedPct = 0.08f, crit = 0.02f, lore = "Light as a whisker, quick as a pounce." });
+            A(new GearDef { id = "r_blood", name = "Bloodmoon Ring", slot = GearSlot.Ring, rarity = Rarity.Destansi, tier = 2, lifesteal = 0.05f, dmgPct = 0.05f, lore = "Glows red when the eclipse is near." });
+            A(new GearDef { id = "r_sage", name = "Sage's Signet", slot = GearSlot.Ring, rarity = Rarity.Destansi, tier = 1, manaRegen = 2.5f, crit = 0.03f, lore = "Elder Moonwhisker wore it in her adventuring days." });
+            A(new GearDef { id = "r_eclipse", name = "Eclipse Band", slot = GearSlot.Ring, rarity = Rarity.Efsanevi, tier = 3, crit = 0.1f, dmgPct = 0.06f, speedPct = 0.05f, lore = "Half light, half shadow. Wholly deadly." });
+        }
+
+        public static GearDef Get(string id) => id != null && All.TryGetValue(id, out var g) ? g : null;
+
+        /// <summary>Kuşanılan ekipman (her yuvada en fazla bir).</summary>
+        public static IEnumerable<GearDef> Equipped()
+        {
+            foreach (var id in SaveSystem.Data.equippedGear) { var g = Get(id); if (g != null) yield return g; }
+        }
+
+        public static void Equip(string id)
+        {
+            var g = Get(id); if (g == null) return;
+            var eq = SaveSystem.Data.equippedGear;
+            eq.RemoveAll(x => Get(x) == null || Get(x).slot == g.slot);
+            eq.Add(id);
+            SaveSystem.Save();
+            Hero.I?.RecalcStats();
+        }
+
+        public static void Unequip(string id) { SaveSystem.Data.equippedGear.Remove(id); SaveSystem.Save(); Hero.I?.RecalcStats(); }
+        public static bool IsEquipped(string id) => SaveSystem.Data.equippedGear.Contains(id);
+    }
+
+    /// <summary>Düşman ölünce ganimet: elitler sık, bosslar her zaman (nadir ve üstü), sıradanlar nadiren.</summary>
+    public static class Loot
+    {
+        public static void OnEnemyDied(Unit u)
+        {
+            if (Hero.I == null || u.team != Team.Enemy) return;
+            int tier = GameManager.I != null ? Mathf.Clamp(GameManager.I.Chapter, 0, 4) : 0;
+            float chance = u.isBoss ? 1f : u.isElite ? 0.4f : 0.04f;
+            if (Random.value > chance) return;
+            Rarity min = u.isBoss ? (tier >= 2 ? Rarity.Destansi : Rarity.Nadir) : Rarity.Siradan;
+            var id = Roll(tier, min, u.isBoss);
+            if (id != null) LootDrop.Spawn(u.Pos, id);
+            if (u.isBoss)   // Bosslar ikinci bir eşya da düşürebilir
+            {
+                var id2 = Roll(tier, Rarity.Nadir, false);
+                if (id2 != null && id2 != id) LootDrop.Spawn(u.Pos + new Vector3(1.4f, 0, 0.6f), id2);
+            }
+        }
+
+        /// <summary>Henüz sahip olunmayan, bölüme uygun bir eşya seçer (kılıç ya da ekipman). Hepsi varsa null.</summary>
+        static string Roll(int tier, Rarity min, bool boss)
+        {
+            var d = SaveSystem.Data;
+            var pool = new List<(string id, float w)>();
+            foreach (var g in Gear.All.Values)
+            {
+                if (g.tier > tier || g.rarity < min || d.gear.Contains(g.id)) continue;
+                pool.Add((g.id, Weight(g.rarity, boss)));
+            }
+            foreach (var s in Items.Swords.Values)
+            {
+                if (!s.droppable || s.dropTier > tier || s.rarity < min || d.swords.Contains(s.id)) continue;
+                pool.Add((s.id, Weight(s.rarity, boss) * 0.8f));
+            }
+            if (pool.Count == 0) return null;
+            float sum = 0; foreach (var p in pool) sum += p.w;
+            float r = Random.value * sum;
+            foreach (var p in pool) { r -= p.w; if (r <= 0) return p.id; }
+            return pool[pool.Count - 1].id;
+        }
+
+        static float Weight(Rarity r, bool boss) => r switch
+        {
+            Rarity.Siradan => boss ? 0.2f : 1f,
+            Rarity.Nadir => boss ? 1f : 0.55f,
+            Rarity.Destansi => boss ? 1.2f : 0.22f,
+            _ => boss ? 0.6f : 0.06f
+        };
+
+        public static string NameOf(string id) => Gear.Get(id)?.name ?? Items.Get(id).name;
+        public static Color ColorOf(string id) => Gear.Get(id)?.RarityColor ?? Items.Get(id).RarityColor;
+
+        public static void Give(string id)
+        {
+            var d = SaveSystem.Data;
+            if (Gear.Get(id) != null) { if (!d.gear.Contains(id)) d.gear.Add(id); }
+            else if (!d.swords.Contains(id)) d.swords.Add(id);
+            SaveSystem.Save();
+        }
+    }
+
+    /// <summary>Yerde duran ganimet: nadirlik renginde ışık sütunu, dönen sandıkçık; yaklaşınca toplanır.</summary>
+    public class LootDrop : MonoBehaviour
+    {
+        string id;
+        Transform icon;
+        float t;
+
+        public static void Spawn(Vector3 pos, string id)
+        {
+            var go = new GameObject("Ganimet_" + id);
+            go.transform.position = World.Resolve(pos, 0.5f);
+            var ld = go.AddComponent<LootDrop>(); ld.id = id;
+            var c = Loot.ColorOf(id);
+            // Işık sütunu
+            KS.Part(go.transform, KS.Cylinder, Mat.FxAdd(new Color(c.r, c.g, c.b, 0.35f)), new Vector3(0, 2.5f, 0), new Vector3(0.35f, 2.5f, 0.35f), shadows: false);
+            KS.Part(go.transform, MeshGen.Ring(0.45f, 0.6f), Mat.FxAdd(new Color(c.r, c.g, c.b, 0.7f)), new Vector3(0, 0.05f, 0), Vector3.one, new Vector3(90, 0, 0), shadows: false);
+            // Dönen simge: kılıç ya da parlak taş
+            ld.icon = KS.Node("simge", go.transform, go.transform.position + Vector3.up * 0.9f);
+            if (Gear.Get(id) == null) { Models.BuildSword(ld.icon, Items.Get(id), 0.6f); ld.icon.localRotation = Quaternion.Euler(0, 0, 25); }
+            else KS.Part(ld.icon, MeshGen.Prism(0.4f, 0.4f, 0.5f), Mat.Lit(c, 0.6f, 0.8f, c * 1.6f), Vector3.zero, Vector3.one);
+            var l = new GameObject("isik").AddComponent<Light>(); l.transform.SetParent(go.transform, false); l.transform.localPosition = Vector3.up;
+            l.type = LightType.Point; l.color = c; l.range = 4; l.intensity = 2f; l.shadows = LightShadows.None;
+            Fx.Burst(go.transform.position + Vector3.up * 0.6f, c, 16, 3f, 0.2f, 0.8f, 1.2f, true);
+            AudioFX.Play("chest", 0.6f);
+        }
+
+        void Update()
+        {
+            t += Time.deltaTime;
+            if (icon) { icon.Rotate(0, 120 * Time.deltaTime, 0, Space.World); icon.localPosition = Vector3.up * (0.9f + Mathf.Sin(t * 2.5f) * 0.12f); }
+            var h = Hero.I;
+            if (h == null || h.unit.Dead || t < 0.6f) return;
+            if (KS.FlatDist(h.unit.Pos, transform.position) < 1.6f) Pick();
+        }
+
+        void Pick()
+        {
+            Loot.Give(id);
+            var c = Loot.ColorOf(id);
+            Fx.Pillar(transform.position, c, 8f, 0.8f, 1f);
+            AudioFX.Play("levelup", 0.6f);
+            FloatingText.Show(transform.position + Vector3.up * 2f, Loot.NameOf(id), c, 1.1f);
+            UI.I?.Toast(Loc.T("New item!") + " " + Loc.T(Loot.NameOf(id)) + " · " + Loc.T("open the Bag to equip it"));
+            Destroy(gameObject);
+        }
+    }
+}

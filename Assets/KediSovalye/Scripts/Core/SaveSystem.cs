@@ -16,6 +16,8 @@ namespace KediSovalye
         public string equipped = "patikoy";
         public List<string> swords = new List<string> { "patikoy" };
         public List<string> openedChests = new List<string>();
+        public List<string> gear = new List<string>();          // Sahip olunan ekipman (miğfer, zırh, kolye, yüzük)
+        public List<string> equippedGear = new List<string>();  // Kuşanılan ekipman, yuva başına bir
         public List<string> relics = new List<string>();   // Bölüm eşyaları: aypelerini, muhur
         public bool sound = true;
         public bool music = true;

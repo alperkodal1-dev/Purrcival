@@ -18,6 +18,8 @@ namespace KediSovalye
         public float bladeWidth = 0.085f;
         public Color flame = Color.clear;   // Ağızdan yükselen büyülü alev (ör. mavi)
         public bool backCarry;              // Savaş dışında sırtta taşınır
+        public bool droppable;              // Düşmanlardan ganimet olarak düşebilir
+        public int dropTier;                // Hangi bölümden itibaren
         // Tripo modeli hizalama (Resources/Models/Sword_{id})
         public bool modelTipDown = true;    // Tripo kılıçları ucu aşağıda gelir
         public float modelGripFrac = 0.13f; // Kabza merkezi: kabza ucundan itibaren toplam boyun oranı
@@ -103,6 +105,37 @@ namespace KediSovalye
                 id = "yildiz", name = "Starbreaker", rarity = Rarity.Efsanevi, bonusDamage = 28, bonusCrit = 0.15f, manaRegen = 3f, burnDps = 6,
                 lore = "The heart of a fallen star. The legendary blade of the ancient knights.",
                 bladeColor = KS.Hex("f2e3ff"), glow = KS.Hex("b15cff") * 2.0f, guardColor = Pal.Gold, bladeLength = 1.2f
+            });
+            // ---- Ganimet kılıçları (elit düşmanlar ve bosslardan düşer)
+            Add(new SwordDef
+            {
+                id = "dis", name = "Gnawbone Cleaver", rarity = Rarity.Siradan, bonusDamage = 4, bonusCrit = 0.02f, droppable = true, dropTier = 0,
+                lore = "Carved from a giant rat's jawbone. Crude, heavy, surprisingly sharp.",
+                bladeColor = KS.Hex("e8dcc0"), glow = Color.black, guardColor = KS.Hex("5a3b22"), bladeWidth = 0.11f
+            });
+            Add(new SwordDef
+            {
+                id = "kaptan", name = "Captain's Cutlass", rarity = Rarity.Nadir, bonusDamage = 9, bonusCrit = 0.07f, droppable = true, dropTier = 0,
+                lore = "Gnasher's favourite blade. It still smells of stolen cheese.",
+                bladeColor = KS.Hex("d6d9de"), glow = KS.Hex("402010"), guardColor = Pal.Gold, bladeLength = 0.95f
+            });
+            Add(new SwordDef
+            {
+                id = "orman", name = "Thornwood Saber", rarity = Rarity.Nadir, bonusDamage = 10, bonusCrit = 0.04f, manaRegen = 1.5f, droppable = true, dropTier = 1,
+                lore = "Grown, not forged, from the oldest tree of the Whispering Woods.",
+                bladeColor = KS.Hex("b8e6a0"), glow = KS.Hex("2f8a3a") * 1.4f, guardColor = KS.Hex("4a3320")
+            });
+            Add(new SwordDef
+            {
+                id = "golge", name = "Shadowfang", rarity = Rarity.Destansi, bonusDamage = 19, bonusCrit = 0.12f, droppable = true, dropTier = 2,
+                lore = "Taken from Gnawrath's own guard. It strikes from where you least expect.",
+                bladeColor = KS.Hex("3a3448"), glow = KS.Hex("8a4bff") * 1.6f, guardColor = KS.Hex("1c1824"), bladeLength = 1.1f
+            });
+            Add(new SwordDef
+            {
+                id = "volkan", name = "Emberheart", rarity = Rarity.Efsanevi, bonusDamage = 30, bonusCrit = 0.1f, burnDps = 14, droppable = true, dropTier = 3,
+                lore = "Cooled in the lava of the eclipse volcano. It never stops glowing.",
+                bladeColor = KS.Hex("ffb070"), glow = KS.Hex("ff3a00") * 2.2f, guardColor = KS.Hex("2a1208"), bladeLength = 1.18f, flame = KS.Hex("ff5a14")
             });
             AddBossSword();
         }

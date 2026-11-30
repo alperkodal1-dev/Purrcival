@@ -506,6 +506,8 @@ namespace KediSovalye
         }
 
         /// <summary>El çizimi çanta ekranı: solda 3D kahraman, ortada ekipman yuvaları (kılıç, pelerin, mühür), sağda 4x3 eşya ızgarası.</summary>
+        int invPage; string invSelected;
+
         void ShowInventoryArt(Texture2D art)
         {
             const float W = 1536, H = 1024;
@@ -529,21 +531,64 @@ namespace KediSovalye
             Glow(330, true, sw.RarityColor);
             Glow(515, Relics.Has(Relics.MoonCloak), KS.Hex("3d6bff"));
             Glow(700, Relics.Has(Relics.OathSigil), KS.Hex("ffcf6b"));
-            // Eşya ızgarası: sahip olunan kılıçlar
-            float[] xs = { 742, 925, 1108, 1290 }; float[] ys = { 252, 435, 618 };
-            Text info = UISkin.Label(Norm("bilgi", panel, 560, 850, 1480, 960, W, H), "Tap a sword to equip it", 22, UISkin.Parchment);
-            for (int i = 0; i < d.swords.Count && i < 12; i++)
+            // Ekipman yuvaları (miğfer, zırh, kolye, yüzük): önizlemenin altında küçük şerit
+            var slots = new[] { GearSlot.Helm, GearSlot.Armor, GearSlot.Amulet, GearSlot.Ring };
+            for (int k = 0; k < 4; k++)
             {
-                var s2 = Items.Get(d.swords[i]); string id = s2.id;
+                GearDef eqg = null;
+                foreach (var g in Gear.Equipped()) if (g.slot == slots[k]) eqg = g;
+                float sx = 120 + k * 96;
+                var sc = Norm("ekipman_" + k, panel, sx, 600, sx + 88, 688, W, H);
+                var si = sc.gameObject.AddComponent<Image>(); si.sprite = UISkin.Panel; si.type = Image.Type.Sliced;
+                si.color = eqg != null ? Color.white : new Color(1, 1, 1, 0.45f);
+                if (eqg != null) UISkin.Img(UISkin.Stretch("kenar", sc, 2), UISkin.Ring, eqg.RarityColor);
+                UISkin.Label(sc, eqg != null ? eqg.name : Loc.T(new GearDef { slot = slots[k] }.SlotName), 13, eqg != null ? eqg.RarityColor : new Color(1, 1, 1, 0.5f), TextAnchor.MiddleCenter, true);
+                if (eqg != null)
+                {
+                    string gid = eqg.id;
+                    sc.gameObject.AddComponent<Button>().onClick.AddListener(() => { Gear.Unequip(gid); Destroy(dim.gameObject); GameManager.Paused = false; Time.timeScale = 1f; ShowInventory(); });
+                }
+            }
+            // Eşya ızgarası: kılıçlar + ekipman, 12'lik sayfalar
+            var items = new List<string>(d.swords); items.AddRange(d.gear);
+            int pages = Mathf.Max(1, (items.Count + 11) / 12);
+            invPage = Mathf.Clamp(invPage, 0, pages - 1);
+            float[] xs = { 742, 925, 1108, 1290 }; float[] ys = { 252, 435, 618 };
+            Text info = UISkin.Label(Norm("bilgi", panel, 560, 850, 1480, 960, W, H), "Tap an item to equip it", 22, UISkin.Parchment);
+            for (int i = 0; i < 12 && invPage * 12 + i < items.Count; i++)
+            {
+                string id = items[invPage * 12 + i];
+                var gd = Gear.Get(id);
+                var s2 = gd == null ? Items.Get(id) : null;
+                Color rc = gd != null ? gd.RarityColor : s2.RarityColor;
+                string nm = gd != null ? gd.name : s2.name;
+                bool on = gd != null ? Gear.IsEquipped(id) : id == d.equipped;
                 float x = xs[i % 4], y = ys[i / 4];
                 var cell = Norm("yuva_" + id, panel, x + 10, y + 10, x + 150, y + 150, W, H);
                 var im = cell.gameObject.AddComponent<Image>(); im.sprite = UISkin.Panel; im.type = Image.Type.Sliced;
-                im.color = id == d.equipped ? new Color(1.2f, 1.1f, 0.7f) : new Color(1, 1, 1, 0.9f);
-                UISkin.Img(UISkin.Stretch("kenar", cell, 2), UISkin.Ring, new Color(s2.RarityColor.r, s2.RarityColor.g, s2.RarityColor.b, 0.6f));
-                UISkin.Label(cell, s2.name, 18, s2.RarityColor, TextAnchor.MiddleCenter, true);
+                im.color = on ? new Color(1.2f, 1.1f, 0.7f) : new Color(1, 1, 1, 0.9f);
+                UISkin.Img(UISkin.Stretch("kenar", cell, 2), UISkin.Ring, new Color(rc.r, rc.g, rc.b, on ? 1f : 0.6f));
+                UISkin.Label(cell, nm, 17, rc, TextAnchor.MiddleCenter, true);
+                UISkin.Label(UISkin.Rect("tur", cell, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 14), new Vector2(130, 24)),
+                    gd != null ? gd.SlotName : "Sword", 13, new Color(1, 1, 1, 0.6f));
+                string detail = gd != null
+                    ? $"<color=#{ColorUtility.ToHtmlStringRGB(rc)}>{Loc.T(nm)}</color>  {gd.StatLine()}\n<size=18><i>{Loc.T(gd.lore)}</i></size>"
+                    : $"<color=#{ColorUtility.ToHtmlStringRGB(rc)}>{Loc.T(nm)}</color>  +{s2.bonusDamage} {Loc.T("damage")}, +{Mathf.RoundToInt(s2.bonusCrit * 100)}% {Loc.T("crit")}\n<size=18><i>{Loc.T(s2.lore)}</i></size>";
                 var b = cell.gameObject.AddComponent<Button>();
-                b.onClick.AddListener(() => { hero.Equip(id); Destroy(dim.gameObject); GameManager.Paused = false; Time.timeScale = 1f; ShowInventory(); });
+                b.onClick.AddListener(() =>
+                {
+                    // İlk dokunuş bilgiyi gösterir, ikinci dokunuş kuşanır
+                    if (invSelected != id) { invSelected = id; info.text = detail; return; }
+                    if (gd != null) Gear.Equip(id); else hero.Equip(id);
+                    Destroy(dim.gameObject); GameManager.Paused = false; Time.timeScale = 1f; ShowInventory();
+                });
                 cell.gameObject.AddComponent<ButtonPop>();
+            }
+            if (pages > 1)
+            {
+                UISkin.Button(panel, "◀", new Vector2(0.5f, 0), new Vector2(120, 150), new Vector2(80, 64), () => { invPage = (invPage + pages - 1) % pages; Destroy(dim.gameObject); GameManager.Paused = false; Time.timeScale = 1f; ShowInventory(); }, 30);
+                UISkin.Label(UISkin.Rect("sayfa", panel, new Vector2(0.5f, 0), new Vector2(0.5f, 0.5f), new Vector2(220, 150), new Vector2(120, 50)), $"{invPage + 1}/{pages}", 24, UISkin.Parchment);
+                UISkin.Button(panel, "▶", new Vector2(0.5f, 0), new Vector2(320, 150), new Vector2(80, 64), () => { invPage = (invPage + 1) % pages; Destroy(dim.gameObject); GameManager.Paused = false; Time.timeScale = 1f; ShowInventory(); }, 30);
             }
             UISkin.Button(dim, "Close", new Vector2(0.5f, 0), new Vector2(0, 50), new Vector2(260, 70), () => { Destroy(dim.gameObject); GameManager.Paused = false; Time.timeScale = 1f; }, 26);
         }
