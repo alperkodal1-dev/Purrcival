@@ -266,6 +266,119 @@ namespace KediSovalye
     }
 
     // =====================================================================================
+    /// <summary>Shadewing: Nyxmaw'ın muhafızı. Pençe dalışı, kanat fırtınası, ateş topları; yarı canda havalanıp ateş yağdırır.</summary>
+    public class ShadewingAI : BossAI
+    {
+        bool flew;
+
+        public static ShadewingAI SpawnShadewing(Vector3 pos, Transform parent, Team hostileTo = Team.Player)
+        {
+            var go = new GameObject("Shadewing");
+            go.transform.SetParent(parent, false);
+            go.transform.position = pos;
+            go.transform.rotation = Quaternion.Euler(0, 180, 0);
+            var u = go.AddComponent<Unit>();
+            u.team = Team.Enemy;
+            u.displayName = "Shadewing, Nyxmaw'ın Muhafızı";
+            u.maxHp = 2600; u.damage = 30; u.armor = 10; u.moveSpeed = 3.6f; u.attackRange = 2.4f; u.attackCooldown = 1.5f;
+            u.radius = 1f; u.isBoss = true; u.showHpBar = false; u.hpBarHeight = 4f; u.aggroRange = 18f; u.xpReward = 600; u.goldReward = 120;
+            var ai = go.AddComponent<ShadewingAI>();
+            ai.unit = u; ai.home = pos; ai.kind = Models.RatKind.Iri; ai.leash = 60f;
+            var rig = Models.Shadewing(go.transform);
+            u.Init(rig, new Color(1f, 0.25f, 0.25f), 2.2f);
+            u.Died += ai.OnDied;
+            return ai;
+        }
+
+        protected override float SkillInterval() => phase >= 1 ? 3.2f : 4f;
+
+        protected override void CheckPhases()
+        {
+            if (!flew && HpPct < 0.5f) { flew = true; phase = 1; onPhase?.Invoke(1); StartCoroutine(SkyFire()); }
+        }
+
+        protected override IEnumerator UseSkill()
+        {
+            float r = Random.value;
+            if (r < 0.4f) return DiveClaw();
+            if (r < 0.7f) return WingGust();
+            return Fireballs();
+        }
+
+        IEnumerator DiveClaw()
+        {
+            busy = true;
+            var t = Target; if (t == null) { busy = false; yield break; }
+            var start = unit.Pos; var dir = (t.Pos - start).Flat().normalized; float len = 10f;
+            for (float d = 1.5f; d <= len; d += 1.5f) Fx.Telegraph(start + dir * d, 1.3f, 0.9f, new Color(0.7f, 0.2f, 1f, 0.7f));
+            unit.FaceInstant(dir); unit.rig.Play("attack", 1.2f); AudioFX.Play("roar", 0.8f, 0);
+            yield return new WaitForSeconds(0.9f);
+            var hit = new HashSet<Unit>(); float tt = 0, dur = 0.4f;
+            while (tt < dur)
+            {
+                tt += Time.deltaTime;
+                transform.position = World.Resolve(unit.Pos + dir * len / dur * Time.deltaTime, unit.radius);
+                foreach (var u in Unit.InRadius(unit.Pos, 1.6f, Team.Player)) if (hit.Add(u)) u.TakeDamage(42, unit);
+                yield return null;
+            }
+            yield return new WaitForSeconds(0.5f);
+            busy = false;
+        }
+
+        IEnumerator WingGust()
+        {
+            busy = true;
+            unit.rig.Play("cast", 1.2f);
+            yield return CircleStrike(unit.Pos, 5f, 1f, 30, new Color(0.6f, 0.4f, 1f));
+            foreach (var u in Unit.InRadius(unit.Pos, 6f, Team.Player))
+                u.transform.position = World.Resolve(u.Pos + (u.Pos - unit.Pos).Flat().normalized * 3f, u.radius);
+            busy = false;
+        }
+
+        IEnumerator Fireballs()
+        {
+            busy = true;
+            unit.rig.Play("cast", 1.2f);
+            for (int i = 0; i < 3; i++)
+            {
+                yield return new WaitForSeconds(0.3f);
+                var t = Target; if (t == null) break;
+                unit.FaceInstant(t.Pos - unit.Pos);
+                Projectile.Fire(unit, unit.Pos + Vector3.up * 3f, t, 10f, 26, new Color(1f, 0.45f, 0.15f), true);
+                AudioFX.Play("magic", 0.6f);
+            }
+            yield return new WaitForSeconds(0.3f);
+            busy = false;
+        }
+
+        /// <summary>Yarı canda gökyüzüne yükselir, arenaya ateş yağdırır, sonra yere çakılır.</summary>
+        IEnumerator SkyFire()
+        {
+            busy = true;
+            unit.invulnerable = 5f;
+            UI.I.Toast("Shadewing havalandı! Yerdeki dairelerden kaç!");
+            AudioFX.Play("roar", 1f, 0);
+            var model = unit.rig.model; float t = 0;
+            while (t < 0.8f) { t += Time.deltaTime; if (model) model.localPosition = Vector3.up * 6f * KS.EaseInOut(t / 0.8f); yield return null; }
+            for (int w = 0; w < 4; w++)
+            {
+                foreach (var p in Unit.All)
+                    if (!p.Dead && p.team == Team.Player) StartCoroutine(CircleStrike(p.Pos, 2.2f, 1.1f, 34, new Color(1f, 0.4f, 0.1f), false));
+                for (int k = 0; k < 4; k++)
+                    StartCoroutine(CircleStrike(unit.Pos + new Vector3(Random.Range(-9f, 9f), 0, Random.Range(-9f, 9f)), 2f, 1.1f, 30, new Color(1f, 0.4f, 0.1f), false));
+                yield return new WaitForSeconds(1.2f);
+            }
+            t = 0;
+            while (t < 0.35f) { t += Time.deltaTime; if (model) model.localPosition = Vector3.up * 6f * (1 - t / 0.35f); yield return null; }
+            if (model) model.localPosition = Vector3.zero;
+            Strike(unit.Pos, 4f, 45, new Color(0.7f, 0.3f, 1f));
+            unit.invulnerable = 0;
+            unit.stunTime = 2.5f;   // Yere çakılınca sersemler: saldırı fırsatı
+            busy = false;
+        }
+    }
+
+    // =====================================================================================
     /// <summary>Final boss: Nyxmaw, the Eclipse Wyrm. Ay Taşı'nın karartılmış gücünden doğan gölge yılan-ejder.</summary>
     public class WyrmAI : BossAI
     {

@@ -586,6 +586,56 @@ namespace KediSovalye
             return rig;
         }
 
+        // ---------------------------------------------------------------- Ejderhalar
+        /// <summary>Nyxmaw: dört ayaklı dev gölge ejderha (Tripo modeli yoksa basit yer tutucu).</summary>
+        public static Rig Wyrm(Transform parent)
+        {
+            var custom = TryCustom(parent, "Nyxmaw", 7.5f);
+            if (custom != null) return custom;
+            return DragonPlaceholder(parent, 3.2f, KS.Hex("2a1840"), KS.Hex("b35cff"));
+        }
+
+        /// <summary>Shadewing: Nyxmaw'ın iki ayaklı ejderha muhafızı.</summary>
+        public static Rig Shadewing(Transform parent)
+        {
+            var custom = TryCustom(parent, "Shadewing", 3.4f);
+            if (custom != null) return custom;
+            return DragonPlaceholder(parent, 1.6f, KS.Hex("2b1a52"), KS.Hex("9b6bff"));
+        }
+
+        static Rig DragonPlaceholder(Transform parent, float s, Color body, Color glow)
+        {
+            var rig = parent.gameObject.AddComponent<Rig>();
+            var model = KS.Node("Model", parent, Vector3.zero);
+            rig.model = model; rig.scale = s;
+            var m = Mat.Lit(body, 0.3f, 0.45f);
+            var g = Mat.Lit(glow, 0, 1, glow * 3f);
+            var hips = KS.Node("Kalca", model, new Vector3(0, 0.9f * s, 0)); rig.hips = hips;
+            var torso = KS.Node("Govde", hips, Vector3.zero); rig.torso = torso;
+            KS.Part(torso, KS.Sphere, m, new Vector3(0, 0.1f * s, 0.2f * s), new Vector3(1.2f, 0.9f, 1.8f) * s);
+            KS.Part(torso, KS.Sphere, g, new Vector3(0, 0.05f * s, 1.0f * s), new Vector3(0.5f, 0.4f, 0.1f) * s, shadows: false);
+            var head = KS.Node("Kafa", torso, new Vector3(0, 0.6f * s, 1.3f * s)); rig.head = head;
+            KS.Part(head, KS.Sphere, m, Vector3.zero, new Vector3(0.6f, 0.5f, 0.9f) * s);
+            foreach (var sx in new[] { -1f, 1f })
+            {
+                KS.Part(head, KS.Sphere, g, new Vector3(0.18f * sx, 0.1f * s, 0.35f * s), Vector3.one * 0.1f * s, shadows: false);
+                KS.Part(head, MeshGen.Cone(6, 0.08f * s, 0.6f * s), m, new Vector3(0.2f * sx * s, 0.2f * s, -0.1f * s), Vector3.one, new Vector3(-50, 0, -20 * sx));
+                KS.Part(torso, MeshGen.Prism(1.8f * s, 0.05f * s, 1.2f * s), Mat.Lit(body * 1.3f, 0, 0.3f), new Vector3(1.1f * sx * s, 0.5f * s, 0), Vector3.one, new Vector3(0, 0, -30 * sx));
+            }
+            rig.legL = Limb(hips, "BacakL", new Vector3(-0.45f * s, 0, 0), 0.9f * s, 0.35f * s, m, m, true);
+            rig.legR = Limb(hips, "BacakR", new Vector3(0.45f * s, 0, 0), 0.9f * s, 0.35f * s, m, m, true);
+            var tails = new Transform[6]; Transform prev = KS.Node("Kuyruk", hips, new Vector3(0, 0, -0.8f * s));
+            for (int i = 0; i < tails.Length; i++)
+            {
+                var seg = KS.Node("k" + i, prev, i == 0 ? Vector3.zero : new Vector3(0, 0, -0.35f * s));
+                KS.Part(seg, KS.Sphere, m, new Vector3(0, 0, -0.18f * s), Vector3.one * Mathf.Lerp(0.45f, 0.15f, i / 5f) * s);
+                tails[i] = seg; prev = seg;
+            }
+            rig.tail = tails;
+            rig.CaptureBase();
+            return rig;
+        }
+
         // ---------------------------------------------------------------- Özel modeller
         /// <summary>
         /// Resources/Models/{name} altında bir prefab varsa onu kullanır (Tripo/Meshy/Mixamo modeli).
