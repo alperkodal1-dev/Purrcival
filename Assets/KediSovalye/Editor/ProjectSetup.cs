@@ -24,6 +24,7 @@ namespace KediSovalye.EditorTools
         {
             EditorApplication.delayCall += () =>
             {
+                if (!EditorApplication.isPlayingOrWillChangePlaymode && GraphicsSettings.defaultRenderPipeline is UniversalRenderPipelineAsset u0) Tune(u0);
                 // Gökyüzü materyali her açılışta denetlenir (sonradan eklendi)
                 if (!EditorApplication.isPlayingOrWillChangePlaymode && AssetDatabase.IsValidFolder(Root + "/Resources/Materials"))
                     Make("KS_Sky", "Skybox/Procedural", m => { m.SetFloat("_SunDisk", 2); });
@@ -96,7 +97,54 @@ namespace KediSovalye.EditorTools
             urp.renderScale = 1f;
             urp.supportsCameraDepthTexture = true;    // Cartoon FX efektleri için
             urp.supportsCameraOpaqueTexture = true;
+            // Yumuşak ve keskin gölgeler (bu ayarların kod erişimi kapalı: serileştirilmiş alanlar)
+            var so = new SerializedObject(urp);
+            void SetB(string n, bool v) { var p = so.FindProperty(n); if (p != null) p.boolValue = v; }
+            void SetI(string n, int v) { var p = so.FindProperty(n); if (p != null) p.intValue = v; }
+            SetB("m_SoftShadowsSupported", true);
+            SetI("m_MainLightShadowmapResolution", 4096);
+            SetB("m_AdditionalLightShadowsSupported", true);
+            SetI("m_AdditionalLightsShadowmapResolution", 2048);
+            so.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(urp);
+            AddSSAO(urp);
+        }
+
+        /// <summary>Ekran-uzayı ortam kapatması (SSAO): köşelerde, temas noktalarında yumuşak gölge — sahneye derinlik verir.</summary>
+        static void AddSSAO(UniversalRenderPipelineAsset urp)
+        {
+            var so = new SerializedObject(urp);
+            var list = so.FindProperty("m_RendererDataList");
+            if (list == null || list.arraySize == 0) return;
+            var data = list.GetArrayElementAtIndex(0).objectReferenceValue as ScriptableRendererData;
+            if (data == null) return;
+            foreach (var f in data.rendererFeatures) if (f != null && f.GetType().Name == "ScreenSpaceAmbientOcclusion") return;
+            var type = typeof(ScriptableRendererFeature).Assembly.GetType("UnityEngine.Rendering.Universal.ScreenSpaceAmbientOcclusion");
+            if (type == null) return;
+            var feat = ScriptableObject.CreateInstance(type) as ScriptableRendererFeature;
+            if (feat == null) return;
+            feat.name = "SSAO";
+            AssetDatabase.AddObjectToAsset(feat, data);
+            var dso = new SerializedObject(data);
+            var feats = dso.FindProperty("m_RendererFeatures");
+            var maps = dso.FindProperty("m_RendererFeatureMap");
+            feats.arraySize++;
+            feats.GetArrayElementAtIndex(feats.arraySize - 1).objectReferenceValue = feat;
+            if (maps != null && AssetDatabase.TryGetGUIDAndLocalFileIdentifier(feat, out _, out long id)) { maps.arraySize++; maps.GetArrayElementAtIndex(maps.arraySize - 1).longValue = id; }
+            dso.ApplyModifiedPropertiesWithoutUndo();
+            // SSAO ayarları: orta yoğunluk, yumuşak
+            var fso = new SerializedObject(feat);
+            var st = fso.FindProperty("m_Settings");
+            if (st != null)
+            {
+                var it = st.FindPropertyRelative("Intensity"); if (it != null) it.floatValue = 1.2f;
+                var rad = st.FindPropertyRelative("Radius"); if (rad != null) rad.floatValue = 0.35f;
+                var dc = st.FindPropertyRelative("DirectLightingStrength"); if (dc != null) dc.floatValue = 0.3f;
+                fso.ApplyModifiedPropertiesWithoutUndo();
+            }
+            EditorUtility.SetDirty(data);
+            AssetDatabase.SaveAssets();
+            Debug.Log("[Kedi Şövalye] SSAO (ortam kapatması) eklendi.");
         }
 
         static void EnsureMaterials()

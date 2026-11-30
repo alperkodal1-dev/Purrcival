@@ -448,6 +448,22 @@ namespace KediSovalye
         {
             var ps = Fx.Loop(root, new Vector3(0, 1.5f, 0), c, 25, 0.25f, 0.12f, 6f, -0.02f, size * 0.4f, true);
             var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Box; sh.scale = new Vector3(size * 0.8f, 2f, size * 0.8f);
+            // Havada süzülen yumuşak toz/polen katmanı (ışıkta parlar) + bölgeye özgü düşen parçacıklar
+            var dust = Fx.Loop(root, new Vector3(0, 3f, 0), new Color(1f, 0.96f, 0.85f, 0.35f), 40, 0.15f, 0.07f, 9f, 0.005f, size * 0.4f, false);
+            var ds = dust.shape; ds.shapeType = ParticleSystemShapeType.Box; ds.scale = new Vector3(size * 0.9f, 5f, size * 0.9f);
+            string region = last.th != null ? last.th.name : "";
+            Color fall = region switch
+            {
+                "Village" => new Color(1f, 0.85f, 0.95f, 0.8f),   // çiçek yaprakları
+                "Forest" => new Color(0.95f, 0.65f, 0.25f, 0.85f), // sonbahar yaprakları
+                "Mountain" => new Color(1f, 1f, 1f, 0.9f),         // kar
+                "Volcano" => new Color(1f, 0.5f, 0.15f, 0.9f),     // kor kıvılcımları (yükselir)
+                _ => new Color(0.75f, 0.7f, 0.9f, 0.5f)            // kale: toz
+            };
+            bool up = region == "Volcano";
+            var leaves = Fx.Loop(root, new Vector3(0, up ? 0.5f : 9f, 0), fall, region == "Mountain" ? 70 : 30, 0.6f, region == "Mountain" ? 0.08f : 0.14f, up ? 4f : 8f, up ? -0.25f : 0.12f, size * 0.4f, up);
+            var ls = leaves.shape; ls.shapeType = ParticleSystemShapeType.Box; ls.scale = new Vector3(size * 0.9f, 1f, size * 0.9f);
+            var noise = leaves.noise; noise.enabled = true; noise.strength = 0.6f; noise.frequency = 0.4f;
         }
     }
 }

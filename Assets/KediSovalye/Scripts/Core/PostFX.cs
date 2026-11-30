@@ -40,7 +40,9 @@ namespace KediSovalye
             var profile = ScriptableObject.CreateInstance<VolumeProfile>();
             volume.profile = profile;
             bloom = profile.Add<Bloom>(true);
-            if (bloom != null) { bloom.intensity.Override(0.9f); bloom.threshold.Override(0.95f); bloom.scatter.Override(0.7f); }
+            if (bloom != null) { bloom.intensity.Override(1.1f); bloom.threshold.Override(0.9f); bloom.scatter.Override(0.72f); }
+            dof = profile.Add<DepthOfField>(true);
+            if (dof != null) { dof.mode.Override(DepthOfFieldMode.Gaussian); dof.gaussianStart.Override(14f); dof.gaussianEnd.Override(40f); dof.gaussianMaxRadius.Override(1.2f); dof.active = false; }
             var tone = profile.Add<Tonemapping>(true);
             if (tone != null) tone.mode.Override(TonemappingMode.ACES);
             color = profile.Add<ColorAdjustments>(true);
@@ -52,6 +54,15 @@ namespace KediSovalye
         }
 
         UniversalAdditionalCameraData cameraData;
+        DepthOfField dof;
+
+        /// <summary>Ara sahnelerde arka plan hafif bulanıklaşır (sinematik alan derinliği).</summary>
+        public void SetCinematic(bool on)
+        {
+            if (dof == null) return;
+            dof.active = on && SaveSystem.Data.quality > 0;
+            if (vignette != null) vignette.intensity.Override(on ? 0.38f : 0.28f);
+        }
 
         /// <summary>
         /// Görüntü kalitesi. Yüksek: tam çözünürlük, 4x MSAA + SMAA (keskin kenarlar), 4 kademeli gölge, keskin dokular.

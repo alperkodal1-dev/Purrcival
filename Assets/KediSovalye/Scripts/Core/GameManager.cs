@@ -335,6 +335,7 @@ namespace KediSovalye
         /// <summary>Hikâye sahneleri sırasında oyuncu kontrolünü kapat/aç.</summary>
         public void Cutscene(bool on)
         {
+            PostFX.I?.SetCinematic(on);
             if (state == State.GameOver || state == State.Results) return;
             state = on ? State.Cutscene : State.Playing;
         }
