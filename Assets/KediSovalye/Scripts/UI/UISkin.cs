@@ -32,6 +32,19 @@ namespace KediSovalye
             Round = MakeCircle(128, false);
             Ring = MakeCircle(128, true);
             Soft = Sprite.Create(Tex.SoftDot(), new Rect(0, 0, 64, 64), new Vector2(0.5f, 0.5f));
+            // Arayüz paketi varsa: pencere ve düğmeler onun görselleriyle (kenarları esneyen 9 dilim)
+            var pl = PackLinks.I;
+            if (pl != null)
+            {
+                if (pl.uiPanel != null) Panel = Sliced(pl.uiPanel, 0.3f);
+                if (pl.uiButton != null) PanelLight = Sliced(pl.uiButton, 0.35f);
+            }
+        }
+
+        static Sprite Sliced(Texture2D t, float edge)
+        {
+            float b = Mathf.Min(t.width, t.height) * edge;
+            return Sprite.Create(t, new Rect(0, 0, t.width, t.height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(b, b, b, b));
         }
 
         // ------------------------------------------------------------------ Sprite üretimi

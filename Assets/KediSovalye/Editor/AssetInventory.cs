@@ -36,7 +36,7 @@ namespace KediSovalye.EditorTools
                 int tex = files.Count(f => IsImg(f) || f.EndsWith(".mat"));
                 if (tex > 0) sb.AppendLine($"(doku/materyal: {tex})");
                 // Simge paketlerinde PNG adları önemli: yolunda "icon" ya da "Jewelry" geçenleri listele
-                foreach (var f in files.Where(f => IsImg(f) && (f.ToLowerInvariant().Contains("icon") || f.Contains("Jewelry"))))
+                foreach (var f in files.Where(f => IsImg(f) && (f.ToLowerInvariant().Contains("icon") || f.Contains("Jewelry") || f.Contains("GUI") || f.ToLowerInvariant().Contains("ui kit"))))
                     sb.AppendLine(f);
                 foreach (var f in files.Where(f => !(IsImg(f) || f.EndsWith(".mat"))))
                 {

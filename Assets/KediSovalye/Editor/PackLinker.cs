@@ -272,6 +272,32 @@ namespace KediSovalye.EditorTools
             return n;
         }
 
+        // ---- Arayüz paketi: adında button/panel geçen görselleri bul
+        static int LinkUI(PackLinks links)
+        {
+            links.uiPanel = null; links.uiButton = null;
+            Texture2D bestPanel = null, bestButton = null;
+            foreach (var guid in AssetDatabase.FindAssets("t:Texture2D", new[] { "Assets" }))
+            {
+                var path = AssetDatabase.GUIDToAssetPath(guid);
+                var lp = path.ToLowerInvariant();
+                if (path.StartsWith("Assets/KediSovalye") || !(lp.Contains("gui") || lp.Contains("ui kit") || lp.Contains("ui_kit") || lp.Contains("kudriavtseva"))) continue;
+                var n = Path.GetFileNameWithoutExtension(lp);
+                if (n.Contains("icon")) continue;
+                var t = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+                if (t == null) continue;
+                bool isBtn = n.Contains("button") || n.Contains("btn");
+                bool isPanel = !isBtn && (n.Contains("panel") || n.Contains("window") || n.Contains("frame") || n.Contains("popup") || n.Contains("board") || n.Contains("bg") || n.Contains("background"));
+                if (isBtn && (bestButton == null || (n.Contains("normal") || n.Contains("default")) || t.width * t.height > bestButton.width * bestButton.height && !n.Contains("press") && !n.Contains("hover") && !n.Contains("disable")))
+                    bestButton = t;
+                if (isPanel && (bestPanel == null || t.width * t.height > bestPanel.width * bestPanel.height)) bestPanel = t;
+            }
+            links.uiPanel = bestPanel; links.uiButton = bestButton;
+            if (bestPanel != null) Debug.Log("[Arayüz] pencere: " + AssetDatabase.GetAssetPath(bestPanel));
+            if (bestButton != null) Debug.Log("[Arayüz] düğme: " + AssetDatabase.GetAssetPath(bestButton));
+            return (bestPanel ? 1 : 0) + (bestButton ? 1 : 0);
+        }
+
         static PackLinker() { EditorApplication.delayCall += () => Build(false); }
 
         [MenuItem("Kedi Şövalye/Paketleri Bağla")]
@@ -292,6 +318,7 @@ namespace KediSovalye.EditorTools
             FixPinkMaterials();
             found += LinkProps(links);
             found += LinkSkies(links);
+            found += LinkUI(links);
             if (isNew) { if (found == 0) return; AssetDatabase.CreateAsset(links, Out); }
             else EditorUtility.SetDirty(links);
             AssetDatabase.SaveAssets();
