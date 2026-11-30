@@ -62,6 +62,18 @@ namespace KediSovalye
                 lore = "Gökten düşen bir yıldızın kalbi. Kadim şövalyelerin efsanevi kılıcı.",
                 bladeColor = KS.Hex("f2e3ff"), glow = KS.Hex("b15cff") * 2.0f, guardColor = Pal.Gold, bladeLength = 1.2f
             });
+            AddBossSword();
+        }
+
+        static void AddBossSword()
+        {
+            // King Gnawrath yenilince düşen, hikâyenin asıl ödülü
+            Add(new SwordDef
+            {
+                id = "oathblade", name = "Moonstone Oathblade", rarity = Rarity.Efsanevi, bonusDamage = 35, bonusCrit = 0.18f, manaRegen = 4f,
+                lore = "Ay Taşı'nın parçasıyla dövülmüş yemin kılıcı. Aldric'in yemini artık senin.",
+                bladeColor = KS.Hex("eef6ff"), glow = KS.Hex("7fc8ff") * 2.4f, guardColor = KS.Hex("d9dde6"), bladeLength = 1.22f
+            });
         }
 
         static void Add(SwordDef d) => Swords[d.id] = d;
