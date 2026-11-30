@@ -60,7 +60,7 @@ namespace KediSovalye.EditorTools
             ("dodge",   LP + "10_Battle_SFX/35_Miss_Evade_02.wav"),
             ("block",   LP + "10_Battle_SFX/39_Block_03.wav"),
             ("heal",    LP + "8_Buffs_Heals_SFX/02_Heal_02.wav"),
-            ("levelup", LP + "8_Buffs_Heals_SFX/16_Atk_buff_04.wav"),
+            ("levelup", LP + "8_Buffs_Heals_SFX/30_Revive_03.wav"),   // parlak, yükselen kutsal koro: seviye atlama
             ("summon",  LP + "8_Buffs_Heals_SFX/30_Revive_03.wav"),
             ("magic",   LP + "8_Atk_Magic_SFX/25_Wind_01.wav"),
             ("fire",    LP + "8_Atk_Magic_SFX/04_Fire_explosion_04_medium.wav"),

@@ -533,10 +533,13 @@ namespace KediSovalye
 
         /// <summary>El çizimi çanta ekranı: solda 3D kahraman, ortada ekipman yuvaları (kılıç, pelerin, mühür), sağda 4x3 eşya ızgarası.</summary>
         int invPage; string invSelected;
+        bool invReopen;   // Çanta içinden yenileniyorsa açılış sesi çalmasın
 
         void ShowInventoryArt(Texture2D art)
         {
             const float W = 1536, H = 1024;
+            if (!invReopen) AudioFX.Play("bag_open", 0.8f, 0.05f);
+            invReopen = false;
             GameManager.Paused = true; Time.timeScale = 0f;
             var dim = UISkin.Stretch("modalKarartma", menuLayer);
             UISkin.Img(dim, UISkin.Square, new Color(0, 0, 0, 0.6f)).raycastTarget = true;
@@ -575,7 +578,7 @@ namespace KediSovalye
                 equipBtn.onClick.RemoveAllListeners();
                 equipBtn.onClick.AddListener(() => act?.Invoke());
             }
-            void Reopen() { Destroy(dim.gameObject); GameManager.Paused = false; Time.timeScale = 1f; ShowInventory(); }
+            void Reopen() { invReopen = true; invReopen = true; Destroy(dim.gameObject); GameManager.Paused = false; Time.timeScale = 1f; ShowInventory(); }
             void EquipSlot(float x0, float y0, float size, string slotName, string itemId, bool isSword)
             {
                 var sc = Norm("yuva_" + slotName, panel, x0, y0, x0 + size, y0 + size, W, H);
@@ -683,7 +686,7 @@ namespace KediSovalye
                     equipBtn.onClick.AddListener(() =>
                     {
                         if (gd != null) Gear.Equip(id); else hero.Equip(id);
-                        Destroy(dim.gameObject); GameManager.Paused = false; Time.timeScale = 1f; ShowInventory();
+                        invReopen = true; Destroy(dim.gameObject); GameManager.Paused = false; Time.timeScale = 1f; ShowInventory();
                     });
                 });
                 cell.gameObject.AddComponent<ButtonPop>();
@@ -693,16 +696,16 @@ namespace KediSovalye
                 drag.onDrop = () =>
                 {
                     if (gd != null) Gear.Equip(id); else hero.Equip(id);
-                    Destroy(dim.gameObject); GameManager.Paused = false; Time.timeScale = 1f; ShowInventory();
+                    invReopen = true; Destroy(dim.gameObject); GameManager.Paused = false; Time.timeScale = 1f; ShowInventory();
                 };
             }
             if (pages > 1)
             {
-                UISkin.Button(panel, "◀", new Vector2(0.5f, 0), new Vector2(120, 150), new Vector2(80, 64), () => { invPage = (invPage + pages - 1) % pages; Destroy(dim.gameObject); GameManager.Paused = false; Time.timeScale = 1f; ShowInventory(); }, 30);
+                UISkin.Button(panel, "◀", new Vector2(0.5f, 0), new Vector2(120, 150), new Vector2(80, 64), () => { invPage = (invPage + pages - 1) % pages; invReopen = true; Destroy(dim.gameObject); GameManager.Paused = false; Time.timeScale = 1f; ShowInventory(); }, 30);
                 UISkin.Label(UISkin.Rect("sayfa", panel, new Vector2(0.5f, 0), new Vector2(0.5f, 0.5f), new Vector2(220, 150), new Vector2(120, 50)), $"{invPage + 1}/{pages}", 24, UISkin.Parchment);
-                UISkin.Button(panel, "▶", new Vector2(0.5f, 0), new Vector2(320, 150), new Vector2(80, 64), () => { invPage = (invPage + 1) % pages; Destroy(dim.gameObject); GameManager.Paused = false; Time.timeScale = 1f; ShowInventory(); }, 30);
+                UISkin.Button(panel, "▶", new Vector2(0.5f, 0), new Vector2(320, 150), new Vector2(80, 64), () => { invPage = (invPage + 1) % pages; invReopen = true; Destroy(dim.gameObject); GameManager.Paused = false; Time.timeScale = 1f; ShowInventory(); }, 30);
             }
-            UISkin.Button(dim, "Close", new Vector2(0.5f, 0), new Vector2(0, 50), new Vector2(260, 70), () => { Destroy(dim.gameObject); GameManager.Paused = false; Time.timeScale = 1f; }, 26);
+            UISkin.Button(dim, "Close", new Vector2(0.5f, 0), new Vector2(0, 50), new Vector2(260, 70), () => { AudioFX.Play("bag_close", 0.8f, 0.05f); Destroy(dim.gameObject); GameManager.Paused = false; Time.timeScale = 1f; }, 26);
         }
 
         // ================================================================== Menüler

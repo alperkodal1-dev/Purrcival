@@ -65,6 +65,7 @@ namespace KediSovalye
             if (I == null || !SaveSystem.Data.sound) return;
             var c = PackLinks.Sound(id);
             if (c == null) I.clips.TryGetValue(id, out c);
+            if (c == null) { c = Resources.Load<AudioClip>("Audio/" + id); if (c != null) I.clips[id] = c; }   // Resources/Audio/{id}
             if (!logged.Contains(id)) { logged.Add(id); Debug.Log($"[Ses] {id} → {(c ? c.name : "YOK")}"); }
             if (c == null) return;
             I.sfx.pitch = 1f + Random.Range(-pitchVar, pitchVar);
