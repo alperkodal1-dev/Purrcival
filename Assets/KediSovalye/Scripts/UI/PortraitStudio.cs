@@ -105,6 +105,17 @@ namespace KediSovalye
                 }
             }
             var cam = slot.Find("kamera");
+            // En sağlam yol: kafa kemiği varsa kamerayı doğrudan yüze hizala (yüz ortada, kafa sığar)
+            var headBone = model != null ? (Models.FindDeep(model, "mixamorig:Head") ?? Models.FindDeep(model, "Head")) : null;
+            if (headBone != null)
+            {
+                float H = Mathf.Max(0.3f, headBone.position.y - slot.position.y) * 1.3f;   // karakter boyu tahmini
+                var face = headBone.position + Vector3.up * H * 0.08f;                     // kafanın ortası (kulaklar dahil)
+                var fwd = model.forward.Flat().normalized; if (fwd.sqrMagnitude < 0.01f) fwd = Vector3.forward;
+                cam.position = face + fwd * H * 0.95f + Vector3.up * H * 0.04f;
+                cam.LookAt(face);
+                return;
+            }
             cam.localPosition = new Vector3(0, headHeight, dist);
             cam.LookAt(slot.position + Vector3.up * headHeight * 0.97f);
         }
