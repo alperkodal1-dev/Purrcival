@@ -55,6 +55,8 @@ namespace KediSovalye
             Props.Banner(transform, new Vector3(-3, 0, 8), 0, KS.Hex("2c5aa0"));
             Props.Banner(transform, new Vector3(4, 0, 8), 0, KS.Hex("2c5aa0"));
             Props.CatStatue(transform, new Vector3(-3.5f, 0, -1.5f), 140f, 1.4f);
+            // Tripo dekoru: köy meydanında aslan armalı kalkan (Aldric'in eski kalkanı)
+            Props.Decor("LionShield", transform, new Vector3(-3, 0, 8.4f), 0, 1.4f, 0f, 1.4f);
 
             // Kuzey kapısı (çıkış) ve orman sınırı
             LevelBuilder.TreeBorder(transform, size, rng, false, 1f, new List<Vector2> { new Vector2(0, 34), new Vector2(0, -34) });
