@@ -443,7 +443,11 @@ namespace KediSovalye
         public static Rig Rat(Transform parent, RatKind kind)
         {
             var custom = TryCustom(parent, "Rat_" + kind, kind == RatKind.Kral ? 2.2f : kind == RatKind.Kaptan ? 2.6f : kind == RatKind.Iri ? 1.7f : 1.25f);
-            if (custom != null) return custom;
+            if (custom != null)
+            {
+                if (custom.weapon != null) RatWeapon(custom.weapon, kind);
+                return custom;
+            }
 
             var rig = parent.gameObject.AddComponent<Rig>();
             var model = KS.Node("Model", parent, Vector3.zero);
@@ -642,6 +646,38 @@ namespace KediSovalye
             rig.tail = tails;
             rig.CaptureBase();
             return rig;
+        }
+
+        /// <summary>Tripo fare modellerinin eline silah: paslı kılıç, dikenli sopa, satır, asa.</summary>
+        static void RatWeapon(Transform socket, RatKind kind)
+        {
+            var rust = Mat.Lit(KS.Hex("8c5a3b"), 0.7f, 0.35f);
+            var wood = Mat.Lit(KS.Hex("5a3a22"), 0, 0.3f);
+            var w = KS.Node("silah", socket, Vector3.zero);
+            switch (kind)
+            {
+                case RatKind.Asker:
+                    KS.Part(w, KS.Cylinder, wood, Vector3.zero, new Vector3(0.035f, 0.07f, 0.035f));
+                    KS.Part(w, KS.Cube, rust, new Vector3(0, 0.07f, 0), new Vector3(0.16f, 0.025f, 0.04f));
+                    KS.Part(w, MeshGen.Blade(0.45f, 0.07f, 0.02f), rust, new Vector3(0, 0.08f, 0), Vector3.one);
+                    break;
+                case RatKind.Iri:
+                    KS.Part(w, KS.Cylinder, wood, new Vector3(0, 0.25f, 0), new Vector3(0.07f, 0.35f, 0.07f));
+                    KS.Part(w, KS.Sphere, rust, new Vector3(0, 0.62f, 0), new Vector3(0.22f, 0.3f, 0.22f));
+                    for (int i = 0; i < 4; i++)
+                        KS.Part(w, MeshGen.Cone(4, 0.035f, 0.12f), Mat.Lit(KS.Hex("9a9a9a"), 0.8f, 0.5f), new Vector3(0, 0.62f, 0), Vector3.one, new Vector3(90, i * 90, 0));
+                    break;
+                case RatKind.Kaptan:
+                    KS.Part(w, KS.Cylinder, wood, new Vector3(0, 0.05f, 0), new Vector3(0.05f, 0.12f, 0.05f));
+                    KS.Part(w, KS.Cube, rust, new Vector3(0.07f, 0.6f, 0), new Vector3(0.3f, 0.9f, 0.03f));
+                    KS.Part(w, KS.Cube, Mat.Lit(KS.Hex("c9c9c9"), 0.9f, 0.6f), new Vector3(0.22f, 0.6f, 0), new Vector3(0.02f, 0.9f, 0.035f));
+                    break;
+                case RatKind.Kral:
+                    var gold = Mat.Lit(Pal.Gold, 0.95f, 0.75f, KS.Hex("402800"));
+                    KS.Part(w, KS.Cylinder, gold, new Vector3(0, 0.3f, 0), new Vector3(0.04f, 0.42f, 0.04f));
+                    KS.Part(w, KS.Sphere, Mat.Lit(KS.Hex("c27bff"), 0.1f, 0.95f, KS.Hex("9b30ff") * 3f), new Vector3(0, 0.78f, 0), Vector3.one * 0.13f);
+                    break;
+            }
         }
 
         // ---------------------------------------------------------------- Özel modeller

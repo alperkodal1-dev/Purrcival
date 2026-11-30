@@ -55,6 +55,10 @@ namespace KediSovalye
             Props.Banner(transform, new Vector3(-3, 0, 8), 0, KS.Hex("2c5aa0"));
             Props.Banner(transform, new Vector3(4, 0, 8), 0, KS.Hex("2c5aa0"));
             Props.CatStatue(transform, new Vector3(-3.5f, 0, -1.5f), 140f, 1.4f);
+            // Tripo köy seti (ev + ağaç + sandıklar + kayalar): köyün kenarlarında
+            Props.Decor("VillageSet", transform, new Vector3(-23, 0, -26), 35, 9f, 3.8f);
+            Props.Decor("VillageSet", transform, new Vector3(23, 0, -20), -60, 8.5f, 3.6f);
+            Props.Decor("VillageSet", transform, new Vector3(-25, 0, 24), 160, 9f, 3.8f);
 
             // Kuzey kapısı (çıkış) ve orman sınırı
             LevelBuilder.TreeBorder(transform, size, rng, false, 1f, new List<Vector2> { new Vector2(0, 34), new Vector2(0, -34) });
