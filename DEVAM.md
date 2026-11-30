@@ -53,7 +53,7 @@ Oyunun tamamı bu repodadır (Unity 6000.0.32f1, URP). Hikaye: `HIKAYE.md`, Unit
 2. **Android modülü** (kullanıcı, Hub'dan) → ardından Android testi.
 3. **Tripo:** kullanıcı kredi az olduğu için sadece gerekli modeller (`TRIPO_PROMPTLAR.md`). İndirilen GLB'ler `prop.mjs` ile işlenir. Kalanlar: `Brazier`, `CageTrap`, `Throne` elle yerleştirilecek.
 4. ~~Çoklu dil~~ YAPILDI: `Core/Loc.cs` + `Resources/Lang/tr.txt` (İngilizce<TAB>Türkçe). Settings → Language düğmesi; ilk açılışta sistem dili Türkçe ise Türkçe. Metinler `UISkin.Label`, `.text =` atamaları, diyalog, görev, toast ve yüzen yazılarda çevrilir. Yeni metin eklenince tr.txt'ye satır ekle; yeni dil için `{kod}.txt` + `Loc.Languages`. Unity'de doğrulanmadı.
-5. Ses-müzik (ElevenLabs kredisi gelince).
+5. Ses-müzik: CC0 paketlerden eklendi (`Resources/Audio`, kaynaklar `LICENSE_AUDIO.txt`): swing, spin, magic, summon, click, coin, gate, roar, equip + müzik title/village/temple/boss. Kalan prosedürel: hit, slam, levelup, heal, chest, wrong, correct, die, crit. Asset Store paketleri (RPG Essentials SFX, 25 Fantasy RPG Tracks) kullanıcı import ederse onlarla değiştirilebilir.
 6. Mağaza yayını.
 - Tamamlananlar: boss arenaları (VillageGate/Temple/Mountain/Throne/Volcano), tüm bölümleri açan test hilesi.
 

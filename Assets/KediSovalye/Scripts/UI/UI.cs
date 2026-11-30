@@ -793,6 +793,7 @@ namespace KediSovalye
             yield return BigText("Purrcival: The Moonstone Oath", 2.5f);
             yield return BigText("The Moonstone shines again.\nPawhaven is safe... for now.", 3f);
             yield return BigText("Animations: Universal Animation Library by Quaternius (CC0)", 2f);
+            yield return BigText("Music: glitchart, RandomMind, Juhani Junkala · Sounds: artisticdude (CC0, OpenGameArt)", 2f);
             yield return BigText("To be continued...", 2f);
             yield return FadeTo(0f, 1f);
         }

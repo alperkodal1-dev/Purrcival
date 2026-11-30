@@ -79,6 +79,20 @@ namespace KediSovalye.EditorTools
             ti.maxTextureSize = 2048;
         }
 
+        /// <summary>Sesler: müzik akışla (bellek dostu), efektler belleğe açılmış.</summary>
+        void OnPreprocessAudio()
+        {
+            if (!assetPath.StartsWith("Assets/KediSovalye/Resources/Audio/")) return;
+            var ai = (AudioImporter)assetImporter;
+            bool music = Path.GetFileName(assetPath).StartsWith("music_");
+            var st = ai.defaultSampleSettings;
+            st.loadType = music ? AudioClipLoadType.Streaming : AudioClipLoadType.DecompressOnLoad;
+            st.compressionFormat = AudioCompressionFormat.Vorbis;
+            st.quality = music ? 0.6f : 0.8f;
+            ai.defaultSampleSettings = st;
+            ai.forceToMono = !music;
+        }
+
         void OnPreprocessAnimation()
         {
             if (!IsCharacter(assetPath)) return;
