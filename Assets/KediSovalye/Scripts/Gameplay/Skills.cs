@@ -105,7 +105,7 @@ namespace KediSovalye
         /// Ejderha nefesi: önüne konik alev, belirtilen süre boyunca. Hedefi yavaşça takip eder (kaçılabilir).
         /// </summary>
         public static IEnumerator FlameBreath(Unit caster, Transform mouth, Team targetTeam, float duration, float range, float angle,
-            float tickDamage, Color fire, float turnSpeedDeg = 25f)
+            float tickDamage, Color fire, float turnSpeedDeg = 25f, float spinDegPerSec = 0f)
         {
             if (caster == null || caster.Dead) yield break;
             var t0 = Unit.Nearest(caster.Pos, targetTeam, 60f);
@@ -157,8 +157,10 @@ namespace KediSovalye
             {
                 float dt = Time.deltaTime;
                 t += dt; tick -= dt;
+                // Dönerek püskürtme (spin): hedef takip edilmez, sabit hızla etrafında döner
+                if (spinDegPerSec != 0f) { caster.transform.Rotate(0, spinDegPerSec * dt, 0, Space.World); }
                 // Hedefe yavaşça dön (oyuncu yana kaçarak kurtulabilir)
-                var target = Unit.Nearest(caster.Pos, targetTeam, 60f);
+                var target = spinDegPerSec != 0f ? null : Unit.Nearest(caster.Pos, targetTeam, 60f);
                 if (target != null)
                 {
                     var want = Quaternion.LookRotation((target.Pos - caster.Pos).Flat());

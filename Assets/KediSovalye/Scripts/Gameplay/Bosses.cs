@@ -419,9 +419,13 @@ namespace KediSovalye
             }
         }
 
+        bool didInferno;
+
         protected override IEnumerator UseSkill()
         {
             float r = Random.value;
+            // Faz 1'den itibaren: ortadaki mührün üstüne uçup dönerek alev püskürtür
+            if (phase >= 1 && (!didInferno || r < 0.22f)) { didInferno = true; return InfernoSpin(); }
             if (r < 0.3f) return Breath();
             if (r < 0.55f) return TailSweep();
             if (r < 0.8f) return Meteors();
@@ -434,6 +438,41 @@ namespace KediSovalye
             var mouth = Models.FindDeep(transform, "Agiz") ?? Models.FindDeep(transform, "Head");
             yield return Skills.FlameBreath(unit, mouth, Team.Player, 4f, 12f, 55f, phase >= 2 ? 11f : 8f, new Color(0.65f, 0.2f, 1f), phase >= 2 ? 32f : 22f);
             yield return new WaitForSeconds(0.6f); // Nefesten sonra yorulur: saldırı fırsatı
+            busy = false;
+        }
+
+        /// <summary>
+        /// Cehennem Girdabı: Nyxmaw kanat çırpıp arenanın ortasındaki mühre konar, şahlanır ve
+        /// kendi etrafında dönerek alev püskürtür. Alevden kaçmak için onunla birlikte dönmek (alevin önünden kaçmak) gerekir.
+        /// </summary>
+        IEnumerator InfernoSpin()
+        {
+            busy = true;
+            UI.I.Toast("Nyxmaw takes the center of the seal! Run ahead of the flames!");
+            AudioFX.Play("roar", 1f, 0);
+            unit.rig.Play("cast", 1f);
+            // Ortaya uçuş (kısa sıçrama)
+            var from = unit.Pos; var to = home;
+            Fx.Shockwave(from, new Color(0.6f, 0.2f, 1f), 5f, 0.4f);
+            for (float t = 0; t < 1f; t += Time.deltaTime / 1.1f)
+            {
+                var p = Vector3.Lerp(from, to, Mathf.SmoothStep(0, 1, t));
+                p.y = Mathf.Sin(t * Mathf.PI) * 4f;
+                transform.position = p;
+                yield return null;
+            }
+            transform.position = new Vector3(to.x, 0, to.z);
+            CameraRig.I.Shake(0.5f, 0.6f);
+            Fx.Shockwave(to, new Color(1f, 0.4f, 0.1f), 9f, 0.6f);
+            AudioFX.Play("slam", 1f, 0);
+            foreach (var u in Unit.InRadius(to, 3.5f, Team.Player)) u.TakeDamage(30, unit);
+            yield return new WaitForSeconds(0.5f);
+            // Dönerek alev: ~1.3 tur, faz 2'de daha hızlı ve uzun
+            var mouth = Models.FindDeep(transform, "Agiz") ?? Models.FindDeep(transform, "Head");
+            float spin = (Random.value < 0.5f ? 1 : -1) * (phase >= 2 ? 95f : 75f);
+            yield return Skills.FlameBreath(unit, mouth, Team.Player, phase >= 2 ? 6.5f : 5.5f, 13f, 38f, phase >= 2 ? 12f : 9f,
+                new Color(1f, 0.45f, 0.12f), 0f, spin);
+            yield return new WaitForSeconds(1.2f); // Yorulur: saldırı fırsatı
             busy = false;
         }
 
