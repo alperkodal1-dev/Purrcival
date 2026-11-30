@@ -14,6 +14,8 @@ namespace KediSovalye
         float t, life = 1.1f, scale;
         Vector2 drift;
 
+        static Font damageFont;
+
         public static void Show(Vector3 worldPos, string msg, Color c, float size = 1f)
         {
             if (UI.I == null || CameraRig.I == null) return;
@@ -36,7 +38,12 @@ namespace KediSovalye
             ft.world = worldPos;
             ft.text.text = Loc.T(msg);
             ft.text.color = c;
-            ft.text.fontSize = Mathf.RoundToInt(38 * size);
+            // Hasar sayıları: tombul, WoW eklentisi tarzı yazı tipi (Luckiest Guy); diğer yazılar başlık yazı tipi
+            bool number = msg.Length > 0 && (char.IsDigit(msg[0]) || ((msg[0] == '+' || msg[0] == '-') && msg.Length > 1 && char.IsDigit(msg[1])));
+            if (damageFont == null) damageFont = Resources.Load<Font>("Fonts/Damage");
+            ft.text.font = number && damageFont != null ? damageFont : UISkin.Title;
+            ft.text.fontStyle = number ? FontStyle.Normal : FontStyle.Bold;
+            ft.text.fontSize = Mathf.RoundToInt((number ? 44 : 38) * size);
             ft.t = 0; ft.scale = size;
             ft.drift = new Vector2(Random.Range(-30f, 30f), 0);
             ft.Update();
