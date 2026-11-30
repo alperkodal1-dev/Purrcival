@@ -119,10 +119,10 @@ namespace KediSovalye
             if (art != null)
             {
                 var fr = UISkin.Rect("KahramanCercevesi", hud, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-230, 10), new Vector2(780, 390));
-                var pr = Norm("portre", fr, 110, 195, 590, 675);
-                pr.gameObject.AddComponent<Image>().sprite = UISkin.Round;
-                pr.gameObject.AddComponent<Mask>().showMaskGraphic = false;
-                portrait = UISkin.Stretch("rt", pr).gameObject.AddComponent<RawImage>();
+                var apr = Norm("portre", fr, 110, 195, 590, 675);
+                apr.gameObject.AddComponent<Image>().sprite = UISkin.Round;
+                apr.gameObject.AddComponent<Mask>().showMaskGraphic = false;
+                portrait = UISkin.Stretch("rt", apr).gameObject.AddComponent<RawImage>();
                 portrait.texture = PortraitStudio.I != null ? PortraitStudio.I.heroRT : null;
                 portrait.raycastTarget = false;
                 hpFill = ArtBar(fr, 690, 312, 1655, 408, KS.Hex("2fbf4d"), out hpText);
@@ -132,10 +132,10 @@ namespace KediSovalye
                 frameImg.sprite = Sprite.Create(art, new Rect(0, 0, art.width, art.height), new Vector2(0.5f, 0.5f));
                 frameImg.raycastTarget = false;
                 nameText = UISkin.Label(Norm("ad", fr, 700, 60, 1700, 180), "", 28, UISkin.Gold, TextAnchor.MiddleLeft, true);
-                var lvl = Norm("seviye", fr, 280, 700, 420, 840);
-                UISkin.Img(lvl, UISkin.Round, UISkin.Gold);
-                UISkin.Img(UISkin.Stretch("i", lvl, 4), UISkin.Round, UISkin.Ink);
-                levelText = UISkin.Label(lvl, "1", 26, UISkin.Gold, TextAnchor.MiddleCenter, true);
+                var alv = Norm("seviye", fr, 280, 700, 420, 840);
+                UISkin.Img(alv, UISkin.Round, UISkin.Gold);
+                UISkin.Img(UISkin.Stretch("i", alv, 4), UISkin.Round, UISkin.Ink);
+                levelText = UISkin.Label(alv, "1", 26, UISkin.Gold, TextAnchor.MiddleCenter, true);
                 return;
             }
             var frame = UISkin.Rect("KahramanCercevesi", hud, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-260, 18), new Vector2(660, 190));
