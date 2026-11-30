@@ -99,6 +99,9 @@ namespace KediSovalye
             }
             Fx.Burst(unit.Pos + Vector3.up * 0.5f, Pal.UIGold, 12, 2.5f, 0.18f, 0.7f, 1.5f, true);
             Loot.OnEnemyDied(unit);
+            AudioFX.Play("die", 0.6f);
+            Fx.Burst(unit.Pos + Vector3.up * 0.5f, new Color(0.75f, 0.72f, 0.7f, 0.85f), 26, 2.2f, 0.9f, 1.1f, -0.4f, false, 0.6f);
+            Fx.Burst(unit.Pos + Vector3.up * 0.8f, unit.isElite || unit.isBoss ? new Color(1f, 0.75f, 0.25f) : new Color(1f, 1f, 1f), unit.isElite ? 30 : 14, 4f, 0.18f, 0.5f, 1f, true, 0.3f);
             if (unit.isElite || unit.isBoss) PackFx.Spawn("death_elite", unit.Pos + Vector3.up * 0.6f, unit.isBoss ? 2f : 1.2f, 3f);
             else PackFx.Spawn("death", unit.Pos + Vector3.up * 0.4f, 1f, 2f);
             onDeath?.Invoke(this);
@@ -174,6 +177,7 @@ namespace KediSovalye
             busy = true;
             attackTimer = unit.attackCooldown * Random.Range(0.9f, 1.15f);
             unit.rig.Play(kind == Models.RatKind.Iri ? "slam" : "attack", kind == Models.RatKind.Iri ? 0.9f : 0.6f);
+            AudioFX.Play("enemy_swing", 0.35f);
             yield return new WaitForSeconds(kind == Models.RatKind.Iri ? 0.6f : 0.3f);
             if (!unit.Dead && t != null && !t.Dead)
             {
@@ -185,7 +189,8 @@ namespace KediSovalye
                 else if (KS.FlatDist(unit.Pos, t.Pos) <= unit.attackRange + t.radius + 0.5f)
                 {
                     t.TakeDamage(unit.damage * Random.Range(0.85f, 1.15f), unit);
-                    AudioFX.Play("hit", 0.5f);
+                    AudioFX.Play(Random.value < 0.5f ? "claw" : "bite", 0.6f);
+                    Fx.Burst(t.Pos + Vector3.up * 0.9f, new Color(1f, 0.35f, 0.25f), 10, 3f, 0.12f, 0.35f, 2f, true, 0.2f);
                     if (kind == Models.RatKind.Iri) { Fx.Shockwave(t.Pos, new Color(0.8f, 0.6f, 0.4f), 1.6f, 0.3f); CameraRig.I.Shake(0.15f, 0.2f); }
                 }
             }

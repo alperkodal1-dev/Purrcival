@@ -36,7 +36,7 @@ namespace KediSovalye
         // Kullanıcı kararı: paket ses efektleri, büyü efektleri ve gökyüzü kapalı (oyunun kendi ses/efekt/gökyüzü kullanılır)
         public static bool UseSounds = true, UseEffects = false, UseSkies = false, UseProps = false;
         // Sadece gerçekçi savaş/arayüz sesleri pakettenden; diğerleri oyunun kendi sesleri
-        static readonly HashSet<string> AllowedSounds = new HashSet<string> { "swing", "spin", "hit", "crit", "die", "slam", "heal", "coin", "click", "equip", "wrong", "correct", "dodge", "block" };
+        static readonly HashSet<string> AllowedSounds = new HashSet<string> { "swing", "spin", "hit", "crit", "die", "slam", "heal", "coin", "click", "equip", "wrong", "correct", "dodge", "block", "claw", "bite", "enemy_swing" };
 
         public static AudioClip Sound(string key) { if (!UseSounds || !AllowedSounds.Contains(key)) return null; var p = I; if (p == null) return null; foreach (var l in p.sounds) if (l.key == key && l.clip) return l.clip; return null; }
         public static AudioClip Music(string key) { var p = I; if (p == null) return null; foreach (var l in p.music) if (l.key == key && l.clip) return l.clip; return null; }

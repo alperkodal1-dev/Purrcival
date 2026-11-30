@@ -324,6 +324,9 @@ namespace KediSovalye
             bool crit = Random.value < unit.critChance;
             float dmg = unit.damage * Random.Range(0.9f, 1.1f) * (crit ? 2f : 1f);
             t.TakeDamage(dmg, unit, crit);
+            var hp = t.Pos + Vector3.up * 0.9f + (unit.Pos - t.Pos).normalized * 0.3f;
+            Fx.Burst(hp, crit ? new Color(1f, 0.85f, 0.3f) : new Color(1f, 0.95f, 0.85f), crit ? 22 : 12, crit ? 5f : 3.5f, 0.1f, 0.3f, 1.5f, true, 0.15f);
+            Fx.Burst(hp, new Color(0.85f, 0.15f, 0.15f), crit ? 10 : 5, 2.5f, 0.12f, 0.45f, 3f, false, 0.1f);
             if (lifesteal > 0) unit.hp = Mathf.Min(unit.maxHp, unit.hp + dmg * lifesteal);
             if (sword.burnDps > 0) t.SetBurn(sword.burnDps, 3f, unit);
             Fx.Slash(unit.Pos, transform.eulerAngles.y + (altSwing ? 20 : -20), sword.glow.maxColorComponent > 0.3f ? sword.glow : new Color(1f, 0.95f, 0.8f), 1.8f, 110f);

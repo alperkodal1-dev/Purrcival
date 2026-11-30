@@ -63,12 +63,10 @@ namespace KediSovalye
         public static void Play(string id, float vol = 0.7f, float pitchVar = 0.08f)
         {
             if (I == null || !SaveSystem.Data.sound) return;
-            if (!I.clips.TryGetValue(id, out var c) || c == null)
-            {
-                c = PackLinks.Sound(id);   // Sadece paketlerde olan sesler (fire, dodge, equip...)
-                I.clips[id] = c;
-                if (c == null) return;
-            }
+            var c = PackLinks.Sound(id);
+            if (c == null) I.clips.TryGetValue(id, out c);
+            if (!logged.Contains(id)) { logged.Add(id); Debug.Log($"[Ses] {id} → {(c ? c.name : "YOK")}"); }
+            if (c == null) return;
             I.sfx.pitch = 1f + Random.Range(-pitchVar, pitchVar);
             I.sfx.PlayOneShot(c, vol * SaveSystem.Data.sfxVol);
         }
@@ -88,6 +86,8 @@ namespace KediSovalye
             if (c == null && theme.StartsWith("calm_")) return Resolve(theme.Substring(5));
             return c != null ? c : MakeMusic(theme);
         }
+
+        static readonly HashSet<string> logged = new HashSet<string>();
 
         public static void PlayMusic(string theme)
         {
