@@ -190,6 +190,7 @@ namespace KediSovalye
                 FloatingText.Show(unit.Pos + Vector3.up * 2.6f, "LEVEL " + d.level + "!", new Color(1f, 0.85f, 0.3f), 1.6f);
                 AudioFX.Play("levelup", 0.8f, 0);
                 PackFx.Spawn("levelup", unit.Pos, 1f, 2.5f, transform);
+                PackFx.Spawn("levelup_stars", unit.Pos + Vector3.up * 3f, 1f, 3f);
             }
         }
 
@@ -328,6 +329,7 @@ namespace KediSovalye
             Fx.Slash(unit.Pos, transform.eulerAngles.y + (altSwing ? 20 : -20), sword.glow.maxColorComponent > 0.3f ? sword.glow : new Color(1f, 0.95f, 0.8f), 1.8f, 110f);
             AudioFX.Play(crit ? "crit" : "hit", 0.7f);
             if (crit) PackFx.Spawn("crit_hit", t.Pos + Vector3.up, 0.8f, 1.5f);
+            else PackFx.Spawn("hit_small", t.Pos + Vector3.up, 0.6f, 1f);
             if (crit) CameraRig.I.Shake(0.12f, 0.15f);
         }
 
@@ -425,7 +427,8 @@ namespace KediSovalye
             lockT = 0.75f;
             unit.rig.Play("spin", 0.8f);
             AudioFX.Play("spin", 0.8f, 0);
-            PackFx.Spawn("spin", unit.Pos + Vector3.up * 0.8f, 1.4f, 1.5f, transform);
+            if (!PackFx.Spawn(sword.burnDps > 0 ? "fire_trail" : "spin_trail", unit.Pos + Vector3.up * 0.9f, 1.3f, 1.5f, transform))
+                PackFx.Spawn("spin", unit.Pos + Vector3.up * 0.8f, 1.4f, 1.5f, transform);
             // Dönerken etrafında mavi kılıç kasırgası
             var whirl = Fx.Loop(transform, new Vector3(0, 0.8f, 0), KS.Hex("7ad7ff"), 90, 3.5f, 0.28f, 0.35f, 0f, 1.4f, true);
             var wsh = whirl.shape; wsh.shapeType = ParticleSystemShapeType.Circle; wsh.radius = 1.6f;

@@ -16,6 +16,7 @@ namespace KediSovalye.EditorTools
         const string FM = "Assets/Free Music 01/LOOP VERSIONS/";
         const string LP = "Assets/Leohpaz/RPG_Essentials_Free/";
         const string HV = "Assets/Hovl Studio/Magic effects pack/Prefabs/";
+        const string CF = "Assets/JMO Assets/Cartoon FX Remaster/CFXR Prefabs/";
 
         // Tema → müzik (AudioFX.PlayMusic)
         static readonly (string key, string path)[] Music =
@@ -69,7 +70,18 @@ namespace KediSovalye.EditorTools
             ("summon",       HV + "Portals/Portal yellow.prefab"),
             ("summon_circle",HV + "Magic circles/Magic circle.prefab"),
             ("holy_hit",     HV + "Hits and explosions/Holy hit.prefab"),
+            ("crit_hit",     CF + "Sword Trails/Plain/CFXR4 Sword Hit PLAIN (Cross).prefab"),
             ("crit_hit",     HV + "Sparks/Sparks explode white.prefab"),
+            ("hit_small",    CF + "Misc/CFXR3 Hit Misc A.prefab"),
+            ("spin_trail",   CF + "Sword Trails/Plain/CFXR4 Sword Trail PLAIN (360 Spiral).prefab"),
+            ("fire_trail",   CF + "Sword Trails/Fire/CFXR4 Sword Trail FIRE (360 Spiral).prefab"),
+            ("ground_hit",   CF + "Impacts/CFXR2 Ground Hit.prefab"),
+            ("loot_glow",    CF + "Misc/CFXR2 Shiny Item (Loop).prefab"),
+            ("death_elite",  CF + "Eerie/CFXR2 WW Enemy Explosion.prefab"),
+            ("holy_light",   CF + "Light/CFXR3 Hit Light B (Air).prefab"),
+            ("levelup_stars",CF + "Magic Misc/CFXR4 Falling Stars.prefab"),
+            ("poof",         CF + "Misc/CFXR Magic Poof.prefab"),
+            ("smoke_bomb",   CF + "Misc/CFXR3 Hit Misc F Smoke.prefab"),
             ("fire_nova",    HV + "AoE effects/Red energy explosion.prefab"),
             ("spin",         HV + "AoE effects/AoE slash orange.prefab"),
             ("slam",         HV + "AoE effects/Ground AOE explosion.prefab"),
@@ -97,7 +109,7 @@ namespace KediSovalye.EditorTools
             int found = 0, total = 0;
             foreach (var (k, p) in Music) { total++; var c = AssetDatabase.LoadAssetAtPath<AudioClip>(p); if (c) { found++; links.music.Add(new PackLinks.ClipLink { key = k, clip = c }); } else if (log) Debug.LogWarning("[Paket] bulunamadı: " + p); }
             foreach (var (k, p) in Sounds) { total++; var c = AssetDatabase.LoadAssetAtPath<AudioClip>(p); if (c) { found++; links.sounds.Add(new PackLinks.ClipLink { key = k, clip = c }); } else if (log) Debug.LogWarning("[Paket] bulunamadı: " + p); }
-            foreach (var (k, p) in Effects) { total++; var g = AssetDatabase.LoadAssetAtPath<GameObject>(p); if (g) { found++; links.effects.Add(new PackLinks.FxLink { key = k, prefab = g }); } else if (log) Debug.LogWarning("[Paket] bulunamadı: " + p); }
+            foreach (var (k, p) in Effects) { if (links.effects.Exists(e => e.key == k)) continue; total++; var g = AssetDatabase.LoadAssetAtPath<GameObject>(p); if (g) { found++; links.effects.Add(new PackLinks.FxLink { key = k, prefab = g }); } else if (log) Debug.LogWarning("[Paket] bulunamadı: " + p); }
             if (isNew) { if (found == 0) return; AssetDatabase.CreateAsset(links, Out); }
             else EditorUtility.SetDirty(links);
             AssetDatabase.SaveAssets();

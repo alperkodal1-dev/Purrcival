@@ -91,6 +91,8 @@ namespace KediSovalye.EditorTools
             urp.supportsHDR = true;
             urp.msaaSampleCount = 2;
             urp.renderScale = 1f;
+            urp.supportsCameraDepthTexture = true;    // Cartoon FX efektleri için
+            urp.supportsCameraOpaqueTexture = true;
             EditorUtility.SetDirty(urp);
         }
 
