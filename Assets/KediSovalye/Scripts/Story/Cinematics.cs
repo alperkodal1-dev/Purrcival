@@ -13,10 +13,10 @@ namespace KediSovalye
         Rig rig;
         static readonly string[] Taunts =
         {
-            "Hihihi! Yakalayamazsın kedicik!",
-            "Ay Taşı artık benim!",
-            "Daha hızlı koş, tüy yumağı!",
-            "Kral asla yakalanmaz! Kiii!"
+            "Hehehe! You can't catch me, kitty!",
+            "The Moonstone is mine now!",
+            "Run faster, furball!",
+            "The king is never caught! Eeek!"
         };
 
         public static FleeingKing Spawn(Transform parent, Vector3 pos, float yaw)

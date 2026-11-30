@@ -40,8 +40,8 @@ namespace KediSovalye
             unit.moveSpeed *= 1.3f;
             unit.attackCooldown *= 0.7f;
             unit.damage *= 1.25f;
-            FloatingText.Show(unit.Pos + Vector3.up * (unit.hpBarHeight + 0.5f), "ÖFKELENDİ!", new Color(1f, 0.2f, 0.15f), 1.8f);
-            UI.I.Toast(unit.displayName + " öfkelendi! Saldırıları hızlandı.");
+            FloatingText.Show(unit.Pos + Vector3.up * (unit.hpBarHeight + 0.5f), "ENRAGED!", new Color(1f, 0.2f, 0.15f), 1.8f);
+            UI.I.Toast(unit.displayName + " is enraged! Its attacks are faster.");
             AudioFX.Play("roar", 1f, 0);
             CameraRig.I.Shake(0.3f, 0.8f);
             Fx.Loop(transform, new Vector3(0, 1f, 0), new Color(1f, 0.15f, 0.1f), 25, 1f, 0.5f, 1f, -0.4f, unit.radius);
@@ -182,7 +182,7 @@ namespace KediSovalye
             go.transform.rotation = Quaternion.Euler(0, 180, 0);
             var u = go.AddComponent<Unit>();
             u.team = Team.Enemy;
-            u.displayName = "Bozulmuş Muhafız";
+            u.displayName = "Corrupted Guardian";
             u.maxHp = 1700; u.damage = 28; u.armor = 12; u.moveSpeed = 2.4f; u.attackRange = 2.6f; u.attackCooldown = 2f;
             u.radius = 1.1f; u.isBoss = true; u.showHpBar = false; u.hpBarHeight = 4.5f; u.aggroRange = 14f; u.xpReward = 400; u.goldReward = 90;
             var ai = go.AddComponent<GuardianAI>();
@@ -279,7 +279,7 @@ namespace KediSovalye
             go.transform.rotation = Quaternion.Euler(0, 180, 0);
             var u = go.AddComponent<Unit>();
             u.team = Team.Enemy;
-            u.displayName = "Shadewing, Nyxmaw'ın Muhafızı";
+            u.displayName = "Shadewing, Guardian of Nyxmaw";
             u.maxHp = 2600; u.damage = 30; u.armor = 10; u.moveSpeed = 3.6f; u.attackRange = 2.4f; u.attackCooldown = 1.5f;
             u.radius = 1f; u.isBoss = true; u.showHpBar = false; u.hpBarHeight = 4f; u.aggroRange = 18f; u.xpReward = 600; u.goldReward = 120;
             var ai = go.AddComponent<ShadewingAI>();
@@ -356,7 +356,7 @@ namespace KediSovalye
         {
             busy = true;
             unit.invulnerable = 5f;
-            UI.I.Toast("Shadewing havalandı! Yerdeki dairelerden kaç!");
+            UI.I.Toast("Shadewing takes flight! Dodge the circles on the ground!");
             AudioFX.Play("roar", 1f, 0);
             var model = unit.rig.model; float t = 0;
             while (t < 0.8f) { t += Time.deltaTime; if (model) model.localPosition = Vector3.up * 6f * KS.EaseInOut(t / 0.8f); yield return null; }
@@ -480,7 +480,7 @@ namespace KediSovalye
         IEnumerator Eclipse()
         {
             busy = true;
-            UI.I.Toast("TUTULMA! Gökyüzü karardı. Kombo yeteneğini (T) kullan!");
+            UI.I.Toast("ECLIPSE! The sky has gone dark. Use your Combo ability (T)!");
             AudioFX.Play("roar", 1f, 0);
             if (LevelBuilder.Sun) LevelBuilder.Sun.intensity *= 0.45f;
             RenderSettings.ambientSkyColor *= 0.6f;

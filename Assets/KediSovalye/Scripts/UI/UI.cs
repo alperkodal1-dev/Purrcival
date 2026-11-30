@@ -88,7 +88,7 @@ namespace KediSovalye
             else
             {
                 var hint = UISkin.Rect("klavye", hud, new Vector2(0, 0), new Vector2(0, 0), new Vector2(30, 24), new Vector2(560, 60));
-                UISkin.Label(hint, "WASD: yürü · Fare: tıkla-yürü/saldır · Q E C Shift R T: yetenekler · F: etkileşim · H: iksir", 20, new Color(1, 1, 1, 0.55f), TextAnchor.LowerLeft);
+                UISkin.Label(hint, "WASD: move · Mouse: click to move/attack · Q E C Shift R T: abilities · F: interact · H: potion", 20, new Color(1, 1, 1, 0.55f), TextAnchor.LowerLeft);
             }
             BuildToast();
         }
@@ -179,7 +179,7 @@ namespace KediSovalye
             UISkin.Img(box, UISkin.Panel, new Color(1, 1, 1, 0.92f));
             objectiveText = UISkin.Label(UISkin.Stretch("t", box, 22), "", 26, UISkin.Parchment, TextAnchor.MiddleLeft);
             // Çanta (envanter) ve duraklatma
-            var bag = UISkin.Button(hud, "Çanta", new Vector2(0, 1), new Vector2(110, -200), new Vector2(170, 70), ShowInventory, 26);
+            var bag = UISkin.Button(hud, "Bag", new Vector2(0, 1), new Vector2(110, -200), new Vector2(170, 70), ShowInventory, 26);
             var pause = UISkin.Button(hud, "II", new Vector2(0, 1), new Vector2(240, -200), new Vector2(70, 70), () => GameManager.I.Pause(true), 28);
         }
 
@@ -204,7 +204,7 @@ namespace KediSovalye
         {
             var area = UISkin.Rect("Yetenekler", hud, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-24, 24), new Vector2(560, 470));
             // Büyük saldırı düğmesi
-            var atk = new AbilityButton(area, -1, "attack", KS.Hex("e2bd6a"), new Vector2(-130, 130), 220, "Saldır", hero);
+            var atk = new AbilityButton(area, -1, "attack", KS.Hex("e2bd6a"), new Vector2(-130, 130), 220, "Attack", hero);
             abilityButtons.Add(atk);
             Vector2[] slots = { new Vector2(-330, 90), new Vector2(-310, 250), new Vector2(-190, 360), new Vector2(-40, 390), new Vector2(-420, 230), new Vector2(-460, 380) };
             for (int i = 0; i < hero.abilities.Length && i < slots.Length; i++)
@@ -253,7 +253,7 @@ namespace KediSovalye
             toastBox.gameObject.SetActive(false);
         }
 
-        public void SetObjective(string text) { if (objectiveText) objectiveText.text = "<color=#e2bd6a>Görev:</color> " + text; }
+        public void SetObjective(string text) { if (objectiveText) objectiveText.text = "<color=#e2bd6a>Quest:</color> " + text; }
 
         public void Toast(string text)
         {
@@ -283,8 +283,8 @@ namespace KediSovalye
             mpText.text = $"{Mathf.FloorToInt(hero.mana)} / {Mathf.FloorToInt(hero.maxMana)}";
             levelText.text = d.level.ToString();
             nameText.text = u.displayName;
-            goldText.text = d.gold + " altın";
-            potionText.text = d.potions + " iksir";
+            goldText.text = d.gold + " gold";
+            potionText.text = d.potions + " potions";
             foreach (var b in abilityButtons) b.Refresh();
             bool near = hero.nearInteract != null && GameManager.CanControl;
             interactBtn.gameObject.SetActive(near);
@@ -386,9 +386,9 @@ namespace KediSovalye
             raw.raycastTarget = false;
             var nameT = UISkin.Label(UISkin.Rect("ad", panel, new Vector2(0, 1), new Vector2(0, 1), new Vector2(300, -20), new Vector2(1100, 54)), "", 36, UISkin.Gold, TextAnchor.MiddleLeft, true);
             var body = UISkin.Label(UISkin.Rect("metin", panel, new Vector2(0, 1), new Vector2(0, 1), new Vector2(300, -80), new Vector2(1160, 190)), "", 32, UISkin.Parchment, TextAnchor.UpperLeft);
-            var hint = UISkin.Label(UISkin.Rect("ipucu", panel, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-28, 14), new Vector2(400, 40)), "Devam ▸", 24, new Color(1, 1, 1, 0.5f), TextAnchor.LowerRight);
+            var hint = UISkin.Label(UISkin.Rect("ipucu", panel, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-28, 14), new Vector2(400, 40)), "Continue ▸", 24, new Color(1, 1, 1, 0.5f), TextAnchor.LowerRight);
             bool skipAll = false;
-            UISkin.Button(panel, "Atla", new Vector2(1, 1), new Vector2(-90, -40), new Vector2(140, 56), () => skipAll = true, 24);
+            UISkin.Button(panel, "Skip", new Vector2(1, 1), new Vector2(-90, -40), new Vector2(140, 56), () => skipAll = true, 24);
             foreach (var line in lines)
             {
                 if (skipAll) break;
@@ -428,27 +428,27 @@ namespace KediSovalye
         // ================================================================== Ödül pencereleri
         public void ShowLoot(string swordId, int gold, int potions, bool newSword)
         {
-            var panel = Modal("Hazine!", 820, 460);
+            var panel = Modal("Treasure!", 820, 460);
             string body = "";
             if (swordId != null)
             {
                 var s = Items.Get(swordId);
-                body += $"<size=40><color=#{ColorUtility.ToHtmlStringRGB(s.RarityColor)}>{s.name}</color></size>\n<color=#{ColorUtility.ToHtmlStringRGB(s.RarityColor)}>{s.RarityName}</color>  ·  +{s.bonusDamage} hasar  ·  +%{Mathf.RoundToInt(s.bonusCrit * 100)} kritik\n<i>{s.lore}</i>\n";
+                body += $"<size=40><color=#{ColorUtility.ToHtmlStringRGB(s.RarityColor)}>{s.name}</color></size>\n<color=#{ColorUtility.ToHtmlStringRGB(s.RarityColor)}>{s.RarityName}</color>  ·  +{s.bonusDamage} damage  ·  +{Mathf.RoundToInt(s.bonusCrit * 100)}% crit\n<i>{s.lore}</i>\n";
             }
-            if (gold > 0) body += $"\n+{gold} altın";
-            if (potions > 0) body += $"   +{potions} iksir";
+            if (gold > 0) body += $"\n+{gold} gold";
+            if (potions > 0) body += $"   +{potions} potions";
             UISkin.Label(UISkin.Rect("m", panel, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 30), new Vector2(740, 280)), body, 28, UISkin.Parchment);
             if (swordId != null && newSword)
-                UISkin.Button(panel, "Kuşan", new Vector2(0.5f, 0), new Vector2(-170, 70), new Vector2(300, 80), () => { hero?.Equip(swordId); CloseModal(panel); });
-            UISkin.Button(panel, "Tamam", new Vector2(0.5f, 0), new Vector2(swordId != null && newSword ? 170 : 0, 70), new Vector2(300, 80), () => CloseModal(panel));
+                UISkin.Button(panel, "Equip", new Vector2(0.5f, 0), new Vector2(-170, 70), new Vector2(300, 80), () => { hero?.Equip(swordId); CloseModal(panel); });
+            UISkin.Button(panel, "OK", new Vector2(0.5f, 0), new Vector2(swordId != null && newSword ? 170 : 0, 70), new Vector2(300, 80), () => CloseModal(panel));
         }
 
         public void ShowRelic(RelicDef r)
         {
-            var panel = Modal("Yeni Güç!", 900, 480);
+            var panel = Modal("New Power!", 900, 480);
             UISkin.Label(UISkin.Rect("m", panel, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 30), new Vector2(820, 300)),
                 $"<size=44><color=#{ColorUtility.ToHtmlStringRGB(r.color)}>{r.name}</color></size>\n\n{r.power}\n\n<i>{r.lore}</i>", 28, UISkin.Parchment);
-            UISkin.Button(panel, "Harika!", new Vector2(0.5f, 0), new Vector2(0, 70), new Vector2(320, 80), () => { CloseModal(panel); ShowHUD(hero); });
+            UISkin.Button(panel, "Awesome!", new Vector2(0.5f, 0), new Vector2(0, 70), new Vector2(320, 80), () => { CloseModal(panel); ShowHUD(hero); });
         }
 
         RectTransform Modal(string title, float w, float h)
@@ -475,7 +475,7 @@ namespace KediSovalye
             if (!GameManager.CanControl) return;
             var art = Resources.Load<Texture2D>("UI/InventoryPanel");
             if (art != null) { ShowInventoryArt(art); return; }
-            var panel = Modal("Çanta", 1200, 760);
+            var panel = Modal("Bag", 1200, 760);
             var d = SaveSystem.Data;
             float y = -110;
             foreach (var id in d.swords)
@@ -484,12 +484,12 @@ namespace KediSovalye
                 var row = UISkin.Rect("k_" + id, panel, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, y), new Vector2(1100, 86));
                 UISkin.Img(row, UISkin.PanelLight, id == d.equipped ? new Color(1.1f, 1.05f, 0.8f) : Color.white);
                 UISkin.Label(UISkin.Rect("ad", row, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(24, 0), new Vector2(760, 80)),
-                    $"<color=#{ColorUtility.ToHtmlStringRGB(s.RarityColor)}>{s.name}</color>  <size=22>({s.RarityName}) +{s.bonusDamage} hasar, +%{Mathf.RoundToInt(s.bonusCrit * 100)} kritik{(s.burnDps > 0 ? ", yakar" : "")}{(s.flame.a > 0 ? ", mavi alev" : "")}</size>", 28, UISkin.Parchment, TextAnchor.MiddleLeft, true);
-                if (id == d.equipped) UISkin.Label(UISkin.Rect("k", row, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-30, 0), new Vector2(220, 70)), "Kuşanıldı", 26, UISkin.Gold, TextAnchor.MiddleRight, true);
+                    $"<color=#{ColorUtility.ToHtmlStringRGB(s.RarityColor)}>{s.name}</color>  <size=22>({s.RarityName}) +{s.bonusDamage} damage, +{Mathf.RoundToInt(s.bonusCrit * 100)}% crit{(s.burnDps > 0 ? ", burns" : "")}{(s.flame.a > 0 ? ", blue flame" : "")}</size>", 28, UISkin.Parchment, TextAnchor.MiddleLeft, true);
+                if (id == d.equipped) UISkin.Label(UISkin.Rect("k", row, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-30, 0), new Vector2(220, 70)), "Equipped", 26, UISkin.Gold, TextAnchor.MiddleRight, true);
                 else
                 {
                     string cap = id;
-                    UISkin.Button(row, "Kuşan", new Vector2(1, 0.5f), new Vector2(-130, 0), new Vector2(200, 64), () => { hero.Equip(cap); CloseModal(panel); ShowInventory(); }, 26);
+                    UISkin.Button(row, "Equip", new Vector2(1, 0.5f), new Vector2(-130, 0), new Vector2(200, 64), () => { hero.Equip(cap); CloseModal(panel); ShowInventory(); }, 26);
                 }
                 y -= 96;
             }
@@ -497,7 +497,7 @@ namespace KediSovalye
             foreach (var r in Relics.All) if (Relics.Has(r.id)) relics += $"<color=#{ColorUtility.ToHtmlStringRGB(r.color)}>{r.name}</color>: {r.power}\n";
             if (relics != "")
                 UISkin.Label(UISkin.Rect("esyalar", panel, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 120), new Vector2(1100, 170)), relics, 22, UISkin.Parchment, TextAnchor.UpperLeft);
-            UISkin.Button(panel, "Kapat", new Vector2(0.5f, 0), new Vector2(0, 54), new Vector2(280, 74), () => CloseModal(panel));
+            UISkin.Button(panel, "Close", new Vector2(0.5f, 0), new Vector2(0, 54), new Vector2(280, 74), () => CloseModal(panel));
         }
 
         /// <summary>El çizimi çanta ekranı: solda 3D kahraman, ortada ekipman yuvaları (kılıç, pelerin, mühür), sağda 4x3 eşya ızgarası.</summary>
@@ -512,13 +512,13 @@ namespace KediSovalye
             var bg = UISkin.Stretch("arka", panel).gameObject.AddComponent<Image>();
             bg.sprite = Sprite.Create(art, new Rect(0, 0, art.width, art.height), new Vector2(0.5f, 0.5f)); bg.raycastTarget = true;
             var d = SaveSystem.Data;
-            UISkin.Label(Norm("baslik", panel, 735, 85, 1245, 175, W, H), "Çanta", 40, UISkin.Gold, TextAnchor.MiddleCenter, true);
+            UISkin.Label(Norm("baslik", panel, 735, 85, 1245, 175, W, H), "Bag", 40, UISkin.Gold, TextAnchor.MiddleCenter, true);
             // Kahraman önizlemesi (canlı 3D)
             var prev = Norm("onizleme", panel, 115, 160, 505, 830, W, H);
             var raw = prev.gameObject.AddComponent<RawImage>(); raw.texture = PortraitStudio.I != null ? PortraitStudio.I.heroRT : null; raw.uvRect = new Rect(0.15f, 0, 0.7f, 1f);
             var sw = Items.Get(d.equipped);
             UISkin.Label(Norm("istat", panel, 120, 700, 500, 830, W, H),
-                $"<color=#{ColorUtility.ToHtmlStringRGB(sw.RarityColor)}>{sw.name}</color>\nSeviye {d.level} · Hasar {Mathf.RoundToInt(hero.unit.damage)} · Can {Mathf.RoundToInt(hero.unit.maxHp)}", 22, UISkin.Parchment);
+                $"<color=#{ColorUtility.ToHtmlStringRGB(sw.RarityColor)}>{sw.name}</color>\nLevel {d.level} · Damage {Mathf.RoundToInt(hero.unit.damage)} · Health {Mathf.RoundToInt(hero.unit.maxHp)}", 22, UISkin.Parchment);
             // Ekipman yuvaları: kuşanılan kılıç / pelerin / mühür
             void Glow(float cy, bool on, Color c) { if (on) { var g = UISkin.Img(Norm("parilti", panel, 550, cy - 85, 710, cy + 85, W, H), UISkin.Ring, c); } }
             Glow(330, true, sw.RarityColor);
@@ -526,7 +526,7 @@ namespace KediSovalye
             Glow(700, Relics.Has(Relics.OathSigil), KS.Hex("ffcf6b"));
             // Eşya ızgarası: sahip olunan kılıçlar
             float[] xs = { 742, 925, 1108, 1290 }; float[] ys = { 252, 435, 618 };
-            Text info = UISkin.Label(Norm("bilgi", panel, 560, 850, 1480, 960, W, H), "Bir kılıca dokun: kuşan", 22, UISkin.Parchment);
+            Text info = UISkin.Label(Norm("bilgi", panel, 560, 850, 1480, 960, W, H), "Tap a sword to equip it", 22, UISkin.Parchment);
             for (int i = 0; i < d.swords.Count && i < 12; i++)
             {
                 var s2 = Items.Get(d.swords[i]); string id = s2.id;
@@ -540,7 +540,7 @@ namespace KediSovalye
                 b.onClick.AddListener(() => { hero.Equip(id); Destroy(dim.gameObject); GameManager.Paused = false; Time.timeScale = 1f; ShowInventory(); });
                 cell.gameObject.AddComponent<ButtonPop>();
             }
-            UISkin.Button(dim, "Kapat", new Vector2(0.5f, 0), new Vector2(0, 50), new Vector2(260, 70), () => { Destroy(dim.gameObject); GameManager.Paused = false; Time.timeScale = 1f; }, 26);
+            UISkin.Button(dim, "Close", new Vector2(0.5f, 0), new Vector2(0, 50), new Vector2(260, 70), () => { Destroy(dim.gameObject); GameManager.Paused = false; Time.timeScale = 1f; }, 26);
         }
 
         // ================================================================== Menüler
@@ -550,70 +550,146 @@ namespace KediSovalye
             pausePanel = null;
         }
 
-        public void ShowTitle()
+        /// <summary>
+        /// Ana menü: sadece Hikâye Modu (kaldığı yerden devam eder) ve Ayarlar.
+        /// slam = giriş sinematiğinin sonunda logo büyük bir darbeyle iner.
+        /// </summary>
+        public void ShowTitle(bool slam = false)
         {
             hud.gameObject.SetActive(false);
             hero = null;
             ClearMenus();
             var t = UISkin.Stretch("Baslik", menuLayer);
-            var logo = UISkin.Rect("logo", t, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -70), new Vector2(1600, 200));
+            var anim = t.gameObject.AddComponent<TitleAnim>();
+            anim.slam = slam;
+
+            // Logo + parıltı katmanı + alt başlık
+            var logo = UISkin.Rect("logo", t, new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(0, -170), new Vector2(1600, 200));
             var lt = UISkin.Label(logo, "PURRCIVAL", 150, UISkin.Gold, TextAnchor.MiddleCenter, true);
             var o = lt.gameObject.AddComponent<Outline>(); o.effectColor = new Color(0.2f, 0.1f, 0, 0.9f); o.effectDistance = new Vector2(4, -4);
-            UISkin.Label(UISkin.Rect("alt", t, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -260), new Vector2(1400, 70)), "The Moonstone Oath", 54, UISkin.Parchment, TextAnchor.MiddleCenter, true);
+            var shadow = lt.gameObject.AddComponent<Shadow>(); shadow.effectColor = new Color(0, 0, 0, 0.6f); shadow.effectDistance = new Vector2(0, -10);
+            var shine = UISkin.Label(logo, "PURRCIVAL", 150, new Color(1, 1, 1, 0), TextAnchor.MiddleCenter, true, "parilti");
+            var sub = UISkin.Rect("alt", t, new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(0, -300), new Vector2(1400, 70));
+            var subText = UISkin.Label(sub, "The Moonstone Oath", 54, UISkin.Parchment, TextAnchor.MiddleCenter, true);
+            anim.logo = logo; anim.logoText = lt; anim.logoOutline = o; anim.shine = shine; anim.sub = sub; anim.subText = subText;
+
+            // Hikâye Modu: ilerleme varsa kaldığı bölümden devam eder
             var d = SaveSystem.Data;
-            float y = 330;
-            if (d.hasSave)
+            var story = UISkin.Button(t, "Story Mode", new Vector2(0.15f, 0), new Vector2(0, 300), new Vector2(500, 110), () => GameManager.I.PlayStory(), 44);
+            anim.items.Add((RectTransform)story.transform);
+            if (SaveSystem.HasProgress)
             {
-                UISkin.Button(t, "Devam Et", new Vector2(0.15f, 0), new Vector2(0, y), new Vector2(440, 96), () => GameManager.I.Continue(), 38); y -= 112;
+                int ch = Mathf.Clamp(d.currentChapter, 0, GameManager.ChapterNames.Length - 1);
+                var cap = UISkin.Rect("devam", t, new Vector2(0.15f, 0), new Vector2(0.5f, 0.5f), new Vector2(0, 226), new Vector2(700, 40));
+                UISkin.Label(cap, "Continue · " + GameManager.ChapterNames[ch], 24, new Color(UISkin.Parchment.r, UISkin.Parchment.g, UISkin.Parchment.b, 0.85f), TextAnchor.MiddleCenter);
+                anim.items.Add(cap);
             }
-            UISkin.Button(t, "Yeni Oyun", new Vector2(0.15f, 0), new Vector2(0, y), new Vector2(440, 96), () => GameManager.I.NewGame(), 38); y -= 112;
-            UISkin.Button(t, "Bölüm Seç", new Vector2(0.15f, 0), new Vector2(0, y), new Vector2(440, 96), ShowChapterSelect, 38); y -= 112;
-            UISkin.Button(t, "Ayarlar", new Vector2(0.15f, 0), new Vector2(0, y), new Vector2(440, 96), ShowSettings, 38);
-            var ver = UISkin.Label(UISkin.Rect("surum", t, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-20, 10), new Vector2(600, 40)), "Geliştirme sürümü 0.1", 20, new Color(1, 1, 1, 0.4f), TextAnchor.LowerRight);
+            var settings = UISkin.Button(t, "Settings", new Vector2(0.15f, 0), new Vector2(0, 140), new Vector2(500, 96), () => ShowSettings(true), 36);
+            anim.items.Add((RectTransform)settings.transform);
+
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-            // Test hilesi: sürüm yazısına 5 kez dokun → tüm bölümler açılır.
-            // Sadece editörde ve "Development Build" işaretli derlemelerde var; mağaza sürümüne girmez.
+            var ver = UISkin.Label(UISkin.Rect("surum", t, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-20, 10), new Vector2(600, 40)), "Development build 0.1", 20, new Color(1, 1, 1, 0.4f), TextAnchor.LowerRight);
+            // Test: sürüm yazısına 5 kez dokun → geliştirici bölüm seçimi. Sadece editör/Development Build; mağaza sürümünde yok.
             int taps = 0;
             ver.raycastTarget = true;
-            var vb = ver.gameObject.AddComponent<Button>();
-            vb.onClick.AddListener(() =>
-            {
-                if (++taps < 5) return;
-                taps = 0;
-                d.unlockedChapter = GameManager.ChapterNames.Length - 1;
-                SaveSystem.Save();
-                ver.text = "Tüm bölümler açıldı (test)";
-            });
+            ver.gameObject.AddComponent<Button>().onClick.AddListener(() => { if (++taps >= 5) { taps = 0; ShowChapterSelect(); } });
+#else
+            UISkin.Label(UISkin.Rect("surum", t, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-20, 10), new Vector2(600, 40)), "v" + Application.version, 20, new Color(1, 1, 1, 0.4f), TextAnchor.LowerRight);
 #endif
         }
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        /// <summary>Sadece geliştirici testi: herhangi bir bölüme atla.</summary>
         void ShowChapterSelect()
         {
-            var panel = Modal("Bölüm Seç", 1000, 760);
+            var panel = Modal("Chapters (dev)", 1000, 760);
             GameManager.Paused = false; Time.timeScale = 1f;
-            var d = SaveSystem.Data;
             for (int i = 0; i < GameManager.ChapterNames.Length; i++)
             {
                 int idx = i;
-                var b = UISkin.Button(panel, GameManager.ChapterNames[i], new Vector2(0.5f, 1), new Vector2(0, -140 - i * 104), new Vector2(860, 88), () => { CloseModal(panel); GameManager.I.StartChapter(idx); }, 30);
-                b.interactable = i <= d.unlockedChapter || Application.isEditor;   // editörde test için hepsi açık
+                UISkin.Button(panel, GameManager.ChapterNames[i], new Vector2(0.5f, 1), new Vector2(0, -140 - i * 104), new Vector2(860, 88), () => { CloseModal(panel); GameManager.I.StartChapter(idx); }, 30);
             }
-            UISkin.Button(panel, "Geri", new Vector2(0.5f, 0), new Vector2(0, 56), new Vector2(260, 74), () => CloseModal(panel));
+            UISkin.Button(panel, "Back", new Vector2(0.5f, 0), new Vector2(0, 56), new Vector2(260, 74), () => CloseModal(panel));
         }
+#endif
 
-        void ShowSettings()
+        void ShowSettings() => ShowSettings(false);
+
+        /// <summary>Ayarlar. Ana menüden açılınca hikâyeyi baştan başlatma seçeneği de vardır.</summary>
+        void ShowSettings(bool fromTitle)
         {
-            var panel = Modal("Ayarlar", 820, 620);
+            bool canRestart = fromTitle && SaveSystem.HasProgress;
+            var panel = Modal("Settings", 820, canRestart ? 730 : 620);
             var d = SaveSystem.Data;
             Text sTxt = null, mTxt = null, qTxt = null;
-            string[] q = { "Düşük", "Orta", "Yüksek" };
-            sTxt = UISkin.Button(panel, "", new Vector2(0.5f, 1), new Vector2(0, -150), new Vector2(620, 88), () => { d.sound = !d.sound; SaveSystem.Save(); sTxt.text = "Ses: " + (d.sound ? "Açık" : "Kapalı"); }).GetComponentInChildren<Text>();
-            mTxt = UISkin.Button(panel, "", new Vector2(0.5f, 1), new Vector2(0, -260), new Vector2(620, 88), () => { d.music = !d.music; SaveSystem.Save(); AudioFX.RefreshMute(); mTxt.text = "Müzik: " + (d.music ? "Açık" : "Kapalı"); }).GetComponentInChildren<Text>();
-            qTxt = UISkin.Button(panel, "", new Vector2(0.5f, 1), new Vector2(0, -370), new Vector2(620, 88), () => { d.quality = (d.quality + 1) % 3; SaveSystem.Save(); PostFX.I?.ApplyQuality(); qTxt.text = "Grafik: " + q[d.quality]; }).GetComponentInChildren<Text>();
-            sTxt.text = "Ses: " + (d.sound ? "Açık" : "Kapalı");
-            mTxt.text = "Müzik: " + (d.music ? "Açık" : "Kapalı");
-            qTxt.text = "Grafik: " + q[d.quality];
-            UISkin.Button(panel, "Kapat", new Vector2(0.5f, 0), new Vector2(0, 60), new Vector2(260, 74), () => CloseModal(panel));
+            string[] q = { "Low", "Medium", "High" };
+            string OnOff(bool b) => b ? "On" : "Off";
+            sTxt = UISkin.Button(panel, "", new Vector2(0.5f, 1), new Vector2(0, -150), new Vector2(620, 88), () => { d.sound = !d.sound; SaveSystem.Save(); sTxt.text = "Sound: " + OnOff(d.sound); }).GetComponentInChildren<Text>();
+            mTxt = UISkin.Button(panel, "", new Vector2(0.5f, 1), new Vector2(0, -260), new Vector2(620, 88), () => { d.music = !d.music; SaveSystem.Save(); AudioFX.RefreshMute(); mTxt.text = "Music: " + OnOff(d.music); }).GetComponentInChildren<Text>();
+            qTxt = UISkin.Button(panel, "", new Vector2(0.5f, 1), new Vector2(0, -370), new Vector2(620, 88), () => { d.quality = (d.quality + 1) % 3; SaveSystem.Save(); PostFX.I?.ApplyQuality(); qTxt.text = "Graphics: " + q[d.quality]; }).GetComponentInChildren<Text>();
+            sTxt.text = "Sound: " + OnOff(d.sound);
+            mTxt.text = "Music: " + OnOff(d.music);
+            qTxt.text = "Graphics: " + q[d.quality];
+            if (canRestart)
+                UISkin.Button(panel, "Restart Story", new Vector2(0.5f, 1), new Vector2(0, -480), new Vector2(620, 88), () => { CloseModal(panel); ConfirmRestart(); }, 32);
+            UISkin.Button(panel, "Close", new Vector2(0.5f, 0), new Vector2(0, 60), new Vector2(260, 74), () => CloseModal(panel));
+        }
+
+        void ConfirmRestart()
+        {
+            var panel = Modal("Restart Story?", 900, 460);
+            UISkin.Label(UISkin.Rect("m", panel, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 30), new Vector2(800, 180)),
+                "The story will start again from Chapter I.\nYour level, gold and swords will be reset.", 30, UISkin.Parchment);
+            UISkin.Button(panel, "Restart", new Vector2(0.5f, 0), new Vector2(-170, 70), new Vector2(300, 84), () => { CloseModal(panel); SaveSystem.NewGame(); ShowTitle(); });
+            UISkin.Button(panel, "Cancel", new Vector2(0.5f, 0), new Vector2(170, 70), new Vector2(300, 84), () => CloseModal(panel));
+        }
+
+        // ================================================================== Giriş sinematiği
+        RectTransform introLayer;
+
+        /// <summary>Sinematik şeritleri ve "atla" ipucu.</summary>
+        public void IntroOverlay(bool on)
+        {
+            if (introLayer != null) { Destroy(introLayer.gameObject); introLayer = null; }
+            if (!on) return;
+            hud.gameObject.SetActive(false);
+            ClearMenus();
+            introLayer = UISkin.Stretch("Intro", overlayLayer);
+            introLayer.SetAsFirstSibling();
+            foreach (var top in new[] { true, false })
+            {
+                var bar = UISkin.Rect(top ? "ustSerit" : "altSerit", introLayer, new Vector2(0.5f, top ? 1 : 0), new Vector2(0.5f, top ? 1 : 0), Vector2.zero, new Vector2(4000, 120));
+                UISkin.Img(bar, UISkin.Square, Color.black);
+            }
+            UISkin.Label(UISkin.Rect("atla", introLayer, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-30, 30), new Vector2(500, 50)), "Tap to skip", 24, new Color(1, 1, 1, 0.45f), TextAnchor.LowerRight);
+        }
+
+        /// <summary>Alt üçte, yavaşça beliren anlatıcı yazısı.</summary>
+        public IEnumerator IntroCaption(string text, float hold)
+        {
+            if (introLayer == null) yield break;
+            var rt = UISkin.Rect("anlatim", introLayer, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 170), new Vector2(1600, 120));
+            var t = UISkin.Label(rt, text, 40, UISkin.Parchment, TextAnchor.MiddleCenter);
+            t.fontStyle = FontStyle.Italic;
+            float time = 0, total = hold + 1.4f;
+            while (time < total && rt != null)
+            {
+                time += Time.unscaledDeltaTime;
+                float a = time < 0.7f ? time / 0.7f : time > total - 0.7f ? (total - time) / 0.7f : 1;
+                t.color = new Color(t.color.r, t.color.g, t.color.b, a);
+                yield return null;
+            }
+            if (rt != null) Destroy(rt.gameObject);
+        }
+
+        /// <summary>Ekranın tamamını kaplayan anlık ışık patlaması (logo inişi, kılıç parıltısı).</summary>
+        public IEnumerator WhiteFlash(float peak, float dur)
+        {
+            var img = UISkin.Img(overlayLayer, UISkin.Square, new Color(1, 0.97f, 0.88f, peak), "flas");
+            img.raycastTarget = false;
+            float t = 0;
+            while (t < dur) { t += Time.unscaledDeltaTime; img.color = new Color(1, 0.97f, 0.88f, peak * (1 - t / dur)); yield return null; }
+            Destroy(img.gameObject);
         }
 
         public void ShowPause(bool on)
@@ -625,11 +701,11 @@ namespace KediSovalye
             UISkin.Img(dim, UISkin.Square, new Color(0, 0, 0, 0.6f)).raycastTarget = true;
             var p = UISkin.Rect("p", dim, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(620, 600));
             UISkin.Img(p, UISkin.Panel, Color.white);
-            UISkin.Label(UISkin.Rect("b", p, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -20), new Vector2(560, 80)), "Duraklatıldı", 48, UISkin.Gold, TextAnchor.MiddleCenter, true);
-            UISkin.Button(p, "Devam", new Vector2(0.5f, 1), new Vector2(0, -170), new Vector2(460, 88), () => GameManager.I.Pause(false));
-            UISkin.Button(p, "Bölümü Yeniden Başlat", new Vector2(0.5f, 1), new Vector2(0, -280), new Vector2(460, 88), () => { GameManager.I.Pause(false); GameManager.I.RetryChapter(); }, 28);
-            UISkin.Button(p, "Ayarlar", new Vector2(0.5f, 1), new Vector2(0, -390), new Vector2(460, 88), ShowSettings);
-            UISkin.Button(p, "Ana Menü", new Vector2(0.5f, 1), new Vector2(0, -500), new Vector2(460, 88), () => { GameManager.I.Pause(false); GameManager.I.ShowTitle(); });
+            UISkin.Label(UISkin.Rect("b", p, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -20), new Vector2(560, 80)), "Paused", 48, UISkin.Gold, TextAnchor.MiddleCenter, true);
+            UISkin.Button(p, "Resume", new Vector2(0.5f, 1), new Vector2(0, -170), new Vector2(460, 88), () => GameManager.I.Pause(false));
+            UISkin.Button(p, "Restart Chapter", new Vector2(0.5f, 1), new Vector2(0, -280), new Vector2(460, 88), () => { GameManager.I.Pause(false); GameManager.I.RetryChapter(); }, 28);
+            UISkin.Button(p, "Settings", new Vector2(0.5f, 1), new Vector2(0, -390), new Vector2(460, 88), ShowSettings);
+            UISkin.Button(p, "Main Menu", new Vector2(0.5f, 1), new Vector2(0, -500), new Vector2(460, 88), () => { GameManager.I.Pause(false); GameManager.I.ShowTitle(); });
         }
 
         public IEnumerator ChapterCard(string title, string subtitle)
@@ -684,21 +760,21 @@ namespace KediSovalye
 
         public void ShowResults(string title, float seconds, int chests, bool last, Action onContinue)
         {
-            var panel = Modal(last ? "Zafer!" : "Bölüm Tamamlandı", 900, 520);
+            var panel = Modal(last ? "Victory!" : "Chapter Complete", 900, 520);
             GameManager.Paused = false; Time.timeScale = 1f;
             var d = SaveSystem.Data;
             UISkin.Label(UISkin.Rect("m", panel, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 30), new Vector2(820, 260)),
-                $"{title}\n\nSüre: {Mathf.FloorToInt(seconds / 60)} dk {Mathf.FloorToInt(seconds % 60)} sn\nAçılan sandık: {chests}\nSeviye: {d.level}   ·   Altın: {d.gold}", 30, UISkin.Parchment);
-            UISkin.Button(panel, last ? "Son" : "Devam", new Vector2(0.5f, 0), new Vector2(0, 70), new Vector2(320, 84), () => { CloseModal(panel); onContinue?.Invoke(); });
+                $"{title}\n\nTime: {Mathf.FloorToInt(seconds / 60)} min {Mathf.FloorToInt(seconds % 60)} s\nChests opened: {chests}\nLevel: {d.level}   ·   Gold: {d.gold}", 30, UISkin.Parchment);
+            UISkin.Button(panel, last ? "The End" : "Continue", new Vector2(0.5f, 0), new Vector2(0, 70), new Vector2(320, 84), () => { CloseModal(panel); onContinue?.Invoke(); });
         }
 
         public void ShowGameOver()
         {
-            var panel = Modal("Yenildin...", 820, 440);
+            var panel = Modal("Defeated...", 820, 440);
             UISkin.Label(UISkin.Rect("m", panel, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 40), new Vector2(740, 160)),
-                "Bir şövalye düşebilir, ama yemini düşmez.\nTekrar dene!", 30, UISkin.Parchment);
-            UISkin.Button(panel, "Tekrar Dene", new Vector2(0.5f, 0), new Vector2(-170, 70), new Vector2(300, 84), () => { CloseModal(panel); GameManager.I.RetryChapter(); });
-            UISkin.Button(panel, "Ana Menü", new Vector2(0.5f, 0), new Vector2(170, 70), new Vector2(300, 84), () => { CloseModal(panel); GameManager.I.ShowTitle(); });
+                "A knight may fall, but never his oath.\nTry again!", 30, UISkin.Parchment);
+            UISkin.Button(panel, "Try Again", new Vector2(0.5f, 0), new Vector2(-170, 70), new Vector2(300, 84), () => { CloseModal(panel); GameManager.I.RetryChapter(); });
+            UISkin.Button(panel, "Main Menu", new Vector2(0.5f, 0), new Vector2(170, 70), new Vector2(300, 84), () => { CloseModal(panel); GameManager.I.ShowTitle(); });
         }
 
         public IEnumerator Credits()
@@ -706,9 +782,9 @@ namespace KediSovalye
             yield return FadeTo(1f, 1.2f);
             hud.gameObject.SetActive(false);
             yield return BigText("Purrcival: The Moonstone Oath", 2.5f);
-            yield return BigText("Ay Taşı yeniden parlıyor.\nPawhaven güvende... şimdilik.", 3f);
-            yield return BigText("Animasyonlar: Universal Animation Library — Quaternius (CC0)", 2f);
-            yield return BigText("Devam edecek...", 2f);
+            yield return BigText("The Moonstone shines again.\nPawhaven is safe... for now.", 3f);
+            yield return BigText("Animations: Universal Animation Library by Quaternius (CC0)", 2f);
+            yield return BigText("To be continued...", 2f);
             yield return FadeTo(0f, 1f);
         }
     }
@@ -737,7 +813,7 @@ namespace KediSovalye
             cdFill.type = Image.Type.Filled; cdFill.fillMethod = Image.FillMethod.Radial360; cdFill.fillOrigin = 2; cdFill.fillClockwise = false;
             cdText = UISkin.Label(rt, "", (int)(size * 0.3f), Color.white, TextAnchor.MiddleCenter, true);
             lockImg = UISkin.Img(rt, UISkin.Round, new Color(0.05f, 0.05f, 0.08f, 0.82f), "kilit");
-            UISkin.Label(lockImg.transform, "Kilitli", (int)(size * 0.16f), new Color(1, 1, 1, 0.7f), TextAnchor.MiddleCenter, true);
+            UISkin.Label(lockImg.transform, "Locked", (int)(size * 0.16f), new Color(1, 1, 1, 0.7f), TextAnchor.MiddleCenter, true);
             var keyBadge = UISkin.Rect("tus", rt, new Vector2(1, 0), new Vector2(1, 0), new Vector2(6, -6), new Vector2(index < 0 ? 0 : 54, 40));
             if (index >= 0)
             {
@@ -770,6 +846,74 @@ namespace KediSovalye
             transform.localScale = Vector3.one * Mathf.Lerp(0.85f, 1f, k);
             if (t > 0.3f) { transform.localScale = Vector3.one; Destroy(this); }
         }
+    }
+
+    /// <summary>
+    /// Ana menü canlandırması: logo iner (slam modunda büyükten çarparak), altın parıltı soldan sağa geçer,
+    /// alt başlık yükselir, düğmeler sırayla soldan kayar. Sonra logo hafifçe süzülür, ara ara parlar.
+    /// </summary>
+    public class TitleAnim : MonoBehaviour
+    {
+        public bool slam;
+        public RectTransform logo, sub;
+        public Text logoText, shine, subText;
+        public Outline logoOutline;
+        public readonly List<RectTransform> items = new List<RectTransform>();
+        readonly List<(RectTransform rt, CanvasGroup cg, Vector2 home)> rows = new List<(RectTransform, CanvasGroup, Vector2)>();
+        Vector2 logoHome, subHome;
+        float t;
+
+        void Start()
+        {
+            logoHome = logo.anchoredPosition; subHome = sub.anchoredPosition;
+            foreach (var it in items)
+            {
+                var cg = it.gameObject.GetComponent<CanvasGroup>() ?? it.gameObject.AddComponent<CanvasGroup>();
+                rows.Add((it, cg, it.anchoredPosition));
+            }
+            Apply();
+        }
+
+        void Update() { t += Time.unscaledDeltaTime; Apply(); }
+
+        void Apply()
+        {
+            // Logo: slam → 2.6x'ten çarparak iner; normal → yumuşak büyüyerek belirir
+            float logoDur = slam ? 0.45f : 0.9f;
+            float lk = Mathf.Clamp01(t / logoDur);
+            float scale = slam ? Mathf.Lerp(2.6f, 1f, lk * lk) : Mathf.Lerp(0.82f, 1f, KS.EaseOutBack(lk));
+            if (slam && lk >= 1f) scale = 1f + Mathf.Sin(Mathf.Clamp01((t - logoDur) / 0.35f) * Mathf.PI) * 0.045f;   // çarpma sonrası esneme
+            float bob = Mathf.Sin(t * 1.1f) * 6f * Mathf.Clamp01(t - 1.5f);
+            logo.localScale = Vector3.one * scale;
+            logo.anchoredPosition = logoHome + new Vector2(0, bob);
+            SetA(logoText, slam ? Mathf.Clamp01(lk * 3f) : lk);
+            // Kenar ışıması nabız gibi atar
+            float pulse = 0.5f + 0.5f * Mathf.Sin(t * 2.2f);
+            logoOutline.effectColor = Color.Lerp(new Color(0.2f, 0.1f, 0, 0.9f), new Color(0.55f, 0.32f, 0.05f, 0.95f), pulse * Mathf.Clamp01(t - 1f));
+
+            // Parıltı: ilk inişte ve sonra her 6 saniyede bir kısa beyaz geçiş
+            float cycle = (t - (slam ? 0.45f : 0.8f)) % 6f;
+            float sa = cycle >= 0 && cycle < 0.5f ? Mathf.Sin(cycle / 0.5f * Mathf.PI) * 0.55f : 0f;
+            SetA(shine, sa);
+            shine.rectTransform.anchoredPosition = new Vector2(Mathf.Lerp(-30f, 30f, cycle / 0.5f), 0);
+
+            // Alt başlık
+            float sk = KS.EaseInOut(Mathf.Clamp01((t - 0.55f) / 0.7f));
+            sub.anchoredPosition = subHome + new Vector2(0, -30f * (1 - sk));
+            SetA(subText, sk);
+
+            // Düğmeler: sırayla soldan kayarak
+            for (int i = 0; i < rows.Count; i++)
+            {
+                float k = KS.EaseOutBack(Mathf.Clamp01((t - 0.9f - i * 0.14f) / 0.5f));
+                var r = rows[i];
+                r.rt.anchoredPosition = r.home + new Vector2(-420f * (1 - k), 0);
+                r.cg.alpha = Mathf.Clamp01(k * 1.4f);
+                r.cg.interactable = r.cg.blocksRaycasts = k > 0.6f;
+            }
+        }
+
+        static void SetA(Text x, float a) { if (x) x.color = new Color(x.color.r, x.color.g, x.color.b, a); }
     }
 
     /// <summary>Çentikli telefon ekranları için güvenli alan.</summary>

@@ -11,7 +11,7 @@ namespace KediSovalye
     {
         public static readonly List<Unit> All = new List<Unit>();
 
-        public string displayName = "Birim";
+        public string displayName = "Unit";
         public Team team = Team.Enemy;
         public float maxHp = 100, hp = 100, armor = 0, damage = 10;
         public float attackRange = 1.5f, attackCooldown = 1.2f, moveSpeed = 3.5f, radius = 0.45f, critChance = 0.05f;
@@ -103,7 +103,7 @@ namespace KediSovalye
         public void TakeDamage(float amount, Unit src, bool crit = false, bool showNumber = true, bool isBurn = false)
         {
             if (Dead || amount <= 0) return;
-            if (invulnerable > 0) { if (showNumber && !isBurn) FloatingText.Show(Pos + Vector3.up * hpBarHeight, "Kaçtı!", new Color(0.6f, 0.75f, 1f), 0.8f); return; }
+            if (invulnerable > 0) { if (showNumber && !isBurn) FloatingText.Show(Pos + Vector3.up * hpBarHeight, "Dodged!", new Color(0.6f, 0.75f, 1f), 0.8f); return; }
             float reduced = amount * 100f / (100f + armor * 6f);
             if (shieldTime > 0) reduced *= 0.5f;
             reduced = Mathf.Max(1f, Mathf.Round(reduced));
@@ -113,7 +113,7 @@ namespace KediSovalye
             if (showNumber)
             {
                 Color c = team == Team.Player ? new Color(1f, 0.35f, 0.3f) : isBurn ? new Color(1f, 0.6f, 0.2f) : crit ? new Color(1f, 0.85f, 0.2f) : Color.white;
-                FloatingText.Show(Pos + Vector3.up * hpBarHeight, (crit ? "KRİTİK " : "") + reduced.ToString("0"), c, crit ? 1.35f : 1f);
+                FloatingText.Show(Pos + Vector3.up * hpBarHeight, (crit ? "CRIT " : "") + reduced.ToString("0"), c, crit ? 1.35f : 1f);
             }
             if (!isBurn) Fx.Burst(Pos + Vector3.up * 0.8f, team == Team.Enemy ? new Color(1f, 0.9f, 0.7f) : new Color(1f, 0.4f, 0.3f), crit ? 14 : 7, 3.5f, 0.2f, 0.35f, 1f, true);
             if (hp <= 0)
@@ -127,7 +127,7 @@ namespace KediSovalye
         {
             if (Dead) return;
             stunTime = Mathf.Max(stunTime, isBoss ? dur * 0.4f : dur);
-            FloatingText.Show(Pos + Vector3.up * (hpBarHeight + 0.2f), "SERSEMLEDİ", new Color(1f, 0.95f, 0.5f), 0.9f);
+            FloatingText.Show(Pos + Vector3.up * (hpBarHeight + 0.2f), "STUNNED", new Color(1f, 0.95f, 0.5f), 0.9f);
         }
 
         public void Heal(float amount)

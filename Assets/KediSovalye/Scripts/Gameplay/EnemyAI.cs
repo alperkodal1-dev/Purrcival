@@ -55,7 +55,7 @@ namespace KediSovalye
                 u.isElite = true;
                 u.maxHp *= 1.8f; u.damage *= 1.4f; u.armor += 3;
                 u.xpReward *= 2; u.goldReward *= 3;
-                u.displayName = "Elit " + u.displayName;
+                u.displayName = "Elite " + u.displayName;
             }
             var rig = Models.Rat(go.transform, kind);
             if (u.isElite)
@@ -94,7 +94,7 @@ namespace KediSovalye
             {
                 hero.AddXp(unit.xpReward);
                 SaveSystem.Data.gold += unit.goldReward;
-                FloatingText.Show(unit.Pos + Vector3.up * 1.2f, "+" + unit.goldReward + " altın", Pal.UIGold, 0.8f);
+                FloatingText.Show(unit.Pos + Vector3.up * 1.2f, "+" + unit.goldReward + " gold", Pal.UIGold, 0.8f);
                 AudioFX.Play("coin", 0.4f);
             }
             Fx.Burst(unit.Pos + Vector3.up * 0.5f, Pal.UIGold, 12, 2.5f, 0.18f, 0.7f, 1.5f, true);

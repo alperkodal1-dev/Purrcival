@@ -10,8 +10,8 @@ namespace KediSovalye
     /// </summary>
     public class AldricChapter : ChapterBase
     {
-        public override string Title => "Ara Bölüm";
-        public override string Subtitle => "Aldric'in Yemini";
+        public override string Title => "Interlude";
+        public override string Subtitle => "Aldric's Oath";
         public override string Music => "boss";
         List<Vector2[]> paths;
 
@@ -50,42 +50,42 @@ namespace KediSovalye
             LevelBuilder.Backdrop(transform, "Mountain", 66f, 40f);
         }
 
-        EnemyAI Whelp(Vector3 p) => EnemyAI.SpawnCustom("Ejderha Yavrusu", p, transform, Models.Whelp, 140, 16, 4.2f, 1.5f, 0.6f, 0, 1.6f);
+        EnemyAI Whelp(Vector3 p) => EnemyAI.SpawnCustom("Dragon Whelp", p, transform, Models.Whelp, 140, 16, 4.2f, 1.5f, 0.6f, 0, 1.6f);
 
         public override IEnumerator Run()
         {
-            yield return UI.I.BigText("300 yıl önce...", 1.6f);
+            yield return UI.I.BigText("300 years ago...", 1.6f);
             yield return Say(
-                new Line("", "Gölge ejderha Nyxmaw, Ay Taşı'nı yutmak için dağın zirvesine iniyordu. Ay kararırsa dünya sonsuz geceye gömülecekti."),
-                new Line("aldric", "Kralın şövalyeleri kaçtı. Geriye bir tek ben kaldım. Olsun... bir yemin, bir kılıç yeter."),
-                new Line("", "Genç Aldric'i sen yönetiyorsun. Yeteneklerin: Aslan Darbesi (Q), Kalkan Hücumu (E), Kutsal Lütuf (C) ve ULTİ: Aslan'ın Alevi (R).")
+                new Line("", "The shadow dragon Nyxmaw was descending on the mountain peak to devour the Moonstone. If the moon went dark, the world would fall into endless night."),
+                new Line("aldric", "The king's knights have fled. Only I remain. So be it... one oath, one sword is enough."),
+                new Line("", "You control young Aldric. Your abilities: Lion Strike (Q), Shield Charge (E), Holy Grace (C) and ULTIMATE: Lion's Flame (R).")
             );
 
             var g1 = new List<EnemyAI> { Whelp(new Vector3(-3, 0, -20)), Whelp(new Vector3(2, 0, -18)), Whelp(new Vector3(0, 0, -15)) };
-            yield return Fight(g1, "Geçitteki ejderha yavrularını kov");
+            yield return Fight(g1, "Drive the dragon whelps from the pass");
             var g2 = new List<EnemyAI> { Whelp(new Vector3(-4, 0, -2)), Whelp(new Vector3(4, 0, 0)), Whelp(new Vector3(0, 0, 3)), Whelp(new Vector3(2, 0, -4)) };
-            yield return Fight(g2, "Yolu aç");
+            yield return Fight(g2, "Clear the path");
 
             // ---- Shadewing
             yield return WaitReach(new Vector3(0, 0, 8), 4f);
             var sw = ShadewingAI.SpawnShadewing(new Vector3(0, 0, 16), transform);
             Story.Entrance(sw.unit, new Color(0.6f, 0.3f, 1f));
-            yield return Say(new Line("", "Nyxmaw'ın muhafızı Shadewing gökten indi!"),
-                             new Line("aldric", "Efendine ulaşmak için önce senin kanatlarını kırmam gerekecek."));
-            yield return Story.BossFight(sw, "Shadewing'i yen");
+            yield return Say(new Line("", "Shadewing, Nyxmaw's guardian, descends from the sky!"),
+                             new Line("aldric", "To reach your master, I must first break your wings."));
+            yield return Story.BossFight(sw, "Defeat Shadewing");
 
             // ---- Zirve: Nyxmaw
-            Objective("Zirveye çık");
+            Objective("Climb to the summit");
             yield return WaitReach(new Vector3(0, 0, 22), 4f);
             yield return EnterArena("MountainArena", "Mountain", new Color(0.75f, 0.85f, 1f));
             var nyx = WyrmAI.SpawnWyrm(AP(new Vector3(0, 0, 9), new Vector3(0, 0, 30)), transform);
             nyx.unit.maxHp = 3600; nyx.unit.hp = 3600;
             Story.Entrance(nyx.unit, new Color(0.6f, 0.2f, 1f));
-            yield return Say(new Line("", "NYXMAW, karanlığın ejderhası."),
-                             new Line("aldric", "Ay Taşı'na dokunamayacaksın, canavar. Bu benim yeminim!"));
+            yield return Say(new Line("", "NYXMAW, the dragon of darkness."),
+                             new Line("aldric", "You will not touch the Moonstone, beast. This is my oath!"));
             nyx.alerted = true;
             UI.I.SetBoss(nyx.unit);
-            UI.I.SetObjective("Nyxmaw'ı zayıflat");
+            UI.I.SetObjective("Weaken Nyxmaw");
             while (nyx != null && !nyx.unit.Dead && nyx.unit.hp / nyx.unit.maxHp > 0.35f) yield return null;
             nyx.unit.invulnerable = 999f;
             UI.I.SetBoss(null);
@@ -93,8 +93,8 @@ namespace KediSovalye
             // ---- Mühürleme sahnesi
             GameManager.I.Cutscene(true);
             yield return Say(
-                new Line("aldric", "Onu yenemem... ama durdurabilirim."),
-                new Line("aldric", "Ay Taşı! Ruhumu al, bu karanlığı içine hapset!"));
+                new Line("aldric", "I cannot defeat it... but I can stop it."),
+                new Line("aldric", "Moonstone! Take my soul, and seal this darkness within you!"));
             var center = AP(new Vector3(0, 0, 12), new Vector3(0, 0, 34));
             Fx.Pillar(center, KS.Hex("8fd0ff"), 30f, 3f, 4f);
             Fx.Pillar(hero.unit.Pos, KS.Hex("ffd56b"), 20f, 3f, 2f);
@@ -119,13 +119,13 @@ namespace KediSovalye
             yield return new WaitForSeconds(1f);
             hero.unit.rig.Die();
             yield return Say(
-                new Line("aldric", "Yemin... tamamlandı. Ay... parlamaya devam etsin..."),
-                new Line("", "Aldric o gece canını verdi. Ama ruhu yeminine bağlı kaldı: Aldric the Undying."));
+                new Line("aldric", "The oath... is fulfilled. May the moon... keep shining..."),
+                new Line("", "Aldric gave his life that night. But his spirit stayed bound to his oath: Aldric the Undying."));
             yield return UI.I.FadeTo(1f, 1.5f, Color.white);
-            yield return UI.I.BigText("Şimdiki zaman...", 1.2f);
+            yield return UI.I.BigText("The present day...", 1.2f);
             yield return Say(
-                new Line("hero", "Demek... Gnawrath'ın peşinde olduğu şey ejderhanın kendisi! Mührü kırarsa Nyxmaw geri döner!"),
-                new Line("aldric", "Bu yüzden onu durdurmalıyız, küçük şövalye. Kalesine!"));
+                new Line("hero", "So... what Gnawrath is really after is the dragon itself! If he breaks the seal, Nyxmaw returns!"),
+                new Line("aldric", "That is why we must stop him, little knight. To his castle!"));
             yield return UI.I.FadeTo(0f, 0.6f);
             Complete();
         }

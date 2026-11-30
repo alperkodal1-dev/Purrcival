@@ -10,8 +10,8 @@ namespace KediSovalye
     /// </summary>
     public class Chapter4 : ChapterBase
     {
-        public override string Title => "Bölüm IV";
-        public override string Subtitle => "Tutulma";
+        public override string Title => "Chapter IV";
+        public override string Subtitle => "The Eclipse";
         public override string Music => "boss";
         List<Vector2[]> paths;
 
@@ -69,8 +69,8 @@ namespace KediSovalye
         public override IEnumerator Run()
         {
             yield return Say(
-                new Line("", "Ay karardı. Kırık mührün içinden mor bir karanlık yükseliyor."),
-                new Line("aldric", "Purrcival. Bu sefer çağrılmayı beklemeyeceğim. Yeminim seninle — sonuna kadar."));
+                new Line("", "The moon has gone dark. A purple darkness rises from the broken seal."),
+                new Line("aldric", "Purrcival. This time I will not wait to be called. My oath is with you, to the very end."));
             // Kalıcı Aldric + Yemin Bağı
             hero.GainRelic(Relics.Bond);
             while (GameManager.Paused) yield return null;
@@ -78,14 +78,14 @@ namespace KediSovalye
             ald.permanent = true;
             hero.summon = ald;
             ald.unit.Died += (u, k) => StartCoroutine(ReviveAldric());
-            UI.I.Toast("Yeni KOMBO: Ay ve Yemin Darbesi (T)! R tuşu artık Aldric'in Öfkesi.");
+            UI.I.Toast("New COMBO: Moon & Oath Strike (T)! R is now Aldric's Fury.");
 
             // ---- Shadewing
             var sw = ShadewingAI.SpawnShadewing(new Vector3(0, 0, 10), transform);
             Story.Entrance(sw.unit, new Color(0.6f, 0.3f, 1f));
-            yield return Say(new Line("aldric", "Shadewing! Efendisi uyanmadan bekçisini yollamış."),
-                             new Line("hero", "300 yıl önce seni yenen şövalye artık yalnız değil!"));
-            yield return Story.BossFight(sw, "Shadewing'i yen");
+            yield return Say(new Line("aldric", "Shadewing! Its master sent its sentinel before waking."),
+                             new Line("hero", "The knight who beat you 300 years ago is not alone anymore!"));
+            yield return Story.BossFight(sw, "Defeat Shadewing");
 
             // ---- Nyxmaw
             yield return new WaitForSeconds(0.6f);
@@ -94,15 +94,15 @@ namespace KediSovalye
             var nyx = WyrmAI.SpawnWyrm(new Vector3(0, 0, 8), transform);
             Story.Entrance(nyx.unit, new Color(0.6f, 0.2f, 1f));
             yield return Say(
-                new Line("", "NYXMAW, the Eclipse Wyrm — 300 yıllık mühründen kurtuldu."),
-                new Line("aldric", "Yine karşılaştık, canavar. Ama bu sefer yanımda bir kedi var."),
-                new Line("hero", "Ve bu kedinin kılıcı ay ışığıyla yanıyor!"));
+                new Line("", "NYXMAW, the Eclipse Wyrm, freed from its 300-year seal."),
+                new Line("aldric", "We meet again, beast. But this time I have a cat at my side."),
+                new Line("hero", "And this cat's sword burns with moonlight!"));
             nyx.onPhase = ph =>
             {
-                if (ph == 1) UI.I.Toast("Nyxmaw yavrularını çağırdı!");
+                if (ph == 1) UI.I.Toast("Nyxmaw called its whelps!");
                 if (ph == 2) PostFX.I?.SetEclipse(true);
             };
-            yield return Story.BossFight(nyx, "Nyxmaw'ı yen");
+            yield return Story.BossFight(nyx, "Defeat Nyxmaw");
 
             // ---- Final
             PostFX.I?.SetEclipse(false);
@@ -110,19 +110,19 @@ namespace KediSovalye
             Fx.Pillar(new Vector3(0, 0, 6), KS.Hex("cfe8ff"), 40f, 3f, 5f);
             AudioFX.PlayMusic("title");
             yield return Say(
-                new Line("", "Tutulma sona erdi. Ay Taşı yeniden parlıyor."),
-                new Line("aldric", "Yeminim... sonunda tamamlandı. Artık dinlenebilirim."),
-                new Line("hero", "Gitme, Sir Aldric! Daha seninle Pawhaven'a dönecektik..."),
-                new Line("aldric", "Ben hep kılıcının mühründe olacağım, küçük şövalye. Bir gün tekrar çağırırsın beni."),
-                new Line("elder", "Purrcival! Ay Taşı geri döndü! Bütün Pawhaven seni bekliyor!"),
-                new Line("hero", "Eve dönüyoruz."));
+                new Line("", "The eclipse has ended. The Moonstone shines once more."),
+                new Line("aldric", "My oath... is finally fulfilled. Now I can rest."),
+                new Line("hero", "Don't go, Sir Aldric! We were going to return to Pawhaven together..."),
+                new Line("aldric", "I will always be in the seal of your sword, little knight. One day you will call me again."),
+                new Line("elder", "Purrcival! The Moonstone is back! All of Pawhaven is waiting for you!"),
+                new Line("hero", "We're going home."));
             if (ald != null) Destroy(ald.gameObject, 0.1f);
             Complete();
         }
 
         IEnumerator ReviveAldric()
         {
-            UI.I.Toast("Aldric düştü... ama yemini onu yeniden kaldıracak (12 sn).");
+            UI.I.Toast("Aldric has fallen... but his oath will raise him again (12 s).");
             yield return new WaitForSeconds(12f);
             if (hero == null || hero.unit.Dead) yield break;
             var ald = ArslanAI.Spawn(hero.unit.Pos + hero.transform.right * 2.5f, hero.transform.eulerAngles.y, hero);

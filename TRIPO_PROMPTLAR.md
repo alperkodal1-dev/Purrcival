@@ -1,0 +1,97 @@
+# Tripo prompt listesi: köy, tapınak ve kale objeleri
+
+Amaç, koddan üretilen (prosedürel) harita objelerini Tripo modelleriyle değiştirmek.
+Her model `Assets/KediSovalye/Resources/Props/{Dosya}.glb` olarak kaydedilir.
+
+## Ortak ayarlar (her prompta eklenir)
+> **Stil eki:** `stylized hand-painted fantasy game asset, Warcraft 3 style, chunky proportions, warm colors, clean silhouette, single object centered, no ground plane, no background, game-ready`
+
+- Tripo'da **Texture: On**, **PBR: Off** (el boyaması görünüm için), **Quad/low poly**. Hedef üçgen sayısı: küçük objeler en fazla 3k, binalar en fazla 10k (mobil).
+- Model Y ekseninde dik, tabanı 0 seviyesinde ve ön yüzü +Z yönünde olmalı. Gerekirse `Tools/gltf` ile küçültülür.
+- Kurallar: demo/topluluk modeli kullanılmaz, sadece kendi ürettiğimiz modeller.
+
+## Durum
+- **Kod hazır:** `Tree`, `Pine`, `Rock` ve `House` dosyası konunca oyun onu kendiliğinden kullanır.
+- **Kod bağlantısı gerekir:** diğerleri. Dosyalar gelince `Props.cs`'teki ilgili fonksiyona `Custom(...)` satırı eklenecek (Claude yapar).
+
+## Köy (Bölüm I, Pawhaven)
+| Dosya | Prompt (stil eki + ...) | Not |
+|---|---|---|
+| `House` | `medieval fantasy village cottage for cat folk, half-timbered white plaster walls, dark wooden beams, steep red clay tile roof, stone foundation, small round chimney, warm glowing windows, cute cat-ear shaped roof ornaments` | ~4×3 m taban, kod hazır |
+| `Tree` | `stylized round oak tree, thick twisted brown trunk, big puffy clustered green leaf canopy` | kod hazır |
+| `Pine` | `stylized pine tree, layered cone shaped dark green foliage, short brown trunk` | kod hazır |
+| `Rock` | `stylized grey boulder cluster, two smooth rounded stones, a little moss on top` | kod hazır |
+| `Barrel` | `wooden barrel with iron bands, slightly bulging, a fish symbol painted on the side` | |
+| `Crate` | `wooden supply crate with reinforced corners and rope handles` | |
+| `Well` | `village stone well with round stone rim, small wooden shingle roof, rope and bucket` | |
+| `Torch` | `standing medieval torch post, wooden pole, iron bowl brazier on top, no fire` | Ateşi kod efekt olarak ekler |
+| `Banner` | `tall wooden banner pole with blue cloth banner, golden crescent moon and cat paw emblem` | |
+| `CatStatue` | `noble stone statue of a knight cat holding a sword pointing down, on a square stone pedestal, weathered grey stone` | Köy meydanı ve tapınak |
+| `FenceSegment` | `short wooden picket fence segment, 2 meters long, rustic` | Çit kodu tekrarlayarak dizer |
+
+## Tapınak (Bölüm II, Fısıldayan Orman Tapınağı)
+| Dosya | Prompt (stil eki + ...) | Not |
+|---|---|---|
+| `Pillar` | `ancient moon temple column, pale blue-grey stone, carved crescent moon motifs, ivy vines wrapping around` | Sağlam sütun |
+| `PillarBroken` | `broken ancient temple column, snapped in half, rubble pieces at the base, pale stone, ivy and moss` | |
+| `Altar` | `ancient moon altar, stone slab table, carved runes, glowing pale blue crescent gem embedded on top` | |
+| `Tablet` | `upright ancient stone tablet with glowing blue rune carvings, cracked edges, moss` | Rün bulmacası |
+| `Brazier` | `ancient stone fire bowl on three carved legs, temple style, no fire` | Meşale bulmacası (yeni) |
+| `TempleArch` | `ruined stone temple archway, moon emblem on keystone, vines hanging` | Yeni dekor |
+
+## Kale (Bölüm III, Gnawrath'ın Kalesi)
+| Dosya | Prompt (stil eki + ...) | Not |
+|---|---|---|
+| `Tower` | `dark rat king castle tower, rough dark stone, crooked wooden roof with torn red banners, rat skull emblem` | |
+| `WallSegment` | `castle wall segment 4 meters long, dark rough stone, crenellations on top, rat claw marks` | Duvar kodu tekrarlayarak dizer |
+| `RatBanner` | `tattered dark red banner on spiked iron pole, crude yellow rat skull emblem` | |
+| `CageTrap` | `rusty iron spike floor trap, rat-made, crude` | Gnawrath tuzakları |
+| `Throne` | `crude oversized throne made of stolen gold, junk, cheese wheels and bones, rat king throne, red cushion` | Taht salonu süsü |
+| `CheeseCrates` | `pile of stolen cheese wheels and sacks, wooden crates, rat loot` | Kale dekoru |
+
+## Zemin dokuları (en büyük görsel kazanç)
+Şu an yürünen zemin, bütün haritaya gerilmiş tek bir prosedürel doku; yakından bulanık ve amatör görünüyor.
+Çözüm: her bölge için **dikişsiz (tileable) dokular**. Bunlar Tripo'dan değil, görsel üreten bir yapay zekâdan gelir
+(Midjourney, Leonardo, ChatGPT görsel, Krea...). Oyun bunları haritada tekrar ettirip patikaları maskeyle harmanlayacak (kodu Claude yazar).
+
+- Kaydetme yeri: `Assets/KediSovalye/Resources/Ground/{Dosya}.png`
+- Boyut: **1024×1024**, kare, **dikişsiz** (kenarlar birbirine uymalı; üreticide "tile/seamless" seçeneği varsa aç).
+- Kontrol: görseli 2×2 yan yana koyunca çizgi görünmemeli.
+
+> **Doku eki (her prompta ekle):** `seamless tileable texture, top-down orthographic view, flat even lighting, no shadows, no perspective, hand-painted stylized game texture, Warcraft 3 style, soft painterly detail, 1024x1024`
+
+| Dosya | Prompt (doku eki + ...) | Nerede |
+|---|---|---|
+| `Village_Grass` | `lush meadow grass with small clover patches and tiny yellow flowers, warm green tones` | Köy (Bölüm I) |
+| `Village_Path` | `worn cobblestone village path, rounded grey-beige stones with dirt and grass in the gaps` | Köy yolları |
+| `Village_Dirt` | `packed brown dirt ground with small pebbles and footprints, warm earthy` | Köy meydanı |
+| `Forest_Grass` | `dark mossy forest floor, moss, fallen leaves, small ferns, blue-green tones` | Tapınak ormanı (Bölüm II) |
+| `Forest_Path` | `ancient temple flagstone path, pale blue-grey square stones, cracked, moss in the gaps, faint carved runes` | Tapınak yolları |
+| `Castle_Floor` | `dark castle stone floor tiles, purple-grey, cracked, scattered straw and dirt` | Kale (Bölüm III) |
+| `Castle_Path` | `rough dark cobblestone, wet, purple tint, rat claw scratches` | Kale yolları |
+| `Mountain_Rock` | `rocky mountain ground, grey-brown stone, light snow dust in the cracks` | Dağ (Ara Bölüm) |
+| `Mountain_Path` | `mountain trail, crushed gravel and flat stones, warm grey` | Dağ yolu |
+| `Volcano_Ground` | `volcanic ground, black basalt rock with glowing orange lava cracks, ash` | Tutulma (Bölüm IV) |
+| `Volcano_Path` | `cooled black lava rock path, cracked plates, faint ember glow` | Yanardağ yolu |
+
+## Diğer amatör duran yerler (Tripo)
+| Dosya | Prompt (stil eki + ...) | Neyi değiştirir |
+|---|---|---|
+| `PathEdgeStones` | `small cluster of flat path border stones with grass tufts, low` | Patika kenarlarına dizilir, yol/çim geçişini gizler |
+| `GrassClump` | `clump of tall stylized grass blades with two tiny flowers` | Düz çimi kırar, köy ve orman |
+| `Bush` | `round stylized bush with dense leaves, a few berries` | Ağaç aralarındaki boşluklar |
+| `Stump` | `cut tree stump with axe, wood chips around` | Köy kenarı detay |
+| `Haystack` | `round haystack bale with a pitchfork leaning on it` | Köy |
+| `MarketStall` | `small medieval market stall with striped awning, fish and cheese on the counter, cat village` | Köy meydanı |
+| `Cart` | `wooden hand cart with sacks and a lantern` | Köy yolları |
+| `Lantern` | `iron street lantern on a wooden post, warm glow glass` | Köy gece ışığı |
+| `RuinedWall` | `ruined mossy temple wall fragment, pale stone, vines` | Tapınak çevresi |
+| `Bones` | `pile of old bones and a broken helmet, rat castle` | Kale köşeleri |
+| `Chains` | `hanging rusty chains with a meat hook from a wooden beam` | Kale |
+| `LavaRock` | `jagged black volcanic rock with glowing orange cracks` | Bölüm IV |
+
+## Öncelik sırası
+0. **Zemin dokuları** (`Village_Grass`, `Village_Path` ile başla): tüm sahnenin görünümünü en çok bu değiştirir.
+1. `House`, `Tree`, `Pine`, `Rock`: kod hazır, hemen etki eder.
+2. `Barrel`, `Crate`, `Well`, `Torch`, `CatStatue`: köyü en çok değiştiren objeler.
+3. Tapınak seti, ardından kale seti.

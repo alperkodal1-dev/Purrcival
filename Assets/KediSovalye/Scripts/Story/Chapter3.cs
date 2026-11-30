@@ -10,8 +10,8 @@ namespace KediSovalye
     /// </summary>
     public class Chapter3 : ChapterBase
     {
-        public override string Title => "Bölüm III";
-        public override string Subtitle => "Gnawrath'ın Kalesi";
+        public override string Title => "Chapter III";
+        public override string Subtitle => "Gnawrath's Castle";
         public override string Music => "village";
         List<Vector2[]> paths;
         Material castleStone;
@@ -73,16 +73,16 @@ namespace KediSovalye
         public override IEnumerator Run()
         {
             yield return Say(
-                new Line("", "King Gnawrath'ın kalesi. Mor sancaklar, paslı kafesler ve her köşede bir fare gözü."),
-                new Line("hero", "Kaçmak yok artık, Gnawrath. Seni bu kalede bulacağım."),
-                new Line("king", "Bul bakalım kedicik! Kalem benim oyun bahçem... hihihi!"));
+                new Line("", "King Gnawrath's castle. Purple banners, rusty cages, and a rat's eye in every corner."),
+                new Line("hero", "No more running, Gnawrath. I will find you in this castle."),
+                new Line("king", "Find me if you can, kitty! My castle is my playground... hehehe!"));
 
             // ---- Kovalamaca: kral üç noktada saklanır
             for (int i = 0; i < HidePoints.Length; i++)
             {
                 var hp = HidePoints[i];
                 var king = FleeingKing.Spawn(transform, hp, 180);
-                Objective("King Gnawrath'ı yakala!");
+                Objective("Catch King Gnawrath!");
                 var guards = Group((Models.RatKind.Asker, hp + new Vector3(-3, 0, -3)), (Models.RatKind.Asker, hp + new Vector3(3, 0, -3)),
                                    (i == 2 ? Models.RatKind.Iri : Models.RatKind.Sapanci, hp + new Vector3(0, 0, 3)));
                 foreach (var g in guards) g.alerted = false;
@@ -100,21 +100,21 @@ namespace KediSovalye
                 }
                 GameManager.I.Cutscene(true);
                 var next = i + 1 < HidePoints.Length ? HidePoints[i + 1] : new Vector3(0, 0, 24);
-                yield return king.Escape(new[] { hp + (next - hp).normalized * 4f }, 9f, i == 2 ? "Taht odama gel, sana bir sürprizim var!" : null);
+                yield return king.Escape(new[] { hp + (next - hp).normalized * 4f }, 9f, i == 2 ? "Come to my throne room, I have a surprise for you!" : null);
                 GameManager.I.Cutscene(false);
-                yield return Fight(guards, "Muhafızları temizle");
+                yield return Fight(guards, "Defeat the guards");
             }
 
             // ---- Taht odası: final
-            Objective("Taht odasına gir");
+            Objective("Enter the throne room");
             yield return WaitReach(new Vector3(0, 0, 18), 4f);
             yield return EnterArena("ThroneArena", "Castle", new Color(0.75f, 0.45f, 1f));
             var boss = (RatKingAI)EnemyAI.Spawn(Models.RatKind.Kral, AP(new Vector3(0, 0, 8), new Vector3(0, 0, 23)), 180, transform);
             Story.Entrance(boss.unit, new Color(0.7f, 0.3f, 1f));
             yield return Say(
-                new Line("king", "Pekâlâ! Köşeye sıkıştırdın beni... ama sıkışan fare ısırır!"),
-                new Line("hero", "Ay Taşı'nı geri ver, Gnawrath. Son şansın."),
-                new Line("king", "Asla! KİİİİK!"));
+                new Line("king", "Fine! You've cornered me... but a cornered rat bites!"),
+                new Line("hero", "Give back the Moonstone, Gnawrath. Last chance."),
+                new Line("king", "Never! SKREEEE!"));
             bool fled = false;
             boss.onPhase = ph =>
             {
@@ -125,16 +125,16 @@ namespace KediSovalye
                     FleeingKing.SmokeBomb(boss.unit.Pos);
                     boss.transform.position = World.Resolve(AP(new Vector3(Random.value < 0.5f ? -10 : 10, 0, 6), new Vector3(Random.value < 0.5f ? -10 : 10, 0, 22)), boss.unit.radius);
                     FleeingKing.SmokeBomb(boss.unit.Pos);
-                    FloatingText.Show(boss.unit.Pos + Vector3.up * 3.6f, "Burada değilim! Hihihi!", KS.Hex("d59cff"), 1.1f);
+                    FloatingText.Show(boss.unit.Pos + Vector3.up * 3.6f, "Not over here! Hehehe!", KS.Hex("d59cff"), 1.1f);
                 }
             };
-            yield return Story.BossFight(boss, "King Gnawrath'ı yen");
+            yield return Story.BossFight(boss, "Defeat King Gnawrath");
 
             // ---- Ödül: Moonstone Oathblade + mühür kırılıyor
             var deathPos = boss != null ? boss.unit.Pos : AP(new Vector3(0, 0, 6), new Vector3(0, 0, 22));
             yield return Say(
-                new Line("king", "Hı... hıh... beni yendin kedicik... ama son gülen... ben olacağım..."),
-                new Line("king", "Ay Taşı'nın mühründen... son bir parça kaldı... KIRILSIN!"));
+                new Line("king", "Hngh... you beat me, kitty... but I'll... have the last laugh..."),
+                new Line("king", "One last piece... of the Moonstone's seal... BREAK!"));
             Fx.Pillar(deathPos, new Color(0.5f, 0.1f, 1f), 30f, 2f, 3f);
             CameraRig.I.Shake(0.5f, 2f);
             AudioFX.Play("roar", 1f, 0);
@@ -144,15 +144,15 @@ namespace KediSovalye
             swordPickup = KS.Node("Oathblade", transform, deathPos + Vector3.up * 1.4f);
             Models.BuildSword(swordPickup, Items.Get("oathblade"), 1.2f);
             swordPickup.gameObject.AddComponent<FloatSpin>();
-            Interactable.Add(swordPickup.gameObject, "Kılıcı Al", 2.6f, TakeSword);
+            Interactable.Add(swordPickup.gameObject, "Take the Sword", 2.6f, TakeSword);
             yield return Say(
-                new Line("aldric", "Mühür kırıldı! Ama bak — mührün kalbinden bir kılıç doğdu: Moonstone Oathblade."),
-                new Line("aldric", "Al onu, Purrcival. Nyxmaw uyanıyor..."));
-            Objective("Moonstone Oathblade'i al");
+                new Line("aldric", "The seal is broken! But look: a sword was born from its heart. The Moonstone Oathblade."),
+                new Line("aldric", "Take it, Purrcival. Nyxmaw is waking..."));
+            Objective("Take the Moonstone Oathblade");
             while (!swordTaken) yield return null;
             while (GameManager.Paused) yield return null;
-            yield return Say(new Line("hero", "Mavi alev... Ellerimde yanıyor ama yakmıyor."),
-                             new Line("aldric", "Gökyüzüne bak. Tutulma başladı. Son savaş geliyor."));
+            yield return Say(new Line("hero", "Blue flame... it burns in my hands, yet it doesn't hurt."),
+                             new Line("aldric", "Look at the sky. The eclipse has begun. The final battle is coming."));
             Complete();
         }
 

@@ -7,8 +7,8 @@ namespace KediSovalye
     /// <summary>Bölüm 2 — Whispering Woods Tapınağı (bulmaca ağırlıklı: rün sırası + meşale ışık bulmacası).</summary>
     public class Chapter2 : ChapterBase
     {
-        public override string Title => "Bölüm II";
-        public override string Subtitle => "Fısıldayan Orman Tapınağı";
+        public override string Title => "Chapter II";
+        public override string Subtitle => "The Whispering Woods Temple";
         public override string Music => "temple";
 
         List<Vector2[]> paths;
@@ -21,7 +21,7 @@ namespace KediSovalye
         bool swordTaken;
         Transform altarSword;
 
-        static readonly string[] RuneNames = { "Ay", "Yıldız", "Rüzgâr", "Güneş" };
+        static readonly string[] RuneNames = { "Moon", "Star", "Wind", "Sun" };
         static readonly Color[] RuneColors = { KS.Hex("bfe0ff"), KS.Hex("c79bff"), KS.Hex("8dffb0"), KS.Hex("ffd36b") };
 
         public override void Build()
@@ -71,7 +71,7 @@ namespace KediSovalye
                 var b = Brazier.Spawn(transform, new Vector3(-6 + i * 4, 0, 14));
                 b.SetLit(start[i], false);
                 braziers.Add(b);
-                Interactable.Add(b.gameObject, "Meşaleye Dokun", 2f, () => ToggleFire(idx));
+                Interactable.Add(b.gameObject, "Touch the Torch", 2f, () => ToggleFire(idx));
                 b.GetComponent<Interactable>().available = false;
             }
 
@@ -82,7 +82,7 @@ namespace KediSovalye
             altarSword.gameObject.AddComponent<FloatSpin>();
             Fx.Loop(transform, new Vector3(0, 1.5f, 29), KS.Hex("8fd0ff"), 14, 0.6f, 0.25f, 1.5f, -0.4f, 0.5f, true);
             bool owned = SaveSystem.Data.swords.Contains("ayisigi");
-            altarUse = Interactable.Add(altarSword.gameObject, "Kılıcı Al", 2.6f, TakeSword);
+            altarUse = Interactable.Add(altarSword.gameObject, "Take the Sword", 2.6f, TakeSword);
             altarUse.available = false;
             if (owned) { swordTaken = true; altarSword.gameObject.SetActive(false); }
             foreach (var p in new[] { new Vector3(-5, 0, 26), new Vector3(5, 0, 26), new Vector3(-5, 0, 33), new Vector3(5, 0, 33) })
@@ -111,50 +111,50 @@ namespace KediSovalye
         public override IEnumerator Run()
         {
             yield return Say(
-                new Line("", "Whispering Woods. Ağaçların arasında yüzyıllık bir sessizlik var."),
-                new Line("hero", "Fare izleri tapınağın içine doğru gidiyor... ama kapı kapalı."),
-                new Line("aldric", "...Genç şövalye..."),
-                new Line("hero", "Kim var orada?!"),
-                new Line("aldric", "Korkma. Ben Aldric. Kılıcındaki mühür beni sana bağladı. Bu tapınak benim yemin ettiğim yerdir."),
-                new Line("aldric", "Kapılar kaba kuvvete değil, bilgeliğe açılır. Taş tabletteki sözleri oku.")
+                new Line("", "The Whispering Woods. A silence centuries old hangs between the trees."),
+                new Line("hero", "The rat tracks lead into the temple... but the door is shut."),
+                new Line("aldric", "...Young knight..."),
+                new Line("hero", "Who's there?!"),
+                new Line("aldric", "Do not be afraid. I am Aldric. The seal on your sword has bound me to you. This temple is where I swore my oath."),
+                new Line("aldric", "These doors open to wisdom, not brute force. Read the words on the stone tablet.")
             );
 
             // Tablet
             var tabletGo = new GameObject("tabletEtkilesim");
             tabletGo.transform.SetParent(transform, false);
             tabletGo.transform.position = new Vector3(-3.6f, 0, -20);
-            Interactable.Add(tabletGo, "Tableti Oku", 2.4f, () => StartCoroutine(ReadTablet()));
-            Objective("Taş tableti oku");
+            Interactable.Add(tabletGo, "Read the Tablet", 2.4f, () => StartCoroutine(ReadTablet()));
+            Objective("Read the stone tablet");
             while (!tabletRead) yield return null;
 
-            Objective("Rün plakalarına doğru sırayla bas (0/4)");
+            Objective("Step on the rune plates in the right order (0/4)");
             while (!runesSolved) yield return null;
             yield return new WaitForSeconds(0.4f);
             gate1.Open();
-            UI.I.Toast("Kapı açıldı!");
+            UI.I.Toast("The door is open!");
             yield return new WaitForSeconds(1.2f);
 
             // King Gnawrath yine kaçıyor
             GameManager.I.Cutscene(true);
             var king = FleeingKing.Spawn(transform, new Vector3(1, 0, 8), 180);
-            yield return Say(new Line("king", "Bulmacaları çözdün mü? Ne zeki kedicik! Ama ben çoktan gidiyorum... hihihi!"),
-                             new Line("hero", "Bu sefer kaçamayacaksın!"));
+            yield return Say(new Line("king", "You solved my puzzles? What a clever kitty! But I'm already gone... hehehe!"),
+                             new Line("hero", "You won't escape this time!"));
             GameManager.I.Cutscene(true);
-            yield return king.Escape(new[] { new Vector3(-2, 0, 14), new Vector3(0, 0, 19) }, 9f, "Pusuya hoş geldin!");
+            yield return king.Escape(new[] { new Vector3(-2, 0, 14), new Vector3(0, 0, 19) }, 9f, "Welcome to the ambush!");
             GameManager.I.Cutscene(false);
 
             // Pusu
             var amb = Group((Models.RatKind.Asker, new Vector3(-3, 0, 6)), (Models.RatKind.Asker, new Vector3(3, 0, 7)), (Models.RatKind.Sapanci, new Vector3(0, 0, 10)));
             foreach (var e in amb) e.alerted = true;
-            yield return Say(new Line("rat", "Kiii! Şövalye geldi! Kral'a haber verin!"), new Line("hero", "Önce benimle hesaplaşın!"));
-            yield return Fight(amb, "Pusuyu püskürt");
+            yield return Say(new Line("rat", "Eeek! The knight is here! Warn the king!"), new Line("hero", "You'll have to deal with me first!"));
+            yield return Fight(amb, "Fight off the ambush");
 
             yield return Say(
-                new Line("aldric", "İkinci kapı dört kutsal ateşle açılır. Ama dikkat et..."),
-                new Line("aldric", "Her ateş, komşularını da uyandırır ya da söndürür. Dördü birden yanmalı.")
+                new Line("aldric", "The second door opens with four sacred fires. But take care..."),
+                new Line("aldric", "Each fire wakes or snuffs out its neighbours too. All four must burn at once.")
             );
             foreach (var b in braziers) b.GetComponent<Interactable>().available = true;
-            Objective("Dört meşalenin hepsini yak");
+            Objective("Light all four torches");
             while (!firesSolved) yield return null;
             foreach (var b in braziers) b.GetComponent<Interactable>().available = false;
             yield return new WaitForSeconds(0.5f);
@@ -162,52 +162,52 @@ namespace KediSovalye
             yield return new WaitForSeconds(1.2f);
 
             // ---- BOSS: Bozulmuş Muhafız (Gnawrath'ın büyüsüyle canlanan taş kedi)
-            Objective("Sunağa yaklaş");
+            Objective("Approach the altar");
             yield return WaitReach(new Vector3(0, 0, 23), 3f, false);
             yield return EnterArena("TempleArena", "Temple", new Color(0.6f, 0.75f, 1f));
             var guard = GuardianAI.SpawnGuardian(AP(new Vector3(0, 0, 8), new Vector3(0, 0, 27)), transform);
             Story.Entrance(guard.unit, new Color(0.6f, 0.2f, 1f));
             yield return Say(
-                new Line("aldric", "Dikkat! Gnawrath tapınağın muhafızını karanlık büyüyle uyandırmış!"),
-                new Line("hero", "Taş bir kedi... ama gözleri mor yanıyor."),
-                new Line("aldric", "Yerdeki mor dairelerden uzak dur. Ve yorulduğunda vur!"));
-            yield return Story.BossFight(guard, "Bozulmuş Muhafız'ı yen");
+                new Line("aldric", "Beware! Gnawrath has awakened the temple guardian with dark magic!"),
+                new Line("hero", "A stone cat... but its eyes burn purple."),
+                new Line("aldric", "Stay out of the purple circles on the ground. And strike when it tires!"));
+            yield return Story.BossFight(guard, "Defeat the Corrupted Guardian");
             yield return LeaveArena(new Vector3(0, 0, 21));
 
             if (!swordTaken)
             {
                 altarUse.available = true;
-                Objective("Sunaktaki kılıca ulaş");
+                Objective("Reach the sword on the altar");
                 while (!swordTaken) yield return null;
                 yield return Say(
-                    new Line("aldric", "Moonlight Blade... Gençliğimde onu taşırdım. Artık senin."),
-                    new Line("hero", "Bu onur için teşekkürler, Sir Aldric."),
-                    new Line("aldric", "Teşekkürü sonraya sakla. Gnawrath, Ay Taşı'nın gücünü kendi kalesinde uyandırmaya çalışıyor."),
-                    new Line("aldric", "Eğer başarırsa ay sonsuza dek kararır. Kalesi tapınağın kuzeyinde. Acele et!")
+                    new Line("aldric", "The Moonlight Blade... I carried it in my youth. Now it is yours."),
+                    new Line("hero", "Thank you for this honour, Sir Aldric."),
+                    new Line("aldric", "Save your thanks for later. Gnawrath is trying to awaken the Moonstone's power in his castle."),
+                    new Line("aldric", "If he succeeds, the moon goes dark forever. His castle lies north of the temple. Hurry!")
                 );
-                UI.I.Toast("Envanter'den (sol üstteki çanta) kılıcını kuşanabilirsin!");
+                UI.I.Toast("Equip your new sword from the Bag (top left)!");
             }
             // ---- Ödül: Aldric'in Mührü ve geçmişe yolculuk
             yield return Say(
-                new Line("aldric", "Sunağın üstündeki mühür... benim yeminimin mührü. Al onu, Purrcival."),
-                new Line("aldric", "Artık beni çağırabilirsin. Ama önce bilmen gereken bir şey var..."));
+                new Line("aldric", "The seal upon the altar... the seal of my oath. Take it, Purrcival."),
+                new Line("aldric", "Now you can call on me. But first, there is something you must know..."));
             hero.GainRelic(Relics.OathSigil);
             while (GameManager.Paused) yield return null;
             yield return Say(
-                new Line("aldric", "Gnawrath'ın asıl peşinde olduğu şey Ay Taşı değil. Taşın içinde mühürlü olan..."),
-                new Line("aldric", "Mührü tut ve gözlerini kapat. Sana 300 yıl önce olanları göstereyim."));
+                new Line("aldric", "It is not the Moonstone Gnawrath truly seeks. It is what lies sealed within it..."),
+                new Line("aldric", "Hold the seal and close your eyes. Let me show you what happened 300 years ago."));
             Complete();
         }
 
         IEnumerator ReadTablet()
         {
             yield return Say(
-                new Line("", "Taş tablette ışıldayan eski harfler yazıyor:"),
-                new Line("", "\"Önce AY yükselir gecenin göğünde,\""),
-                new Line("", "\"Sonra YILDIZLAR uyanır onun peşinde,\""),
-                new Line("", "\"RÜZGÂR fısıldar şafak sökerken,\""),
-                new Line("", "\"Ve GÜNEŞ doğar, karanlık giderken.\""),
-                new Line("hero", "Meydandaki dört plaka... Her birinde bir sembol var. Sırayla basmam gerekiyor.")
+                new Line("", "Glowing ancient letters are carved into the tablet:"),
+                new Line("", "\"First the MOON climbs the sky of night,\""),
+                new Line("", "\"Then the STARS awaken in her light,\""),
+                new Line("", "\"The WIND then whispers as dawn draws near,\""),
+                new Line("", "\"And the SUN is born as the dark grows clear.\""),
+                new Line("hero", "Four plates in the square... each bears a symbol. I need to step on them in order.")
             );
             tabletRead = true;
         }
@@ -221,16 +221,16 @@ namespace KediSovalye
                 p.SetLit(true);
                 runeProgress++;
                 AudioFX.Play("correct", 0.7f, 0);
-                UI.I.SetObjective($"Rün plakalarına doğru sırayla bas ({runeProgress}/4)");
+                UI.I.SetObjective($"Step on the rune plates in the right order ({runeProgress}/4)");
                 if (runeProgress >= 4) { runesSolved = true; AudioFX.Play("levelup", 0.7f, 0); }
             }
             else
             {
                 AudioFX.Play("wrong", 0.6f, 0);
-                UI.I.Toast("Yanlış sıra! Rünler söndü. Tableti hatırla.");
+                UI.I.Toast("Wrong order! The runes went dark. Remember the tablet.");
                 foreach (var q in plates) if (q.lit) q.SetLit(false);
                 runeProgress = 0;
-                UI.I.SetObjective("Rün plakalarına doğru sırayla bas (0/4)");
+                UI.I.SetObjective("Step on the rune plates in the right order (0/4)");
                 CameraRig.I.Shake(0.08f, 0.2f);
             }
         }
@@ -245,7 +245,7 @@ namespace KediSovalye
             foreach (var b in braziers) all &= b.lit;
             int litCount = 0;
             foreach (var b in braziers) if (b.lit) litCount++;
-            UI.I.SetObjective($"Dört meşalenin hepsini yak ({litCount}/4)");
+            UI.I.SetObjective($"Light all four torches ({litCount}/4)");
             if (all) { firesSolved = true; AudioFX.Play("levelup", 0.7f, 0); }
         }
 

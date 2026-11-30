@@ -26,10 +26,10 @@ namespace KediSovalye
         public Color RarityColor => Items.RarityColor(rarity);
         public string RarityName => rarity switch
         {
-            Rarity.Nadir => "Nadir",
-            Rarity.Destansi => "Destansı",
-            Rarity.Efsanevi => "Efsanevi",
-            _ => "Sıradan"
+            Rarity.Nadir => "Rare",
+            Rarity.Destansi => "Epic",
+            Rarity.Efsanevi => "Legendary",
+            _ => "Common"
         };
     }
 
@@ -48,15 +48,15 @@ namespace KediSovalye
 
         public static readonly RelicDef[] All =
         {
-            new RelicDef { id = MoonCloak, name = "Ay Pelerini", color = KS.Hex("3d6bff"),
-                power = "Yeni yetenek: AY ADIMI (Shift). Hızla atılırsın ve atılırken hasar almazsın. +%15 hareket hızı, +60 can.",
-                lore = "Pawhaven'ın ilk şövalyelerinden kalan, ay ışığıyla dokunmuş pelerin." },
-            new RelicDef { id = OathSigil, name = "Aldric'in Mührü", color = KS.Hex("ffcf6b"),
-                power = "ULTİ AÇILDI: Aldric'in Çağrısı (R). Kadim şövalye Aldric 25 saniye yanında savaşır. +%10 hasar.",
-                lore = "Aldric'in ölümsüz yemininin mührü. Taşıyanın çağrısına ruhu cevap verir." },
-            new RelicDef { id = Bond, name = "Kadim Yemin Bağı", color = KS.Hex("8fe9ff"),
-                power = "Aldric artık kalıcı olarak yanında savaşır. Yeni KOMBO: Ay ve Yemin Darbesi (T) — ikiniz birlikte dev bir darbe indirir, düşmanları sersemletir. R tuşu: Aldric'in Öfkesi (Aldric'in hasarı 2 kat).",
-                lore = "Bir kedinin cesareti ile ölümsüz bir şövalyenin yemini artık tek ruh." },
+            new RelicDef { id = MoonCloak, name = "Moon Cloak", color = KS.Hex("3d6bff"),
+                power = "New ability: MOON STEP (Shift). Dash swiftly and take no damage while dashing. +15% move speed, +60 health.",
+                lore = "A cloak woven from moonlight, left behind by the first knights of Pawhaven." },
+            new RelicDef { id = OathSigil, name = "Aldric's Seal", color = KS.Hex("ffcf6b"),
+                power = "ULTIMATE UNLOCKED: Aldric's Call (R). The ancient knight Aldric fights by your side for 25 seconds. +10% damage.",
+                lore = "The seal of Aldric's undying oath. His spirit answers the call of whoever bears it." },
+            new RelicDef { id = Bond, name = "Bond of the Ancient Oath", color = KS.Hex("8fe9ff"),
+                power = "Aldric now fights at your side for good. New COMBO: Moon & Oath Strike (T): together you deliver a mighty blow that stuns enemies. R: Aldric's Fury (Aldric deals 2x damage).",
+                lore = "A cat's courage and a deathless knight's oath, now one soul." },
         };
 
         public static RelicDef Get(string id)
@@ -77,31 +77,31 @@ namespace KediSovalye
             Add(new SwordDef
             {
                 id = "patikoy", name = "Pawhaven Longsword", rarity = Rarity.Siradan,
-                lore = "Köyün demircisi Usta Tırmık'ın armağanı. Sade ama sadık.",
+                lore = "A gift from Master Scratch, the village smith. Simple but loyal.",
                 bladeColor = KS.Hex("b9bec4"), glow = Color.black, guardColor = Pal.GuardBrown
             });
             Add(new SwordDef
             {
                 id = "gumus", name = "Silver Claw", rarity = Rarity.Nadir, bonusDamage = 7, bonusCrit = 0.05f,
-                lore = "Ağzı ay ışığında parlar; farelerin zırhını kâğıt gibi keser.",
+                lore = "Its edge gleams in moonlight and cuts rat armour like paper.",
                 bladeColor = KS.Hex("e6edf5"), glow = KS.Hex("2a3440"), guardColor = KS.Hex("c7ccd4")
             });
             Add(new SwordDef
             {
                 id = "ayisigi", name = "Moonlight Blade", rarity = Rarity.Destansi, bonusDamage = 13, bonusCrit = 0.08f, manaRegen = 2.5f,
-                lore = "Aldric'in gençliğinde taşıdığı kılıç. Büyü gücünü besler.",
+                lore = "The sword Aldric carried in his youth. It feeds your magic.",
                 bladeColor = KS.Hex("bfe0ff"), glow = KS.Hex("3d8cff") * 1.6f, guardColor = KS.Hex("d7e6ff"), bladeLength = 1.12f
             });
             Add(new SwordDef
             {
                 id = "ejder", name = "Dragon's Fang", rarity = Rarity.Destansi, bonusDamage = 17, bonusCrit = 0.06f, burnDps = 9,
-                lore = "Bir ejderin kırık dişinden dövülmüş. Vurduğunu yakar.",
+                lore = "Forged from a dragon's broken fang. It burns whatever it strikes.",
                 bladeColor = KS.Hex("ffcf9e"), glow = KS.Hex("ff5a14") * 1.8f, guardColor = KS.Hex("3a1a12"), bladeLength = 1.08f
             });
             Add(new SwordDef
             {
                 id = "yildiz", name = "Starbreaker", rarity = Rarity.Efsanevi, bonusDamage = 28, bonusCrit = 0.15f, manaRegen = 3f, burnDps = 6,
-                lore = "Gökten düşen bir yıldızın kalbi. Kadim şövalyelerin efsanevi kılıcı.",
+                lore = "The heart of a fallen star. The legendary blade of the ancient knights.",
                 bladeColor = KS.Hex("f2e3ff"), glow = KS.Hex("b15cff") * 2.0f, guardColor = Pal.Gold, bladeLength = 1.2f
             });
             AddBossSword();
@@ -113,7 +113,7 @@ namespace KediSovalye
             Add(new SwordDef
             {
                 id = "oathblade", name = "Moonstone Oathblade", rarity = Rarity.Efsanevi, bonusDamage = 35, bonusCrit = 0.18f, manaRegen = 4f,
-                lore = "Ay Taşı'nın parçasıyla dövülmüş dev yemin kılıcı. Mavi ay alevleri vurduğunu yakar. Aldric'in yemini artık senin.",
+                lore = "A great oath-sword forged with a shard of the Moonstone. Blue moonfire burns whatever it strikes. Aldric's oath is now yours.",
                 bladeColor = KS.Hex("eef6ff"), glow = KS.Hex("5fb4ff") * 2.6f, guardColor = KS.Hex("d9dde6"),
                 bladeLength = 1.45f, bladeWidth = 0.13f, flame = KS.Hex("3d9bff"), backCarry = true, burnDps = 12
             });

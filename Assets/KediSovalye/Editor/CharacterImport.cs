@@ -24,9 +24,10 @@ namespace KediSovalye.EditorTools
         {
             if (!IsCharacter(assetPath)) return;
             var mi = (ModelImporter)assetImporter;
-            // Aldric: Humanoid yeniden hedefleme bacaklarını büküyordu → kemik verisini birebir oynatan Generic
-            bool generic = Path.GetFileNameWithoutExtension(assetPath) == "Aldric";
-            mi.animationType = generic ? ModelImporterAnimationType.Generic : ModelImporterAnimationType.Human;
+            // Hepsi Generic: animasyonlar Blender'da her karakterin kendi iskeletine birebir aktarıldı
+            // (Tools/blender/fix_rest_mismatch.py). Humanoid'in ek yeniden hedeflemesi bacakları büküyordu,
+            // ejderhalar (Nyxmaw, Shadewing, Whelp) ise zaten insansı değil.
+            mi.animationType = ModelImporterAnimationType.Generic;
             mi.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
             mi.importAnimation = true;
             mi.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;

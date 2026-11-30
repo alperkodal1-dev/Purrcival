@@ -10,7 +10,7 @@ namespace KediSovalye
     public class Interactable : MonoBehaviour
     {
         public static readonly List<Interactable> All = new List<Interactable>();
-        public string label = "Etkileşim";
+        public string label = "Interact";
         public float range = 2f;
         public bool available = true;
         public Action onUse;
@@ -76,7 +76,7 @@ namespace KediSovalye
             else
             {
                 c.glint = Fx.Loop(t, new Vector3(0, 0.8f, 0), hidden ? new Color(1f, 0.85f, 0.4f, 0.6f) : Pal.UIGold, hidden ? 3 : 6, 0.4f, 0.22f, 1.2f, -0.2f, 0.5f, true);
-                Interactable.Add(go, "Sandığı Aç", 2.1f, c.Open);
+                Interactable.Add(go, "Open Chest", 2.1f, c.Open);
             }
             return c;
         }

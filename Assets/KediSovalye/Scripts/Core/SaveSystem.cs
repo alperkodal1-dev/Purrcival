@@ -28,6 +28,9 @@ namespace KediSovalye
         const string Key = "kedi_sovalye_save_v1";
         public static SaveData Data { get; private set; } = new SaveData();
 
+        /// <summary>Hikâyede ilerleme var mı? (Sadece ayar değiştirmek ilerleme sayılmaz.)</summary>
+        public static bool HasProgress => Data.hasSave && (Data.currentChapter > 0 || Data.level > 1 || Data.xp > 0 || Data.gold > 0 || Data.openedChests.Count > 0);
+
         public static void Load()
         {
             try

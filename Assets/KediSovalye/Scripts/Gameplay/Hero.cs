@@ -88,12 +88,12 @@ namespace KediSovalye
             h.ApplyRelicVisuals();
             h.abilities = new[]
             {
-                new Ability { id = "cleave", key = "Q", name = "Kılıç Savurma", desc = "Önündeki tüm düşmanlara geniş bir yay çizerek 2x hasar verir.", cooldown = 4f, manaCost = 15, color = KS.Hex("ffd27a") },
-                new Ability { id = "spin", key = "E", name = "Fırtına Dönüşü", desc = "Kılıcıyla dönerek çevresindeki düşmanlara 3 kez hasar verir.", cooldown = 9f, manaCost = 30, color = KS.Hex("7ad7ff") },
-                new Ability { id = "light", key = "C", name = "Kutsal Işık", desc = "Canının %35'ini yeniler ve 6 sn boyunca alınan hasarı yarıya indirir.", cooldown = 14f, manaCost = 25, color = KS.Hex("fff1a8") },
-                new Ability { id = "dash", key = "Shift", name = "Ay Adımı", desc = "Ay Pelerini'nin gücü: baktığın yöne hızla atılırsın, atılırken hasar almazsın ve yolundaki düşmanlara çarparsın.", cooldown = 5f, manaCost = 10, color = KS.Hex("6f9bff"), requiresRelic = Relics.MoonCloak },
-                new Ability { id = "ulti", requiresRelic = Relics.OathSigil, key = "R", name = "Aldric'in Çağrısı", desc = "ULTİ: Efsanevi Aldric the Undying'i 25 saniyeliğine yanına çağırır. Gelişi şok dalgası yaratır.", cooldown = 60f, manaCost = 60, color = KS.Hex("ff9a2e") },
-                new Ability { id = "combo", requiresRelic = Relics.Bond, key = "T", name = "Ay ve Yemin Darbesi", desc = "KOMBO: Purrcival havaya sıçrar, Aldric kılıcını yere vurur. Dev alan hasarı ve sersemletme. Aldric yanındayken kullanılır.", cooldown = 25f, manaCost = 50, color = KS.Hex("bfe8ff") },
+                new Ability { id = "cleave", key = "Q", name = "Sword Sweep", desc = "Swings in a wide arc, dealing 2x damage to every enemy in front of you.", cooldown = 4f, manaCost = 15, color = KS.Hex("ffd27a") },
+                new Ability { id = "spin", key = "E", name = "Storm Spin", desc = "Spins with the sword, hitting all nearby enemies 3 times.", cooldown = 9f, manaCost = 30, color = KS.Hex("7ad7ff") },
+                new Ability { id = "light", key = "C", name = "Holy Light", desc = "Restores 35% of your health and halves damage taken for 6 s.", cooldown = 14f, manaCost = 25, color = KS.Hex("fff1a8") },
+                new Ability { id = "dash", key = "Shift", name = "Moon Step", desc = "Power of the Moon Cloak: dash forward, take no damage while dashing, and slam into enemies in your path.", cooldown = 5f, manaCost = 10, color = KS.Hex("6f9bff"), requiresRelic = Relics.MoonCloak },
+                new Ability { id = "ulti", requiresRelic = Relics.OathSigil, key = "R", name = "Aldric's Call", desc = "ULTIMATE: Summons the legendary Aldric the Undying to your side for 25 seconds. His arrival sends out a shockwave.", cooldown = 60f, manaCost = 60, color = KS.Hex("ff9a2e") },
+                new Ability { id = "combo", requiresRelic = Relics.Bond, key = "T", name = "Moon & Oath Strike", desc = "COMBO: Purrcival leaps into the air as Aldric slams his sword down. Huge area damage and stun. Usable while Aldric is with you.", cooldown = 25f, manaCost = 50, color = KS.Hex("bfe8ff") },
             };
             I = h;
             return h;
@@ -111,17 +111,17 @@ namespace KediSovalye
             u.radius = 0.75f; u.moveSpeed = 4.8f; u.attackRange = 2.6f; u.attackCooldown = 0.9f; u.hpBarHeight = 3.6f; u.showHpBar = false;
             var h = go.AddComponent<Hero>();
             h.unit = u; h.isAldric = true;
-            h.sword = new SwordDef { id = "aldric", name = "Aslan Yürek", bonusDamage = 0, bonusCrit = 0.12f, manaRegen = 4f, bladeColor = KS.Hex("e9fbff"), glow = KS.Hex("2fd5ff") * 2.2f, guardColor = Pal.Gold, bladeLength = 1.25f };
+            h.sword = new SwordDef { id = "aldric", name = "Lionheart", bonusDamage = 0, bonusCrit = 0.12f, manaRegen = 4f, bladeColor = KS.Hex("e9fbff"), glow = KS.Hex("2fd5ff") * 2.2f, guardColor = Pal.Gold, bladeLength = 1.25f };
             var rig = Models.Arslan(go.transform);
             u.Init(rig, new Color(0.3f, 1f, 0.4f), 1.6f);
             h.RecalcStats(true);
             u.Damaged += (dmg, src) => h.lastCombat = Time.time;
             h.abilities = new[]
             {
-                new Ability { id = "lion_cleave", key = "Q", name = "Aslan Darbesi", desc = "Dev kılıçla geniş bir yay çizerek önündeki herkese 2,2x hasar verir.", cooldown = 4f, manaCost = 15, color = KS.Hex("ffcf6b") },
-                new Ability { id = "shield_charge", key = "E", name = "Kalkan Hücumu", desc = "Öne doğru hücum eder, yolundakileri savurur ve sersemletir.", cooldown = 7f, manaCost = 20, color = KS.Hex("c9d6e6") },
-                new Ability { id = "holy", key = "C", name = "Kutsal Lütuf", desc = "Gökten inen ışıkla canının %30'unu yeniler, kısa süre korunur.", cooldown = 12f, manaCost = 25, color = KS.Hex("fff1a8") },
-                new Ability { id = "fire_nova", key = "R", name = "Aslan'ın Alevi", desc = "ULTİ: Kılıcını yere saplar, etrafına yayılan üç dalga alev çıkarır. Çok yüksek hasar ve yanma.", cooldown = 30f, manaCost = 50, color = KS.Hex("ff7a2e") },
+                new Ability { id = "lion_cleave", key = "Q", name = "Lion Strike", desc = "Sweeps the great sword in a wide arc, dealing 2.2x damage to everyone in front.", cooldown = 4f, manaCost = 15, color = KS.Hex("ffcf6b") },
+                new Ability { id = "shield_charge", key = "E", name = "Shield Charge", desc = "Charges forward, knocking aside and stunning everything in the way.", cooldown = 7f, manaCost = 20, color = KS.Hex("c9d6e6") },
+                new Ability { id = "holy", key = "C", name = "Holy Grace", desc = "Light from the heavens restores 30% of your health and briefly shields you.", cooldown = 12f, manaCost = 25, color = KS.Hex("fff1a8") },
+                new Ability { id = "fire_nova", key = "R", name = "Lion's Flame", desc = "ULTIMATE: Drives the sword into the ground, sending out three waves of fire. Massive damage and burning.", cooldown = 30f, manaCost = 50, color = KS.Hex("ff7a2e") },
             };
             I = h;
             return h;
@@ -175,7 +175,7 @@ namespace KediSovalye
                 RecalcStats(true);
                 Fx.Pillar(unit.Pos, new Color(1f, 0.85f, 0.4f), 6f, 1f, 1.2f);
                 Fx.Burst(unit.Pos + Vector3.up, new Color(1f, 0.85f, 0.4f), 40, 4f, 0.3f, 1f, -0.5f, true);
-                FloatingText.Show(unit.Pos + Vector3.up * 2.6f, "SEVİYE " + d.level + "!", new Color(1f, 0.85f, 0.3f), 1.6f);
+                FloatingText.Show(unit.Pos + Vector3.up * 2.6f, "LEVEL " + d.level + "!", new Color(1f, 0.85f, 0.3f), 1.6f);
                 AudioFX.Play("levelup", 0.8f, 0);
             }
         }
@@ -350,11 +350,11 @@ namespace KediSovalye
         {
             if (!GameManager.CanControl || unit.Dead || i < 0 || i >= abilities.Length) return false;
             var a = abilities[i];
-            if (!a.Unlocked) { FloatingText.Show(unit.Pos + Vector3.up * 2.3f, "Kilitli: " + (Relics.Get(a.requiresRelic)?.name ?? ""), new Color(0.7f, 0.7f, 0.8f), 0.9f); AudioFX.Play("wrong", 0.25f); return false; }
+            if (!a.Unlocked) { FloatingText.Show(unit.Pos + Vector3.up * 2.3f, "Locked: " + (Relics.Get(a.requiresRelic)?.name ?? ""), new Color(0.7f, 0.7f, 0.8f), 0.9f); AudioFX.Play("wrong", 0.25f); return false; }
             if (a.cd > 0) { AudioFX.Play("wrong", 0.25f); return false; }
             if (mana < a.manaCost) { FloatingText.Show(unit.Pos + Vector3.up * 2.3f, "Mana yetersiz", new Color(0.5f, 0.7f, 1f), 0.9f); AudioFX.Play("wrong", 0.25f); return false; }
             bool aldricHere = summon != null && !summon.unit.Dead;
-            if (a.id == "ulti" && aldricHere && !summon.permanent) { FloatingText.Show(unit.Pos + Vector3.up * 2.3f, "Aldric zaten yanında!", Pal.UIGold, 0.9f); return false; }
+            if (a.id == "ulti" && aldricHere && !summon.permanent) { FloatingText.Show(unit.Pos + Vector3.up * 2.3f, "Aldric is already with you!", Pal.UIGold, 0.9f); return false; }
             if (a.id == "combo" && !aldricHere) { FloatingText.Show(unit.Pos + Vector3.up * 2.3f, "Aldric yanında olmalı!", Pal.UIGold, 0.9f); AudioFX.Play("wrong", 0.25f); return false; }
 
             mana -= a.manaCost;
@@ -522,7 +522,7 @@ namespace KediSovalye
                 e.Stun(2.5f);
                 if (!e.isBoss) e.transform.position = World.Resolve(e.Pos + (e.Pos - center).Flat().normalized * 3f, e.radius);
             }
-            FloatingText.Show(center + Vector3.up * 4f, "AY VE YEMİN!", KS.Hex("bfe8ff"), 1.8f);
+            FloatingText.Show(center + Vector3.up * 4f, "MOON & OATH!", KS.Hex("bfe8ff"), 1.8f);
         }
 
         /// <summary>Kazanılan eşyaları karakterin üstünde göster: lacivert ay pelerini, parlayan mühür.</summary>

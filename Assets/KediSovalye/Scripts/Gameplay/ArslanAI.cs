@@ -19,10 +19,10 @@ namespace KediSovalye
 
         static readonly string[] Lines =
         {
-            "Yeminim hâlâ geçerli!",
-            "Ay Taşı'nın ışığı adına!",
-            "Arkanı ben kollarım, küçük şövalye!",
-            "Karanlık geri çekilsin!"
+            "My oath still stands!",
+            "By the light of the Moonstone!",
+            "I've got your back, little knight!",
+            "Let the darkness retreat!"
         };
 
         public static ArslanAI Spawn(Vector3 pos, float yaw, Hero owner)
@@ -109,7 +109,7 @@ namespace KediSovalye
             if (furyT <= 0) unit.damage *= 2f;
             furyT = dur;
             Fx.Pillar(unit.Pos, new Color(1f, 0.5f, 0.2f), 12f, 1f, 2f);
-            FloatingText.Show(unit.Pos + Vector3.up * 4f, "ÖFKE!", new Color(1f, 0.5f, 0.2f), 1.5f);
+            FloatingText.Show(unit.Pos + Vector3.up * 4f, "FURY!", new Color(1f, 0.5f, 0.2f), 1.5f);
             AudioFX.Play("roar", 0.8f, 0);
             StartCoroutine(FuryEnd());
         }
@@ -178,7 +178,7 @@ namespace KediSovalye
 
         IEnumerator Vanish()
         {
-            FloatingText.Show(unit.Pos + Vector3.up * 4f, "Görevin bitmedi, küçük şövalye...", new Color(0.6f, 0.95f, 1f), 1f);
+            FloatingText.Show(unit.Pos + Vector3.up * 4f, "Your quest is not over, little knight...", new Color(0.6f, 0.95f, 1f), 1f);
             if (aura) aura.Stop();
             Fx.Pillar(unit.Pos, new Color(0.5f, 0.9f, 1f), 14f, 1.2f, 1.6f);
             Fx.Burst(unit.Pos + Vector3.up * 1.5f, new Color(0.6f, 0.95f, 1f), 60, 3f, 0.3f, 1.5f, -0.8f, true, 1f);

@@ -7,8 +7,8 @@ namespace KediSovalye
     /// <summary>Bölüm 1 — Pawhaven Kuşatması (savaş + eğitim + 2 gizli sandık).</summary>
     public class Chapter1 : ChapterBase
     {
-        public override string Title => "Bölüm I";
-        public override string Subtitle => "Pawhaven Kuşatması";
+        public override string Title => "Chapter I";
+        public override string Subtitle => "The Siege of Pawhaven";
         public override string Music => "village";
 
         List<Vector2[]> paths;
@@ -93,25 +93,25 @@ namespace KediSovalye
         public override IEnumerator Run()
         {
             yield return Say(
-                new Line("", "Pawhaven... Ay Taşı'nın ışığıyla yüzyıllardır korunan küçük kedi köyü."),
-                new Line("", "Ta ki bu geceye dek. King Gnawrath'ın fare ordusu taşı çaldı ve köyü yağmalamaya başladı.")
+                new Line("", "Pawhaven... a little cat village, guarded for centuries by the light of the Moonstone."),
+                new Line("", "Until tonight. King Gnawrath's rat army stole the stone and began to plunder the village.")
             );
             // King Gnawrath sahnede: alay eder, kaçar, dumanla kaybolur
             GameManager.I.Cutscene(true);
             var king = FleeingKing.Spawn(transform, new Vector3(3, 0, -16), 180);
-            yield return Say(new Line("king", "Hihihi! Ay Taşı artık King Gnawrath'ın! Kedicikler karanlıkta kalsın!"),
-                             new Line("hero", "Dur orada, sinsi fare!"));
+            yield return Say(new Line("king", "Hehehe! The Moonstone belongs to King Gnawrath now! Let the kitties sit in the dark!"),
+                             new Line("hero", "Stop right there, you sneaky rat!"));
             GameManager.I.Cutscene(true);
             yield return king.Escape(new[] { new Vector3(7, 0, -8), new Vector3(5, 0, 8), new Vector3(1, 0, 22) }, 8f);
             GameManager.I.Cutscene(false);
             yield return Say(
-                new Line("elder", "Purrcival! Sonunda geldin. Gnawlingler Ay Taşı'nı kaptı, şimdi de köyümüzü yakıp yıkıyorlar!"),
-                new Line("hero", "Kılıcım hazır, Elder Moonwhisker. Tek bir fare bile kuyruğunu sağlam götüremeyecek."),
-                new Line("elder", "Dinle beni: Ekrana dokunduğun yere yürürsün, düşmana dokunursan saldırırsın. Sol alttaki çubukla da hareket edebilirsin."),
-                new Line("elder", "Yeteneklerin sağ altta. Kılıç Savurma, Fırtına Dönüşü, Kutsal Işık... Ve en önemlisi..."),
-                new Line("elder", "Kılıcındaki eski mühür. Şimdilik uyuyor, ama bir gün Aldric the Undying'in ruhunu çağırabilir."),
-                new Line("hero", "Aldric... Efsanelerdeki ölümsüz şövalye mi? Sadece bir masal sanıyordum."),
-                new Line("elder", "Masallar da bir yerden doğar, evlat. Şimdi git! Ve gözünü dört aç, köyde eski hazineler saklıdır.")
+                new Line("elder", "Purrcival! At last you're here. The Gnawlings grabbed the Moonstone, and now they're tearing our village apart!"),
+                new Line("hero", "My sword is ready, Elder Moonwhisker. Not a single rat will leave with its tail intact."),
+                new Line("elder", "Listen well: tap the ground to walk there, tap an enemy to attack it. You can also move with the stick at the bottom left."),
+                new Line("elder", "Your abilities are at the bottom right. Sword Sweep, Storm Spin, Holy Light... And most important of all..."),
+                new Line("elder", "The ancient seal on your sword. It sleeps for now, but one day it may summon the spirit of Aldric the Undying."),
+                new Line("hero", "Aldric... the deathless knight of legend? I thought he was just a fairy tale."),
+                new Line("elder", "Every tale is born somewhere, child. Now go! And keep your eyes open, old treasures are hidden in the village.")
             );
 
             var g1 = Group((Models.RatKind.Asker, new Vector3(-7, 0, -6)), (Models.RatKind.Asker, new Vector3(-5, 0, -8)), (Models.RatKind.Asker, new Vector3(-8, 0, -9)));
@@ -119,11 +119,11 @@ namespace KediSovalye
             var g3 = Group((Models.RatKind.Asker, new Vector3(-1, 0, 17)), (Models.RatKind.Asker, new Vector3(2, 0, 19)), (Models.RatKind.Sapanci, new Vector3(4, 0, 21)), (Models.RatKind.Iri, new Vector3(0, 0, 21)));
             var all = new List<EnemyAI>(); all.AddRange(g1); all.AddRange(g2); all.AddRange(g3);
 
-            Objective("Köydeki fareleri temizle");
+            Objective("Clear the rats from the village");
             int total = all.Count;
             while (!AllDead(all))
             {
-                UI.I.SetObjective($"Köydeki fareleri temizle ({total - AliveCount(all)}/{total})");
+                UI.I.SetObjective($"Clear the rats from the village ({total - AliveCount(all)}/{total})");
                 yield return new WaitForSeconds(0.25f);
             }
 
@@ -133,25 +133,25 @@ namespace KediSovalye
             var cap = (BossAI)EnemyAI.Spawn(Models.RatKind.Kaptan, AP(new Vector3(0, 0, 8), new Vector3(0, 0, 24)), 180, transform);
             Story.Entrance(cap.unit, new Color(1f, 0.4f, 0.2f));
             yield return Say(
-                new Line("rat", "Kaptan Gnasher geldi! Kral kaçarken arkasını ben kollarım, kedicik!"),
-                new Line("hero", "O zaman önce senin kuyruğunu bağlayayım, kaptan."));
-            UI.I.Toast("İpucu: Kaptan hücum etmeden önce yere kırmızı çizgi çizer — yana kaç!");
-            cap.onPhase = ph => UI.I.Toast("Gnasher tayfasını çağırdı!");
-            yield return Story.BossFight(cap, "Captain Gnasher'ı yen");
+                new Line("rat", "Captain Gnasher is here! I cover the king's escape, kitty!"),
+                new Line("hero", "Then I'll tie a knot in your tail first, captain."));
+            UI.I.Toast("Tip: the Captain marks a red line on the ground before he charges. Step aside!");
+            cap.onPhase = ph => UI.I.Toast("Gnasher called his crew!");
+            yield return Story.BossFight(cap, "Defeat Captain Gnasher");
             yield return LeaveArena(new Vector3(0, 0, 18));
 
             // ---- Ödül: Ay Pelerini
             yield return Say(
-                new Line("elder", "Başardın! Al, bu Pawhaven'ın ilk şövalyelerinden kalan Ay Pelerini. Seni ay ışığı kadar hızlı yapacak."));
+                new Line("elder", "You did it! Here, take the Moon Cloak, left by Pawhaven's first knights. It will make you as swift as moonlight."));
             hero.GainRelic(Relics.MoonCloak);
             while (GameManager.Paused) yield return null;
-            UI.I.Toast("Yeni yetenek: Ay Adımı (Shift) — atılırken hasar almazsın!");
+            UI.I.Toast("New ability: Moon Step (Shift). You take no damage while dashing!");
             yield return Say(
-                new Line("hero", "Pawhaven yeniden güvende. Ama Ay Taşı hâlâ onlarda."),
-                new Line("elder", "Kaçan fareler kuzeydeki Whispering Woods'a, eski tapınağa doğru gitti."),
-                new Line("elder", "Tapınak, Aldric'in yemin ettiği yerdir. Kapıları kılıçla değil, akılla açılır. Yolun açık olsun, Purrcival.")
+                new Line("hero", "Pawhaven is safe again. But they still have the Moonstone."),
+                new Line("elder", "The fleeing rats headed north to the Whispering Woods, toward the old temple."),
+                new Line("elder", "The temple is where Aldric swore his oath. Its doors open to wisdom, not to the sword. Safe travels, Purrcival.")
             );
-            Objective("Kuzey kapısından köyden ayrıl");
+            Objective("Leave the village through the north gate");
             yield return WaitReach(new Vector3(0, 0, 31), 2.5f);
             Complete();
         }

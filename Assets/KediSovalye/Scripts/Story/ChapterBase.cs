@@ -113,7 +113,7 @@ namespace KediSovalye
                 UI.I.SetObjective($"{label} ({total - AliveCount(g)}/{total})");
                 yield return new WaitForSeconds(0.2f);
             }
-            UI.I.SetObjective($"{label} ({total}/{total}) - Tamam");
+            UI.I.SetObjective($"{label} ({total}/{total}) - Done");
         }
 
 

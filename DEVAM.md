@@ -26,8 +26,16 @@ Oyunun tamamı bu repodadır (Unity 6000.0.32f1, URP). Hikaye: `HIKAYE.md`, Unit
 - ElevenLabs kredisi bitti (6 kredi) → ses/müzik bekliyor (`Resources/Audio/{id}.mp3`, `music_{tema}` otomatik kullanılır).
 - Görsel kalite: harita objeleri hâlâ prosedürel; köy için Tripo prompt listesi verilip objeler değiştirilecek.
 
+## 30.11.2026 ikinci oturum
+- **Animasyonlar onarıldı:** UAL (T-poz) → karakter aktarımındaki rest-poz farkı yürüyüşü kambur/çarpık yapıyordu. `Tools/blender/fix_rest_mismatch.py` 8 karakteri düzeltti (Aldric `tam=1` ile gövde/boyun/omuz dahil; diğerleri sadece uzuvlar, anatomik farklar korunur). UAL kaynağı: OpenGameArt `universal_animation_librarystandard.zip` (CC0) → `Godot/AnimationLibrary_Godot_Standard.glb`. Tüm karakterler artık Generic import.
+- **Oyun İngilizce:** tüm oyun içi metinler çevrildi (editör menüleri Türkçe). Çoklu dil sonraki iş: İngilizce metinler anahtar olarak kullanılıp tablo ile çevrilebilir.
+- **Ana menü:** sadece Story Mode (kaldığı yerden devam, `SaveSystem.HasProgress`) + Settings (ana menüden açılınca "Restart Story"). Bölüm seçimi sadece geliştirici için (sürüm yazısına 5 dokunuş, editör/Development Build).
+- **Giriş sinematiği:** `GameManager.IntroCo` (4 plan + logo inişi, dokununca atlanır), `UI.TitleAnim` menü canlandırması, `CameraRig.manual`.
+- **Prompt listesi:** `TRIPO_PROMPTLAR.md` (Tripo objeleri + zemin dokuları). Zemin dokuları gelince `LevelBuilder.Ground` tileable doku + patika maskesi ile yeniden yazılacak.
+- Unity'de henüz test edilmedi: giriş sinematiği, menü, düzeltilmiş animasyonlar.
+
 ## Sıradaki işler (sırayla)
-1. **Aldric testi** (kullanıcı, Unity'de): Aldric.fbx → Reimport + "Karakter Animasyonlarını Yenile". Bacaklar bozuksa Blender'da `retarget_char.py` ile yeniden aktar.
+1. **Unity testi** (kullanıcı): Aldric ve diğer karakterlerin yürüyüşü, giriş sinematiği, yeni menü.
 2. **Android modülü** (kullanıcı, Hub'dan) → ardından Android testi.
 3. **Köy + tapınak/kale objeleri:** Claude Tripo prompt listesi hazırlar → kullanıcı Tripo'da üretir → GLB'ler `Resources/Props/`'a, prosedürel objelerle değiştirilir.
 4. Ses-müzik (ElevenLabs kredisi gelince).
