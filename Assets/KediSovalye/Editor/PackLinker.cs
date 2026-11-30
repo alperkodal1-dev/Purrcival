@@ -21,7 +21,7 @@ namespace KediSovalye.EditorTools
         // Tema → müzik (AudioFX.PlayMusic)
         static readonly (string key, string path)[] Music =
         {
-            ("title",    FM + "04 - Main Menu LOOP 85bpm.wav"),
+            ("title",    FM + "02 - Intro Adventurous LOOP 142bpm.wav"),   // destansı giriş
             // Sakin (huzurlu) bölüm müzikleri
             ("calm_village",  FM + "05 - Home LOOP 70bpm.wav"),
             ("calm_temple",   FM + "20 - Secret Area LOOP 80bpm.wav"),
