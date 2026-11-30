@@ -83,6 +83,9 @@ namespace KediSovalye
         {
             // Huzurlu müzikler orkestral (Resources/Audio/music_calm_*) önce gelir
             if (theme.StartsWith("calm_")) { var oc = Resources.Load<AudioClip>("Audio/music_" + theme); if (oc != null) return oc; }
+            var epic = PackLinks.Music("epic_" + theme);           // Free Epic Fantasy Music Pack (orkestral) varsa
+            if (epic != null) return epic;
+            if (theme == "title") { var tc = Resources.Load<AudioClip>("Audio/music_title"); if (tc != null) return tc; }
             var c = PackLinks.Music(theme);
             if (c == null) c = Resources.Load<AudioClip>("Audio/music_" + theme);
             if (c == null && (theme == "final" || theme == "fight")) c = PackLinks.Music("boss") ?? Resources.Load<AudioClip>("Audio/music_boss");

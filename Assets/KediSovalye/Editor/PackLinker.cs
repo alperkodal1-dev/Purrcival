@@ -317,6 +317,36 @@ namespace KediSovalye.EditorTools
             return (bestPanel ? 1 : 0) + (bestButton ? 1 : 0);
         }
 
+        // ---- Epik orkestral müzik paketi (ör. "Free Epic Fantasy Music Pack"): adına göre giriş/boss/final seç
+        static int LinkEpicMusic(PackLinks links)
+        {
+            links.music.RemoveAll(m => m.key.StartsWith("epic_"));
+            var clips = new System.Collections.Generic.List<(string path, AudioClip clip)>();
+            foreach (var guid in AssetDatabase.FindAssets("t:AudioClip", new[] { "Assets" }))
+            {
+                var path = AssetDatabase.GUIDToAssetPath(guid);
+                var lp = path.ToLowerInvariant();
+                if (!lp.Contains("epic") || path.StartsWith("Assets/KediSovalye")) continue;
+                var c = AssetDatabase.LoadAssetAtPath<AudioClip>(path);
+                if (c != null && c.length > 40f) clips.Add((lp, c));
+            }
+            if (clips.Count == 0) return 0;
+            clips.Sort((a, b) => string.CompareOrdinal(a.path, b.path));
+            AudioClip Pick(string[] words, int fallback)
+            {
+                foreach (var w in words) foreach (var c in clips) if (Path.GetFileName(c.path).Contains(w)) return c.clip;
+                return clips[Mathf.Min(fallback, clips.Count - 1)].clip;
+            }
+            var title = Pick(new[] { "main", "theme", "title", "menu", "hero", "intro", "legend" }, 0);
+            var boss = Pick(new[] { "boss", "battle", "war", "fight", "clash" }, 1);
+            var fin = Pick(new[] { "final", "dragon", "epic battle", "doom", "dark" }, 2);
+            links.music.Add(new PackLinks.ClipLink { key = "epic_title", clip = title });
+            links.music.Add(new PackLinks.ClipLink { key = "epic_boss", clip = boss });
+            links.music.Add(new PackLinks.ClipLink { key = "epic_final", clip = fin });
+            Debug.Log($"[Müzik] Epik paket: giriş={title.name}, boss={boss.name}, final={fin.name}");
+            return 3;
+        }
+
         static PackLinker() { EditorApplication.delayCall += () => Build(false); }
 
         [MenuItem("Kedi Şövalye/Paketleri Bağla")]
@@ -338,6 +368,7 @@ namespace KediSovalye.EditorTools
             found += LinkProps(links);
             found += LinkSkies(links);
             found += LinkUI(links);
+            found += LinkEpicMusic(links);
             if (isNew) { if (found == 0) return; AssetDatabase.CreateAsset(links, Out); }
             else EditorUtility.SetDirty(links);
             AssetDatabase.SaveAssets();
