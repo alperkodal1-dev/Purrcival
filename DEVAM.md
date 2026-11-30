@@ -64,6 +64,11 @@ Oyunun tamamı bu repodadır (Unity 6000.0.32f1, URP). Hikaye: `HIKAYE.md`, Unit
 - Müzik temaları: title, village, temple, puzzle, mountain (Aldric), castle (B3), eclipse (B4), boss, final (B4 boss), ending, farewell, gameover.
 - Efektler `PackFx.Spawn(key,...)`: heal_aura/heal_circle, levelup, summon(+circle), crit_hit, fire_nova, spin, dash, boss_enter, loot. Hovl URP'de pembe çıkarsa materyal shader'ı URP/Particles'a çevrilmeli.
 
+## Kullanıcı kararları (30.11 akşam)
+- Paket ses efektleri, eklenen CC0 SFX, ayak sesleri, paket büyü efektleri ve paket gökyüzü KAPALI (`PackLinks.UseSounds/UseEffects/UseSkies = false`): "saçma/kötü/pembe". Oyunun kendi ses/efektleri + kendi gökyüzü (`KS_Sky`, Skybox/Procedural) kullanılır.
+- Müzik: `AudioFX` sakin ↔ savaş geçişi. Bölüm teması `calm_{tema}` (huzurlu), yakında saldırıya geçmiş düşman varsa `fight`; boss/final/title sabit. Parçalar Free Music 01 (PackLinker tablosu), yoksa Resources/Audio CC0.
+- Açık kalan paketler: müzik, eşya simgeleri, Trees Package Lite (materyaller URP'ye otomatik çevrilir).
+
 ## Ganimet ve ekipman (eklendi)
 - `Gameplay/Loot.cs`: 20 ekipman (`Gear`: Miğfer/Zırh/Kolye/Yüzük, nadirlik + `tier` = en erken bölüm), 5 ganimet kılıcı (`SwordDef.droppable/dropTier`: Gnawbone Cleaver, Captain's Cutlass, Thornwood Saber, Shadowfang, Emberheart).
 - Düşme: boss %100 (+ikinci eşya şansı; bölüm 2+ destansı ve üstü), elit %40, sıradan %4; sahip olunmayanlardan seçilir. `LootDrop`: nadirlik renginde ışık sütunu, yaklaşınca toplanır.

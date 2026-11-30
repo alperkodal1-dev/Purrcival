@@ -73,22 +73,80 @@ namespace KediSovalye
             I.sfx.PlayOneShot(c, vol * SaveSystem.Data.sfxVol);
         }
 
+        // ------------------------------------------------------------------ Müzik: sakin ↔ savaş geçişi
+        // Bölüm teması sakinken huzurlu müzik; düşmanlar saldırıya geçince savaş müziğine yumuşak geçiş.
+        string baseTheme = "", playing = "";
+        AudioSource musicB;           // Geçiş için ikinci kaynak
+        float fade = 1f, combatHold, checkT;
+        static readonly HashSet<string> NoCombat = new HashSet<string> { "boss", "final", "title", "ending", "gameover", "farewell" };
+
+        AudioClip Resolve(string theme)
+        {
+            var c = PackLinks.Music(theme);
+            if (c == null) c = Resources.Load<AudioClip>("Audio/music_" + theme);
+            if (c == null && (theme == "final" || theme == "fight")) c = PackLinks.Music("boss") ?? Resources.Load<AudioClip>("Audio/music_boss");
+            if (c == null && theme.StartsWith("calm_")) return Resolve(theme.Substring(5));
+            return c != null ? c : MakeMusic(theme);
+        }
+
         public static void PlayMusic(string theme)
         {
             if (I == null) return;
-            var custom = PackLinks.Music(theme);
-            if (custom == null) custom = Resources.Load<AudioClip>("Audio/music_" + theme);
-            if (custom == null && theme == "final") custom = PackLinks.Music("boss") ?? Resources.Load<AudioClip>("Audio/music_boss");
-            var clip = custom != null ? custom : I.MakeMusic(theme);
-            I.music.clip = clip;
-            I.music.mute = !SaveSystem.Data.music;
-            I.music.Play();
+            I.baseTheme = theme;
+            I.combatHold = 0;
+            I.CrossTo(NoCombat.Contains(theme) ? theme : "calm_" + theme, theme == "boss" || theme == "final" ? 0.3f : 1.2f);
+        }
+
+        void CrossTo(string theme, float seconds)
+        {
+            if (theme == playing) return;
+            playing = theme;
+            if (musicB == null) { musicB = gameObject.AddComponent<AudioSource>(); musicB.loop = true; musicB.playOnAwake = false; }
+            // Eski kaynak B'ye, yeni parça A'da başlar; A yükselirken B söner
+            (music, musicB) = (musicB, music);
+            music.clip = Resolve(theme);
+            music.volume = 0;
+            music.mute = musicB.mute = !SaveSystem.Data.music;
+            music.Play();
+            fadeSpeed = 1f / Mathf.Max(0.05f, seconds);
+            fade = 0f;
+        }
+        float fadeSpeed = 1f;
+
+        void Update()
+        {
+            float target = 0.32f * SaveSystem.Data.musicVol;
+            if (fade < 1f)
+            {
+                fade = Mathf.Min(1f, fade + Time.unscaledDeltaTime * fadeSpeed);
+                if (music) music.volume = target * fade;
+                if (musicB) { musicB.volume = target * (1f - fade); if (fade >= 1f) musicB.Stop(); }
+            }
+            else if (music) music.volume = target;
+
+            // Savaş algılama: kahramana yakın, saldırıya geçmiş düşman var mı?
+            checkT -= Time.unscaledDeltaTime;
+            if (checkT > 0 || NoCombat.Contains(baseTheme) || baseTheme == "") return;
+            checkT = 0.5f;
+            bool fight = false;
+            var h = Hero.I;
+            if (h != null && !h.unit.Dead)
+                foreach (var u in Unit.All)
+                {
+                    if (u == null || u.Dead || u.team != Team.Enemy) continue;
+                    if (KS.FlatDist(u.Pos, h.unit.Pos) > 15f) continue;
+                    var ai = u.GetComponent<EnemyAI>();
+                    if (ai != null && ai.alerted) { fight = true; break; }
+                }
+            if (fight) combatHold = 5f; else combatHold -= 0.5f;
+            CrossTo(combatHold > 0 ? "fight" : "calm_" + baseTheme, combatHold > 0 ? 0.8f : 3f);
         }
 
         public static void RefreshMute()
         {
             if (I == null) return;
             I.music.mute = !SaveSystem.Data.music;
+            if (I.musicB) I.musicB.mute = !SaveSystem.Data.music;
             I.ApplyVolumes();
         }
 
@@ -96,7 +154,8 @@ namespace KediSovalye
         void ApplyVolumes()
         {
             var d = SaveSystem.Data;
-            music.volume = 0.32f * d.musicVol;
+            if (fade >= 1f) music.volume = 0.32f * d.musicVol;
+            if (musicB) musicB.mute = !d.music;
             if (ambience) { ambience.volume = 0.22f * d.sfxVol; ambience.mute = !d.sound; }
         }
 
@@ -113,7 +172,7 @@ namespace KediSovalye
 
         /// <summary>Ayak sesi: zemin türü bölüme göre (paket yoksa sessiz).</summary>
         public static string StepKind = "step_grass";
-        public static void Step() => Play(StepKind, 0.35f, 0.15f);
+        public static void Step() { }   // Ayak sesleri kaldırıldı
 
         // ------------------------------------------------------------------ Sentez
         enum Wave { Sine, Square, Triangle, Saw }

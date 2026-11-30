@@ -22,6 +22,14 @@ namespace KediSovalye.EditorTools
         static readonly (string key, string path)[] Music =
         {
             ("title",    FM + "04 - Main Menu LOOP 85bpm.wav"),
+            // Sakin (huzurlu) bölüm müzikleri
+            ("calm_village",  FM + "05 - Home LOOP 70bpm.wav"),
+            ("calm_temple",   FM + "20 - Secret Area LOOP 80bpm.wav"),
+            ("calm_mountain", FM + "06 - Overworld LOOP 80bpm.wav"),
+            ("calm_castle",   FM + "10 - Village Hall LOOP 72bpm.wav"),
+            ("calm_eclipse",  FM + "01 - Intro Hopeful LOOP 74bpm.wav"),
+            // Savaş
+            ("fight",    FM + "26 - Fight LOOP 174bpm.wav"),
             ("village",  FM + "07 - Village Square LOOP 105bpm.wav"),
             ("temple",   FM + "13 - Woods LOOP 120bpm.wav"),
             ("puzzle",   FM + "24 - Puzzle Enigma LOOP 85bpm.wav"),

@@ -16,7 +16,7 @@ namespace KediSovalye
         public List<FxLink> props = new List<FxLink>();
         [System.Serializable] public class SkyLink { public string key; public Material mat; }
         public List<SkyLink> skies = new List<SkyLink>();
-        public static Material Sky(string key) { var p = I; if (p == null) return null; foreach (var l in p.skies) if (l.key == key && l.mat) return l.mat; return null; }   // Aynı anahtarla birden çok model (ağaç çeşitleri)
+        public static Material Sky(string key) { if (!UseSkies) return null; var p = I; if (p == null) return null; foreach (var l in p.skies) if (l.key == key && l.mat) return l.mat; return null; }   // Aynı anahtarla birden çok model (ağaç çeşitleri)
 
         /// <summary>Paket doğa modelleri: anahtar ör. "tree", "tree_snowy", "bush_fall".</summary>
         public static List<GameObject> Props(string key)
@@ -32,11 +32,14 @@ namespace KediSovalye
         static PackLinks inst;
         public static PackLinks I { get { if (inst == null) inst = Resources.Load<PackLinks>("PackLinks"); return inst; } }
 
-        public static AudioClip Sound(string key) { var p = I; if (p == null) return null; foreach (var l in p.sounds) if (l.key == key && l.clip) return l.clip; return null; }
+        // Kullanıcı kararı: paket ses efektleri, büyü efektleri ve gökyüzü kapalı (oyunun kendi ses/efekt/gökyüzü kullanılır)
+        public static bool UseSounds = false, UseEffects = false, UseSkies = false;
+
+        public static AudioClip Sound(string key) { if (!UseSounds) return null; var p = I; if (p == null) return null; foreach (var l in p.sounds) if (l.key == key && l.clip) return l.clip; return null; }
         public static AudioClip Music(string key) { var p = I; if (p == null) return null; foreach (var l in p.music) if (l.key == key && l.clip) return l.clip; return null; }
         /// <summary>Eşya simgesi (eşya kimliğiyle). Yoksa null.</summary>
         public static Texture2D Icon(string itemId) { var p = I; if (p == null) return null; foreach (var l in p.icons) if (l.key == itemId && l.tex) return l.tex; return null; }
-        public static GameObject Effect(string key) { var p = I; if (p == null) return null; foreach (var l in p.effects) if (l.key == key && l.prefab) return l.prefab; return null; }
+        public static GameObject Effect(string key) { if (!UseEffects) return null; var p = I; if (p == null) return null; foreach (var l in p.effects) if (l.key == key && l.prefab) return l.prefab; return null; }
     }
 
     /// <summary>Paket efekti oynat (yoksa false döner, çağıran kendi efektini kullanır).</summary>
