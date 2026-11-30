@@ -24,7 +24,7 @@ namespace KediSovalye.EditorTools
         {
             EditorApplication.delayCall += () =>
             {
-                if (!EditorApplication.isPlayingOrWillChangePlaymode && GraphicsSettings.defaultRenderPipeline is UniversalRenderPipelineAsset u0) Tune(u0);
+                if (!EditorApplication.isPlayingOrWillChangePlaymode && GraphicsSettings.defaultRenderPipeline is UniversalRenderPipelineAsset u0) { Tune(u0); ConfigurePlayer(); }
                 // Gökyüzü materyali her açılışta denetlenir (sonradan eklendi)
                 if (!EditorApplication.isPlayingOrWillChangePlaymode && AssetDatabase.IsValidFolder(Root + "/Resources/Materials"))
                     Make("KS_Sky", "Skybox/Procedural", m => { m.SetFloat("_SunDisk", 2); });
@@ -186,7 +186,7 @@ namespace KediSovalye.EditorTools
         {
             PlayerSettings.companyName = "Purrcival Games";
             PlayerSettings.productName = "Purrcival";
-            PlayerSettings.bundleVersion = "0.1.0";
+            PlayerSettings.bundleVersion = "1.0.0";
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.purrcival.moonstoneoath");
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.iOS, "com.purrcival.moonstoneoath");
             // Sadece yatay ekran
@@ -199,6 +199,19 @@ namespace KediSovalye.EditorTools
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             PlayerSettings.colorSpace = ColorSpace.Linear;
+            // Google Play gereksinimleri ve mağaza sürümü
+            PlayerSettings.Android.bundleVersionCode = Mathf.Max(1, PlayerSettings.Android.bundleVersionCode);
+            PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel24;          // Android 7.0+
+            PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;     // Kurulu en yeni API (Play: güncel hedef şart)
+            PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.Android, ManagedStrippingLevel.Low);
+            PlayerSettings.Android.preferredInstallLocation = AndroidPreferredInstallLocation.Auto;
+            PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.iOS, ScriptingImplementation.IL2CPP);
+            PlayerSettings.iOS.targetOSVersionString = "13.0";
+            PlayerSettings.statusBarHidden = true;
+            // Uygulama simgesi: Resources/UI/AppIcon.png varsa tüm platformlara
+            var icon = AssetDatabase.LoadAssetAtPath<Texture2D>(Root + "/Resources/UI/AppIcon.png");
+            if (icon != null) PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { icon }, IconKind.Any);
         }
     }
 }
