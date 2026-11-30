@@ -51,7 +51,10 @@ namespace KediSovalye
 
         public void SnapTo(Vector3 p) { focus = p; orbitMode = false; Apply(0); }
 
-        public void Orbit(Vector3 center, float dist) { orbitMode = true; orbitCenter = center; distance = dist; }
+        public void Orbit(Vector3 center, float dist) { orbitMode = true; showcase = false; orbitCenter = center; distance = dist; }
+        bool showcase; float showPitch;
+        /// <summary>Giriş ekranı: sabit kadraj, çok hafif nefes alan kamera.</summary>
+        public void Showcase(Vector3 center, float dist, float pitchDeg) { orbitMode = true; showcase = true; orbitCenter = center; distance = dist; showPitch = pitchDeg; }
 
         public Vector3 ToWorldDir(Vector3 input)
         {
@@ -96,8 +99,16 @@ namespace KediSovalye
             Quaternion rot;
             if (orbitMode)
             {
-                orbitAngle += dt * 8f;
-                rot = Quaternion.Euler(18f, orbitAngle, 0);
+                if (showcase)
+                {
+                    float tt = Time.unscaledTime;
+                    rot = Quaternion.Euler(showPitch + Mathf.Sin(tt * 0.31f) * 0.6f, Mathf.Sin(tt * 0.17f) * 3f, 0);
+                }
+                else
+                {
+                    orbitAngle += dt * 8f;
+                    rot = Quaternion.Euler(18f, orbitAngle, 0);
+                }
                 center = orbitCenter;
             }
             else

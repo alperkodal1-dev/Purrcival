@@ -88,32 +88,56 @@ namespace KediSovalye
             if (titleStage != null) Destroy(titleStage);
             titleStage = new GameObject("TitleStage");
             var c = new Vector3(2000, 0, 0);
-            titleStage.transform.position = c;
+            var T = titleStage.transform;
+            T.position = c;
+            // Huzurlu altın saat: yumuşak orman ışığı, hafif sis
             LevelBuilder.ApplyTheme(LevelBuilder.Forest);
-            RenderSettings.fogStartDistance = 12; RenderSettings.fogEndDistance = 40;
-            var stone = Mat.Lit(Color.white, 0, 0.25f, default, Tex.Stone(3, KS.Hex("3a3d44"), KS.Hex("6b6f78"), 4));
-            KS.Part(titleStage.transform, KS.Cylinder, stone, new Vector3(0, 0.25f, 0), new Vector3(3.2f, 0.25f, 3.2f));
-            KS.Part(titleStage.transform, MeshGen.Torus(1.6f, 0.06f), Mat.Lit(KS.Hex("bfe0ff"), 0, 1, KS.Hex("3d8cff") * 2f), new Vector3(0, 0.5f, 0), Vector3.one, shadows: false);
-            KS.Part(titleStage.transform, MeshGen.Ground(60, 60, 4), Mat.Lit(KS.Hex("1c2a24"), 0, 0.1f), Vector3.zero, Vector3.one, shadows: false);
+            RenderSettings.fogStartDistance = 25; RenderSettings.fogEndDistance = 140;
+            LevelBuilder.Backdrop(T, "Pawhaven", 95f, 55f, -4f);
+
+            // Zemin: çimenli tepe ve taş kaide
+            KS.Part(T, MeshGen.Ground(200, 200, 6), Mat.Lit(KS.Hex("2f4a2c"), 0, 0.1f), Vector3.zero, Vector3.one, shadows: false);
+            var stone = Mat.Lit(Color.white, 0, 0.25f, default, Tex.Stone(3, KS.Hex("4a4d54"), KS.Hex("7b7f88"), 4));
+            KS.Part(T, KS.Cylinder, stone, new Vector3(0, 0.2f, 0), new Vector3(4.6f, 0.2f, 3.2f));
+
+            // Çok uzakta, sakin yanardağ: sönük kızıl ağız ve tembelce yükselen ince duman
+            var vPos = new Vector3(-18f, -2f, 80f);
+            var rock = Mat.Lit(KS.Hex("4b3f45"), 0, 0.15f);
+            KS.Part(T, MeshGen.Cone(28, 0.5f, 1f), rock, vPos, new Vector3(56f, 30f, 56f), shadows: false);
+            KS.Part(T, MeshGen.Cone(20, 0.5f, 1f), Mat.Lit(KS.Hex("5a4c52"), 0, 0.15f), vPos + new Vector3(22f, 0, 6f), new Vector3(34f, 15f, 30f), shadows: false);
+            var crater = vPos + Vector3.up * 26.5f;
+            KS.Part(T, MeshGen.Torus(3.2f, 0.9f), Mat.Lit(KS.Hex("3a2a2a"), 0, 0.3f, KS.Hex("ff6a1a") * 1.4f), crater, Vector3.one, shadows: false);
+            Fx.Loop(T, crater + Vector3.up * 2f, new Color(0.85f, 0.82f, 0.8f, 0.35f), 5, 1.2f, 6f, 12f, -0.05f, 2f, false);
+
+            // Kahramanlar: Aldric ve Purrcival yan yana, kameraya dönük, dimdik
             var heroGo = new GameObject("TitleHero");
-            heroGo.transform.SetParent(titleStage.transform, false);
-            heroGo.transform.localPosition = new Vector3(0, 0.5f, 0);
-            heroGo.transform.localRotation = Quaternion.Euler(0, 180, 0);
+            heroGo.transform.SetParent(T, false);
+            heroGo.transform.localPosition = new Vector3(0.9f, 0.4f, 0);
+            heroGo.transform.localRotation = Quaternion.Euler(0, 172, 0);
             Models.CatKnight(heroGo.transform, new Models.CatOpts { swordId = SaveSystem.Data.equipped });
+            var aldGo = new GameObject("TitleAldric");
+            aldGo.transform.SetParent(T, false);
+            aldGo.transform.localPosition = new Vector3(2.7f, 0.4f, 0.5f);
+            aldGo.transform.localRotation = Quaternion.Euler(0, 190, 0);
+            Models.Arslan(aldGo.transform);
+
+            // Kenarlarda ağaçlar (merkezi açık bırak)
             var r = new KS.Rng(5);
-            for (int i = 0; i < 14; i++)
+            for (int i = 0; i < 16; i++)
             {
-                float a = i / 14f * Mathf.PI * 2;
-                Props.Tree(titleStage.transform, c + new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * r.Range(9, 14), r, true);
+                float a = i / 16f * Mathf.PI * 2;
+                if (Mathf.Sin(a) > 0.55f) continue;   // yanardağ manzarası açık kalsın
+                Props.Tree(T, c + new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * r.Range(10, 16), r, true);
             }
             World.Clear();
-            Fx.Loop(titleStage.transform, new Vector3(0, 1.5f, 0), new Color(0.6f, 0.9f, 1f, 0.7f), 18, 0.25f, 0.12f, 6f, -0.03f, 6f, true);
+            // Havada süzülen ateşböcekleri
+            Fx.Loop(T, new Vector3(1.8f, 1.5f, 0), new Color(1f, 0.92f, 0.6f, 0.7f), 14, 0.18f, 0.1f, 6f, -0.02f, 6f, true);
             var key = new GameObject("titleLight").AddComponent<Light>();
-            key.transform.SetParent(titleStage.transform, false);
-            key.transform.localPosition = new Vector3(2.5f, 3.5f, -3f);
-            key.type = LightType.Point; key.range = 12; key.intensity = 3f; key.color = KS.Hex("bfe0ff");
+            key.transform.SetParent(T, false);
+            key.transform.localPosition = new Vector3(-1.5f, 4f, -4f);
+            key.type = LightType.Point; key.range = 14; key.intensity = 2.5f; key.color = KS.Hex("ffe2b8");
             CameraRig.I.target = null;
-            CameraRig.I.Orbit(c + Vector3.up * 1.6f, 6.5f);
+            CameraRig.I.Showcase(c + new Vector3(1.0f, 1.9f, 0), 8.5f, 6f);
         }
 
         // ------------------------------------------------------------------ Bölümler
