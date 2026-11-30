@@ -18,3 +18,14 @@
 ## Yetenek notları
 - **Aldric (çağrılınca / Bölüm IV):** Purrcival'in canı %85 altına düşünce **Kutsal Lütuf** ile can basar (%15, kısa kalkan); %40 altına düşünce acil iyileştirme (%35, 4 sn kalkan). Etrafında 3+ düşman varsa **Aslan'ın Alevi**.
 - **Nyxmaw:** **4 saniyelik alev nefesi**: önce yerde uyarı konisi, sonra önüne sürekli alev; hedefi yavaşça takip eder, yana kaçarak kurtulunur. Bittikten sonra kısa süre savunmasız kalır.
+
+## Nyxmaw duruşu (karar)
+- Tripo modeli dik duruyor; iskelette **dört ayaklı duruş** verilecek: bekleme/yürümede gövde öne eğik, ön pençeler yerde, ağır adımlarla yürür.
+- **Alev nefesi, kükreme ve öfke evresinde arka ayaklarına kalkar** (sinematik geçiş), sonra tekrar dört ayağa iner.
+
+## King Gnawrath: sinsi ve kaçak (karar)
+- **Bölüm I:** Açılış sahnesinde Ay Taşı'nı çalıp gülerek kaçar; köyün kuzey kapısından kaybolur ("Yakalayamazsın kedicik!").
+- **Bölüm II:** Tapınakta uzaktan görünür, köprüyü yıkıp **duman bombasıyla** kaybolur. Pusuyu o kurdurmuştur.
+- **Bölüm III (kovalamaca + final):** Kalede oyuncuyla saklambaç oynar: koridorlarda kaçar, **duman bombası** atıp başka noktada belirir, **tuzak** kurar, arkasından asker salar. Canı belli bir seviyeye inince **gizli kapıdan kaçar**, oyuncu peşinden gider.
+  Sonunda taht odasında **köşeye sıkışır**: son savaş (3 evre, sinsi saldırılar: arkadan bıçak, yalancı ölüm numarası). Purrcival onu **yakalayıp yener**, Moonstone Oathblade düşer.
+  Ölürken son bir hile: Ay Taşı'nın mührünü kırar → **Nyxmaw uyanır** (Bölüm IV'e geçiş).
