@@ -524,33 +524,8 @@ namespace KediSovalye
             var prev = Norm("onizleme", panel, 115, 160, 505, 830, W, H);
             var raw = prev.gameObject.AddComponent<RawImage>(); raw.texture = PortraitStudio.I != null ? (PortraitStudio.I.heroFullRT ?? PortraitStudio.I.heroRT) : null; raw.uvRect = new Rect(0, 0, 1, 1);
             var sw = Items.Get(d.equipped);
-            UISkin.Label(Norm("istat", panel, 120, 700, 500, 830, W, H),
+            UISkin.Label(Norm("istat", panel, 215, 730, 505, 830, W, H),
                 $"<color=#{ColorUtility.ToHtmlStringRGB(sw.RarityColor)}>{sw.name}</color>\nLevel {d.level} · Damage {Mathf.RoundToInt(hero.unit.damage)} · Health {Mathf.RoundToInt(hero.unit.maxHp)}", 22, UISkin.Parchment);
-            // Ekipman yuvaları: kuşanılan kılıç / pelerin / mühür
-            void Glow(float cy, bool on, Color c) { if (on) { var g = UISkin.Img(Norm("parilti", panel, 550, cy - 85, 710, cy + 85, W, H), UISkin.Ring, c); } }
-            Glow(330, true, sw.RarityColor);
-            Glow(515, Relics.Has(Relics.MoonCloak), KS.Hex("3d6bff"));
-            Glow(700, Relics.Has(Relics.OathSigil), KS.Hex("ffcf6b"));
-            // Ekipman yuvaları (miğfer, zırh, kolye, yüzük): önizlemenin altında küçük şerit
-            var slots = new[] { GearSlot.Helm, GearSlot.Armor, GearSlot.Amulet, GearSlot.Ring, GearSlot.Boots };
-            for (int k = 0; k < slots.Length; k++)
-            {
-                GearDef eqg = null;
-                foreach (var g in Gear.Equipped()) if (g.slot == slots[k]) eqg = g;
-                float sx = 118 + k * 78;
-                var sc = Norm("ekipman_" + k, panel, sx, 604, sx + 72, 676, W, H);
-                var si = sc.gameObject.AddComponent<Image>(); si.sprite = UISkin.Slot ?? UISkin.Panel; si.type = Image.Type.Sliced;
-                si.color = eqg != null ? Color.white : new Color(1, 1, 1, 0.45f);
-                if (eqg != null) UISkin.Img(UISkin.Stretch("kenar", sc, 2), UISkin.Ring, eqg.RarityColor);
-                var eicon = eqg != null ? PackLinks.Icon(eqg.id) : null;
-                if (eicon != null) { var er = UISkin.Stretch("simge", sc, 8).gameObject.AddComponent<RawImage>(); er.texture = eicon; er.raycastTarget = false; }
-                else UISkin.Label(sc, eqg != null ? eqg.name : Loc.T(new GearDef { slot = slots[k] }.SlotName), 13, eqg != null ? eqg.RarityColor : new Color(1, 1, 1, 0.5f), TextAnchor.MiddleCenter, true);
-                if (eqg != null)
-                {
-                    string gid = eqg.id;
-                    sc.gameObject.AddComponent<Button>().onClick.AddListener(() => { Gear.Unequip(gid); Destroy(dim.gameObject); GameManager.Paused = false; Time.timeScale = 1f; ShowInventory(); });
-                }
-            }
             // Eşya ızgarası: kılıçlar + ekipman, 12'lik sayfalar
             var items = new List<string>(d.swords); items.AddRange(d.gear);
             int pages = Mathf.Max(1, (items.Count + 11) / 12);
@@ -562,6 +537,69 @@ namespace KediSovalye
                 "Tap an item to see it. Drag it onto your hero, or press Equip.", 21, UISkin.Parchment, TextAnchor.MiddleLeft);
             var equipBtn = UISkin.Button(card, "Equip", new Vector2(1, 0.5f), new Vector2(-105, 0), new Vector2(200, 76), () => { }, 28);
             equipBtn.gameObject.SetActive(false);
+
+            // ---- Warcraft tarzı karakter paneli: yuvalar karakterin etrafında, silah ortada ayak hizasında
+            void ShowCard(string text, string btn, bool active, System.Action act)
+            {
+                info.text = text;
+                equipBtn.gameObject.SetActive(btn != null);
+                if (btn == null) return;
+                equipBtn.interactable = active;
+                equipBtn.GetComponentInChildren<Text>().text = Loc.T(btn);
+                equipBtn.onClick.RemoveAllListeners();
+                equipBtn.onClick.AddListener(() => act?.Invoke());
+            }
+            void Reopen() { Destroy(dim.gameObject); GameManager.Paused = false; Time.timeScale = 1f; ShowInventory(); }
+            void EquipSlot(float x0, float y0, float size, string slotName, string itemId, bool isSword)
+            {
+                var sc = Norm("yuva_" + slotName, panel, x0, y0, x0 + size, y0 + size, W, H);
+                var si = sc.gameObject.AddComponent<Image>(); si.sprite = UISkin.Slot ?? UISkin.Panel; si.type = Image.Type.Sliced;
+                GearDef g = isSword ? null : Gear.Get(itemId);
+                SwordDef swd = isSword ? Items.Get(itemId) : null;
+                bool has = itemId != null && (isSword || g != null);
+                Color rc = !has ? Color.white : isSword ? swd.RarityColor : g.RarityColor;
+                si.color = has ? Color.white : new Color(1, 1, 1, 0.55f);
+                if (has)
+                {
+                    UISkin.Img(UISkin.Stretch("kenar", sc, 2), UISkin.Ring, rc);
+                    var ic = PackLinks.Icon(itemId);
+                    if (ic != null) { var ri = UISkin.Stretch("simge", sc, size * 0.09f).gameObject.AddComponent<RawImage>(); ri.texture = ic; ri.raycastTarget = false; }
+                    else UISkin.Label(sc, isSword ? swd.name : g.name, 13, rc, TextAnchor.MiddleCenter, true);
+                }
+                else UISkin.Label(sc, Loc.T(slotName), 15, new Color(1, 1, 1, 0.45f), TextAnchor.MiddleCenter, true);
+                var bt = sc.gameObject.AddComponent<Button>();
+                bt.onClick.AddListener(() =>
+                {
+                    AudioFX.Play("click", 0.5f);
+                    if (!has) { ShowCard($"<b>{Loc.T(slotName)}</b>: " + Loc.T("empty. Drag an item here or tap one on the right."), null, false, null); return; }
+                    string nm = isSword ? swd.name : g.name;
+                    string stats = isSword ? $"+{swd.bonusDamage} {Loc.T("damage")}, +{Mathf.RoundToInt(swd.bonusCrit * 100)}% {Loc.T("crit")}" : g.StatLine();
+                    string txt = $"<color=#{ColorUtility.ToHtmlStringRGB(rc)}>{Loc.T(nm)}</color>  {stats}";
+                    if (isSword) ShowCard(txt, null, false, null);   // Kılıç çıkarılamaz, sadece değiştirilir
+                    else ShowCard(txt, "Unequip", true, () => { Gear.Unequip(itemId); Reopen(); });
+                });
+                sc.gameObject.AddComponent<ButtonPop>();
+            }
+            string Eq(GearSlot sl) { var g = Gear.EquippedIn(sl); return g != null ? g.id : null; }
+            // Sol sütun: Miğfer, Kolye, Zırh — Sağ sütun (çerçevedeki halkalar): Yüzük, Çizme — Orta alt: Silah
+            EquipSlot(122, 200, 84, "Helm", Eq(GearSlot.Helm), false);
+            EquipSlot(122, 300, 84, "Amulet", Eq(GearSlot.Amulet), false);
+            EquipSlot(122, 400, 84, "Armor", Eq(GearSlot.Armor), false);
+            EquipSlot(585, 285, 92, "Ring", Eq(GearSlot.Ring), false);
+            EquipSlot(585, 470, 92, "Boots", Eq(GearSlot.Boots), false);
+            // Kalıntılar (bölüm ödülleri): sahip olunanların renkli halkası; dokununca güçleri
+            {
+                var rs = Norm("yuva_Relic", panel, 585, 655, 677, 747, W, H);
+                var ri = rs.gameObject.AddComponent<Image>(); ri.sprite = UISkin.Slot ?? UISkin.Panel; ri.type = Image.Type.Sliced;
+                string powers = ""; RelicDef last = null;
+                foreach (var r in Relics.All) if (Relics.Has(r.id)) { last = r; powers += $"<color=#{ColorUtility.ToHtmlStringRGB(r.color)}>{Loc.T(r.name)}</color>: {Loc.T(r.power)}\n"; }
+                ri.color = last != null ? Color.white : new Color(1, 1, 1, 0.55f);
+                if (last != null) UISkin.Img(UISkin.Stretch("kenar", rs, 2), UISkin.Ring, last.color);
+                UISkin.Label(rs, last != null ? Loc.T(last.name) : Loc.T("Relic"), 13, last != null ? last.color : new Color(1, 1, 1, 0.45f), TextAnchor.MiddleCenter, true);
+                rs.gameObject.AddComponent<Button>().onClick.AddListener(() =>
+                    ShowCard(powers != "" ? "<size=17>" + powers.TrimEnd('\n') + "</size>" : Loc.T("Relics are earned by defeating chapter bosses."), null, false, null));
+            }
+            EquipSlot(268, 838, 92, "Sword", d.equipped, true);
             var dropZone = Norm("takmaAlani", panel, 100, 140, 720, 860, W, H);   // Karakter + yuvalar: buraya bırakılan eşya kuşanılır
             for (int i = 0; i < 12 && invPage * 12 + i < items.Count; i++)
             {
