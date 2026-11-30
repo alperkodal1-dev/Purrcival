@@ -369,7 +369,12 @@ namespace KediSovalye
         public static Rig Arslan(Transform parent)
         {
             var custom = TryCustom(parent, "Aldric", 3.0f);
-            if (custom != null) return custom;
+            if (custom != null)
+            {
+                if (custom.weapon != null)
+                    BuildSword(custom.weapon, new SwordDef { id = "aldric", bladeColor = KS.Hex("e9fbff"), glow = KS.Hex("2fd5ff") * 2.2f, guardColor = Pal.Gold, bladeLength = 1.25f }, 1.55f);
+                return custom;
+            }
 
             var rig = parent.gameObject.AddComponent<Rig>();
             var model = KS.Node("Model", parent, Vector3.zero);
