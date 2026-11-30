@@ -180,11 +180,11 @@ namespace KediSovalye
 
         void BuildTopLeft()
         {
-            var box = UISkin.Rect("Hedef", hud, new Vector2(0, 1), new Vector2(0, 1), new Vector2(24, -24), new Vector2(620, 120));
+            var box = UISkin.Rect("Hedef", hud, new Vector2(0, 1), new Vector2(0, 1), new Vector2(24, -24), new Vector2(700, 130));
             UISkin.Img(box, UISkin.Panel, new Color(1, 1, 1, 0.92f));
-            objectiveText = UISkin.Label(UISkin.Stretch("t", box, 22), "", 26, UISkin.Parchment, TextAnchor.MiddleLeft);
+            objectiveText = UISkin.Label(UISkin.Stretch("t", box, 22), "", 32, UISkin.Parchment, TextAnchor.MiddleLeft, true);
             // Çanta (envanter) ve duraklatma
-            var bag = UISkin.Button(hud, "Bag", new Vector2(0, 1), new Vector2(110, -200), new Vector2(170, 70), ShowInventory, 26);
+            var bag = UISkin.Button(hud, "Bag", new Vector2(0, 1), new Vector2(120, -212), new Vector2(190, 80), ShowInventory, 30);
             var pause = UISkin.Button(hud, "II", new Vector2(0, 1), new Vector2(240, -200), new Vector2(70, 70), () => GameManager.I.Pause(true), 28);
         }
 
@@ -201,8 +201,8 @@ namespace KediSovalye
             UISkin.Img(UISkin.Stretch("halka", mm, 2), UISkin.Ring, UISkin.GoldDark);
             var res = UISkin.Rect("Kaynaklar", hud, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-24, -316), new Vector2(280, 56));
             UISkin.Img(res, UISkin.Panel, Color.white);
-            goldText = UISkin.Label(UISkin.Rect("altin", res, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(18, 0), new Vector2(140, 50)), "", 26, UISkin.Gold, TextAnchor.MiddleLeft, true);
-            potionText = UISkin.Label(UISkin.Rect("iksir", res, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-18, 0), new Vector2(120, 50)), "", 26, KS.Hex("ff7a8a"), TextAnchor.MiddleRight, true);
+            goldText = UISkin.Label(UISkin.Rect("altin", res, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(18, 0), new Vector2(150, 52)), "", 30, UISkin.Gold, TextAnchor.MiddleLeft, true);
+            potionText = UISkin.Label(UISkin.Rect("iksir", res, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-18, 0), new Vector2(130, 52)), "", 30, KS.Hex("ff8a9a"), TextAnchor.MiddleRight, true);
         }
 
         void BuildAbilities()

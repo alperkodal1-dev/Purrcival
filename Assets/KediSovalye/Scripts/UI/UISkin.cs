@@ -215,16 +215,25 @@ namespace KediSovalye
             var rt = Stretch(name, parent);
             var t = rt.gameObject.AddComponent<Text>();
             t.font = title ? Title : Body;
-            t.fontSize = size;
+            // Daha büyük ve dikkat çekici yazılar; kutuya sığmazsa kendiliğinden küçülür (taşmaz)
+            int big = Mathf.RoundToInt(size * (title ? 1.22f : 1.15f));
+            t.fontSize = big;
+            t.resizeTextMaxSize = big;
+            t.resizeTextMinSize = Mathf.Max(10, Mathf.RoundToInt(size * 0.55f));
             t.color = c;
             t.alignment = align;
             t.text = Loc.T(text);
             t.raycastTarget = false;
             t.horizontalOverflow = HorizontalWrapMode.Wrap;
             t.verticalOverflow = VerticalWrapMode.Overflow;
+            if (title) t.fontStyle = FontStyle.Bold;
+            // Kalın koyu kontur + yumuşak gölge: her zeminde okunur, "oyun yazısı" görünümü
+            var ol = rt.gameObject.AddComponent<Outline>();
+            ol.effectColor = title ? new Color(0.18f, 0.09f, 0.02f, 0.95f) : new Color(0, 0, 0, 0.8f);
+            ol.effectDistance = title ? new Vector2(2.2f, -2.2f) : new Vector2(1.4f, -1.4f);
             var sh = rt.gameObject.AddComponent<Shadow>();
-            sh.effectColor = new Color(0, 0, 0, 0.75f);
-            sh.effectDistance = new Vector2(2, -2);
+            sh.effectColor = new Color(0, 0, 0, 0.6f);
+            sh.effectDistance = new Vector2(3, -4);
             return t;
         }
 
@@ -240,7 +249,8 @@ namespace KediSovalye
             cols.disabledColor = new Color(0.5f, 0.5f, 0.5f, 0.6f);
             b.colors = cols;
             b.onClick.AddListener(() => { AudioFX.Play("click", 0.5f, 0); onClick?.Invoke(); });
-            Label(rt, label, fontSize, Parchment, TextAnchor.MiddleCenter, true);
+            var bt = Label(Stretch("yazi", rt, 8), label, fontSize, new Color(1f, 0.88f, 0.55f), TextAnchor.MiddleCenter, true);
+            bt.resizeTextForBestFit = true; bt.verticalOverflow = VerticalWrapMode.Truncate;
             rt.gameObject.AddComponent<ButtonPop>();
             return b;
         }
