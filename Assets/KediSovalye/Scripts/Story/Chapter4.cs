@@ -41,7 +41,7 @@ namespace KediSovalye
             KS.Part(seal, KS.Cylinder, stone, new Vector3(0, 0.15f, 0), new Vector3(8, 0.15f, 8));
             KS.Part(seal, MeshGen.Torus(3.6f, 0.08f), Mat.Lit(KS.Hex("b35cff"), 0, 1, KS.Hex("8a2be2") * 2.5f), new Vector3(0, 0.33f, 0), Vector3.one, shadows: false);
             LevelBuilder.Scatter(transform, th, size, rng, 140, paths, 3f);
-            LevelBuilder.Ambient(transform, new Color(0.7f, 0.4f, 1f, 0.6f), size);
+            LevelBuilder.Ambient(transform, new Color(1f, 0.5f, 0.15f, 0.8f), size);
             LevelBuilder.Backdrop(transform, "Volcano", 60f, 40f);
             PostFX.I?.SetEclipse(true);
         }

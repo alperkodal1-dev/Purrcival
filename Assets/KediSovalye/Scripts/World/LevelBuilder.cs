@@ -45,9 +45,9 @@ namespace KediSovalye
 
         public static readonly Theme Eclipse = new Theme
         {
-            grassA = KS.Hex("2a2433"), grassB = KS.Hex("433a4f"), dirt = KS.Hex("3b3040"), fog = KS.Hex("1a1030"),
-            ambientSky = KS.Hex("8a6ad8"), ambientEquator = KS.Hex("3a2a5a"), ambientGround = KS.Hex("120c1a"),
-            sun = KS.Hex("c9a6ff"), sunIntensity = 0.8f, sunEuler = new Vector3(65, -120, 0), tuft = KS.Hex("4a3a5a"), flowers = false, fogStart = 28, fogEnd = 75
+            grassA = KS.Hex("2a1d1a"), grassB = KS.Hex("4a2e22"), dirt = KS.Hex("5a2a14"), fog = KS.Hex("4a1608"),
+            ambientSky = KS.Hex("ff8a4a"), ambientEquator = KS.Hex("8a3a1e"), ambientGround = KS.Hex("1a0a06"),
+            sun = KS.Hex("ffb070"), sunIntensity = 0.9f, sunEuler = new Vector3(65, -120, 0), tuft = KS.Hex("3a2a20"), flowers = false, fogStart = 28, fogEnd = 75
         };
 
         public static Light Sun;
