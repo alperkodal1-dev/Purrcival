@@ -110,13 +110,16 @@ namespace KediSovalye
             CameraRig.I.target = king.transform;
             yield return Say(new Line("king", "Want to follow me, kitty? Then swim through THIS! Hehehe!"));
             yield return king.ThrowFlask(poisonAt, new Color(0.45f, 0.95f, 0.25f));
-            PoisonField.Create(transform, new Vector3(-11, 0, -1), new Vector3(11, 0, -1));
+            // Zehir haritayı boydan boya keser; tek geçiş batı sokağında (x ≈ -28)
+            PoisonField.Create(transform, new Vector3(-23f, 0, -1), new Vector3(36, 0, -1));
+            PoisonField.Create(transform, new Vector3(-36, 0, -1), new Vector3(-33f, 0, -1));
             CameraRig.I.Shake(0.25f, 0.5f);
             yield return new WaitForSeconds(1.2f);
             yield return king.Escape(new[] { new Vector3(1, 0, 22) }, 8f, "Hehehe! Find another way, furball!");
             CameraRig.I.target = hero.transform;
             GameManager.I.Cutscene(false);
             yield return Say(new Line("hero", "Poison! The main road is blocked... I'll have to go around through the side lanes."));
+            yield return Say(new Line("elder", "The whole square is poisoned! Take the old west lane, past the well. It's the only way through!"));
             yield return Say(
                 new Line("elder", "Purrcival! At last you're here. The Gnawlings grabbed the Moonstone, and now they're tearing our village apart!"),
                 new Line("hero", "My sword is ready, Elder Moonwhisker. Not a single rat will leave with its tail intact."),
@@ -132,6 +135,12 @@ namespace KediSovalye
             var g3 = Group((Models.RatKind.Asker, new Vector3(-1, 0, 17)), (Models.RatKind.Asker, new Vector3(2, 0, 19)), (Models.RatKind.Sapanci, new Vector3(4, 0, 21)), (Models.RatKind.Iri, new Vector3(0, 0, 21)));
             var all = new List<EnemyAI>(); all.AddRange(g1); all.AddRange(g2); all.AddRange(g3);
 
+            // Batı sokağından dolaşma: işaretli adımlar
+            Objective("Take the west lane around the poison");
+            yield return WaitReach(new Vector3(-18, 0, -8), 3f);
+            yield return WaitReach(new Vector3(-28, 0, -1), 3f);
+            yield return WaitReach(new Vector3(-20, 0, 8), 3.5f);
+            UI.I.Toast("You made it past the poison!");
             Objective("Clear the rats from the village");
             int total = all.Count;
             while (!AllDead(all))
