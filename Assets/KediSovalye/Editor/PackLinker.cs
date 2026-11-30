@@ -47,8 +47,9 @@ namespace KediSovalye.EditorTools
         static readonly (string key, string path)[] Sounds =
         {
             ("swing",   LP + "12_Player_Movement_SFX/56_Attack_03.wav"),
-            ("hit",     LP + "10_Battle_SFX/15_Impact_flesh_02.wav"),
-            ("crit",    LP + "10_Battle_SFX/22_Slash_04.wav"),
+            ("hit",     LP + "10_Battle_SFX/77_flesh_02.wav"),          // saplama
+            ("spin",    LP + "10_Battle_SFX/22_Slash_04.wav"),
+            ("crit",    LP + "10_Battle_SFX/15_Impact_flesh_02.wav"),   // güçlü saplama
             ("die",     LP + "10_Battle_SFX/69_Enemy_death_01.wav"),
             ("dodge",   LP + "10_Battle_SFX/35_Miss_Evade_02.wav"),
             ("block",   LP + "10_Battle_SFX/39_Block_03.wav"),
