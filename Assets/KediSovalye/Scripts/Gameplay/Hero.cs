@@ -156,6 +156,7 @@ namespace KediSovalye
             }
             unit.damage *= 1f + dmgPct;
             unit.moveSpeed *= 1f + spdPct;
+            GearVisuals.Refresh(gameObject);   // Özel ekipman görünümü (miğfer, zırh, çizme)
             if (full) { unit.hp = unit.maxHp; mana = maxMana; }
             else unit.hp = Mathf.Min(unit.maxHp, unit.hp + (unit.maxHp - oldMax));
         }

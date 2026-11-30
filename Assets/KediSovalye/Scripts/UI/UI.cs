@@ -668,7 +668,13 @@ namespace KediSovalye
                 int idx = i;
                 UISkin.Button(panel, GameManager.ChapterNames[i], new Vector2(0.5f, 1), new Vector2(0, -140 - i * 104), new Vector2(860, 88), () => { CloseModal(panel); GameManager.I.StartChapter(idx, true); }, 30);
             }
-            UISkin.Button(panel, "Back", new Vector2(0.5f, 0), new Vector2(0, 56), new Vector2(260, 74), () => CloseModal(panel));
+            // Test: görünümü değişen ekipmanı ver ve kuşan
+            UISkin.Button(panel, "Test: Legendary Gear", new Vector2(0.5f, 0), new Vector2(-300, 56), new Vector2(300, 74), () =>
+            {
+                foreach (var id in new[] { "h_horned", "a_oath", "b_moonstride" }) { Loot.Give(id); Gear.Equip(id); }
+                UI.I.Toast("Legendary gear equipped (test)");
+            }, 22);
+            UISkin.Button(panel, "Back", new Vector2(0.5f, 0), new Vector2(120, 56), new Vector2(260, 74), () => CloseModal(panel));
         }
 #endif
 

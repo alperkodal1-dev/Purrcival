@@ -75,7 +75,7 @@ namespace KediSovalye
             go.transform.position += Vector3.up * (targetY - hs[hs.Count / 2]);
         }
 
-        static Bounds BoundsOf(GameObject go)
+        public static Bounds BoundsOf(GameObject go)
         {
             var rends = go.GetComponentsInChildren<Renderer>();
             if (rends.Length == 0) return new Bounds(go.transform.position, Vector3.zero);
