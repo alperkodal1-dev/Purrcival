@@ -14,6 +14,7 @@ namespace KediSovalye
         public override string Subtitle => "Gnawrath's Castle";
         public override string Music => "castle";
         public override string Ambience => "castle";
+        public override string Sky => "dark";
         public override string Footsteps => "step_rock";
         List<Vector2[]> paths;
         Material castleStone;

@@ -84,6 +84,7 @@ namespace KediSovalye
             BuildTitleStage();
             AudioFX.PlayMusic("title");
             AudioFX.PlayAmbience("night");
+            LevelBuilder.ApplySky("night");
             UI.I.ShowTitle();
         }
 
@@ -263,6 +264,7 @@ namespace KediSovalye
             PortraitStudio.I?.SetHero(asAldric);
             AudioFX.PlayMusic(current.Music);
             AudioFX.PlayAmbience(current.Ambience);
+            LevelBuilder.ApplySky(current.Sky);
             AudioFX.StepKind = current.Footsteps;
             UI.I.ShowHUD(hero);
             StartCoroutine(RunChapter());

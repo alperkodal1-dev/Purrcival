@@ -88,6 +88,21 @@ namespace KediSovalye
         /// <summary>Son uygulanan bölge teması.</summary>
         public static Theme Current;
 
+        /// <summary>
+        /// Gökyüzü: paket gökyüzü varsa (day / dusk / night / dark) kamerayı Skybox'a geçirir; yoksa düz sis rengi.
+        /// </summary>
+        public static void ApplySky(string kind)
+        {
+            var m = PackLinks.Sky(kind) ?? PackLinks.Sky("day");
+            var cam = CameraRig.I != null ? CameraRig.I.cam : null;
+            if (m != null)
+            {
+                RenderSettings.skybox = m;
+                if (cam) cam.clearFlags = CameraClearFlags.Skybox;
+            }
+            else if (cam) cam.clearFlags = CameraClearFlags.SolidColor;
+        }
+
         public static void ApplyTheme(Theme th)
         {
             RenderSettings.fog = true;

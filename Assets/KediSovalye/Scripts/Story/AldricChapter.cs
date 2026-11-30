@@ -14,6 +14,7 @@ namespace KediSovalye
         public override string Subtitle => "Aldric's Oath";
         public override string Music => "mountain";
         public override string Ambience => "wind";
+        public override string Sky => "day";
         public override string Footsteps => "step_rock";
         List<Vector2[]> paths;
 

@@ -13,7 +13,10 @@ namespace KediSovalye
         [System.Serializable] public class FxLink { public string key; public GameObject prefab; }
         [System.Serializable] public class IconLink { public string key; public Texture2D tex; }
         public List<IconLink> icons = new List<IconLink>();
-        public List<FxLink> props = new List<FxLink>();   // Aynı anahtarla birden çok model (ağaç çeşitleri)
+        public List<FxLink> props = new List<FxLink>();
+        [System.Serializable] public class SkyLink { public string key; public Material mat; }
+        public List<SkyLink> skies = new List<SkyLink>();
+        public static Material Sky(string key) { var p = I; if (p == null) return null; foreach (var l in p.skies) if (l.key == key && l.mat) return l.mat; return null; }   // Aynı anahtarla birden çok model (ağaç çeşitleri)
 
         /// <summary>Paket doğa modelleri: anahtar ör. "tree", "tree_snowy", "bush_fall".</summary>
         public static List<GameObject> Props(string key)

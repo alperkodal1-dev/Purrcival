@@ -11,6 +11,7 @@ namespace KediSovalye
         public override string Subtitle => "The Whispering Woods Temple";
         public override string Music => "temple";
         public override string Ambience => "night";
+        public override string Sky => "dusk";
         public override string Footsteps => "step_rock";
 
         List<Vector2[]> paths;

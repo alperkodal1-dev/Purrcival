@@ -188,6 +188,37 @@ namespace KediSovalye.EditorTools
             return n;
         }
 
+        // ---- Gökyüzü: projedeki (KediSovalye dışı) Skybox materyallerini adlarına göre gün/akşam/gece/karanlık diye ayır
+        static readonly (string key, string[] words)[] SkyWords =
+        {
+            ("night", new[] { "night", "moon", "star", "midnight" }),
+            ("dusk",  new[] { "sunset", "dusk", "evening", "sunrise", "dawn", "twilight", "golden" }),
+            ("dark",  new[] { "storm", "dark", "overcast", "gloom", "cloudy", "rain", "hell", "red" }),
+            ("day",   new[] { "day", "noon", "clear", "sky", "blue", "default", "" }),
+        };
+
+        static int LinkSkies(PackLinks links)
+        {
+            links.skies.Clear();
+            int n = 0;
+            foreach (var guid in AssetDatabase.FindAssets("t:Material", new[] { "Assets" }))
+            {
+                var path = AssetDatabase.GUIDToAssetPath(guid);
+                if (path.StartsWith("Assets/KediSovalye")) continue;
+                var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+                if (mat == null || mat.shader == null || !mat.shader.name.ToLowerInvariant().Contains("skybox")) continue;
+                var nm = Path.GetFileNameWithoutExtension(path).ToLowerInvariant();
+                foreach (var (key, words) in SkyWords)
+                {
+                    bool hit = false; foreach (var w in words) if (nm.Contains(w)) { hit = true; break; }
+                    if (!hit) continue;
+                    if (!links.skies.Exists(s => s.key == key)) { links.skies.Add(new PackLinks.SkyLink { key = key, mat = mat }); n++; }
+                    break;
+                }
+            }
+            return n;
+        }
+
         static PackLinker() { EditorApplication.delayCall += () => Build(false); }
 
         [MenuItem("Kedi Şövalye/Paketleri Bağla")]
@@ -206,10 +237,11 @@ namespace KediSovalye.EditorTools
             foreach (var (k, p) in Effects) { if (links.effects.Exists(e => e.key == k)) continue; total++; var g = AssetDatabase.LoadAssetAtPath<GameObject>(p); if (g) { found++; links.effects.Add(new PackLinks.FxLink { key = k, prefab = g }); } else if (log) Debug.LogWarning("[Paket] bulunamadı: " + p); }
             found += LinkIcons(links, log);
             found += LinkProps(links);
+            found += LinkSkies(links);
             if (isNew) { if (found == 0) return; AssetDatabase.CreateAsset(links, Out); }
             else EditorUtility.SetDirty(links);
             AssetDatabase.SaveAssets();
-            if (log || isNew) Debug.Log($"[Kedi Şövalye] Paketler bağlandı: {found}/{total} (müzik {links.music.Count}, ses {links.sounds.Count}, efekt {links.effects.Count}, simge {links.icons.Count}, doğa {links.props.Count})");
+            if (log || isNew) Debug.Log($"[Kedi Şövalye] Paketler bağlandı: {found}/{total} (müzik {links.music.Count}, ses {links.sounds.Count}, efekt {links.effects.Count}, simge {links.icons.Count}, doğa {links.props.Count}, gökyüzü {links.skies.Count})");
         }
     }
 }

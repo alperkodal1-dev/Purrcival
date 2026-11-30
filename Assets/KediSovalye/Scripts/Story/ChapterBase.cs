@@ -39,7 +39,8 @@ namespace KediSovalye
         public abstract string Title { get; }
         public abstract string Subtitle { get; }
         public abstract string Music { get; }
-        public virtual string Ambience => "village";     // Resources/Audio/amb_{ad}
+        public virtual string Ambience => "village";
+        public virtual string Sky => "day";              // day / dusk / night / dark (paket gökyüzü)     // Resources/Audio/amb_{ad}
         public virtual string Footsteps => "step_grass"; // step_grass / step_rock / step_wood
         public Vector3 heroSpawn;
         public float heroYaw;
