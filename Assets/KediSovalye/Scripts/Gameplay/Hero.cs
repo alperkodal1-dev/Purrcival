@@ -360,6 +360,13 @@ namespace KediSovalye
             lockT = 0.75f;
             unit.rig.Play("spin", 0.8f);
             AudioFX.Play("spin", 0.8f, 0);
+            // Dönerken etrafında mavi kılıç kasırgası
+            var whirl = Fx.Loop(transform, new Vector3(0, 0.8f, 0), KS.Hex("7ad7ff"), 90, 3.5f, 0.28f, 0.35f, 0f, 1.4f, true);
+            var wsh = whirl.shape; wsh.shapeType = ParticleSystemShapeType.Circle; wsh.radius = 1.6f;
+            Destroy(whirl.gameObject, 1.1f);
+            whirl.Stop(false, ParticleSystemStopBehavior.StopEmitting);
+            whirl.Play();
+            StartCoroutine(StopAfter(whirl, 0.75f));
             for (int i = 0; i < 3; i++)
             {
                 yield return new WaitForSeconds(0.22f);
@@ -372,6 +379,12 @@ namespace KediSovalye
                 }
                 CameraRig.I.Shake(0.08f, 0.1f);
             }
+        }
+
+        System.Collections.IEnumerator StopAfter(ParticleSystem ps, float t)
+        {
+            yield return new WaitForSeconds(t);
+            if (ps) ps.Stop(false, ParticleSystemStopBehavior.StopEmitting);
         }
 
         void DoLight()

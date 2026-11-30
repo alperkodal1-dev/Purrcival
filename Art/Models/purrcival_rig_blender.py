@@ -60,7 +60,7 @@ for v in mesh.data.vertices:
     side="Left" if p.x>0 else "Right"
     if p.z>0.62: cand=["Head"]
     elif p.z>0.56 and abs(p.x)<0.22: cand=["Neck","Head","Spine2"]
-    elif p.y>0.09 and p.z<0.52: cand=["Hips","Spine","Spine1","Spine2"]          # pelerin + kuyruk
+    elif p.y>0.09 and p.z<0.52: cand=["Hips","Spine","Spine2"] if p.z>0.44 else ["Hips","Spine"]   # pelerin + kuyruk
     elif abs(p.x)>0.19 and p.z>0.44: cand=[side+"Shoulder",side+"Arm",side+"ForeArm",side+"Hand","Spine2"]
     elif p.z<0.25: cand=["Hips",side+"UpLeg",side+"Leg",side+"Foot",side+"ToeBase"]
     else: cand=torso+[side+"Shoulder"]
@@ -122,6 +122,14 @@ make("Run",[(1,(run(1),0.0,0)),(6,(run(0.0),0.03,0)),(11,(run(-1),0.0,0)),(16,(r
 up_pose=M({"LeftArm":[(Y,20),(X,60)],"RightArm":[(Y,-20),(X,60)],"LeftForeArm":[(X,-70)],"RightForeArm":[(X,-70)],"Spine1":[(Z,-30),(X,-8)]})
 hit_pose=M({"LeftArm":[(Y,60),(X,-30)],"RightArm":[(Y,-60),(X,-30)],"LeftForeArm":[(X,-15)],"RightForeArm":[(X,-15)],"Spine1":[(Z,35),(X,14)],"LeftUpLeg":[(X,-20)]})
 make("Attack",[(1,(M(arms_down()),0,0)),(7,(up_pose,0.01,0)),(11,(hit_pose,-0.01,0.02)),(19,(M(arms_down()),0,0))])
+# Fırtına Dönüşü: kollar ileri, kılıç yatay, gövde kurulup savrulur, bacaklar açık
+def spin_pose(tw,crouch):
+    return M({"LeftArm":[(Z,-80),(Y,12)],"RightArm":[(Z,80),(Y,-12)],"LeftForeArm":[(Z,-8)],"RightForeArm":[(Z,8)],
+              "Hips":[(Z,tw)],"Spine":[(X,6)],"LeftUpLeg":[(Y,-18),(Z,-tw*0.6)],"RightUpLeg":[(Y,18),(Z,-tw*0.6)],
+              "LeftLeg":[(X,crouch)],"RightLeg":[(X,crouch)],"Head":[(Z,-tw*0.4)]})
+make("Spin",[(1,(M(arms_down()),0,0)),(5,(spin_pose(45,20),-0.03,0)),(9,(spin_pose(-35,25),-0.04,0)),
+             (17,(spin_pose(-35,25),-0.04,0)),(24,(spin_pose(-20,15),-0.03,0)),(30,(M(arms_down()),0,0))])
+bake_test_frames=[("Spin",9)]
 # Büyü / çağırma: kollar göğe
 cast=M({"LeftArm":[(Y,-55)],"RightArm":[(Y,55)],"LeftForeArm":[(X,-10)],"RightForeArm":[(X,-10)],"Spine":[(X,-12)],"Head":[(X,-15)]})
 make("Cast",[(1,(M(arms_down()),0,0)),(10,(cast,0.03,0)),(24,(cast,0.03,0)),(31,(M(arms_down()),0,0))])
@@ -174,4 +182,5 @@ bake_test("Idle",1,test_png.replace('.png','_idle.glb'))
 bake_test("Run",1,test_png.replace('.png','_run.glb'))
 bake_test("Attack",7,test_png.replace('.png','_atk.glb'))
 bake_test("Cast",15,test_png.replace('.png','_cast.glb'))
+bake_test("Spin",9,test_png.replace('.png','_spin.glb'))
 print("DONE")
