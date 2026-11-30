@@ -34,7 +34,7 @@ namespace KediSovalye
             }
             ft.gameObject.SetActive(true);
             ft.world = worldPos;
-            ft.text.text = msg;
+            ft.text.text = Loc.T(msg);
             ft.text.color = c;
             ft.text.fontSize = Mathf.RoundToInt(38 * size);
             ft.t = 0; ft.scale = size;

@@ -202,7 +202,7 @@ namespace KediSovalye
             t.fontSize = size;
             t.color = c;
             t.alignment = align;
-            t.text = text;
+            t.text = Loc.T(text);
             t.raycastTarget = false;
             t.horizontalOverflow = HorizontalWrapMode.Wrap;
             t.verticalOverflow = VerticalWrapMode.Overflow;

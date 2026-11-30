@@ -48,11 +48,11 @@ Oyunun tamamı bu repodadır (Unity 6000.0.32f1, URP). Hikaye: `HIKAYE.md`, Unit
 - Editör kaydı test sırasında Bölüm IV'te kalmıştı: Settings → Restart Story.
 
 ## Sıradaki işler (sırayla)
-0. **Kullanıcı testi:** Bölüm 4 aydınlık mı, karakter görünüyor mu? Giriş ekranında Aldric ayakta mı, kırmızılık sadece gözlerde mi? Karakter barı boyutu uygun mu? (Kullanıcıya göre Bölüm 1-3 ve ara bölüm düzgün, Bölüm 2 referans.)
+0. **Kullanıcı testi:** (Bölüm 4 artık güzel, kullanıcı onayladı.) Bölüm 4 aydınlık mı, karakter görünüyor mu? Giriş ekranında Aldric ayakta mı, kırmızılık sadece gözlerde mi? Karakter barı boyutu uygun mu? (Kullanıcıya göre Bölüm 1-3 ve ara bölüm düzgün, Bölüm 2 referans.)
    - Bölüm 4 hâlâ karanlıksa: F12 ile ekran görüntüsü + ışık/PostFX raporu kaydeden teşhis aracı ekle.
 2. **Android modülü** (kullanıcı, Hub'dan) → ardından Android testi.
 3. **Tripo:** kullanıcı kredi az olduğu için sadece gerekli modeller (`TRIPO_PROMPTLAR.md`). İndirilen GLB'ler `prop.mjs` ile işlenir. Kalanlar: `Brazier`, `CageTrap`, `Throne` elle yerleştirilecek.
-4. Çoklu dil (çeviri tablosu + Settings'e dil seçeneği, ilk ek dil Türkçe).
+4. ~~Çoklu dil~~ YAPILDI: `Core/Loc.cs` + `Resources/Lang/tr.txt` (İngilizce<TAB>Türkçe). Settings → Language düğmesi; ilk açılışta sistem dili Türkçe ise Türkçe. Metinler `UISkin.Label`, `.text =` atamaları, diyalog, görev, toast ve yüzen yazılarda çevrilir. Yeni metin eklenince tr.txt'ye satır ekle; yeni dil için `{kod}.txt` + `Loc.Languages`. Unity'de doğrulanmadı.
 5. Ses-müzik (ElevenLabs kredisi gelince).
 6. Mağaza yayını.
 - Tamamlananlar: boss arenaları (VillageGate/Temple/Mountain/Throne/Volcano), tüm bölümleri açan test hilesi.

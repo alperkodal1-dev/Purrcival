@@ -258,12 +258,12 @@ namespace KediSovalye
             toastBox.gameObject.SetActive(false);
         }
 
-        public void SetObjective(string text) { if (objectiveText) objectiveText.text = "<color=#e2bd6a>Quest:</color> " + text; }
+        public void SetObjective(string text) { if (objectiveText) objectiveText.text = "<color=#e2bd6a>" + Loc.T("Quest:") + "</color> " + Loc.T(text); }
 
         public void Toast(string text)
         {
             if (toastBox == null) return;
-            toastText.text = text;
+            toastText.text = Loc.T(text);
             toastBox.gameObject.SetActive(true);
             toastT = 3.5f;
         }
@@ -272,7 +272,7 @@ namespace KediSovalye
         {
             boss = b;
             if (bossBar) bossBar.gameObject.SetActive(b != null);
-            if (b != null && bossName) bossName.text = b.displayName;
+            if (b != null && bossName) bossName.text = Loc.T(b.displayName);
         }
 
         void Update()
@@ -287,13 +287,13 @@ namespace KediSovalye
             hpText.text = $"{Mathf.CeilToInt(u.hp)} / {Mathf.CeilToInt(u.maxHp)}";
             mpText.text = $"{Mathf.FloorToInt(hero.mana)} / {Mathf.FloorToInt(hero.maxMana)}";
             levelText.text = d.level.ToString();
-            nameText.text = u.displayName;
-            goldText.text = d.gold + " gold";
-            potionText.text = d.potions + " potions";
+            nameText.text = Loc.T(u.displayName);
+            goldText.text = d.gold + " " + Loc.T("gold");
+            potionText.text = d.potions + " " + Loc.T("potions");
             foreach (var b in abilityButtons) b.Refresh();
             bool near = hero.nearInteract != null && GameManager.CanControl;
             interactBtn.gameObject.SetActive(near);
-            if (near) interactText.text = hero.nearInteract.label + "  (F)";
+            if (near) interactText.text = Loc.T(hero.nearInteract.label) + "  (F)";
             if (boss != null)
             {
                 bossFill.fillAmount = Mathf.Lerp(bossFill.fillAmount, boss.hp / boss.maxHp, Time.unscaledDeltaTime * 6f);
@@ -400,13 +400,13 @@ namespace KediSovalye
                 bool narrator = string.IsNullOrEmpty(line.who);
                 prt.gameObject.SetActive(!narrator);
                 if (!narrator && PortraitStudio.I != null) raw.texture = PortraitStudio.I.Speaker(line.who);
-                nameT.text = narrator ? "" : Speakers.Name(line.who);
+                nameT.text = Loc.T(narrator ? "" : Speakers.Name(line.who));
                 nameT.color = Speakers.Color(line.who);
                 body.fontStyle = narrator ? FontStyle.Italic : FontStyle.Normal;
                 var bodyRt = (RectTransform)body.transform.parent;
                 bodyRt.anchoredPosition = narrator ? new Vector2(60, -70) : new Vector2(300, -80);
                 // Daktilo efekti
-                string full = line.text;
+                string full = Loc.T(line.text);
                 float t = 0; int shown = 0;
                 yield return null;
                 while (shown < full.Length)
@@ -624,19 +624,26 @@ namespace KediSovalye
         void ShowSettings(bool fromTitle)
         {
             bool canRestart = fromTitle && SaveSystem.HasProgress;
-            var panel = Modal("Settings", 820, canRestart ? 730 : 620);
+            var panel = Modal("Settings", 820, canRestart ? 840 : 730);
             var d = SaveSystem.Data;
             Text sTxt = null, mTxt = null, qTxt = null;
             string[] q = { "Low", "Medium", "High" };
             string OnOff(bool b) => b ? "On" : "Off";
-            sTxt = UISkin.Button(panel, "", new Vector2(0.5f, 1), new Vector2(0, -150), new Vector2(620, 88), () => { d.sound = !d.sound; SaveSystem.Save(); sTxt.text = "Sound: " + OnOff(d.sound); }).GetComponentInChildren<Text>();
-            mTxt = UISkin.Button(panel, "", new Vector2(0.5f, 1), new Vector2(0, -260), new Vector2(620, 88), () => { d.music = !d.music; SaveSystem.Save(); AudioFX.RefreshMute(); mTxt.text = "Music: " + OnOff(d.music); }).GetComponentInChildren<Text>();
-            qTxt = UISkin.Button(panel, "", new Vector2(0.5f, 1), new Vector2(0, -370), new Vector2(620, 88), () => { d.quality = (d.quality + 1) % 3; SaveSystem.Save(); PostFX.I?.ApplyQuality(); qTxt.text = "Graphics: " + q[d.quality]; }).GetComponentInChildren<Text>();
-            sTxt.text = "Sound: " + OnOff(d.sound);
-            mTxt.text = "Music: " + OnOff(d.music);
-            qTxt.text = "Graphics: " + q[d.quality];
+            sTxt = UISkin.Button(panel, "", new Vector2(0.5f, 1), new Vector2(0, -150), new Vector2(620, 88), () => { d.sound = !d.sound; SaveSystem.Save(); sTxt.text = Loc.T("Sound: " + OnOff(d.sound)); }).GetComponentInChildren<Text>();
+            mTxt = UISkin.Button(panel, "", new Vector2(0.5f, 1), new Vector2(0, -260), new Vector2(620, 88), () => { d.music = !d.music; SaveSystem.Save(); AudioFX.RefreshMute(); mTxt.text = Loc.T("Music: " + OnOff(d.music)); }).GetComponentInChildren<Text>();
+            qTxt = UISkin.Button(panel, "", new Vector2(0.5f, 1), new Vector2(0, -370), new Vector2(620, 88), () => { d.quality = (d.quality + 1) % 3; SaveSystem.Save(); PostFX.I?.ApplyQuality(); qTxt.text = Loc.T("Graphics: " + q[d.quality]); }).GetComponentInChildren<Text>();
+            sTxt.text = Loc.T("Sound: " + OnOff(d.sound));
+            mTxt.text = Loc.T("Music: " + OnOff(d.music));
+            qTxt.text = Loc.T("Graphics: " + q[d.quality]);
+            UISkin.Button(panel, Loc.T("Language: ") + Loc.LanguageName, new Vector2(0.5f, 1), new Vector2(0, -480), new Vector2(620, 88), () =>
+            {
+                Loc.Next();
+                CloseModal(panel);
+                if (fromTitle) ShowTitle();
+                ShowSettings(fromTitle);
+            });
             if (canRestart)
-                UISkin.Button(panel, "Restart Story", new Vector2(0.5f, 1), new Vector2(0, -480), new Vector2(620, 88), () => { CloseModal(panel); ConfirmRestart(); }, 32);
+                UISkin.Button(panel, "Restart Story", new Vector2(0.5f, 1), new Vector2(0, -590), new Vector2(620, 88), () => { CloseModal(panel); ConfirmRestart(); }, 32);
             UISkin.Button(panel, "Close", new Vector2(0.5f, 0), new Vector2(0, 60), new Vector2(260, 74), () => CloseModal(panel));
         }
 
@@ -787,7 +794,7 @@ namespace KediSovalye
             if (a.id == "combo") go.SetActive(unlocked);
             lockImg.gameObject.SetActive(!unlocked);
             cdFill.fillAmount = a.cd > 0 ? a.cd / a.cooldown : 0;
-            cdText.text = a.cd > 0 ? Mathf.CeilToInt(a.cd).ToString() : "";
+            cdText.text = (a.cd > 0 ? Mathf.CeilToInt(a.cd).ToString() : "");
             icon.color = unlocked && hero.mana < a.manaCost ? new Color(0.45f, 0.55f, 1f) : Color.white;
         }
     }
