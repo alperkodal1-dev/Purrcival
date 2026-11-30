@@ -120,6 +120,7 @@ namespace KediSovalye
             aldGo.transform.localPosition = new Vector3(2.7f, 0.4f, 0.5f);
             aldGo.transform.localRotation = Quaternion.Euler(0, 190, 0);
             Models.Arslan(aldGo.transform);
+            aldGo.AddComponent<StoicPose>();
 
             // Kenarlarda ağaçlar (merkezi açık bırak)
             var r = new KS.Rng(5);
