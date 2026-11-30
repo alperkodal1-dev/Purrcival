@@ -183,6 +183,208 @@ namespace KediSovalye
             yield return UI.I.FadeTo(0f, 0.6f, Color.black);
         }
 
+        // ------------------------------------------------------------------ Bölüm çıkışı: eşya yerleştir, yol açılsın
+        public enum ExitStyle { Doors, Portal, Crumble, Bridge }
+
+        /// <summary>
+        /// Bölüm sonu bulmacası: yerde parlayan bir eşya belirir, kahraman alır, kaidesine yerleştirir,
+        /// yol bölüme özgü bir şekilde açılır (kapı / portal / çöken duvar / yükselen köprü) ve kahraman içinden geçer.
+        /// </summary>
+        protected IEnumerator PlaceItemExit(Vector3 center, ExitStyle style, string itemName, string socketLabel, Color color, string openLine)
+        {
+            if (hero == null) yield break;
+            // Her şey "center" çevresinde kurulur (harita/arena içinde kalsın); yön: kahramandan merkeze
+            var fwd = (center - hero.unit.Pos).Flat();
+            fwd = fwd.sqrMagnitude > 1f ? fwd.normalized : hero.transform.forward.Flat().normalized;
+            if (fwd.sqrMagnitude < 0.01f) fwd = Vector3.forward;
+            var right = Vector3.Cross(Vector3.up, fwd);
+            var itemPos = World.Resolve(center - fwd * 3.5f + right * 1.8f, 0.5f);
+            var socketPos = World.Resolve(center, 0.8f);
+            var gatePos = center + fwd * 5f;
+            var root = KS.Node("Cikis_" + style, transform, gatePos);
+            root.rotation = Quaternion.LookRotation(fwd);
+            var stone = Mat.Lit(Color.white, 0, 0.25f, default, Tex.Stone(77, KS.Hex("5a5660"), KS.Hex("8c8794"), 4));
+            var glow = Mat.Lit(color, 0.2f, 0.9f, color * 2.2f);
+
+            // ---- Çıkış yapısı (kapalı hali)
+            var parts = new List<Transform>();
+            switch (style)
+            {
+                case ExitStyle.Doors:
+                    KS.Part(root, KS.Cube, stone, new Vector3(-2.3f, 2f, 0), new Vector3(0.9f, 4f, 0.9f));
+                    KS.Part(root, KS.Cube, stone, new Vector3(2.3f, 2f, 0), new Vector3(0.9f, 4f, 0.9f));
+                    KS.Part(root, KS.Cube, stone, new Vector3(0, 4.2f, 0), new Vector3(5.6f, 0.7f, 1f));
+                    var wood = Mat.Lit(KS.Hex("6b4423"), 0, 0.3f);
+                    for (int i = 0; i < 2; i++)
+                    {
+                        var hinge = KS.Node("mentese" + i, root, root.position + root.right * (i == 0 ? -1.85f : 1.85f));
+                        hinge.rotation = root.rotation;
+                        KS.Part(hinge, KS.Cube, wood, new Vector3(i == 0 ? 0.92f : -0.92f, 1.9f, 0), new Vector3(1.8f, 3.6f, 0.25f));
+                        KS.Part(hinge, KS.Cube, Mat.Lit(KS.Hex("2b2b30"), 0.8f, 0.5f), new Vector3(i == 0 ? 0.92f : -0.92f, 2.6f, -0.14f), new Vector3(1.6f, 0.15f, 0.05f));
+                        parts.Add(hinge);
+                    }
+                    break;
+                case ExitStyle.Portal:
+                    KS.Part(root, KS.Cylinder, stone, new Vector3(0, 0.15f, 0), new Vector3(5f, 0.15f, 5f));
+                    for (int i = 0; i < 6; i++)
+                    {
+                        float a = i / 6f * Mathf.PI * 2;
+                        KS.Part(root, KS.Cube, stone, new Vector3(Mathf.Cos(a) * 2.6f, 1.2f, Mathf.Sin(a) * 2.6f), new Vector3(0.5f, 2.4f, 0.5f));
+                    }
+                    break;
+                case ExitStyle.Crumble:
+                    var rock = Mat.Lit(Color.white, 0, 0.2f, default, Tex.Stone(31, KS.Hex("6a625a"), KS.Hex("9a9088"), 5));
+                    for (int x = -3; x <= 3; x++)
+                        for (int y = 0; y < 3; y++)
+                        {
+                            var p = KS.Part(root, KS.Sphere, rock, new Vector3(x * 0.95f + Random.Range(-0.2f, 0.2f), 0.6f + y * 1.1f, Random.Range(-0.3f, 0.3f)),
+                                Vector3.one * Random.Range(1.2f, 1.6f)).transform;
+                            parts.Add(p);
+                        }
+                    break;
+                case ExitStyle.Bridge:
+                    // Karanlık uçurum şeridi; taşlar sonradan yükselecek
+                    KS.Part(root, KS.Cube, Mat.Lit(KS.Hex("0a0710"), 0, 0), new Vector3(0, -0.05f, 2f), new Vector3(9f, 0.1f, 5f), shadows: false);
+                    Fx.Loop(root, new Vector3(0, -0.2f, 2f), new Color(0.6f, 0.2f, 1f, 0.5f), 12, 0.8f, 0.6f, 2f, -0.3f, 3f, true);
+                    for (int i = 0; i < 6; i++)
+                    {
+                        var p = KS.Part(root, KS.Cube, stone, new Vector3(0, -3f, -0.4f + i * 0.95f), new Vector3(2.2f, 0.4f, 0.85f)).transform;
+                        parts.Add(p);
+                    }
+                    break;
+            }
+            var block = World.AddLine(gatePos - root.right * 3f, gatePos + root.right * 3f, 1.1f);
+
+            // ---- Kaide (yerleştirilecek yer)
+            var socket = KS.Node("Kaide", transform, socketPos);
+            switch (style)
+            {
+                case ExitStyle.Crumble:   // Eski mangal
+                    KS.Part(socket, KS.Cylinder, Mat.Lit(KS.Hex("3a2a20"), 0.6f, 0.4f), new Vector3(0, 0.5f, 0), new Vector3(0.9f, 0.5f, 0.9f));
+                    KS.Part(socket, MeshGen.Torus(0.55f, 0.08f), Mat.Lit(KS.Hex("2a2a2a"), 0.8f, 0.4f), new Vector3(0, 1.0f, 0), Vector3.one);
+                    break;
+                case ExitStyle.Bridge:    // Ay aynası
+                    KS.Part(socket, KS.Cube, stone, new Vector3(0, 0.6f, 0), new Vector3(0.7f, 1.2f, 0.7f));
+                    KS.Part(socket, KS.Cylinder, Mat.Lit(KS.Hex("cfd8ff"), 0.9f, 0.95f), new Vector3(0, 1.9f, 0), new Vector3(1.3f, 0.06f, 1.3f), new Vector3(70, 0, 0));
+                    break;
+                default:                  // Rünlü kaide
+                    KS.Part(socket, KS.Cylinder, stone, new Vector3(0, 0.55f, 0), new Vector3(0.9f, 0.55f, 0.9f));
+                    KS.Part(socket, MeshGen.Torus(0.6f, 0.05f), Mat.Lit(color * 0.5f, 0, 0.6f), new Vector3(0, 1.12f, 0), Vector3.one);
+                    break;
+            }
+
+            // ---- Eşya: yerde parlıyor, alınır
+            var item = KS.Node("Esya", transform, itemPos + Vector3.up * 1.1f);
+            KS.Part(item, MeshGen.Prism(0.35f, 0.35f, 0.55f), glow, Vector3.zero, Vector3.one);
+            item.gameObject.AddComponent<FloatSpin>();
+            Fx.Loop(item, Vector3.zero, color, 14, 0.4f, 0.15f, 1f, -0.3f, 0.3f, true);
+            bool taken = false, placed = false;
+            Interactable.Add(item.gameObject, "Take the " + itemName, 2.4f, () =>
+            {
+                taken = true; AudioFX.Play("coin", 0.8f);
+                Fx.Burst(item.position, color, 20, 3f, 0.2f, 0.6f, -0.5f, true);
+                item.gameObject.SetActive(false);
+            });
+            Objective("Take the " + itemName);
+            while (!taken) yield return null;
+            var use = Interactable.Add(socket.gameObject, socketLabel, 2.6f, () => placed = true);
+            Objective(socketLabel);
+            yield return WaitReach(socketPos, 2.4f, true);
+            while (!placed) yield return null;
+            use.available = false;
+
+            // ---- Yerleştirme animasyonu
+            GameManager.I.Cutscene(true);
+            hero.unit.FaceInstant(socketPos - hero.unit.Pos);
+            hero.unit.rig?.Play("interact", 0.8f);
+            item.gameObject.SetActive(true);
+            item.position = hero.unit.Pos + Vector3.up * 1.4f;
+            var top = socketPos + Vector3.up * (style == ExitStyle.Bridge ? 2.1f : 1.5f);
+            for (float t = 0; t < 1f; t += Time.deltaTime / 0.7f) { item.position = Vector3.Lerp(hero.unit.Pos + Vector3.up * 1.4f, top, t) + Vector3.up * Mathf.Sin(t * Mathf.PI) * 0.8f; yield return null; }
+            item.position = top;
+            AudioFX.Play("correct", 0.9f);
+            Fx.Pillar(socketPos, color, 10f, 0.8f, 1.4f);
+            Fx.Shockwave(socketPos, color, 4f, 0.5f);
+            var cam = new GameObject("cikisKamera").transform; cam.position = Vector3.Lerp(socketPos, gatePos, 0.6f);
+            CameraRig.I.target = cam;
+            yield return new WaitForSeconds(0.6f);
+            // Kaideden çıkışa uzanan ışık şeridi
+            for (int i = 0; i < 10; i++)
+            {
+                Fx.Burst(Vector3.Lerp(top, gatePos + Vector3.up * 1.5f, i / 9f), color, 8, 1f, 0.3f, 0.6f, -0.2f, true, 0.1f);
+                yield return new WaitForSeconds(0.05f);
+            }
+
+            // ---- Açılış (bölüme özgü)
+            AudioFX.Play("gate", 1f, 0);
+            CameraRig.I.Shake(0.25f, 1.2f);
+            switch (style)
+            {
+                case ExitStyle.Doors:
+                    for (float t = 0; t < 1f; t += Time.deltaTime / 1.4f)
+                    {
+                        float a = Mathf.SmoothStep(0, 1, t) * 100f;
+                        parts[0].localRotation = Quaternion.Euler(0, -a, 0); parts[1].localRotation = Quaternion.Euler(0, a, 0);
+                        yield return null;
+                    }
+                    break;
+                case ExitStyle.Portal:
+                    var ring = KS.Part(root, MeshGen.Torus(1.6f, 0.12f), glow, new Vector3(0, 1.9f, 0), Vector3.zero, new Vector3(90, 0, 0), shadows: false).transform;
+                    var disc = KS.Part(root, KS.Cylinder, Mat.FxAdd(new Color(color.r, color.g, color.b, 0.55f)), new Vector3(0, 1.9f, 0), Vector3.zero, new Vector3(90, 0, 0), shadows: false).transform;
+                    for (float t = 0; t < 1f; t += Time.deltaTime / 1.2f)
+                    {
+                        float k = Mathf.SmoothStep(0, 1, t);
+                        ring.localScale = Vector3.one * k; disc.localScale = new Vector3(3f, 0.02f, 3f) * k;
+                        yield return null;
+                    }
+                    Fx.Loop(root, new Vector3(0, 1.9f, 0), color, 30, 1.5f, 0.2f, 1f, 0, 1.5f, true);
+                    break;
+                case ExitStyle.Crumble:
+                    Fx.Loop(socket, new Vector3(0, 1.1f, 0), new Color(1f, 0.55f, 0.15f), 40, 1.6f, 0.35f, 0.8f, -1.2f, 0.4f, true);   // mangal yanar
+                    yield return new WaitForSeconds(0.5f);
+                    foreach (var p in parts)
+                    {
+                        Fx.Burst(p.position, new Color(0.6f, 0.55f, 0.5f, 0.8f), 10, 2f, 0.6f, 0.8f, 1f, false, 0.4f);
+                        StartCoroutine(Sink(p, 1.2f + Random.Range(0, 0.6f)));
+                        yield return new WaitForSeconds(0.06f);
+                    }
+                    yield return new WaitForSeconds(1.2f);
+                    break;
+                case ExitStyle.Bridge:
+                    foreach (var p in parts)
+                    {
+                        var to = new Vector3(p.localPosition.x, 0.05f, p.localPosition.z);
+                        var from = p.localPosition;
+                        for (float t = 0; t < 1f; t += Time.deltaTime / 0.25f) { p.localPosition = Vector3.Lerp(from, to, Mathf.SmoothStep(0, 1, t)); yield return null; }
+                        Fx.Burst(p.position + Vector3.up * 0.2f, color, 8, 2f, 0.2f, 0.4f, 0, true);
+                        AudioFX.Play("slam", 0.4f);
+                    }
+                    break;
+            }
+            foreach (var o in block) o.active = false;
+            yield return Say(new Line("hero", openLine));
+            Destroy(cam.gameObject);
+            CameraRig.I.target = hero.transform;
+            GameManager.I.Cutscene(false);
+            Objective("Go through");
+            yield return WaitReach(gatePos + fwd * (style == ExitStyle.Bridge ? 4f : 0.5f), 2f, true);
+            if (style == ExitStyle.Portal) { Fx.Pillar(hero.unit.Pos, color, 14f, 1.2f, 1.5f); AudioFX.Play("magic", 0.8f); }
+            yield return UI.I.FadeTo(1f, 0.6f, Color.black);
+            yield return UI.I.FadeTo(0f, 0.3f, Color.black);
+        }
+
+        static IEnumerator Sink(Transform p, float dur)
+        {
+            var from = p.localPosition; var s0 = p.localScale;
+            for (float t = 0; t < 1f && p != null; t += Time.deltaTime / dur)
+            {
+                p.localPosition = from + Vector3.down * t * 2.5f + new Vector3(Mathf.Sin(t * 40) * 0.05f, 0, 0);
+                p.localScale = s0 * (1f - t * 0.6f);
+                yield return null;
+            }
+            if (p != null) p.gameObject.SetActive(false);
+        }
+
         /// <summary>
         /// Bölüm geçişi: bir sonraki bölümün boss'u kahramanın karşısında belirir, gövde gösterisi yapar, konuşur ve kaybolur.
         /// spawn: boss'u kuran fonksiyon (AI kapatılır, hasar almaz). action: rig hareketi (roar/slam/cast...).

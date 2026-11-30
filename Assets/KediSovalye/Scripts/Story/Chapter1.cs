@@ -165,7 +165,9 @@ namespace KediSovalye
                 new Line("elder", "The temple is where Aldric swore his oath. Its doors open to wisdom, not to the sword. Safe travels, Purrcival.")
             );
             Objective("Leave the village through the north gate");
-            yield return WaitReach(new Vector3(0, 0, 31), 2.5f);
+            yield return WaitReach(new Vector3(0, 0, 22), 3f);
+            yield return PlaceItemExit(new Vector3(0, 0, 25), ExitStyle.Doors, "Pawhaven Seal", "Place the Seal in the gate lock", KS.Hex("ffcf6b"),
+                "The north gate is open. Whispering Woods... here I come.");
             yield return BossTeaser(p => GuardianAI.SpawnGuardian(p, transform), 10f, new Color(0.6f, 0.2f, 1f), "slam",
                 new Line("", "Far to the north, deep in the Whispering Woods... a stone guardian opens its purple eyes."),
                 new Line("hero", "What... is that thing? It's blocking the road to the temple!"),
