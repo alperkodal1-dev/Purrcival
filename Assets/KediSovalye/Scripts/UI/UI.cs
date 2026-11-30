@@ -305,7 +305,7 @@ namespace KediSovalye
             var cam = CameraRig.I.cam;
             foreach (var e in Unit.All)
             {
-                if (e.Dead || !e.showHpBar || e.team != Team.Enemy || e.hp >= e.maxHp) continue;
+                if (e.Dead || !e.showHpBar || e.team != Team.Enemy || (e.hp >= e.maxHp && !e.isElite)) continue;
                 var sp = cam.WorldToScreenPoint(e.Pos + Vector3.up * e.hpBarHeight);
                 if (sp.z < 0) continue;
                 if (n >= enemyBars.Count)
@@ -315,6 +315,8 @@ namespace KediSovalye
                     var f = UISkin.Stretch("f", bg, 2).gameObject.AddComponent<Image>();
                     f.sprite = UISkin.Bar; f.type = Image.Type.Filled; f.fillMethod = Image.FillMethod.Horizontal; f.color = KS.Hex("e0383a");
                     enemyBars.Add(f);
+                    var crown = UISkin.Rect("elit", bg, new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(-2, 0), new Vector2(30, 30));
+                    crown.gameObject.AddComponent<Image>().sprite = UISkin.AbilityIcon("elite", UISkin.Gold);
                 }
                 var bar = enemyBars[n++];
                 var brt = (RectTransform)bar.transform.parent;
@@ -323,6 +325,12 @@ namespace KediSovalye
                 brt.anchorMin = brt.anchorMax = new Vector2(0.5f, 0.5f);
                 brt.anchoredPosition = lp;
                 bar.fillAmount = e.hp / e.maxHp;
+                var bgImg = brt.GetComponent<Image>();
+                if (bgImg == null) bgImg = brt.GetComponentInChildren<Image>();
+                brt.sizeDelta = e.isElite ? new Vector2(120, 16) : new Vector2(90, 12);
+                brt.Find("elit").gameObject.SetActive(e.isElite);
+                bar.color = e.isElite ? KS.Hex("ff9a2e") : KS.Hex("e0383a");
+                brt.GetChild(0).GetComponent<Image>().color = e.isElite ? UISkin.Gold : new Color(0, 0, 0, 0.75f);
             }
             for (int i = n; i < enemyBars.Count; i++) enemyBars[i].transform.parent.gameObject.SetActive(false);
         }

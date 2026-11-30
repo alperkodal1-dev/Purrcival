@@ -145,7 +145,7 @@ namespace KediSovalye
                 case "dash": case "shield_charge": // çift ok
                     return Mathf.Max(Mathf.Max(Line(u, v, new Vector2(-0.45f, 0.35f), new Vector2(-0.05f, 0f), 0.07f), Line(u, v, new Vector2(-0.45f, -0.35f), new Vector2(-0.05f, 0f), 0.07f)),
                         Mathf.Max(Line(u, v, new Vector2(0.05f, 0.35f), new Vector2(0.45f, 0f), 0.07f), Line(u, v, new Vector2(0.05f, -0.35f), new Vector2(0.45f, 0f), 0.07f)));
-                case "ulti": case "fury": // miğfer/taç
+                case "ulti": case "fury": case "elite": // miğfer/taç
                     return (Mathf.Abs(u) < 0.42f && v > -0.4f && v < 0.1f) || (v >= 0.1f && v < 0.45f && Mathf.Repeat(u + 0.42f, 0.28f) < 0.12f && Mathf.Abs(u) < 0.42f) ? 1f : 0f;
                 case "fire_nova": // halka + alev
                     return (d > 0.45f && d < 0.58f) || (d < 0.28f && v > -0.25f) ? 1f : 0f;

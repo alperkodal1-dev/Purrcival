@@ -49,7 +49,20 @@ namespace KediSovalye
             // Bölüm ilerledikçe biraz güçlensinler
             float chap = GameManager.I != null ? GameManager.I.Chapter : 0;
             if (!u.isBoss) { u.maxHp *= 1f + chap * 0.25f; u.damage *= 1f + chap * 0.2f; }
+            // Elit: Brute Rat her zaman, diğer fareler %15 ihtimalle
+            if (!u.isBoss && (kind == Models.RatKind.Iri || Random.value < 0.15f))
+            {
+                u.isElite = true;
+                u.maxHp *= 1.8f; u.damage *= 1.4f; u.armor += 3;
+                u.xpReward *= 2; u.goldReward *= 3;
+                u.displayName = "Elit " + u.displayName;
+            }
             var rig = Models.Rat(go.transform, kind);
+            if (u.isElite)
+            {
+                go.transform.localScale = Vector3.one * 1.15f;
+                Fx.Loop(go.transform, new Vector3(0, 0.2f, 0), new Color(1f, 0.8f, 0.3f), 8, 0.4f, 0.18f, 1.2f, -0.3f, 0.5f, true);
+            }
             u.Init(rig, new Color(1f, 0.25f, 0.25f), kind == Models.RatKind.Kral ? 2f : 1f);
             u.Died += ai.OnDied;
             return ai;

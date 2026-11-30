@@ -18,6 +18,7 @@ namespace KediSovalye
         public float aggroRange = 8f;
         public int xpReward = 20, goldReward = 2;
         public bool isBoss;
+        public bool isElite;   // Güçlü elit düşman: can barında altın taç
         public bool showHpBar = true;
         public float hpBarHeight = 2f;
         public Rig rig;
