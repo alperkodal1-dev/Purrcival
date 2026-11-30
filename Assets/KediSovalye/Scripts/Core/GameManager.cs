@@ -51,7 +51,7 @@ namespace KediSovalye
             PortraitStudio.Create();
         }
 
-        void Start() => ShowTitle(true);
+        void Start() => ShowTitle();
 
         void Update()
         {
@@ -73,10 +73,8 @@ namespace KediSovalye
         }
 
         // ------------------------------------------------------------------ Ana menü
-        /// <summary>Ana menü. withIntro: oyun ilk açıldığında giriş sinematiği oynar (dokunarak atlanabilir).</summary>
-        public void ShowTitle() => ShowTitle(false);
-
-        public void ShowTitle(bool withIntro)
+        /// <summary>Ana menü: arkada iki kahramanın yakın çekimi, solda seçenekler.</summary>
+        public void ShowTitle()
         {
             StopAllCoroutines();
             Paused = false; Time.timeScale = 1f;
@@ -84,8 +82,7 @@ namespace KediSovalye
             state = State.Title;
             BuildTitleStage();
             AudioFX.PlayMusic("title");
-            if (withIntro) StartCoroutine(IntroCo());
-            else UI.I.ShowTitle();
+            UI.I.ShowTitle();
         }
 
         /// <summary>Hikâye Modu: ilerleme varsa kaldığı bölümden devam, yoksa baştan başlar.</summary>
@@ -93,102 +90,6 @@ namespace KediSovalye
         {
             if (SaveSystem.HasProgress) Continue();
             else NewGame();
-        }
-
-        // ------------------------------------------------------------------ Giriş sinematiği
-        // 1) Yanardağa bakan geniş plan, kamera köye doğru alçalır (anlatıcı yazıları)
-        // 2) Purrcival'ın etrafında alçak açıdan yay, kılıçta altın parıltı
-        // 3) Aldric'e aşağıdan yukarı yükselen plan, mavi ruh patlaması
-        // 4) Menü kadrajına geri çekilme, logo ışık patlamasıyla iner
-        static bool SkipPressed() =>
-            Input.anyKeyDown || Input.GetMouseButtonDown(0) || (Input.touchCount > 0 && Input.GetTouch(0).phase == TouchPhase.Began);
-
-        IEnumerator IntroCo()
-        {
-            var cam = CameraRig.I;
-            var c = titleStage.transform.position;
-            Vector3 showCenter = c + new Vector3(1.0f, 1.9f, 0);
-            const float showDist = 8.5f, showPitch = 6f;
-            Vector3 heroP = c + new Vector3(0.9f, 0.4f, 0), aldP = c + new Vector3(2.7f, 0.4f, 0.5f);
-            var volcano = c + new Vector3(-18f, 24f, 80f);
-
-            cam.target = null;
-            cam.manual = true;
-            UI.I.IntroOverlay(true);
-            StartCoroutine(UI.I.FadeTo(1f, 0f));
-            StartCoroutine(UI.I.FadeTo(0f, 1.6f));
-
-            Quaternion Look(Vector3 from, Vector3 to) => Quaternion.LookRotation(to - from, Vector3.up);
-            void Set(Vector3 p, Quaternion r) { cam.manualPos = p; cam.manualRot = r; }
-
-            const float T1 = 5.2f, T2 = 8.8f, T3 = 12.0f, T4 = 14.0f;
-            bool cap1 = false, cap2 = false, glint = false, spirit = false;
-            float t = 0;
-            yield return null;
-            while (t < T4)
-            {
-                if (SkipPressed()) break;
-                t += Time.unscaledDeltaTime;
-
-                if (t < T1)   // 1) Geniş plan: gökyüzü ve yanardağdan köydeki kahramanlara
-                {
-                    float k = KS.EaseInOut(t / T1);
-                    var p = Vector3.Lerp(c + new Vector3(-5f, 8f, -32f), c + new Vector3(0.5f, 3.2f, -15f), k);
-                    var look = Vector3.Lerp(volcano, c + new Vector3(1.6f, 1.6f, 0), KS.EaseInOut(Mathf.Clamp01((t - 1.2f) / (T1 - 1.2f))));
-                    Set(p, Look(p, look));
-                    if (!cap1 && t > 0.5f) { cap1 = true; StartCoroutine(UI.I.IntroCaption("For three hundred years, the Moonstone has kept Pawhaven safe...", 1.6f)); }
-                    if (!cap2 && t > 3.0f) { cap2 = true; StartCoroutine(UI.I.IntroCaption("...but tonight, darkness stirs.", 1.2f)); }
-                }
-                else if (t < T2)   // 2) Purrcival: alçak açıdan yay çizerek
-                {
-                    float k = KS.EaseInOut((t - T1) / (T2 - T1));
-                    var h = heroP + Vector3.up * 0.95f;
-                    float a = Mathf.Lerp(-150f, -78f, k) * Mathf.Deg2Rad;
-                    var p = h + new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * Mathf.Lerp(3.0f, 2.3f, k) + Vector3.up * Mathf.Lerp(-0.45f, -0.1f, k);
-                    Set(p, Look(p, h + Vector3.up * 0.2f));
-                    if (!glint && t > T1 + 2.2f)
-                    {
-                        glint = true;
-                        var sp = heroP + new Vector3(0.35f, 1.25f, -0.25f);
-                        Fx.Burst(sp, new Color(1f, 0.88f, 0.45f), 40, 4f, 0.18f, 0.7f, 0, true, 0.15f);
-                        AudioFX.Play("magic", 0.6f, 0);
-                        StartCoroutine(UI.I.WhiteFlash(0.35f, 0.35f));
-                    }
-                }
-                else if (t < T3)   // 3) Aldric: aşağıdan yukarı yükselen plan
-                {
-                    float k = KS.EaseInOut((t - T2) / (T3 - T2));
-                    var p = Vector3.Lerp(aldP + new Vector3(1.9f, 0.7f, -2.8f), aldP + new Vector3(0.7f, 2.6f, -3.9f), k);
-                    var look = Vector3.Lerp(aldP + Vector3.up * 1.6f, aldP + Vector3.up * 2.55f, k);
-                    Set(p, Look(p, look));
-                    if (!spirit && t > T2 + 1.0f)
-                    {
-                        spirit = true;
-                        Fx.Burst(aldP + Vector3.up * 1.6f, new Color(0.45f, 0.85f, 1f), 60, 3.5f, 0.22f, 1.1f, -0.4f, true, 0.6f);
-                        AudioFX.Play("summon", 0.55f, 0);
-                    }
-                }
-                else   // 4) Menü kadrajına geri çekil
-                {
-                    float k = KS.EaseInOut((t - T3) / (T4 - T3));
-                    cam.ShowcasePose(showCenter, showDist, showPitch, out var sp, out var sr);
-                    var from = aldP + new Vector3(0.7f, 2.6f, -3.9f);
-                    var p = Vector3.Lerp(from, sp, k);
-                    Set(p, Quaternion.Slerp(Look(from, aldP + Vector3.up * 2.55f), sr, k));
-                }
-                yield return null;
-            }
-
-            // Logo inişi (atlandıysa sessizce menüye geç)
-            bool skipped = t < T4;
-            UI.I.IntroOverlay(false);
-            cam.Showcase(showCenter, showDist, showPitch);
-            if (skipped) { StartCoroutine(UI.I.FadeTo(0f, 0.2f)); UI.I.ShowTitle(); yield break; }
-            UI.I.ShowTitle(true);
-            yield return new WaitForSecondsRealtime(0.42f);
-            AudioFX.Play("slam", 0.8f, 0);
-            cam.Shake(0.22f, 0.35f);
-            StartCoroutine(UI.I.WhiteFlash(0.75f, 0.6f));
         }
 
         void BuildTitleStage()
@@ -217,18 +118,26 @@ namespace KediSovalye
             KS.Part(T, MeshGen.Torus(3.2f, 0.9f), Mat.Lit(KS.Hex("3a2a2a"), 0, 0.3f, KS.Hex("ff6a1a") * 1.4f), crater, Vector3.one, shadows: false);
             Fx.Loop(T, crater + Vector3.up * 2f, new Color(0.85f, 0.82f, 0.8f, 0.35f), 5, 1.2f, 6f, 12f, -0.05f, 2f, false);
 
-            // Kahramanlar: Aldric ve Purrcival yan yana, kameraya dönük, dimdik
+            // Yakın çekim: solda menü, sağda iki kahraman. Kamera hafifçe alttan, göğüs hizasından bakar.
+            var camCenter = c + new Vector3(-0.1f, 1.45f, 0);
+            const float camDist = 3.4f, camPitch = 3f;
+            var camPos = camCenter - Quaternion.Euler(camPitch, 0, 0) * Vector3.forward * camDist;
+            float YawTo(Vector3 from) { var d = camPos - from; d.y = 0; return Quaternion.LookRotation(d).eulerAngles.y; }
+
+            // Purrcival: ayakta, ciddi, kameraya dönük; pelerini rüzgârda dalgalanır
             var heroGo = new GameObject("TitleHero");
             heroGo.transform.SetParent(T, false);
-            heroGo.transform.localPosition = new Vector3(0.9f, 0.4f, 0);
-            heroGo.transform.localRotation = Quaternion.Euler(0, 172, 0);
+            heroGo.transform.localPosition = new Vector3(0.05f, 0.4f, 0);
+            heroGo.transform.rotation = Quaternion.Euler(0, YawTo(heroGo.transform.position) + 6f, 0);
             Models.CatKnight(heroGo.transform, new Models.CatOpts { swordId = SaveSystem.Data.equipped });
+            heroGo.AddComponent<TitleCape>();
+            // Aldric: yanında diz çökmüş, kızıl gözleri kameraya kilitli, kılıcı yere saplı
             var aldGo = new GameObject("TitleAldric");
             aldGo.transform.SetParent(T, false);
-            aldGo.transform.localPosition = new Vector3(2.7f, 0.4f, 0.5f);
-            aldGo.transform.localRotation = Quaternion.Euler(0, 190, 0);
+            aldGo.transform.localPosition = new Vector3(1.45f, 0.4f, 0.4f);
+            aldGo.transform.rotation = Quaternion.Euler(0, YawTo(aldGo.transform.position), 0);
             Models.Arslan(aldGo.transform);
-            aldGo.AddComponent<StoicPose>();
+            aldGo.AddComponent<TitleKnight>();
 
             // Kenarlarda ağaçlar (merkezi açık bırak)
             var r = new KS.Rng(5);
@@ -240,13 +149,13 @@ namespace KediSovalye
             }
             World.Clear();
             // Havada süzülen ateşböcekleri
-            Fx.Loop(T, new Vector3(1.8f, 1.5f, 0), new Color(1f, 0.92f, 0.6f, 0.7f), 14, 0.18f, 0.1f, 6f, -0.02f, 6f, true);
+            Fx.Loop(T, new Vector3(0.7f, 1.5f, -0.6f), new Color(1f, 0.92f, 0.6f, 0.7f), 10, 0.15f, 0.07f, 6f, -0.02f, 3.5f, true);
             var key = new GameObject("titleLight").AddComponent<Light>();
             key.transform.SetParent(T, false);
-            key.transform.localPosition = new Vector3(-1.5f, 4f, -4f);
+            key.transform.localPosition = new Vector3(-1.2f, 3.2f, -3.2f);
             key.type = LightType.Point; key.range = 14; key.intensity = 2.5f; key.color = KS.Hex("ffe2b8");
             CameraRig.I.target = null;
-            CameraRig.I.Showcase(c + new Vector3(1.0f, 1.9f, 0), 8.5f, 6f);
+            CameraRig.I.Showcase(camCenter, camDist, camPitch);
         }
 
         // ------------------------------------------------------------------ Bölümler

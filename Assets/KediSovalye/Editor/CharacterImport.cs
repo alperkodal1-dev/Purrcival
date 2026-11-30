@@ -86,7 +86,7 @@ namespace KediSovalye.EditorTools
             foreach (var c in clips)
             {
                 string n = c.name.ToLowerInvariant();
-                bool loop = n.Contains("idle") || n.Contains("run") || n.Contains("walk") || n.Contains("victory");
+                bool loop = n.Contains("idle") || n.Contains("run") || n.Contains("walk") || n.Contains("victory") || n.Contains("kneel");
                 c.loopTime = loop;
                 c.loopPose = loop;
                 c.lockRootRotation = true;
@@ -150,6 +150,9 @@ namespace KediSovalye.EditorTools
 
             var idle = sm.AddState("Idle"); idle.motion = idleClip;
             sm.defaultState = idle;
+            // Ana menü pozu (Aldric): koddan animator.Play("Kneel") ile başlatılır, geçişi yok
+            var kneelClip = Find(clips, "kneel");
+            if (kneelClip != null) sm.AddState("Kneel").motion = kneelClip;
             if (runClip != null)
             {
                 var run = sm.AddState("Run"); run.motion = runClip;

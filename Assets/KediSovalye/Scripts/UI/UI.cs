@@ -564,27 +564,27 @@ namespace KediSovalye
             anim.slam = slam;
 
             // Logo + parıltı katmanı + alt başlık
-            var logo = UISkin.Rect("logo", t, new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(0, -170), new Vector2(1600, 200));
-            var lt = UISkin.Label(logo, "PURRCIVAL", 150, UISkin.Gold, TextAnchor.MiddleCenter, true);
+            var logo = UISkin.Rect("logo", t, new Vector2(0.2f, 1), new Vector2(0.5f, 0.5f), new Vector2(0, -190), new Vector2(900, 170));
+            var lt = UISkin.Label(logo, "PURRCIVAL", 110, UISkin.Gold, TextAnchor.MiddleCenter, true);
             var o = lt.gameObject.AddComponent<Outline>(); o.effectColor = new Color(0.2f, 0.1f, 0, 0.9f); o.effectDistance = new Vector2(4, -4);
             var shadow = lt.gameObject.AddComponent<Shadow>(); shadow.effectColor = new Color(0, 0, 0, 0.6f); shadow.effectDistance = new Vector2(0, -10);
-            var shine = UISkin.Label(logo, "PURRCIVAL", 150, new Color(1, 1, 1, 0), TextAnchor.MiddleCenter, true, "parilti");
-            var sub = UISkin.Rect("alt", t, new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(0, -300), new Vector2(1400, 70));
-            var subText = UISkin.Label(sub, "The Moonstone Oath", 54, UISkin.Parchment, TextAnchor.MiddleCenter, true);
+            var shine = UISkin.Label(logo, "PURRCIVAL", 110, new Color(1, 1, 1, 0), TextAnchor.MiddleCenter, true, "parilti");
+            var sub = UISkin.Rect("alt", t, new Vector2(0.2f, 1), new Vector2(0.5f, 0.5f), new Vector2(0, -300), new Vector2(900, 64));
+            var subText = UISkin.Label(sub, "The Moonstone Oath", 42, UISkin.Parchment, TextAnchor.MiddleCenter, true);
             anim.logo = logo; anim.logoText = lt; anim.logoOutline = o; anim.shine = shine; anim.sub = sub; anim.subText = subText;
 
             // Hikâye Modu: ilerleme varsa kaldığı bölümden devam eder
             var d = SaveSystem.Data;
-            var story = UISkin.Button(t, "Story Mode", new Vector2(0.15f, 0), new Vector2(0, 300), new Vector2(500, 110), () => GameManager.I.PlayStory(), 44);
+            var story = UISkin.Button(t, "Story Mode", new Vector2(0.2f, 0), new Vector2(0, 300), new Vector2(500, 110), () => GameManager.I.PlayStory(), 44);
             anim.items.Add((RectTransform)story.transform);
             if (SaveSystem.HasProgress)
             {
                 int ch = Mathf.Clamp(d.currentChapter, 0, GameManager.ChapterNames.Length - 1);
-                var cap = UISkin.Rect("devam", t, new Vector2(0.15f, 0), new Vector2(0.5f, 0.5f), new Vector2(0, 226), new Vector2(700, 40));
+                var cap = UISkin.Rect("devam", t, new Vector2(0.2f, 0), new Vector2(0.5f, 0.5f), new Vector2(0, 226), new Vector2(700, 40));
                 UISkin.Label(cap, "Continue · " + GameManager.ChapterNames[ch], 24, new Color(UISkin.Parchment.r, UISkin.Parchment.g, UISkin.Parchment.b, 0.85f), TextAnchor.MiddleCenter);
                 anim.items.Add(cap);
             }
-            var settings = UISkin.Button(t, "Settings", new Vector2(0.15f, 0), new Vector2(0, 140), new Vector2(500, 96), () => ShowSettings(true), 36);
+            var settings = UISkin.Button(t, "Settings", new Vector2(0.2f, 0), new Vector2(0, 140), new Vector2(500, 96), () => ShowSettings(true), 36);
             anim.items.Add((RectTransform)settings.transform);
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -642,54 +642,6 @@ namespace KediSovalye
                 "The story will start again from Chapter I.\nYour level, gold and swords will be reset.", 30, UISkin.Parchment);
             UISkin.Button(panel, "Restart", new Vector2(0.5f, 0), new Vector2(-170, 70), new Vector2(300, 84), () => { CloseModal(panel); SaveSystem.NewGame(); ShowTitle(); });
             UISkin.Button(panel, "Cancel", new Vector2(0.5f, 0), new Vector2(170, 70), new Vector2(300, 84), () => CloseModal(panel));
-        }
-
-        // ================================================================== Giriş sinematiği
-        RectTransform introLayer;
-
-        /// <summary>Sinematik şeritleri ve "atla" ipucu.</summary>
-        public void IntroOverlay(bool on)
-        {
-            if (introLayer != null) { Destroy(introLayer.gameObject); introLayer = null; }
-            if (!on) return;
-            hud.gameObject.SetActive(false);
-            ClearMenus();
-            introLayer = UISkin.Stretch("Intro", overlayLayer);
-            introLayer.SetAsFirstSibling();
-            foreach (var top in new[] { true, false })
-            {
-                var bar = UISkin.Rect(top ? "ustSerit" : "altSerit", introLayer, new Vector2(0.5f, top ? 1 : 0), new Vector2(0.5f, top ? 1 : 0), Vector2.zero, new Vector2(4000, 120));
-                UISkin.Img(bar, UISkin.Square, Color.black);
-            }
-            UISkin.Label(UISkin.Rect("atla", introLayer, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-30, 30), new Vector2(500, 50)), "Tap to skip", 24, new Color(1, 1, 1, 0.45f), TextAnchor.LowerRight);
-        }
-
-        /// <summary>Alt üçte, yavaşça beliren anlatıcı yazısı.</summary>
-        public IEnumerator IntroCaption(string text, float hold)
-        {
-            if (introLayer == null) yield break;
-            var rt = UISkin.Rect("anlatim", introLayer, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 170), new Vector2(1600, 120));
-            var t = UISkin.Label(rt, text, 40, UISkin.Parchment, TextAnchor.MiddleCenter);
-            t.fontStyle = FontStyle.Italic;
-            float time = 0, total = hold + 1.4f;
-            while (time < total && rt != null)
-            {
-                time += Time.unscaledDeltaTime;
-                float a = time < 0.7f ? time / 0.7f : time > total - 0.7f ? (total - time) / 0.7f : 1;
-                t.color = new Color(t.color.r, t.color.g, t.color.b, a);
-                yield return null;
-            }
-            if (rt != null) Destroy(rt.gameObject);
-        }
-
-        /// <summary>Ekranın tamamını kaplayan anlık ışık patlaması (logo inişi, kılıç parıltısı).</summary>
-        public IEnumerator WhiteFlash(float peak, float dur)
-        {
-            var img = UISkin.Img(overlayLayer, UISkin.Square, new Color(1, 0.97f, 0.88f, peak), "flas");
-            img.raycastTarget = false;
-            float t = 0;
-            while (t < dur) { t += Time.unscaledDeltaTime; img.color = new Color(1, 0.97f, 0.88f, peak * (1 - t / dur)); yield return null; }
-            Destroy(img.gameObject);
         }
 
         public void ShowPause(bool on)

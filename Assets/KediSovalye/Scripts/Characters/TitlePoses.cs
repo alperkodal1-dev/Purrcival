@@ -1,0 +1,125 @@
+using System.Collections;
+using UnityEngine;
+
+namespace KediSovalye
+{
+    /// <summary>
+    /// Ana menü sahnesi için Aldric: diz çökmüş ("Kneel" klibi), kızıl parlayan gözlerle kameraya bakar,
+    /// kılıcı elinde ucu yere saplı. Sadece giriş ekranında kullanılır.
+    /// </summary>
+    public class TitleKnight : MonoBehaviour
+    {
+        public float height = 3f;   // Models.Arslan ölçüsü (TryCustom yüksekliği)
+
+        IEnumerator Start()
+        {
+            var rig = GetComponent<Rig>();
+            if (rig != null && rig.animator != null && rig.animator.runtimeAnimatorController != null)
+                rig.animator.Play("Kneel", 0, 0f);
+            // Animasyonun ilk karesi uygulansın
+            yield return null; yield return null;
+
+            var head = Models.FindDeep(transform, "mixamorig:Head") ?? Models.FindDeep(transform, "Head");
+            if (head != null) AddEyes(head);
+
+            // Kılıç: sağ elde, ucu aşağıda (yere saplı), hafifçe kameraya doğru eğik
+            if (rig != null && rig.weapon != null)
+                rig.weapon.rotation = Quaternion.AngleAxis(-8f, transform.right) * Quaternion.LookRotation(transform.forward, Vector3.down);
+        }
+
+        void AddEyes(Transform head)
+        {
+            // Vizör hizası (Blender'da ölçüldü): kafa kemiğinden boyun %4.5'i yukarı, %6.6'sı öne, gözler arası %4.8
+            Vector3 up = transform.up, fwd = transform.forward, right = transform.right;
+            var center = head.position + up * (0.045f * height) + fwd * (0.067f * height);
+            var glow = Mat.Lit(KS.Hex("ff2a1a"), 0, 0.9f, KS.Hex("ff1a0a") * 7f);
+            foreach (var side in new[] { -1f, 1f })
+            {
+                var eye = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                Destroy(eye.GetComponent<Collider>());
+                eye.name = "KizilGoz";
+                eye.GetComponent<Renderer>().sharedMaterial = glow;
+                eye.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                eye.transform.position = center + right * (side * 0.024f * height);
+                eye.transform.localScale = new Vector3(0.05f, 0.028f, 0.03f) * height / 3f;
+                eye.transform.rotation = transform.rotation;
+                eye.transform.SetParent(head, true);
+            }
+            // Kırmızı ışık ve vizörden süzülen kıvılcımlar
+            var lgo = new GameObject("GozIsigi");
+            lgo.transform.position = center + fwd * 0.08f;
+            lgo.transform.SetParent(head, true);
+            var l = lgo.AddComponent<Light>();
+            l.type = LightType.Point; l.color = KS.Hex("ff2a1a"); l.range = 1.6f; l.intensity = 2.2f; l.shadows = LightShadows.None;
+            lgo.AddComponent<Flicker>();
+            Fx.Loop(head, head.InverseTransformPoint(center), new Color(1f, 0.25f, 0.1f, 0.8f), 5, 0.08f, 0.05f, 1.2f, -0.05f, 0.05f, true, false);
+        }
+    }
+
+    /// <summary>
+    /// Ana menü sahnesi için Purrcival'ın pelerini: modelin sırtındaki pelerin köşeleri Unity Cloth ile rüzgârda dalgalanır.
+    /// Omuz hizası sabit, eteğe doğru serbest. Seçim kuralı Blender'da bu modelde denendi (Tools/blender: pelerin = sırtta,
+    /// gövde ekseninin %10'undan fazla arkada ve Spine2 hizasının altındaki köşeler).
+    /// </summary>
+    public class TitleCape : MonoBehaviour
+    {
+        public Vector3 wind = new Vector3(1.6f, 0f, -0.6f);   // yan rüzgâr: pelerin kameradan görünecek şekilde yana savrulur
+
+        IEnumerator Start()
+        {
+            yield return null;
+            var smr = GetComponentInChildren<SkinnedMeshRenderer>();
+            var hips = Models.FindDeep(transform, "mixamorig:Hips");
+            var neck = Models.FindDeep(transform, "mixamorig:Neck");
+            var spine2 = Models.FindDeep(transform, "mixamorig:Spine2");
+            if (smr == null || hips == null || neck == null || spine2 == null) yield break;
+
+            var cloth = smr.gameObject.AddComponent<Cloth>();
+            yield return null;   // Cloth köşe listesini hazırlasın
+            var verts = cloth.vertices;
+            if (verts == null || verts.Length == 0) { Destroy(cloth); yield break; }
+
+            var b = smr.bounds;
+            float H = Mathf.Max(0.1f, b.size.y), floor = b.min.y;
+            float top = spine2.position.y + 0.02f * H;
+            Vector3 back = -transform.forward;
+            var m = smr.transform.localToWorldMatrix;
+            var coef = new ClothSkinningCoefficient[verts.Length];
+            int free = 0;
+            for (int i = 0; i < verts.Length; i++)
+            {
+                var p = m.MultiplyPoint3x4(verts[i]);
+                float t = Mathf.Clamp01((p.y - hips.position.y) / Mathf.Max(0.0001f, neck.position.y - hips.position.y));
+                var axis = Vector3.Lerp(hips.position, neck.position, t);
+                float behind = Vector3.Dot(p - axis, back) / H;
+                float d = 0f;
+                if (p.y < top && behind > 0.10f)
+                {
+                    float k = Mathf.Clamp01((top - p.y) / (0.45f * H));
+                    d = k * k * 0.32f * H;   // omuzda sabit, eteğe doğru serbest
+                    free++;
+                }
+                coef[i].maxDistance = d;
+                coef[i].collisionSphereDistance = float.MaxValue;
+            }
+            if (free == 0) { Destroy(cloth); yield break; }
+            cloth.coefficients = coef;
+            cloth.stretchingStiffness = 0.9f;
+            cloth.bendingStiffness = 0.4f;
+            cloth.damping = 0.15f;
+            cloth.useGravity = true;
+            cloth.externalAcceleration = wind;
+            cloth.randomAcceleration = new Vector3(2.2f, 0.6f, 1.4f);   // rüzgâr esintisi
+            cloth.worldVelocityScale = 0f;
+
+            // Gövde: pelerin içinden geçmesin
+            var body = new GameObject("PelerinGovde");
+            body.transform.SetParent(hips, false);
+            body.transform.position = Vector3.Lerp(hips.position, neck.position, 0.45f);
+            body.transform.rotation = Quaternion.identity;
+            var cap = body.AddComponent<CapsuleCollider>();
+            cap.direction = 1; cap.radius = 0.13f * H; cap.height = 0.55f * H;
+            cloth.capsuleColliders = new[] { cap };
+        }
+    }
+}

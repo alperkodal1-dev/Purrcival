@@ -49,25 +49,12 @@ namespace KediSovalye
             PostFX.Create(I.cam);
         }
 
-        /// <summary>Sinematik: kamera konumunu/açısını doğrudan dışarıdan alır (giriş sahnesi). Sarsıntı çalışmaya devam eder.</summary>
-        public bool manual;
-        public Vector3 manualPos;
-        public Quaternion manualRot = Quaternion.identity;
+        public void SnapTo(Vector3 p) { focus = p; orbitMode = false; Apply(0); }
 
-        public void SnapTo(Vector3 p) { focus = p; orbitMode = false; manual = false; Apply(0); }
-
-        /// <summary>Showcase kadrajının şu anki kamera pozu (sinematikten menüye kesintisiz geçiş için).</summary>
-        public void ShowcasePose(Vector3 center, float dist, float pitchDeg, out Vector3 pos, out Quaternion rot)
-        {
-            float tt = Time.unscaledTime;
-            rot = Quaternion.Euler(pitchDeg + Mathf.Sin(tt * 0.31f) * 0.6f, Mathf.Sin(tt * 0.17f) * 3f, 0);
-            pos = center - rot * Vector3.forward * dist;
-        }
-
-        public void Orbit(Vector3 center, float dist) { manual = false; orbitMode = true; showcase = false; orbitCenter = center; distance = dist; }
+        public void Orbit(Vector3 center, float dist) { orbitMode = true; showcase = false; orbitCenter = center; distance = dist; }
         bool showcase; float showPitch;
         /// <summary>Giriş ekranı: sabit kadraj, çok hafif nefes alan kamera.</summary>
-        public void Showcase(Vector3 center, float dist, float pitchDeg) { manual = false; orbitMode = true; showcase = true; orbitCenter = center; distance = dist; showPitch = pitchDeg; }
+        public void Showcase(Vector3 center, float dist, float pitchDeg) { orbitMode = true; showcase = true; orbitCenter = center; distance = dist; showPitch = pitchDeg; }
 
         public Vector3 ToWorldDir(Vector3 input)
         {
@@ -92,7 +79,8 @@ namespace KediSovalye
                 hitStopT -= Time.unscaledDeltaTime;
                 Time.timeScale = hitStopT > 0 ? 0.05f : (GameManager.Paused ? 0f : 1f);
             }
-            // Yakınlaştırma: fare tekerleği / iki parmak
+            // Yakınlaştırma: fare tekerleği / iki parmak (sadece oyun sırasında; menü kadrajı sabit)
+            if (GameManager.I == null || GameManager.I.state == GameManager.State.Title) { pinchStart = -1; return; }
             float scroll = Input.mouseScrollDelta.y;
             if (Mathf.Abs(scroll) > 0.01f) distance = Mathf.Clamp(distance - scroll * 1.2f, minDist, maxDist);
             if (Input.touchCount == 2)
@@ -110,18 +98,6 @@ namespace KediSovalye
         {
             Vector3 center;
             Quaternion rot;
-            if (manual)
-            {
-                var mp = manualPos;
-                if (shakeT > 0)
-                {
-                    shakeT -= dt;
-                    mp += Random.insideUnitSphere * shakeAmt * Mathf.Clamp01(shakeT * 4f);
-                    if (shakeT <= 0) shakeAmt = 0;
-                }
-                transform.SetPositionAndRotation(mp, manualRot);
-                return;
-            }
             if (orbitMode)
             {
                 if (showcase)
