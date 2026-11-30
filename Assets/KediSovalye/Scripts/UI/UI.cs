@@ -570,7 +570,9 @@ namespace KediSovalye
             UISkin.Button(t, "Bölüm Seç", new Vector2(0.15f, 0), new Vector2(0, y), new Vector2(440, 96), ShowChapterSelect, 38); y -= 112;
             UISkin.Button(t, "Ayarlar", new Vector2(0.15f, 0), new Vector2(0, y), new Vector2(440, 96), ShowSettings, 38);
             var ver = UISkin.Label(UISkin.Rect("surum", t, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-20, 10), new Vector2(600, 40)), "Geliştirme sürümü 0.1", 20, new Color(1, 1, 1, 0.4f), TextAnchor.LowerRight);
-            // Test hilesi: sürüm yazısına 5 kez dokun → tüm bölümler açılır
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            // Test hilesi: sürüm yazısına 5 kez dokun → tüm bölümler açılır.
+            // Sadece editörde ve "Development Build" işaretli derlemelerde var; mağaza sürümüne girmez.
             int taps = 0;
             ver.raycastTarget = true;
             var vb = ver.gameObject.AddComponent<Button>();
@@ -582,6 +584,7 @@ namespace KediSovalye
                 SaveSystem.Save();
                 ver.text = "Tüm bölümler açıldı (test)";
             });
+#endif
         }
 
         void ShowChapterSelect()

@@ -15,7 +15,8 @@ Oyunun tamamı bu repodadır (Unity 6000.0.32f1, URP). Hikaye: `HIKAYE.md`, Unit
 ## Son durum (oturum sonu)
 - Aldric FBX Generic rig'e geçirildi (Humanoid bacakları bozuyordu). Kullanıcı Unity'de Aldric.fbx → Reimport + "Karakter Animasyonlarını Yenile" yapıp test edecek; düzelmediyse Blender'da yeniden retarget (`Tools/blender/retarget_char.py`).
 - Portre kadrajı model boyuna göre otomatik; oyun kamerası yaklaştırıldı (pitch 48, mesafe 11.5).
-- Bölüm Seç: editörde hepsi açık; cihazda sürüm yazısına 5 dokunuş (yayından önce kaldır).
+- Bölüm Seç: editörde hepsi açık; cihazda sürüm yazısına 5 dokunuş. Hile `#if UNITY_EDITOR || DEVELOPMENT_BUILD` içinde, mağaza (release) derlemesine kendiliğinden girmez.
+- Derleme kontrolü: `Tools/compile-check/CompileCheck.csproj` artık repoda; Library'deki gerçek URP/UI DLL'lerini kullanır (proje Unity'de bir kez açılmış olmalı).
 - ElevenLabs kredisi bitti (6 kredi) → ses/müzik bekliyor (`Resources/Audio/{id}.mp3`, `music_{tema}` otomatik kullanılır).
 - Görsel kalite: harita objeleri hâlâ prosedürel; köy için Tripo prompt listesi verilip objeler değiştirilecek.
 
