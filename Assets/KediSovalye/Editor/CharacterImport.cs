@@ -1,0 +1,138 @@
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.Animations;
+using UnityEngine;
+
+namespace KediSovalye.EditorTools
+{
+    /// <summary>
+    /// Resources/Models içine konan karakter FBX'lerini otomatik hazırlar:
+    /// Humanoid avatar, döngülü Idle/Run klipleri ve "{Ad}_Anim" animasyon kontrolcüsü.
+    /// Kılıç modelleri (Sword_*) dokunulmadan bırakılır.
+    /// </summary>
+    public class CharacterImport : AssetPostprocessor
+    {
+        const string Folder = "Assets/KediSovalye/Resources/Models/";
+
+        static bool IsCharacter(string path) =>
+            path.StartsWith(Folder) && path.EndsWith(".fbx", System.StringComparison.OrdinalIgnoreCase) &&
+            !Path.GetFileName(path).StartsWith("Sword_");
+
+        void OnPreprocessModel()
+        {
+            if (!IsCharacter(assetPath)) return;
+            var mi = (ModelImporter)assetImporter;
+            mi.animationType = ModelImporterAnimationType.Human;
+            mi.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+            mi.importAnimation = true;
+            mi.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;
+            mi.materialLocation = ModelImporterMaterialLocation.InPrefab;
+            mi.isReadable = false;
+        }
+
+        void OnPreprocessAnimation()
+        {
+            if (!IsCharacter(assetPath)) return;
+            var mi = (ModelImporter)assetImporter;
+            var clips = mi.defaultClipAnimations;
+            if (clips == null || clips.Length == 0) return;
+            foreach (var c in clips)
+            {
+                string n = c.name.ToLowerInvariant();
+                bool loop = n.Contains("idle") || n.Contains("run") || n.Contains("walk");
+                c.loopTime = loop;
+                c.loopPose = loop;
+                c.lockRootRotation = true;
+                c.lockRootHeightY = !n.Contains("death");
+                c.lockRootPositionXZ = true;
+                c.keepOriginalOrientation = true;
+                c.keepOriginalPositionY = true;
+                c.keepOriginalPositionXZ = true;
+            }
+            mi.clipAnimations = clips;
+        }
+
+        static void OnPostprocessAllAssets(string[] imported, string[] deleted, string[] moved, string[] movedFrom)
+        {
+            var todo = imported.Where(IsCharacter).ToList();
+            if (todo.Count == 0) return;
+            EditorApplication.delayCall += () => { foreach (var p in todo) BuildController(p); };
+        }
+
+        [MenuItem("Kedi Şövalye/Karakter Animasyonlarını Yenile")]
+        public static void RebuildAll()
+        {
+            foreach (var guid in AssetDatabase.FindAssets("t:Model", new[] { Folder.TrimEnd('/') }))
+            {
+                var p = AssetDatabase.GUIDToAssetPath(guid);
+                if (IsCharacter(p)) BuildController(p);
+            }
+        }
+
+        static AnimationClip Find(List<AnimationClip> clips, params string[] keys)
+        {
+            foreach (var k in keys)
+            {
+                var c = clips.FirstOrDefault(x => x.name.ToLowerInvariant().Contains(k));
+                if (c != null) return c;
+            }
+            return null;
+        }
+
+        static void BuildController(string fbxPath)
+        {
+            var clips = AssetDatabase.LoadAllAssetsAtPath(fbxPath).OfType<AnimationClip>()
+                .Where(c => !c.name.StartsWith("__preview__")).ToList();
+            if (clips.Count == 0) return;
+            string name = Path.GetFileNameWithoutExtension(fbxPath);
+            string ctrlPath = Folder + name + "_Anim.controller";
+            AssetDatabase.DeleteAsset(ctrlPath);
+            var ctrl = AnimatorController.CreateAnimatorControllerAtPath(ctrlPath);
+            ctrl.AddParameter("Speed", AnimatorControllerParameterType.Float);
+            foreach (var t in new[] { "Attack", "Cast", "Spin", "Hit", "Die" })
+                ctrl.AddParameter(t, AnimatorControllerParameterType.Trigger);
+            var sm = ctrl.layers[0].stateMachine;
+
+            var idleClip = Find(clips, "idle");
+            var runClip = Find(clips, "run", "walk");
+            var atkClip = Find(clips, "attack", "slash");
+            var castClip = Find(clips, "cast", "spell") ?? atkClip;
+            var spinClip = Find(clips, "spin", "360") ?? atkClip;
+            var hitClip = Find(clips, "hit", "react");
+            var dieClip = Find(clips, "death", "die");
+
+            var idle = sm.AddState("Idle"); idle.motion = idleClip;
+            sm.defaultState = idle;
+            if (runClip != null)
+            {
+                var run = sm.AddState("Run"); run.motion = runClip;
+                var toRun = idle.AddTransition(run); toRun.hasExitTime = false; toRun.duration = 0.12f;
+                toRun.AddCondition(AnimatorConditionMode.Greater, 0.3f, "Speed");
+                var toIdle = run.AddTransition(idle); toIdle.hasExitTime = false; toIdle.duration = 0.15f;
+                toIdle.AddCondition(AnimatorConditionMode.Less, 0.25f, "Speed");
+            }
+            void OneShot(string state, string trigger, AnimationClip clip, bool returns = true)
+            {
+                if (clip == null) return;
+                var st = sm.AddState(state); st.motion = clip;
+                var t = sm.AddAnyStateTransition(st);
+                t.hasExitTime = false; t.duration = 0.06f; t.canTransitionToSelf = true;
+                t.AddCondition(AnimatorConditionMode.If, 0, trigger);
+                if (returns)
+                {
+                    var back = st.AddTransition(idle); back.hasExitTime = true; back.exitTime = 0.92f; back.duration = 0.1f;
+                }
+            }
+            OneShot("Attack", "Attack", atkClip);
+            OneShot("Cast", "Cast", castClip);
+            OneShot("Spin", "Spin", spinClip);
+            OneShot("Hit", "Hit", hitClip);
+            OneShot("Death", "Die", dieClip, false);
+            EditorUtility.SetDirty(ctrl);
+            AssetDatabase.SaveAssets();
+            Debug.Log($"[Kedi Şövalye] {name}: {clips.Count} animasyon bağlandı → {ctrlPath}");
+        }
+    }
+}

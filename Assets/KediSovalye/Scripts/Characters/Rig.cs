@@ -78,9 +78,21 @@ namespace KediSovalye
         {
             if (backSocket == null || weapon == null || sheathed == s) return;
             sheathed = s;
-            weapon.SetParent(s ? backSocket : torso, false);
+            weapon.SetParent(s ? backSocket : (weaponHome != null ? weaponHome : torso), false);
             if (s) { weapon.localPosition = Vector3.zero; weapon.localRotation = Quaternion.identity; }
+            else if (weaponHome != null) { weapon.localPosition = weaponHomePos; weapon.localRotation = weaponHomeRot; }
             else { weapon.localPosition = weaponIdlePos; weapon.localRotation = Quaternion.Euler(weaponIdleEuler); }
+        }
+
+        Transform weaponHome;
+        Vector3 weaponHomePos;
+        Quaternion weaponHomeRot;
+
+        /// <summary>Gerçek modellerde kılıcın ana yuvası (el kemiği) — sırttan çekince oraya döner.</summary>
+        public void SetWeaponHome(Transform home)
+        {
+            weaponHome = home;
+            if (weapon != null) { weaponHomePos = weapon.localPosition; weaponHomeRot = weapon.localRotation; }
         }
 
         public void Hit() { hitT = 0f; Trigger("Hit"); }

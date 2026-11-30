@@ -1,0 +1,177 @@
+import bpy, sys, math, mathutils
+from mathutils import Vector
+args=sys.argv[sys.argv.index('--')+1:]
+src,out_fbx,test_png=args
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.ops.import_scene.gltf(filepath=src)
+mesh=[o for o in bpy.context.scene.objects if o.type=='MESH'][0]
+# Mesh dönüşümünü uygula (pozisyon/rotasyon/ölçek sıfırlansın)
+for o in list(bpy.context.scene.objects):
+    if o!=mesh and o.type!='MESH': pass
+bpy.context.view_layer.objects.active=mesh
+mesh.select_set(True)
+mw=mesh.matrix_world.copy()
+mesh.parent=None; mesh.matrix_world=mw
+bpy.ops.object.transform_apply(location=True,rotation=True,scale=True)
+for o in list(bpy.context.scene.objects):
+    if o.type=='EMPTY': bpy.data.objects.remove(o)
+mesh.name="Purrcival"
+
+P="mixamorig:"
+B={}
+def L(name,h,t,parent=None): B[name]=(Vector(h),Vector(t),parent)
+L("Hips",(0,-0.02,0.24),(0,-0.02,0.30))
+L("Spine",(0,-0.02,0.30),(0,-0.03,0.37),"Hips")
+L("Spine1",(0,-0.03,0.37),(0,-0.04,0.44),"Spine")
+L("Spine2",(0,-0.04,0.44),(0,-0.05,0.52),"Spine1")
+L("Neck",(0,-0.05,0.52),(0,-0.06,0.60),"Spine2")
+L("Head",(0,-0.06,0.60),(0,-0.07,0.82),"Neck")
+L("HeadTop_End",(0,-0.07,0.82),(0,-0.07,1.0),"Head")
+for side,s in (("Left",1),("Right",-1)):
+    L(side+"Shoulder",(0.05*s,-0.06,0.52),(0.17*s,-0.08,0.535),"Spine2")
+    L(side+"Arm",(0.17*s,-0.08,0.535),(0.30*s,-0.09,0.535),side+"Shoulder")
+    L(side+"ForeArm",(0.30*s,-0.09,0.535),(0.39*s,-0.09,0.535),side+"Arm")
+    L(side+"Hand",(0.39*s,-0.09,0.535),(0.445*s,-0.09,0.535),side+"ForeArm")
+    L(side+"UpLeg",(0.10*s,-0.03,0.24),(0.12*s,-0.03,0.12),"Hips")
+    L(side+"Leg",(0.12*s,-0.03,0.12),(0.14*s,-0.03,0.05),side+"UpLeg")
+    L(side+"Foot",(0.14*s,-0.03,0.05),(0.15*s,-0.10,0.015),side+"Leg")
+    L(side+"ToeBase",(0.15*s,-0.10,0.015),(0.15*s,-0.16,0.01),side+"Foot")
+
+arm_data=bpy.data.armatures.new("PurrcivalRig")
+arm=bpy.data.objects.new("PurrcivalRig",arm_data)
+bpy.context.scene.collection.objects.link(arm)
+bpy.context.view_layer.objects.active=arm
+bpy.ops.object.mode_set(mode='EDIT')
+eb={}
+for n,(h,t,p) in B.items():
+    b=arm_data.edit_bones.new(P+n); b.head=h; b.tail=t
+    eb[n]=b
+for n,(h,t,p) in B.items():
+    if p: eb[n].parent=eb[p]; eb[n].use_connect=False
+bpy.ops.object.mode_set(mode='OBJECT')
+
+# ---- Ağırlıklar: bölge kurallı, segment mesafesine göre
+def segd(p,a,b):
+    ab=b-a; t=max(0,min(1,(p-a).dot(ab)/max(1e-9,ab.length_squared))); return (p-(a+ab*t)).length
+groups={n:mesh.vertex_groups.new(name=P+n) for n in B}
+torso=["Hips","Spine","Spine1","Spine2","Neck"]
+for v in mesh.data.vertices:
+    p=v.co
+    side="Left" if p.x>0 else "Right"
+    if p.z>0.62: cand=["Head"]
+    elif p.z>0.56 and abs(p.x)<0.22: cand=["Neck","Head","Spine2"]
+    elif p.y>0.09 and p.z<0.52: cand=["Hips","Spine","Spine1","Spine2"]          # pelerin + kuyruk
+    elif abs(p.x)>0.19 and p.z>0.44: cand=[side+"Shoulder",side+"Arm",side+"ForeArm",side+"Hand","Spine2"]
+    elif p.z<0.25: cand=["Hips",side+"UpLeg",side+"Leg",side+"Foot",side+"ToeBase"]
+    else: cand=torso+[side+"Shoulder"]
+    if len(cand)==1:
+        groups[cand[0]].add([v.index],1.0,'REPLACE'); continue
+    ws=[]
+    for n in cand:
+        h,t,_=B[n]; d=segd(p,h,t); ws.append((1.0/(d**4+1e-7),n))
+    ws.sort(reverse=True); ws=ws[:3]; tot=sum(w for w,_ in ws)
+    for w,n in ws: groups[n].add([v.index],w/tot,'REPLACE')
+mod=mesh.modifiers.new("Armature",'ARMATURE'); mod.object=arm
+mesh.parent=arm
+
+# ---- Animasyonlar (Mixamo isimli kemiklere anahtar kareler)
+bpy.context.view_layer.objects.active=arm
+bpy.ops.object.mode_set(mode='POSE')
+pb=arm.pose.bones
+for b in pb: b.rotation_mode='QUATERNION'
+def world_q(n,axis,deg):
+    m=pb[P+n].bone.matrix_local.to_3x3().inverted()
+    return mathutils.Quaternion((m@Vector(axis)).normalized(),math.radians(deg))
+def apply_pose(rots,hips_up=0.0,hips_fwd=0.0):
+    for b in pb: b.rotation_quaternion=(1,0,0,0); b.location=(0,0,0)
+    for n,lst in rots.items():
+        q=mathutils.Quaternion()
+        for axis,deg in lst: q=world_q(n,axis,deg)@q
+        pb[P+n].rotation_quaternion=q
+    pb[P+"Hips"].location=(0,hips_up,hips_fwd)
+def key(frame):
+    for b in pb:
+        b.keyframe_insert("rotation_quaternion",frame=frame)
+        b.keyframe_insert("location",frame=frame)
+X,Y,Z=(1,0,0),(0,1,0),(0,0,1)
+def arms_down(extra_l=0,extra_r=0,bend=25):
+    return {"LeftArm":[(Y,68+extra_l)],"RightArm":[(Y,-68-extra_r)],"LeftForeArm":[(X,-bend)],"RightForeArm":[(X,-bend)]}
+def make(name,frames):
+    act=bpy.data.actions.new(name); arm.animation_data_create(); arm.animation_data.action=act
+    for f,(rots,up,fw) in frames:
+        apply_pose(rots,up,fw); key(f)
+    act.use_fake_user=True
+    tr=arm.animation_data.nla_tracks.new(); tr.name=name; tr.strips.new(name,1,act); tr.mute=True
+    return act
+def M(*ds):
+    r={}
+    for d in ds:
+        for k,v in d.items(): r.setdefault(k,[]).extend(v)
+    return r
+# Bekleme (döngü)
+make("Idle",[(1,(M(arms_down(),{"Spine1":[(X,2)],"Head":[(Z,3)]}),0,0)),
+             (31,(M(arms_down(4,4,30),{"Spine1":[(X,-2)],"Head":[(Z,-3),(X,3)]}),0.012,0)),
+             (61,(M(arms_down(),{"Spine1":[(X,2)],"Head":[(Z,3)]}),0,0))])
+# Koşma (döngü)
+def run(s):
+    return M({"LeftArm":[(Y,70),(X,35*s)],"RightArm":[(Y,-70),(X,-35*s)],"LeftForeArm":[(X,-50)],"RightForeArm":[(X,-50)],
+              "LeftUpLeg":[(X,-38*s)],"RightUpLeg":[(X,38*s)],"LeftLeg":[(X,30 if s<0 else 5)],"RightLeg":[(X,30 if s>0 else 5)],
+              "Spine":[(X,10)],"Spine1":[(Z,8*s)],"Head":[(X,-6)]})
+make("Run",[(1,(run(1),0.0,0)),(6,(run(0.0),0.03,0)),(11,(run(-1),0.0,0)),(16,(run(0.0),0.03,0)),(21,(run(1),0.0,0))])
+# Saldırı: iki elle sağdan sola savuruş
+up_pose=M({"LeftArm":[(Y,20),(X,60)],"RightArm":[(Y,-20),(X,60)],"LeftForeArm":[(X,-70)],"RightForeArm":[(X,-70)],"Spine1":[(Z,-30),(X,-8)]})
+hit_pose=M({"LeftArm":[(Y,60),(X,-30)],"RightArm":[(Y,-60),(X,-30)],"LeftForeArm":[(X,-15)],"RightForeArm":[(X,-15)],"Spine1":[(Z,35),(X,14)],"LeftUpLeg":[(X,-20)]})
+make("Attack",[(1,(M(arms_down()),0,0)),(7,(up_pose,0.01,0)),(11,(hit_pose,-0.01,0.02)),(19,(M(arms_down()),0,0))])
+# Büyü / çağırma: kollar göğe
+cast=M({"LeftArm":[(Y,-55)],"RightArm":[(Y,55)],"LeftForeArm":[(X,-10)],"RightForeArm":[(X,-10)],"Spine":[(X,-12)],"Head":[(X,-15)]})
+make("Cast",[(1,(M(arms_down()),0,0)),(10,(cast,0.03,0)),(24,(cast,0.03,0)),(31,(M(arms_down()),0,0))])
+# Darbe alma
+make("Hit",[(1,(M(arms_down()),0,0)),(4,(M(arms_down(-15,-15,40),{"Spine":[(X,-18)],"Head":[(X,-15)]}),0,-0.02)),(11,(M(arms_down()),0,0))])
+# Ölüm: geriye düşer
+make("Death",[(1,(M(arms_down()),0,0)),(10,(M(arms_down(-30,-30,10),{"Spine":[(X,-15)],"Head":[(X,-20)],"LeftLeg":[(X,40)],"RightLeg":[(X,40)]}),-0.06,0)),
+              (22,(M(arms_down(-60,-60,5),{"Hips":[(X,-85)],"Head":[(X,10)]}),-0.17,0.05)),(40,(M(arms_down(-60,-60,5),{"Hips":[(X,-85)],"Head":[(X,10)]}),-0.17,0.05))])
+arm.animation_data.action=None
+for b in pb: b.rotation_quaternion=(1,0,0,0); b.location=(0,0,0)
+bpy.ops.object.mode_set(mode='OBJECT')
+bpy.context.scene.render.fps=30
+
+# ---- Dışa aktar (Unity için)
+bpy.ops.object.select_all(action='DESELECT')
+arm.select_set(True); mesh.select_set(True)
+bpy.ops.export_scene.fbx(filepath=out_fbx,use_selection=True,object_types={'ARMATURE','MESH'},add_leaf_bones=False,
+    bake_anim=True,bake_anim_use_all_actions=True,bake_anim_use_nla_strips=False,bake_anim_force_startend_keying=True,bake_anim_simplify_factor=0.0,path_mode='COPY',embed_textures=True,axis_forward='-Z',axis_up='Y',apply_unit_scale=True,
+    apply_scale_options='FBX_SCALE_UNITS',primary_bone_axis='Y',secondary_bone_axis='X',mesh_smooth_type='FACE')
+
+# ---- Test pozu: kollar aşağı, bir bacak ileri, kafa eğik
+bpy.context.view_layer.objects.active=arm
+bpy.ops.object.mode_set(mode='POSE')
+pb=arm.pose.bones
+def rot(n,axis,deg):
+    b=pb[P+n]; b.rotation_mode='XYZ'
+    # dünya ekseninde döndür
+    m=b.bone.matrix_local.to_3x3().inverted()
+    ax=(m@Vector(axis)).normalized()
+    q=mathutils.Quaternion(ax,math.radians(deg))
+    b.rotation_mode='QUATERNION'; b.rotation_quaternion=q@b.rotation_quaternion
+rot("LeftArm",(0,1,0),-65); rot("RightArm",(0,1,0),65)
+rot("LeftForeArm",(1,0,0),-40); rot("RightForeArm",(1,0,0),-40)
+rot("LeftUpLeg",(1,0,0),-30); rot("RightUpLeg",(1,0,0),25)
+rot("LeftLeg",(1,0,0),35)
+rot("Head",(0,1,0),12); rot("Spine1",(0,0,1),15)
+bpy.ops.object.mode_set(mode='OBJECT')
+# Test pozları: koşma ve saldırı karelerini GLB'ye çıkar
+def bake_test(action_name,frame,out):
+    arm.animation_data.action=bpy.data.actions[action_name]
+    bpy.context.scene.frame_set(frame)
+    bpy.ops.object.select_all(action='DESELECT')
+    bpy.context.view_layer.objects.active=mesh; mesh.select_set(True)
+    bpy.ops.object.duplicate(); dup=bpy.context.active_object
+    bpy.ops.object.modifier_apply(modifier="Armature"); dup.parent=None
+    bpy.ops.object.select_all(action='DESELECT'); dup.select_set(True)
+    bpy.ops.export_scene.gltf(filepath=out,use_selection=True,export_skins=False,export_animations=False)
+    bpy.data.objects.remove(dup)
+bake_test("Idle",1,test_png.replace('.png','_idle.glb'))
+bake_test("Run",1,test_png.replace('.png','_run.glb'))
+bake_test("Attack",7,test_png.replace('.png','_atk.glb'))
+bake_test("Cast",15,test_png.replace('.png','_cast.glb'))
+print("DONE")

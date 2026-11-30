@@ -193,8 +193,12 @@ namespace KediSovalye
             o ??= new CatOpts();
             if (o.overrideMat == null)
             {
-                var custom = TryCustom(parent, o.elder ? "Elder" : "CatKnight");
-                if (custom != null) return custom;
+                var custom = TryCustom(parent, o.elder ? "Elder" : "CatKnight", 1.75f);
+                if (custom != null)
+                {
+                    if (custom.weapon != null && !o.elder) BuildSword(custom.weapon, Items.Get(o.swordId));
+                    return custom;
+                }
             }
 
             var rig = parent.gameObject.AddComponent<Rig>();
@@ -364,7 +368,7 @@ namespace KediSovalye
         // ---------------------------------------------------------------- Aldric the Undying
         public static Rig Arslan(Transform parent)
         {
-            var custom = TryCustom(parent, "Aldric");
+            var custom = TryCustom(parent, "Aldric", 3.0f);
             if (custom != null) return custom;
 
             var rig = parent.gameObject.AddComponent<Rig>();
@@ -433,7 +437,7 @@ namespace KediSovalye
 
         public static Rig Rat(Transform parent, RatKind kind)
         {
-            var custom = TryCustom(parent, "Rat_" + kind);
+            var custom = TryCustom(parent, "Rat_" + kind, kind == RatKind.Kral ? 2.2f : kind == RatKind.Kaptan ? 2.6f : kind == RatKind.Iri ? 1.7f : 1.25f);
             if (custom != null) return custom;
 
             var rig = parent.gameObject.AddComponent<Rig>();
@@ -582,7 +586,7 @@ namespace KediSovalye
         /// Resources/Models/{name} altında bir prefab varsa onu kullanır (Tripo/Meshy/Mixamo modeli).
         /// Prefabın içinde Animator varsa "Speed" (float), "Attack", "Cast", "Spin", "Hit", "Die" (trigger) parametreleri beklenir.
         /// </summary>
-        static Rig TryCustom(Transform parent, string name)
+        static Rig TryCustom(Transform parent, string name, float height = 1.75f)
         {
             var prefab = Resources.Load<GameObject>("Models/" + name);
             if (prefab == null) return null;
@@ -591,14 +595,56 @@ namespace KediSovalye
             var inst = Object.Instantiate(prefab, model);
             inst.transform.localPosition = Vector3.zero;
             inst.transform.localRotation = Quaternion.identity;
+            // Boyu oyundaki ölçüye getir (Tripo modelleri 1 birim boyunda gelir)
+            var rends = inst.GetComponentsInChildren<Renderer>();
+            if (rends.Length > 0)
+            {
+                var b = rends[0].bounds;
+                foreach (var r in rends) b.Encapsulate(r.bounds);
+                float h = b.size.y / Mathf.Max(0.0001f, model.lossyScale.y);
+                if (h > 0.01f) inst.transform.localScale = Vector3.one * (height / h);
+                foreach (var r in rends) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+                foreach (var smr in inst.GetComponentsInChildren<SkinnedMeshRenderer>()) smr.updateWhenOffscreen = true;
+            }
             rig.model = model;
             rig.animator = inst.GetComponentInChildren<Animator>();
-            // Silah soketi: modelde "WeaponSocket" adlı bir obje varsa kılıç oraya takılır
+            if (rig.animator == null) rig.animator = inst.AddComponent<Animator>();
+            var ctrl = Resources.Load<RuntimeAnimatorController>("Models/" + name + "_Anim");
+            if (ctrl != null) rig.animator.runtimeAnimatorController = ctrl;
+            rig.animator.applyRootMotion = false;
+            rig.animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+
+            // Silah soketi: "WeaponSocket" varsa o, yoksa Mixamo sağ el kemiği.
+            // Model T-pozdayken kılıcı dik tutacak şekilde yönü ayarlanır, sonra el kemiğini takip eder.
             var socket = FindDeep(inst.transform, "WeaponSocket");
+            if (socket == null)
+            {
+                var hand = FindDeep(inst.transform, "mixamorig:RightHand") ?? FindDeep(inst.transform, "RightHand");
+                if (hand != null)
+                {
+                    socket = new GameObject("WeaponSocket").transform;
+                    socket.position = hand.position;
+                    socket.rotation = Quaternion.LookRotation(parent.forward, Vector3.up);
+                    socket.SetParent(hand, true);
+                    socket.localScale = Vector3.one * (1f / Mathf.Max(0.0001f, hand.lossyScale.y));
+                }
+            }
             if (socket != null)
             {
                 rig.weapon = socket;
                 rig.externalWeapon = true;
+                rig.SetWeaponHome(socket.parent);
+                // Sırt soketi (büyük kılıçlar için): üst omurga kemiğine, kabza sağ omuzda
+                var spine = FindDeep(inst.transform, "mixamorig:Spine2") ?? FindDeep(inst.transform, "Spine2");
+                if (spine != null)
+                {
+                    var back = new GameObject("SirtSoketi").transform;
+                    back.position = spine.position - parent.forward * height * 0.14f + parent.right * height * 0.1f + Vector3.up * height * 0.06f;
+                    back.rotation = parent.rotation * Quaternion.Euler(0, 0, 150);
+                    back.SetParent(spine, true);
+                    back.localScale = Vector3.one * (1f / Mathf.Max(0.0001f, spine.lossyScale.y));
+                    rig.backSocket = back;
+                }
             }
             rig.aimL = rig.aimR = false;
             rig.CaptureBase();
