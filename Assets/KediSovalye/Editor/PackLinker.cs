@@ -219,6 +219,51 @@ namespace KediSovalye.EditorTools
             return n;
         }
 
+        // ---- Pembe materyal onarımı: paketlerdeki eski (Built-in) materyalleri URP'ye çevir
+        static int FixPinkMaterials()
+        {
+            var lit = Shader.Find("Universal Render Pipeline/Lit");
+            var simple = Shader.Find("Universal Render Pipeline/Simple Lit");
+            var partUnlit = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+            if (lit == null) return 0;
+            int n = 0;
+            foreach (var guid in AssetDatabase.FindAssets("t:Material", new[] { "Assets" }))
+            {
+                var path = AssetDatabase.GUIDToAssetPath(guid);
+                if (path.StartsWith("Assets/KediSovalye")) continue;
+                var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+                if (m == null) continue;
+                string sh = m.shader != null ? m.shader.name : "";
+                bool broken = m.shader == null || sh == "Hidden/InternalErrorShader" || !m.shader.isSupported;
+                bool legacyLit = sh == "Standard" || sh == "Standard (Specular setup)" || sh.StartsWith("Legacy Shaders/") && !sh.Contains("Particles") || sh == "Mobile/Diffuse" || sh == "Diffuse";
+                bool legacyParticle = sh.StartsWith("Legacy Shaders/Particles") || sh.StartsWith("Particles/") || sh.StartsWith("Mobile/Particles");
+                if (!(broken || legacyLit || legacyParticle)) continue;
+                // Eski özellikleri sakla
+                Texture tex = m.HasProperty("_MainTex") ? m.GetTexture("_MainTex") : null;
+                Color col = m.HasProperty("_Color") ? m.GetColor("_Color") : (m.HasProperty("_TintColor") ? m.GetColor("_TintColor") : Color.white);
+                Texture bump = m.HasProperty("_BumpMap") ? m.GetTexture("_BumpMap") : null;
+                bool cutout = m.HasProperty("_Mode") && Mathf.RoundToInt(m.GetFloat("_Mode")) == 1 || m.IsKeywordEnabled("_ALPHATEST_ON");
+                if (legacyParticle && partUnlit != null)
+                {
+                    m.shader = partUnlit;
+                    m.SetFloat("_Surface", 1);
+                    if (sh.Contains("Additive")) m.SetFloat("_Blend", 2);
+                }
+                else
+                {
+                    m.shader = path.Contains("Trees Package") && simple != null ? simple : lit;
+                    if (cutout) { m.SetFloat("_AlphaClip", 1); m.EnableKeyword("_ALPHATEST_ON"); m.SetFloat("_Cutoff", 0.5f); }
+                    if (bump != null) { m.SetTexture("_BumpMap", bump); m.EnableKeyword("_NORMALMAP"); }
+                }
+                if (tex != null && m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex);
+                if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", col);
+                EditorUtility.SetDirty(m);
+                n++;
+            }
+            if (n > 0) { AssetDatabase.SaveAssets(); Debug.Log($"[Kedi Şövalye] {n} pembe/eski materyal URP'ye çevrildi."); }
+            return n;
+        }
+
         static PackLinker() { EditorApplication.delayCall += () => Build(false); }
 
         [MenuItem("Kedi Şövalye/Paketleri Bağla")]
@@ -236,6 +281,7 @@ namespace KediSovalye.EditorTools
             foreach (var (k, p) in Sounds) { total++; var c = AssetDatabase.LoadAssetAtPath<AudioClip>(p); if (c) { found++; links.sounds.Add(new PackLinks.ClipLink { key = k, clip = c }); } else if (log) Debug.LogWarning("[Paket] bulunamadı: " + p); }
             foreach (var (k, p) in Effects) { if (links.effects.Exists(e => e.key == k)) continue; total++; var g = AssetDatabase.LoadAssetAtPath<GameObject>(p); if (g) { found++; links.effects.Add(new PackLinks.FxLink { key = k, prefab = g }); } else if (log) Debug.LogWarning("[Paket] bulunamadı: " + p); }
             found += LinkIcons(links, log);
+            FixPinkMaterials();
             found += LinkProps(links);
             found += LinkSkies(links);
             if (isNew) { if (found == 0) return; AssetDatabase.CreateAsset(links, Out); }
