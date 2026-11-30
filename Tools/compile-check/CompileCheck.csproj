@@ -1,0 +1,26 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Unity açmadan derleme kontrolü: dotnet build (0 Hata beklenir).
+       Not: *.csproj .gitignore'da; bu dosya repoya girmesi için zorla eklenmeli (git add -f). -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <NoWarn>$(NoWarn);CS0414;CS0649;CS0169;CS0108;CS0618</NoWarn>
+    <DefineConstants>$(DefineConstants);UNITY_EDITOR;UNITY_6000_0_OR_NEWER</DefineConstants>
+    <UnityVersion Condition="'$(UnityVersion)' == ''">6000.0.32f1</UnityVersion>
+    <UnityManaged>C:\Program Files\Unity\Hub\Editor\$(UnityVersion)\Editor\Data\Managed</UnityManaged>
+    <ProjectRoot>$(MSBuildThisFileDirectory)..\..\</ProjectRoot>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="$(ProjectRoot)Assets\KediSovalye\**\*.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="$(UnityManaged)\UnityEngine\*.dll" Private="false" />
+    <!-- Paket DLL'leri (URP, UI...): Unity projeyi bir kez açınca Library'de oluşur. stubs/ artık kullanılmıyor. -->
+    <Reference Include="$(ProjectRoot)Library\ScriptAssemblies\*.dll" Exclude="$(ProjectRoot)Library\ScriptAssemblies\Assembly-CSharp*.dll" Private="false" />
+  </ItemGroup>
+</Project>
