@@ -69,6 +69,14 @@ Oyunun tamamı bu repodadır (Unity 6000.0.32f1, URP). Hikaye: `HIKAYE.md`, Unit
 - Müzik: `AudioFX` sakin ↔ savaş geçişi. Bölüm teması `calm_{tema}` (huzurlu), yakında saldırıya geçmiş düşman varsa `fight`; boss/final/title sabit. Parçalar Free Music 01 (PackLinker tablosu), yoksa Resources/Audio CC0.
 - Açık kalan paketler: müzik, eşya simgeleri, Trees Package Lite (materyaller URP'ye otomatik çevrilir).
 
+## 30.11 gece eklenenler (Unity'de doğrulanmadı)
+- Savaş müziği bölüme özel `fight_{tema}` (Underground / Intro Ominous / Castle Dungeon), giriş `title` = Intro Adventurous.
+- Seçili gerçek sesler açık (`PackLinks.AllowedSounds`): swing, hit(saplama), crit, die, claw/bite (düşman), menü vb.
+- Düşman saldırı/ölüm efektleri, saplama kıvılcımı (Fx.Burst).
+- Bölüm 1: Gnawrath zehir şişesi → `World/PoisonField.cs` ana yolu keser; bölüm sonlarında `ChapterBase.BossTeaser` (Muhafız, Shadewing, Gnawrath, Nyxmaw).
+- Görünür ekipman `Characters/GearVisuals.cs`: h_horned→Gear_Helm (Head), a_oath→Gear_Armor (Spine2), b_moonstride→Gear_BootL/R (ayaklar). Boy/ofset/yön tabloda; kullanıcı fotoğrafına göre ayarlanacak. Test: geliştirici bölüm seçiminde "Test: Legendary Gear".
+- Arayüz: GUI Fantasy Kit (pop-up-window-01, button-1, inventory-slot-medium) `UISkin` Panel/PanelLight/Slot.
+
 ## Ganimet ve ekipman (eklendi)
 - `Gameplay/Loot.cs`: 20 ekipman (`Gear`: Miğfer/Zırh/Kolye/Yüzük, nadirlik + `tier` = en erken bölüm), 5 ganimet kılıcı (`SwordDef.droppable/dropTier`: Gnawbone Cleaver, Captain's Cutlass, Thornwood Saber, Shadowfang, Emberheart).
 - Düşme: boss %100 (+ikinci eşya şansı; bölüm 2+ destansı ve üstü), elit %40, sıradan %4; sahip olunmayanlardan seçilir. `LootDrop`: nadirlik renginde ışık sütunu, yaklaşınca toplanır.
