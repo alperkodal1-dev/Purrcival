@@ -84,6 +84,7 @@ namespace KediSovalye
             if (c == null) c = Resources.Load<AudioClip>("Audio/music_" + theme);
             if (c == null && (theme == "final" || theme == "fight")) c = PackLinks.Music("boss") ?? Resources.Load<AudioClip>("Audio/music_boss");
             if (c == null && theme.StartsWith("calm_")) return Resolve(theme.Substring(5));
+            if (c == null && theme.StartsWith("fight_")) return Resolve("fight");
             return c != null ? c : MakeMusic(theme);
         }
 
@@ -140,7 +141,7 @@ namespace KediSovalye
                     if (ai != null && ai.alerted) { fight = true; break; }
                 }
             if (fight) combatHold = 5f; else combatHold -= 0.5f;
-            CrossTo(combatHold > 0 ? "fight" : "calm_" + baseTheme, combatHold > 0 ? 0.8f : 3f);
+            CrossTo(combatHold > 0 ? "fight_" + baseTheme : "calm_" + baseTheme, combatHold > 0 ? 0.8f : 3f);
         }
 
         public static void RefreshMute()

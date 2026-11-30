@@ -29,7 +29,13 @@ namespace KediSovalye.EditorTools
             ("calm_castle",   FM + "10 - Village Hall LOOP 72bpm.wav"),
             ("calm_eclipse",  FM + "01 - Intro Hopeful LOOP 74bpm.wav"),
             // Savaş
-            ("fight",    FM + "14 - Underground LOOP 145bpm.wav"),   // gerilimli savaş
+            ("fight",    FM + "14 - Underground LOOP 145bpm.wav"),   // gerilimli savaş (varsayılan)
+            // Bölüme özel savaş müzikleri
+            ("fight_village",  FM + "14 - Underground LOOP 145bpm.wav"),
+            ("fight_temple",   FM + "03 - Intro Ominous LOOP 60bpm.wav"),
+            ("fight_mountain", FM + "03 - Intro Ominous LOOP 60bpm.wav"),
+            ("fight_castle",   FM + "18 - Castle Dungeon LOOP 108bpm.wav"),
+            ("fight_eclipse",  FM + "18 - Castle Dungeon LOOP 108bpm.wav"),
             ("village",  FM + "07 - Village Square LOOP 105bpm.wav"),
             ("temple",   FM + "13 - Woods LOOP 120bpm.wav"),
             ("puzzle",   FM + "24 - Puzzle Enigma LOOP 85bpm.wav"),
