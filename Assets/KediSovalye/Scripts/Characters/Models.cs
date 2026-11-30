@@ -705,6 +705,7 @@ namespace KediSovalye
                 foreach (var r in rends) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
                 foreach (var smr in inst.GetComponentsInChildren<SkinnedMeshRenderer>()) smr.updateWhenOffscreen = true;
             }
+            ApplyTextures(inst, name);
             rig.model = model;
             rig.animator = inst.GetComponentInChildren<Animator>();
             if (rig.animator == null) rig.animator = inst.AddComponent<Animator>();
@@ -748,6 +749,37 @@ namespace KediSovalye
             rig.aimL = rig.aimR = false;
             rig.CaptureBase();
             return rig;
+        }
+
+        static readonly System.Collections.Generic.Dictionary<string, Material> charMats = new System.Collections.Generic.Dictionary<string, Material>();
+
+        /// <summary>
+        /// FBX içine gömülü dokular Unity'de her zaman bağlanmadığı için karakter materyalini kendimiz kurarız:
+        /// Resources/Models/Tex/{ad}_Base ve {ad}_Normal dokularıyla URP/Lit.
+        /// </summary>
+        static void ApplyTextures(GameObject inst, string name)
+        {
+            if (!charMats.TryGetValue(name, out var mat) || mat == null)
+            {
+                var baseTex = Resources.Load<Texture2D>("Models/Tex/" + name + "_Base");
+                if (baseTex == null) return;
+                mat = Mat.LitUnique(Color.white, 0.15f, 0.42f, default, baseTex);
+                var normal = Resources.Load<Texture2D>("Models/Tex/" + name + "_Normal");
+                if (normal != null)
+                {
+                    mat.SetTexture("_BumpMap", normal);
+                    mat.SetFloat("_BumpScale", 1f);
+                    mat.EnableKeyword("_NORMALMAP");
+                }
+                mat.name = "KS_" + name;
+                charMats[name] = mat;
+            }
+            foreach (var r in inst.GetComponentsInChildren<Renderer>())
+            {
+                var arr = r.sharedMaterials;
+                for (int i = 0; i < arr.Length; i++) arr[i] = mat;
+                r.sharedMaterials = arr;
+            }
         }
 
         public static Transform FindDeep(Transform t, string name)

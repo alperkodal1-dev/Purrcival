@@ -32,6 +32,18 @@ namespace KediSovalye.EditorTools
             mi.isReadable = false;
         }
 
+        /// <summary>Karakter dokuları: _Normal → normal map, diğerleri sRGB renk; mobil için 2K sınırı.</summary>
+        void OnPreprocessTexture()
+        {
+            if (!assetPath.StartsWith(Folder + "Tex/")) return;
+            var ti = (TextureImporter)assetImporter;
+            bool normal = Path.GetFileNameWithoutExtension(assetPath).EndsWith("_Normal");
+            ti.textureType = normal ? TextureImporterType.NormalMap : TextureImporterType.Default;
+            ti.sRGBTexture = !normal;
+            ti.mipmapEnabled = true;
+            ti.maxTextureSize = 2048;
+        }
+
         void OnPreprocessAnimation()
         {
             if (!IsCharacter(assetPath)) return;
