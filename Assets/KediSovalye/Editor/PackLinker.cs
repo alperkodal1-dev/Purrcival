@@ -29,7 +29,7 @@ namespace KediSovalye.EditorTools
             ("calm_castle",   FM + "10 - Village Hall LOOP 72bpm.wav"),
             ("calm_eclipse",  FM + "01 - Intro Hopeful LOOP 74bpm.wav"),
             // Savaş
-            ("fight",    FM + "26 - Fight LOOP 174bpm.wav"),
+            ("fight",    FM + "14 - Underground LOOP 145bpm.wav"),   // gerilimli savaş
             ("village",  FM + "07 - Village Square LOOP 105bpm.wav"),
             ("temple",   FM + "13 - Woods LOOP 120bpm.wav"),
             ("puzzle",   FM + "24 - Puzzle Enigma LOOP 85bpm.wav"),
