@@ -70,7 +70,7 @@ namespace KediSovalye
             boss.alerted = true;
             UI.I.SetBoss(boss.unit);
             UI.I.SetObjective(objective);
-            AudioFX.PlayMusic("boss");
+            AudioFX.PlayMusic(GameManager.I != null && GameManager.I.Chapter >= GameManager.ChapterNames.Length - 1 ? "final" : "boss");
             while (boss != null && !boss.unit.Dead) yield return null;
             UI.I.SetBoss(null);
             CameraRig.I.HitStop(0.2f);
@@ -84,6 +84,8 @@ namespace KediSovalye
         public static void Entrance(Unit u, Color c)
         {
             Fx.Pillar(u.Pos, c, 14f, 1.2f, 2.5f);
+            PackFx.Spawn("boss_enter", u.Pos, 1.5f, 4f);
+            AudioFX.Play("encounter", 0.8f, 0);
             Fx.Shockwave(u.Pos, c, 6f, 0.6f);
             CameraRig.I.Shake(0.35f, 0.8f);
             AudioFX.Play("roar", 1f, 0);

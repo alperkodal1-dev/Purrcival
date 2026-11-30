@@ -26,6 +26,8 @@ namespace KediSovalye
             var center = caster.Pos + caster.transform.forward * 0.8f;
             CameraRig.I.Shake(0.5f, 0.6f);
             AudioFX.Play("slam", 1f, 0);
+            AudioFX.Play("fire", 0.9f, 0);
+            PackFx.Spawn("fire_nova", center, 2f, 4f);
             Fx.FlashLight(center + Vector3.up, new Color(1f, 0.6f, 0.2f), 10f, 16f, 1.5f);
             Fx.Pillar(center, new Color(1f, 0.5f, 0.15f), 10f, 1f, 1.8f);
             var hit = new HashSet<Unit>();
@@ -91,10 +93,12 @@ namespace KediSovalye
             Fx.Pillar(ally.Pos, KS.Hex("fff1a8"), 12f, 1.2f, emergency ? 2.2f : 1.5f);
             Fx.Burst(ally.Pos + Vector3.up, KS.Hex("ffe08a"), emergency ? 60 : 35, 2.5f, 0.3f, 1.3f, -0.6f, true, 0.6f);
             Fx.Shockwave(ally.Pos, KS.Hex("ffd56b"), emergency ? 4f : 2.5f, 0.5f);
+            PackFx.Spawn("heal_aura", ally.Pos, 1f, 3f, ally.transform);
+            PackFx.Spawn("heal_circle", ally.Pos + Vector3.up * 0.05f, 1f, 3f);
             ally.Heal(ally.maxHp * healPct);
             ally.shieldTime = Mathf.Max(ally.shieldTime, emergency ? 4f : 2f);
             ShieldBubble.Attach(ally, emergency ? 4f : 2f, KS.Hex("ffe48a"));
-            FloatingText.Show(caster.Pos + Vector3.up * 3.6f, emergency ? "Dayan, küçük şövalye!" : "Işık seninle!", KS.Hex("ffe08a"), 1f);
+            FloatingText.Show(caster.Pos + Vector3.up * 3.6f, emergency ? "Hold on, little knight!" : "The light is with you!", KS.Hex("ffe08a"), 1f);
         }
 
         /// <summary>

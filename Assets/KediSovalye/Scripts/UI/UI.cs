@@ -779,6 +779,7 @@ namespace KediSovalye
 
         public void ShowGameOver()
         {
+            AudioFX.PlayMusic("gameover");
             var panel = Modal("Defeated...", 820, 440);
             UISkin.Label(UISkin.Rect("m", panel, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 40), new Vector2(740, 160)),
                 "A knight may fall, but never his oath.\nTry again!", 30, UISkin.Parchment);
@@ -789,11 +790,12 @@ namespace KediSovalye
         public IEnumerator Credits()
         {
             yield return FadeTo(1f, 1.2f);
+            AudioFX.PlayMusic("ending");
             hud.gameObject.SetActive(false);
             yield return BigText("Purrcival: The Moonstone Oath", 2.5f);
             yield return BigText("The Moonstone shines again.\nPawhaven is safe... for now.", 3f);
             yield return BigText("Animations: Universal Animation Library by Quaternius (CC0)", 2f);
-            yield return BigText("Music: glitchart, RandomMind, Juhani Junkala · Sounds: artisticdude (CC0, OpenGameArt)", 2f);
+            yield return BigText("Music: glitchart, RandomMind, Juhani Junkala · Sounds: artisticdude (CC0, OpenGameArt), Leohpaz · Effects: Hovl Studio", 2f);
             yield return BigText("To be continued...", 2f);
             yield return FadeTo(0f, 1f);
         }

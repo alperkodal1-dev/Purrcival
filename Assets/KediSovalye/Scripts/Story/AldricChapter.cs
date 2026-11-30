@@ -12,7 +12,7 @@ namespace KediSovalye
     {
         public override string Title => "Interlude";
         public override string Subtitle => "Aldric's Oath";
-        public override string Music => "boss";
+        public override string Music => "mountain";
         List<Vector2[]> paths;
 
         public override void Build()

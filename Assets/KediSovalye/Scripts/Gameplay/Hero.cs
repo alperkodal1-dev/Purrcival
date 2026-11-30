@@ -189,6 +189,7 @@ namespace KediSovalye
                 Fx.Burst(unit.Pos + Vector3.up, new Color(1f, 0.85f, 0.4f), 40, 4f, 0.3f, 1f, -0.5f, true);
                 FloatingText.Show(unit.Pos + Vector3.up * 2.6f, "LEVEL " + d.level + "!", new Color(1f, 0.85f, 0.3f), 1.6f);
                 AudioFX.Play("levelup", 0.8f, 0);
+                PackFx.Spawn("levelup", unit.Pos, 1f, 2.5f, transform);
             }
         }
 
@@ -326,6 +327,7 @@ namespace KediSovalye
             if (sword.burnDps > 0) t.SetBurn(sword.burnDps, 3f, unit);
             Fx.Slash(unit.Pos, transform.eulerAngles.y + (altSwing ? 20 : -20), sword.glow.maxColorComponent > 0.3f ? sword.glow : new Color(1f, 0.95f, 0.8f), 1.8f, 110f);
             AudioFX.Play(crit ? "crit" : "hit", 0.7f);
+            if (crit) PackFx.Spawn("crit_hit", t.Pos + Vector3.up, 0.8f, 1.5f);
             if (crit) CameraRig.I.Shake(0.12f, 0.15f);
         }
 
@@ -423,6 +425,7 @@ namespace KediSovalye
             lockT = 0.75f;
             unit.rig.Play("spin", 0.8f);
             AudioFX.Play("spin", 0.8f, 0);
+            PackFx.Spawn("spin", unit.Pos + Vector3.up * 0.8f, 1.4f, 1.5f, transform);
             // Dönerken etrafında mavi kılıç kasırgası
             var whirl = Fx.Loop(transform, new Vector3(0, 0.8f, 0), KS.Hex("7ad7ff"), 90, 3.5f, 0.28f, 0.35f, 0f, 1.4f, true);
             var wsh = whirl.shape; wsh.shapeType = ParticleSystemShapeType.Circle; wsh.radius = 1.6f;
@@ -470,7 +473,8 @@ namespace KediSovalye
             lockT = 0.25f;
             unit.invulnerable = 0.35f;
             unit.rig.Play("dash", 0.4f);
-            AudioFX.Play("spin", 0.5f, 0);
+            AudioFX.Play("dodge", 0.7f, 0);
+            PackFx.Spawn("dash", unit.Pos, 1f, 2f);
             var hit = new System.Collections.Generic.HashSet<Unit>();
             float t = 0, dur = 0.2f, dist = 6.5f;
             while (t < dur)
@@ -585,6 +589,8 @@ namespace KediSovalye
             unit.rig.Play("cast", 1.2f);
             AudioFX.Play("summon", 1f, 0);
             var spawnPos = World.Resolve(unit.Pos + transform.forward * 2.2f + transform.right * 1.2f, 0.8f);
+            PackFx.Spawn("summon", spawnPos + Vector3.up * 1.5f, 1.6f, 3f);
+            PackFx.Spawn("summon_circle", spawnPos + Vector3.up * 0.05f, 1.5f, 3f);
             Fx.Pillar(spawnPos, KS.Hex("8fe9ff"), 16f, 1.6f, 2.2f);
             Fx.Burst(unit.Pos + Vector3.up * 1.6f, KS.Hex("ffcf6b"), 40, 3f, 0.3f, 1f, -0.3f, true);
             CameraRig.I.Shake(0.1f, 0.8f);

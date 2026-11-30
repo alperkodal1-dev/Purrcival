@@ -79,6 +79,7 @@ namespace KediSovalye
             eq.RemoveAll(x => Get(x) == null || Get(x).slot == g.slot);
             eq.Add(id);
             SaveSystem.Save();
+            AudioFX.Play("equip", 0.7f);
             Hero.I?.RecalcStats();
         }
 
@@ -187,6 +188,7 @@ namespace KediSovalye
             Loot.Give(id);
             var c = Loot.ColorOf(id);
             Fx.Pillar(transform.position, c, 8f, 0.8f, 1f);
+            PackFx.Spawn("loot", transform.position + Vector3.up, 1f, 3f);
             AudioFX.Play("levelup", 0.6f);
             FloatingText.Show(transform.position + Vector3.up * 2f, Loot.NameOf(id), c, 1.1f);
             UI.I?.Toast(Loc.T("New item!") + " " + Loc.T(Loot.NameOf(id)) + " · " + Loc.T("open the Bag to equip it"));

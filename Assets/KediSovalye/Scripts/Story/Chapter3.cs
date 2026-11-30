@@ -12,7 +12,7 @@ namespace KediSovalye
     {
         public override string Title => "Chapter III";
         public override string Subtitle => "Gnawrath's Castle";
-        public override string Music => "village";
+        public override string Music => "castle";
         List<Vector2[]> paths;
         Material castleStone;
         Transform swordPickup;

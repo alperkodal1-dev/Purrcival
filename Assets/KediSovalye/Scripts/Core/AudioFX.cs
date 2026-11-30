@@ -52,14 +52,20 @@ namespace KediSovalye
 
         void Reg(string id, System.Func<AudioClip> make)
         {
-            var custom = Resources.Load<AudioClip>("Audio/" + id);
+            var pack = PackLinks.Sound(id);
+            var custom = pack != null ? pack : Resources.Load<AudioClip>("Audio/" + id);
             clips[id] = custom != null ? custom : make();
         }
 
         public static void Play(string id, float vol = 0.7f, float pitchVar = 0.08f)
         {
             if (I == null || !SaveSystem.Data.sound) return;
-            if (!I.clips.TryGetValue(id, out var c) || c == null) return;
+            if (!I.clips.TryGetValue(id, out var c) || c == null)
+            {
+                c = PackLinks.Sound(id);   // Sadece paketlerde olan sesler (fire, dodge, equip...)
+                I.clips[id] = c;
+                if (c == null) return;
+            }
             I.sfx.pitch = 1f + Random.Range(-pitchVar, pitchVar);
             I.sfx.PlayOneShot(c, vol);
         }
@@ -67,7 +73,9 @@ namespace KediSovalye
         public static void PlayMusic(string theme)
         {
             if (I == null) return;
-            var custom = Resources.Load<AudioClip>("Audio/music_" + theme);
+            var custom = PackLinks.Music(theme);
+            if (custom == null) custom = Resources.Load<AudioClip>("Audio/music_" + theme);
+            if (custom == null && theme == "final") custom = PackLinks.Music("boss") ?? Resources.Load<AudioClip>("Audio/music_boss");
             var clip = custom != null ? custom : I.MakeMusic(theme);
             I.music.clip = clip;
             I.music.mute = !SaveSystem.Data.music;

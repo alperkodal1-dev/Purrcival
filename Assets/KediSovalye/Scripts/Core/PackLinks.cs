@@ -1,0 +1,41 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace KediSovalye
+{
+    /// <summary>
+    /// Asset Store paketlerine (repo dışında) bağlantılar. Editörde PackLinker otomatik doldurur:
+    /// Resources/PackLinks.asset. Paket yoksa liste boş kalır ve oyun kendi ses/efektleriyle çalışır.
+    /// </summary>
+    public class PackLinks : ScriptableObject
+    {
+        [System.Serializable] public class ClipLink { public string key; public AudioClip clip; }
+        [System.Serializable] public class FxLink { public string key; public GameObject prefab; }
+        public List<ClipLink> sounds = new List<ClipLink>();
+        public List<ClipLink> music = new List<ClipLink>();
+        public List<FxLink> effects = new List<FxLink>();
+
+        static PackLinks inst; static bool tried;
+        public static PackLinks I { get { if (!tried) { tried = true; inst = Resources.Load<PackLinks>("PackLinks"); } return inst; } }
+
+        public static AudioClip Sound(string key) { var p = I; if (p == null) return null; foreach (var l in p.sounds) if (l.key == key && l.clip) return l.clip; return null; }
+        public static AudioClip Music(string key) { var p = I; if (p == null) return null; foreach (var l in p.music) if (l.key == key && l.clip) return l.clip; return null; }
+        public static GameObject Effect(string key) { var p = I; if (p == null) return null; foreach (var l in p.effects) if (l.key == key && l.prefab) return l.prefab; return null; }
+    }
+
+    /// <summary>Paket efekti oynat (yoksa false döner, çağıran kendi efektini kullanır).</summary>
+    public static class PackFx
+    {
+        public static bool Spawn(string key, Vector3 pos, float scale = 1f, float life = 3f, Transform follow = null)
+        {
+            var pf = PackLinks.Effect(key);
+            if (pf == null) return false;
+            var go = Object.Instantiate(pf, pos, Quaternion.identity);
+            go.transform.localScale *= scale;
+            if (follow != null) go.transform.SetParent(follow, true);
+            foreach (var ps in go.GetComponentsInChildren<ParticleSystem>()) { var m = ps.main; m.scalingMode = ParticleSystemScalingMode.Hierarchy; }
+            Object.Destroy(go, life);
+            return true;
+        }
+    }
+}

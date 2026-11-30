@@ -57,6 +57,13 @@ Oyunun tamamı bu repodadır (Unity 6000.0.32f1, URP). Hikaye: `HIKAYE.md`, Unit
 6. Mağaza yayını.
 - Tamamlananlar: boss arenaları (VillageGate/Temple/Mountain/Throne/Volcano), tüm bölümleri açan test hilesi.
 
+## Asset Store paketleri (kullanıcının PC'sinde, repoda değil)
+- `.gitignore`: Assets altında sadece KediSovalye repoya girer. Paket listesi: `Tools/AssetStoreListe.txt` (Unity: Kedi Şövalye → Paket Listesini Çıkar).
+- Kurulu: Free Music 01 (33 döngü), Leohpaz RPG_Essentials_Free (48 SFX), Hovl Studio Magic effects pack (79 prefab).
+- `Editor/PackLinker.cs` seçim tabloları → `Resources/PackLinks.asset` (yerel, gitignore). Editör açılınca kendiliğinden; menü: Kedi Şövalye → Paketleri Bağla. Öncelik: paket > Resources/Audio (CC0) > prosedürel.
+- Müzik temaları: title, village, temple, puzzle, mountain (Aldric), castle (B3), eclipse (B4), boss, final (B4 boss), ending, farewell, gameover.
+- Efektler `PackFx.Spawn(key,...)`: heal_aura/heal_circle, levelup, summon(+circle), crit_hit, fire_nova, spin, dash, boss_enter, loot. Hovl URP'de pembe çıkarsa materyal shader'ı URP/Particles'a çevrilmeli.
+
 ## Ganimet ve ekipman (eklendi)
 - `Gameplay/Loot.cs`: 20 ekipman (`Gear`: Miğfer/Zırh/Kolye/Yüzük, nadirlik + `tier` = en erken bölüm), 5 ganimet kılıcı (`SwordDef.droppable/dropTier`: Gnawbone Cleaver, Captain's Cutlass, Thornwood Saber, Shadowfang, Emberheart).
 - Düşme: boss %100 (+ikinci eşya şansı; bölüm 2+ destansı ve üstü), elit %40, sıradan %4; sahip olunmayanlardan seçilir. `LootDrop`: nadirlik renginde ışık sütunu, yaklaşınca toplanır.
