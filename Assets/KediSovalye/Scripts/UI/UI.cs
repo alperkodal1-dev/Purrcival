@@ -557,6 +557,7 @@ namespace KediSovalye
             invPage = Mathf.Clamp(invPage, 0, pages - 1);
             float[] xs = { 742, 925, 1108, 1290 }; float[] ys = { 252, 435, 618 };
             Text info = UISkin.Label(Norm("bilgi", panel, 560, 850, 1480, 960, W, H), "Tap an item to equip it", 22, UISkin.Parchment);
+            var dropZone = Norm("takmaAlani", panel, 100, 140, 720, 860, W, H);   // Karakter + yuvalar: buraya bırakılan eşya kuşanılır
             for (int i = 0; i < 12 && invPage * 12 + i < items.Count; i++)
             {
                 string id = items[invPage * 12 + i];
@@ -580,9 +581,19 @@ namespace KediSovalye
                 else UISkin.Label(cell, nm, 17, rc, TextAnchor.MiddleCenter, true);
                 UISkin.Label(UISkin.Rect("tur", cell, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 14), new Vector2(130, 24)),
                     gd != null ? gd.SlotName : "Sword", 13, new Color(1, 1, 1, 0.6f));
-                string detail = gd != null
-                    ? $"<color=#{ColorUtility.ToHtmlStringRGB(rc)}>{Loc.T(nm)}</color>  {gd.StatLine()}\n<size=18><i>{Loc.T(gd.lore)}</i></size>"
-                    : $"<color=#{ColorUtility.ToHtmlStringRGB(rc)}>{Loc.T(nm)}</color>  +{s2.bonusDamage} {Loc.T("damage")}, +{Mathf.RoundToInt(s2.bonusCrit * 100)}% {Loc.T("crit")}\n<size=18><i>{Loc.T(s2.lore)}</i></size>";
+                // Kuşanılandan iyiyse yeşil yukarı ok, kötüyse soluk kırmızı aşağı ok
+                int cmp = Gear.Compare(id);
+                if (cmp != 0)
+                {
+                    var arrow = UISkin.Label(UISkin.Rect("ok", cell, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-6, -6), new Vector2(40, 40)),
+                        cmp > 0 ? "▲" : "▼", cmp > 0 ? 34 : 22, cmp > 0 ? new Color(0.36f, 1f, 0.42f) : new Color(1f, 0.4f, 0.35f, 0.7f), TextAnchor.UpperRight, true);
+                    var ol = arrow.gameObject.AddComponent<Outline>(); ol.effectColor = new Color(0, 0, 0, 0.8f);
+                }
+                string diff = Gear.DiffLine(id);
+                string detail = (gd != null
+                    ? $"<color=#{ColorUtility.ToHtmlStringRGB(rc)}>{Loc.T(nm)}</color>  {gd.StatLine()}"
+                    : $"<color=#{ColorUtility.ToHtmlStringRGB(rc)}>{Loc.T(nm)}</color>  +{s2.bonusDamage} {Loc.T("damage")}, +{Mathf.RoundToInt(s2.bonusCrit * 100)}% {Loc.T("crit")}")
+                    + (diff != "" ? "\n<size=20>" + diff + "</size>" : "\n<size=18><i>" + Loc.T(gd != null ? gd.lore : s2.lore) + "</i></size>");
                 var b = cell.gameObject.AddComponent<Button>();
                 b.onClick.AddListener(() =>
                 {
@@ -592,6 +603,14 @@ namespace KediSovalye
                     Destroy(dim.gameObject); GameManager.Paused = false; Time.timeScale = 1f; ShowInventory();
                 });
                 cell.gameObject.AddComponent<ButtonPop>();
+                // Sürükle-bırak: eşyayı sol taraftaki karaktere/yuvalara sürükleyince kuşanır
+                var drag = cell.gameObject.AddComponent<ItemDrag>();
+                drag.dropZone = dropZone; drag.icon = icon; drag.label = nm; drag.color = rc;
+                drag.onDrop = () =>
+                {
+                    if (gd != null) Gear.Equip(id); else hero.Equip(id);
+                    Destroy(dim.gameObject); GameManager.Paused = false; Time.timeScale = 1f; ShowInventory();
+                };
             }
             if (pages > 1)
             {

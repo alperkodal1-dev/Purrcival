@@ -86,6 +86,53 @@ namespace KediSovalye
             Hero.I?.RecalcStats();
         }
 
+        /// <summary>Kabaca eşya gücü (karşılaştırma oku için).</summary>
+        public static float Score(GearDef g) => g == null ? 0 : g.hp * 0.5f + g.armor * 6f + g.dmgPct * 300f + g.crit * 250f + g.speedPct * 200f + g.manaRegen * 8f + g.lifesteal * 400f;
+        public static float Score(SwordDef s) => s == null ? 0 : s.bonusDamage * 3f + s.bonusCrit * 250f + s.manaRegen * 8f + s.burnDps * 2f;
+        public static GearDef EquippedIn(GearSlot slot) { foreach (var g in Equipped()) if (g.slot == slot) return g; return null; }
+
+        /// <summary>Eşya kuşanılandan iyi mi? +1 daha iyi, -1 daha kötü, 0 aynı/kuşanılı.</summary>
+        public static int Compare(string id)
+        {
+            var g = Get(id);
+            if (g != null)
+            {
+                if (IsEquipped(id)) return 0;
+                float d = Score(g) - Score(EquippedIn(g.slot));
+                return d > 0.5f ? 1 : d < -0.5f ? -1 : 0;
+            }
+            if (id == SaveSystem.Data.equipped) return 0;
+            float ds = Score(Items.Get(id)) - Score(Items.Get(SaveSystem.Data.equipped));
+            return ds > 0.5f ? 1 : ds < -0.5f ? -1 : 0;
+        }
+
+        /// <summary>Kuşanılı eşyaya göre stat farkları: yeşil artış, kırmızı düşüş.</summary>
+        public static string DiffLine(string id)
+        {
+            var parts = new List<string>();
+            void D(float now, float cur, string label, float mul = 1f, string unit = "")
+            {
+                float d = (now - cur) * mul;
+                if (Mathf.Abs(d) < 0.05f) return;
+                parts.Add($"<color={(d > 0 ? "#5dff6a" : "#ff6a5d")}>{(d > 0 ? "▲ +" : "▼ ")}{d:0.#}{unit} {Loc.T(label)}</color>");
+            }
+            var g = Get(id);
+            if (g != null)
+            {
+                var c = EquippedIn(g.slot) ?? new GearDef();
+                if (IsEquipped(id)) return "";
+                D(g.hp, c.hp, "health"); D(g.armor, c.armor, "armor"); D(g.dmgPct, c.dmgPct, "damage", 100, "%");
+                D(g.crit, c.crit, "crit", 100, "%"); D(g.speedPct, c.speedPct, "speed", 100, "%"); D(g.manaRegen, c.manaRegen, "mana/s"); D(g.lifesteal, c.lifesteal, "lifesteal", 100, "%");
+            }
+            else
+            {
+                if (id == SaveSystem.Data.equipped) return "";
+                var s = Items.Get(id); var c = Items.Get(SaveSystem.Data.equipped);
+                D(s.bonusDamage, c.bonusDamage, "damage"); D(s.bonusCrit, c.bonusCrit, "crit", 100, "%"); D(s.manaRegen, c.manaRegen, "mana/s"); D(s.burnDps, c.burnDps, "burn");
+            }
+            return string.Join("   ", parts);
+        }
+
         public static void Unequip(string id) { SaveSystem.Data.equippedGear.Remove(id); SaveSystem.Save(); Hero.I?.RecalcStats(); }
         public static bool IsEquipped(string id) => SaveSystem.Data.equippedGear.Contains(id);
     }
