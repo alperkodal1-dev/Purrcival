@@ -43,13 +43,21 @@ namespace KediSovalye
             uR = Models.FindDeep(transform, "mixamorig:RightArm"); fR = Models.FindDeep(transform, "mixamorig:RightForeArm"); hR = Models.FindDeep(transform, "mixamorig:RightHand");
             if (hips == null || hL == null || hR == null) return;
             if (rig != null && rig.weapon != null) rig.weapon.gameObject.SetActive(false);   // eldeki kılıç gizlenir
-            // Kabza bel hizasında; ağız aşağı, ucu toprağa gömülü
-            float pommelY = hips.position.y + 0.04f * height;
+            // Ağız aşağı, sadece ucu ayak tabanı hizasında yere değer (gömülmez); kabza göğüs hizasına gelir, eller oraya uzanır
+            float s = 1.55f * height / 3f;
+            float sole = float.MaxValue;
+            foreach (var t in GetComponentsInChildren<Transform>())
+                if (t.name.Contains("Foot") || t.name.Contains("Toe")) sole = Mathf.Min(sole, t.position.y);
+            if (sole == float.MaxValue) sole = transform.position.y;
+            sole -= 0.013f * height;   // kemik, taban yüzeyinin biraz üstünde
+            var sd = Models.AldricSword;
+            float tipLen = (0.13f + sd.bladeLength) * s;   // kabza merkezinden ağız ucuna (BuildSword ölçüleri)
             swordNode = new GameObject("YereSapliKilic").transform;
             swordNode.SetParent(transform, false);
             swordNode.rotation = Quaternion.LookRotation(transform.forward, Vector3.down);   // kılıcın +Y'si (ağız) aşağı
-            swordNode.position = transform.position + transform.forward * (0.15f * height) + Vector3.up * (pommelY - transform.position.y - 0.08f * height);
-            Models.BuildSword(swordNode, Models.AldricSword, 1.55f * height / 3f);
+            var basePos = transform.position + transform.forward * (0.19f * height);
+            swordNode.position = new Vector3(basePos.x, sole + tipLen, basePos.z);
+            Models.BuildSword(swordNode, sd, s);
             Fx.Loop(swordNode, Vector3.zero, new Color(0.4f, 0.85f, 1f, 0.5f), 4, 0.15f, 0.06f, 1.4f, -0.1f, 0.15f, true);
         }
 

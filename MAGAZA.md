@@ -51,6 +51,6 @@ Ay sönüyor. Pawhaven şövalyesini bekliyor. Yemini tutacak mısın?
 - **İçerik anketi:** Reklam yok, uygulama içi satın alma yok, kullanıcı verisi yok, internet gerekmiyor.
 
 ## Gerekli görseller (yapılacak)
-- Uygulama simgesi 512×512 PNG → `Assets/KediSovalye/Resources/UI/AppIcon.png` olarak koyulursa oyuna da otomatik atanır (1024×1024 önerilir).
+- ~~Uygulama simgesi~~ HAZIR: `docs/store/icon_512.png` (Play Store), oyunda `Resources/UI/AppIcon.png` (1024).
 - Tanıtım görseli (feature graphic) 1024×500.
 - En az 4 telefon ekran görüntüsü (yatay, 1920×1080): savaş, boss, çanta, ara sahne.

@@ -29,7 +29,7 @@ namespace KediSovalye.EditorTools
                 if (!EditorApplication.isPlayingOrWillChangePlaymode && AssetDatabase.IsValidFolder(Root + "/Resources/Materials"))
                     Make("KS_Sky", "Skybox/Procedural", m => { m.SetFloat("_SunDisk", 2); });
                 // Materyaller her açılışta denetlenir (eksik olan eklenir, var olana dokunulmaz)
-                try { EnsureFolders(); EnsureMaterials(); } catch (System.Exception e) { Debug.LogWarning("[Kedi Şövalye] Materyal denetimi: " + e.Message); }
+                try { EnsureFolders(); EnsureMaterials(); ApplyIcon(); } catch (System.Exception e) { Debug.LogWarning("[Kedi Şövalye] Materyal denetimi: " + e.Message); }
                 if (EditorPrefs.GetBool(DoneKey + Application.dataPath, false)) return;
                 Run();
                 EditorPrefs.SetBool(DoneKey + Application.dataPath, true);
@@ -209,9 +209,18 @@ namespace KediSovalye.EditorTools
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.iOS, ScriptingImplementation.IL2CPP);
             PlayerSettings.iOS.targetOSVersionString = "13.0";
             PlayerSettings.statusBarHidden = true;
-            // Uygulama simgesi: Resources/UI/AppIcon.png varsa tüm platformlara
+            ApplyIcon();
+        }
+
+        /// <summary>Uygulama simgesi: Resources/UI/AppIcon.png varsa tüm platformlara (her açılışta denetlenir, sonradan eklense de atanır).</summary>
+        static void ApplyIcon()
+        {
             var icon = AssetDatabase.LoadAssetAtPath<Texture2D>(Root + "/Resources/UI/AppIcon.png");
-            if (icon != null) PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { icon }, IconKind.Any);
+            if (icon == null) return;
+            var cur = PlayerSettings.GetIcons(NamedBuildTarget.Unknown, IconKind.Any);
+            if (cur != null && cur.Length > 0 && cur[0] == icon) return;
+            PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { icon }, IconKind.Any);
+            Debug.Log("[Kedi Şövalye] Uygulama simgesi atandı.");
         }
     }
 }

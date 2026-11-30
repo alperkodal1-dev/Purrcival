@@ -91,7 +91,9 @@ Oyunun tamamı bu repodadır (Unity 6000.0.32f1, URP). Hikaye: `HIKAYE.md`, Unit
 - Nyxmaw Cehennem Girdabı; boss ganimeti yana fırlar; final Warcraft tarzı sinematik; bölüm sonu çıkışları (Doors/Portal/Crumble/Bridge); B1 zehir tam engel + batı geçidi.
 - Portre: kafa kemiğine hizalı; giriş ekranı ayak hizalama (`GameManager.SnapFeetLater`).
 - Müzik: epik orkestral paket (Free Epic Fantasy Music Pack, kullanıcının hesabında, henüz import edilmedi) `PackLinker.LinkEpicMusic` ile giriş/boss/final'e otomatik bağlanır; yoksa giriş = Resources/Audio/music_title (orkestral).
-- Eksik: AppIcon + tanıtım görseli + ekran görüntüleri, Android testi, seslendirme, Google Play hesabı.
+- **Uygulama simgesi yapıldı:** `Tools/blender/app_icon.py` (Purrcival modelinden Eevee yakın plan + hilal + gece göğü) → `Resources/UI/AppIcon.png` (1024, her editör açılışında atanır `ProjectSetup.ApplyIcon`), Play Store kopyası `docs/store/icon_512.png`.
+- Giriş ekranı: ayaklar en alçak zemin ışınına oturur (diorama ot öbekleri yanıltmasın); Aldric'in kılıcının sadece ucu yere değer, kabza göğüs hizasında.
+- Eksik: tanıtım görseli + ekran görüntüleri, Android testi, seslendirme, Google Play hesabı.
 
 ## Ganimet ve ekipman (eklendi)
 - `Gameplay/Loot.cs`: 20 ekipman (`Gear`: Miğfer/Zırh/Kolye/Yüzük, nadirlik + `tier` = en erken bölüm), 5 ganimet kılıcı (`SwordDef.droppable/dropTier`: Gnawbone Cleaver, Captain's Cutlass, Thornwood Saber, Shadowfang, Emberheart).

@@ -186,8 +186,14 @@ namespace KediSovalye
             foreach (var ch in chars)
             {
                 if (ch == null) continue;
-                float floor = titleStage != null ? titleStage.transform.position.y : 0f;
-                if (Physics.Raycast(ch.position + Vector3.up * 5f, Vector3.down, out var hit, 20f)) floor = hit.point.y;
+                // Zemin: karakterin çevresine birkaç ışın, en alçak isabet (dioramadaki ot öbekleri zemini yüksek gösterir)
+                float floor = float.MaxValue;
+                for (int i = 0; i < 13; i++)
+                {
+                    var o = ch.position + (i == 0 ? Vector3.zero : Quaternion.Euler(0, i * 30f, 0) * Vector3.forward * (i % 2 == 0 ? 0.55f : 0.3f));
+                    if (Physics.Raycast(o + Vector3.up * 5f, Vector3.down, out var hit, 20f)) floor = Mathf.Min(floor, hit.point.y);
+                }
+                if (floor == float.MaxValue) floor = titleStage != null ? titleStage.transform.position.y + 0.4f : 0f;
                 float foot = float.MaxValue;
                 foreach (var t in ch.GetComponentsInChildren<Transform>())
                     if (t.name.Contains("Foot") || t.name.Contains("Toe")) foot = Mathf.Min(foot, t.position.y);
