@@ -53,7 +53,7 @@ namespace KediSovalye
             }
             foreach (var p in new[] { new Vector3(-4, 0, -26), new Vector3(4, 0, -26), new Vector3(-8, 0, 22), new Vector3(8, 0, 22), new Vector3(-20, 0, 8), new Vector3(20, 0, 12) })
                 Props.Torch(transform, p, rng.Next() < 0.5f);
-            foreach (var x in new[] { -6f, -2f, 2f, 6f }) Props.Banner(transform, new Vector3(x, 0, 28), 180, KS.Hex("4b1d6b"));
+            foreach (var x in new[] { -6f, -2f, 2f, 6f }) Props.Banner(transform, new Vector3(x, 0, 28), 180, KS.Hex("4b1d6b"), "RatBanner");
             // Taht
             var throne = KS.Node("Taht", transform, new Vector3(0, 0, 26));
             var gold = Mat.Lit(Pal.Gold, 0.95f, 0.7f, KS.Hex("2a1800"));

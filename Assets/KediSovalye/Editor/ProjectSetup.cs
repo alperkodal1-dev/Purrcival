@@ -24,6 +24,8 @@ namespace KediSovalye.EditorTools
         {
             EditorApplication.delayCall += () =>
             {
+                // Materyaller her açılışta denetlenir (eksik olan eklenir, var olana dokunulmaz)
+                try { EnsureFolders(); EnsureMaterials(); } catch (System.Exception e) { Debug.LogWarning("[Kedi Şövalye] Materyal denetimi: " + e.Message); }
                 if (EditorPrefs.GetBool(DoneKey + Application.dataPath, false)) return;
                 Run();
                 EditorPrefs.SetBool(DoneKey + Application.dataPath, true);
@@ -99,6 +101,8 @@ namespace KediSovalye.EditorTools
             Make("KS_FxAdd", "Legacy Shaders/Particles/Additive", null);
             Make("KS_FxAlpha", "Sprites/Default", null);
             Make("KS_Unlit", "Universal Render Pipeline/Unlit", null);
+            // Dokulu zemin (LevelBuilder.TiledGround). Resources'ta durduğu için shader mağaza derlemesine de girer.
+            Make("KS_TerrainLit", "Universal Render Pipeline/Terrain/Lit", null);
         }
 
         static void Make(string name, string shader, System.Action<Material> setup)

@@ -8,6 +8,7 @@ namespace KediSovalye
     {
         public class Theme
         {
+            public string name;   // zemin dokuları: Resources/Ground/{name}_Grass, _Path, _Dirt
             public Color grassA, grassB, dirt, fog, ambientSky, ambientEquator, ambientGround, sun;
             public float sunIntensity = 1.2f, fogStart = 30, fogEnd = 75;
             public Vector3 sunEuler = new Vector3(50, -35, 0);
@@ -17,6 +18,7 @@ namespace KediSovalye
 
         public static readonly Theme Village = new Theme
         {
+            name = "Village",
             grassA = KS.Hex("4f7d34"), grassB = KS.Hex("88a94a"), dirt = KS.Hex("9a7a52"), fog = KS.Hex("e0b98a"),
             ambientSky = KS.Hex("ffd9b0"), ambientEquator = KS.Hex("b88f6e"), ambientGround = KS.Hex("4a3b2f"),
             sun = KS.Hex("ffd7a1"), sunIntensity = 1.35f, sunEuler = new Vector3(38, -40, 0), tuft = KS.Hex("6a9a3a")
@@ -24,6 +26,7 @@ namespace KediSovalye
 
         public static readonly Theme Forest = new Theme
         {
+            name = "Forest",
             grassA = KS.Hex("2c5a3a"), grassB = KS.Hex("4d7a45"), dirt = KS.Hex("6f6a5a"), fog = KS.Hex("5f8f8c"),
             ambientSky = KS.Hex("9fd6e0"), ambientEquator = KS.Hex("4f7d76"), ambientGround = KS.Hex("1e2e2a"),
             sun = KS.Hex("c9f0ff"), sunIntensity = 1.0f, sunEuler = new Vector3(55, 20, 0), tuft = KS.Hex("3f7a4a"), fogStart = 22, fogEnd = 60
@@ -31,6 +34,7 @@ namespace KediSovalye
 
         public static readonly Theme Castle = new Theme
         {
+            name = "Castle",
             grassA = KS.Hex("3a3640"), grassB = KS.Hex("5a5560"), dirt = KS.Hex("4a4048"), fog = KS.Hex("2a1f3d"),
             ambientSky = KS.Hex("7e6aa8"), ambientEquator = KS.Hex("3d3150"), ambientGround = KS.Hex("16121c"),
             sun = KS.Hex("b9a6ff"), sunIntensity = 0.75f, sunEuler = new Vector3(60, 140, 0), tuft = KS.Hex("4a4a3a"), flowers = false, fogStart = 25, fogEnd = 65
@@ -38,6 +42,7 @@ namespace KediSovalye
 
         public static readonly Theme Mountain = new Theme
         {
+            name = "Mountain",
             grassA = KS.Hex("5b5a55"), grassB = KS.Hex("8a8880"), dirt = KS.Hex("6e6250"), fog = KS.Hex("c9b79a"),
             ambientSky = KS.Hex("ffe2b8"), ambientEquator = KS.Hex("9c8a72"), ambientGround = KS.Hex("3a3128"),
             sun = KS.Hex("ffd7a1"), sunIntensity = 1.25f, sunEuler = new Vector3(28, 60, 0), tuft = KS.Hex("7a7a5a"), flowers = false, fogStart = 30, fogEnd = 80
@@ -45,6 +50,7 @@ namespace KediSovalye
 
         public static readonly Theme Eclipse = new Theme
         {
+            name = "Volcano",
             grassA = KS.Hex("2a1d1a"), grassB = KS.Hex("4a2e22"), dirt = KS.Hex("5a2a14"), fog = KS.Hex("4a1608"),
             ambientSky = KS.Hex("ff8a4a"), ambientEquator = KS.Hex("8a3a1e"), ambientGround = KS.Hex("1a0a06"),
             sun = KS.Hex("ffb070"), sunIntensity = 0.9f, sunEuler = new Vector3(65, -120, 0), tuft = KS.Hex("3a2a20"), flowers = false, fogStart = 28, fogEnd = 75
@@ -82,13 +88,134 @@ namespace KediSovalye
 
         public static void Ground(Transform root, Theme th, float size, List<Vector2[]> paths, float pathWidth, int seed)
         {
-            var tex = Tex.Ground(seed, th.grassA, th.grassB, th.dirt, paths, size, pathWidth);
-            var m = Mat.Lit(Color.white, 0, 0.12f, default, tex);
-            var go = KS.Part(root, MeshGen.Ground(size, size, 8), m, Vector3.zero, Vector3.one, shadows: false, name: "Zemin");
-            go.GetComponent<MeshRenderer>().receiveShadows = true;
+            last = (root, th, size, paths, pathWidth, seed);
+            // Dikişsiz zemin dokuları varsa (Resources/Ground) tekrar eden dokulu Terrain; yoksa eski prosedürel doku
+            if (!TiledGround(root, th, size, paths, pathWidth, seed))
+            {
+                var tex = Tex.Ground(seed, th.grassA, th.grassB, th.dirt, paths, size, pathWidth);
+                var m = Mat.Lit(Color.white, 0, 0.12f, default, tex);
+                var go = KS.Part(root, MeshGen.Ground(size, size, 8), m, Vector3.zero, Vector3.one, shadows: false, name: "Zemin");
+                go.GetComponent<MeshRenderer>().receiveShadows = true;
+            }
             // Ufka kadar uzanan koyu dış zemin
             KS.Part(root, MeshGen.Ground(size * 5, size * 5, 2), Mat.Lit(Color.Lerp(th.grassA, th.fog, 0.35f), 0, 0.05f), new Vector3(0, -0.05f, 0), Vector3.one, shadows: false, name: "DisZemin");
             World.Bounds = new Rect(-size / 2 + 1, -size / 2 + 1, size - 2, size - 2);
+        }
+
+        static (Transform root, Theme th, float size, List<Vector2[]> paths, float pathWidth, int seed) last;
+
+        /// <summary>Bölüm kurulduktan sonra (tüm engeller yerindeyken) son zemine bölge dekorlarını serpiştirir.</summary>
+        public static void DecorateLast(Vector3 heroSpawn)
+        {
+            if (last.root == null || last.th == null) return;
+            Props.Scatter(last.root, last.th.name, last.size, last.paths, last.pathWidth, heroSpawn, last.seed + 404);
+            last = default;
+        }
+
+        // ------------------------------------------------------------------ Dokulu zemin (Terrain)
+        static readonly string[] BaseSuffixes = { "_Grass", "_Floor", "_Rock", "_Ground" };
+
+        static Texture2D GroundTex(string name) => Resources.Load<Texture2D>("Ground/" + name);
+
+        /// <summary>
+        /// Bölge dokularıyla zemin: taban (çim/taş), yol ve isteğe bağlı toprak katmanı tekrar eden dokular olarak çizilir,
+        /// yollar maskeyle yumuşakça harmanlanır (kenarı gürültüyle doğal). URP Terrain/Lit kullanır, mobilde hızlıdır.
+        /// Dokular: Resources/Ground/{bölge}_Grass|_Floor|_Rock|_Ground, {bölge}_Path, {bölge}_Dirt (+ isteğe bağlı _Normal).
+        /// </summary>
+        static bool TiledGround(Transform root, Theme th, float size, List<Vector2[]> paths, float pathWidth, int seed)
+        {
+            if (string.IsNullOrEmpty(th.name)) return false;
+            string baseName = null;
+            Texture2D baseTex = null;
+            foreach (var suf in BaseSuffixes)
+            {
+                baseTex = GroundTex(th.name + suf);
+                if (baseTex != null) { baseName = th.name + suf; break; }
+            }
+            if (baseTex == null) return false;
+            var mat = TerrainMaterial();
+            if (mat == null) return false;
+
+            var pathTex = GroundTex(th.name + "_Path");
+            var dirtTex = GroundTex(th.name + "_Dirt");
+            var layers = new List<TerrainLayer> { Layer(baseTex, GroundTex(baseName + "_Normal"), 5f) };
+            int pathIdx = -1, dirtIdx = -1;
+            if (pathTex != null) { pathIdx = layers.Count; layers.Add(Layer(pathTex, GroundTex(th.name + "_Path_Normal"), 3.5f)); }
+            if (dirtTex != null) { dirtIdx = layers.Count; layers.Add(Layer(dirtTex, GroundTex(th.name + "_Dirt_Normal"), 4f)); }
+
+            var td = new TerrainData { heightmapResolution = 33, alphamapResolution = 512 };
+            td.size = new Vector3(size, 1f, size);
+            td.terrainLayers = layers.ToArray();
+
+            // Karışım haritası: yol mesafesi + gürültülü kenar; toprak katmanı ana alanda lekeler halinde
+            int R = td.alphamapResolution, L = layers.Count;
+            var map = new float[R, R, L];
+            for (int y = 0; y < R; y++)
+                for (int x = 0; x < R; x++)
+                {
+                    float wx = ((x + 0.5f) / R - 0.5f) * size;
+                    float wz = ((y + 0.5f) / R - 0.5f) * size;
+                    float n = Tex.Fbm(wx * 0.12f, wz * 0.12f, seed, 4);
+                    float pathMix = 0;
+                    if (pathIdx >= 0 && paths != null)
+                    {
+                        float pd = 999f;
+                        foreach (var p in paths)
+                            for (int i = 0; i < p.Length - 1; i++)
+                                pd = Mathf.Min(pd, SegDist(new Vector2(wx, wz), p[i], p[i + 1]));
+                        float edge = pathWidth + (n - 0.5f) * 1.6f;
+                        pathMix = 1 - Mathf.Clamp01((pd - edge) / 1.1f);
+                    }
+                    float dirtMix = dirtIdx >= 0 ? Mathf.Clamp01((Tex.Fbm(wx * 0.07f, wz * 0.07f, seed + 7, 3) - 0.58f) * 3f) * (1 - pathMix) : 0;
+                    // Yol kenarına doğru hafif toprak geçişi (yol çimin içine "batmış" görünür)
+                    if (dirtIdx >= 0 && pathIdx >= 0) dirtMix = Mathf.Max(dirtMix, Mathf.Sin(pathMix * Mathf.PI) * 0.35f);
+                    float baseW = Mathf.Max(0, 1 - pathMix - dirtMix);
+                    map[y, x, 0] = baseW;
+                    if (pathIdx >= 0) map[y, x, pathIdx] = pathMix;
+                    if (dirtIdx >= 0) map[y, x, dirtIdx] = dirtMix;
+                    float sum = baseW + pathMix + dirtMix;
+                    if (sum > 0.0001f) for (int l = 0; l < L; l++) map[y, x, l] /= sum;
+                    else map[y, x, 0] = 1;
+                }
+            td.SetAlphamaps(0, 0, map);
+
+            var go = Terrain.CreateTerrainGameObject(td);
+            go.name = "Zemin";
+            go.transform.SetParent(root, false);
+            go.transform.localPosition = new Vector3(-size / 2, 0, -size / 2);
+            var col = go.GetComponent<TerrainCollider>();
+            if (col) Object.Destroy(col);   // oyun fizik kullanmaz (World), çarpıştırıcıya gerek yok
+            var terrain = go.GetComponent<Terrain>();
+            terrain.materialTemplate = mat;
+            terrain.basemapDistance = 400f;     // uzakta düşük çözünürlüklü taban haritasına geçmesin
+            terrain.heightmapPixelError = 8f;
+            terrain.drawTreesAndFoliage = false;
+            terrain.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            return true;
+        }
+
+        static TerrainLayer Layer(Texture2D diffuse, Texture2D normal, float tile)
+        {
+            var l = new TerrainLayer { diffuseTexture = diffuse, tileSize = new Vector2(tile, tile), smoothness = 0.05f, metallic = 0f };
+            if (normal != null) { l.normalMapTexture = normal; l.normalScale = 1f; }
+            return l;
+        }
+
+        static Material terrainMat;
+        static Material TerrainMaterial()
+        {
+            if (terrainMat != null) return terrainMat;
+            var m = Resources.Load<Material>("Materials/KS_TerrainLit");
+            if (m != null) return terrainMat = m;
+            var sh = Shader.Find("Universal Render Pipeline/Terrain/Lit");
+            return terrainMat = sh != null ? new Material(sh) : null;
+        }
+
+        static float SegDist(Vector2 p, Vector2 a, Vector2 b)
+        {
+            var ab = b - a;
+            float tt = Mathf.Clamp01(Vector2.Dot(p - a, ab) / Mathf.Max(0.0001f, ab.sqrMagnitude));
+            return Vector2.Distance(p, a + ab * tt);
         }
 
         /// <summary>Kenarlara orman duvarı: oyuncuya alanın sınırını doğal gösterir.</summary>

@@ -45,6 +45,20 @@ namespace KediSovalye.EditorTools
                 bi.wrapMode = TextureWrapMode.Repeat;
                 return;
             }
+            if (assetPath.StartsWith("Assets/KediSovalye/Resources/Ground/"))
+            {
+                // Dikişsiz zemin dokuları: tekrar eder, mipmap + anizotropi ile uzakta da net
+                var gi = (TextureImporter)assetImporter;
+                bool nrm = Path.GetFileNameWithoutExtension(assetPath).EndsWith("_Normal");
+                gi.textureType = nrm ? TextureImporterType.NormalMap : TextureImporterType.Default;
+                gi.sRGBTexture = !nrm;
+                gi.wrapMode = TextureWrapMode.Repeat;
+                gi.mipmapEnabled = true;
+                gi.anisoLevel = 4;
+                gi.maxTextureSize = 1024;
+                gi.isReadable = false;
+                return;
+            }
             if (assetPath.StartsWith("Assets/KediSovalye/Resources/UI/"))
             {
                 var ui = (TextureImporter)assetImporter;

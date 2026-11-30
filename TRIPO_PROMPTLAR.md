@@ -10,9 +10,13 @@ Her model `Assets/KediSovalye/Resources/Props/{Dosya}.glb` olarak kaydedilir.
 - Model Y ekseninde dik, tabanı 0 seviyesinde ve ön yüzü +Z yönünde olmalı. Gerekirse `Tools/gltf` ile küçültülür.
 - Kurallar: demo/topluluk modeli kullanılmaz, sadece kendi ürettiğimiz modeller.
 
-## Durum
-- **Kod hazır:** `Tree`, `Pine`, `Rock` ve `House` dosyası konunca oyun onu kendiliğinden kullanır.
-- **Kod bağlantısı gerekir:** diğerleri. Dosyalar gelince `Props.cs`'teki ilgili fonksiyona `Custom(...)` satırı eklenecek (Claude yapar).
+## Durum: kod hazır, dosyayı koyman yeterli
+- Bu listedeki **her dosya adı koda bağlı**. GLB'yi `Resources/Props/` klasörüne doğru adla koyduğun an oyun onu kullanır, yoksa eski görünüm kalır.
+- Boyut önemli değil: oyun her modeli kendi hedef yüksekliğine ölçekler ve tabanını zemine oturtur.
+- `FenceSegment` ve `WallSegment` çit/duvar hattı boyunca uç uca dizilir; tek parça üretmen yeterli.
+- Dekorlar (`Bush`, `Stump`, `Haystack`, `Cart`, `Lantern`, `MarketStall`, `RuinedWall`, `TempleArch`, `Bones`, `Chains`, `CheeseCrates`, `RatBanner`, `LavaRock`, `GrassClump`) bölgesine göre boş alanlara kendiliğinden serpiştirilir; yollara ve başlangıç noktasına girmez. `PathEdgeStones` yol kenarlarına dizilir.
+- Henüz otomatik yerleşmeyenler: `Brazier`, `CageTrap`, `Throne` (bulmaca/arena mantığına bağlı; geldiklerinde elle yerleştirilecek).
+- **Zemin dokuları** da bağlı: `Resources/Ground/` klasörüne konunca zemin Unity Terrain ile tekrar eden dokulara geçer.
 
 ## Köy (Bölüm I, Pawhaven)
 | Dosya | Prompt (stil eki + ...) | Not |

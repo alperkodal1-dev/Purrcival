@@ -273,6 +273,7 @@ namespace KediSovalye
             current = (ChapterBase)levelRoot.AddComponent(ChapterOrder[index]);
             current.Init(1000 + index * 77);
             current.Build();
+            LevelBuilder.DecorateLast(current.heroSpawn);
             bool asAldric = current is AldricChapter;
             var hero = Hero.Spawn(current.heroSpawn, current.heroYaw, asAldric);
             hero.unit.Died += (u, k) => StartCoroutine(HeroDied());
