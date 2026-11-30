@@ -14,6 +14,8 @@ namespace KediSovalye
         bool busy;
         Unit target;
         ParticleSystem aura;
+        float healCd = 3f, novaCd = 6f;
+        public bool permanent;   // Bölüm IV: süre sınırı yok
 
         static readonly string[] Lines =
         {
@@ -55,8 +57,24 @@ namespace KediSovalye
             if (unit.Dead) return;
             float dt = Time.deltaTime;
             if (!GameManager.CanControl) { unit.Move(Vector3.zero, dt); return; }
-            remaining -= dt;
+            if (!permanent) remaining -= dt;
             if (remaining <= 0) { unit.hp = 0; StartCoroutine(Vanish()); enabled = false; return; }
+            healCd -= dt; novaCd -= dt;
+            // Kutsal Lütuf: kedinin canı azalınca ya da düzenli aralıklarla can basar
+            var cat = owner != null ? owner.unit : null;
+            if (!busy && cat != null && !cat.Dead && healCd <= 0)
+            {
+                float pct = cat.hp / cat.maxHp;
+                if (pct < 0.4f) { healCd = 10f; StartCoroutine(Busy(Skills.HolyHeal(unit, cat, 0.35f, true), 1.2f)); return; }
+                if (pct < 0.85f) { healCd = 8f; StartCoroutine(Busy(Skills.HolyHeal(unit, cat, 0.15f, false), 1f)); return; }
+            }
+            // Aslan'ın Alevi: etrafında 3+ düşman varsa
+            if (!busy && novaCd <= 0 && Unit.InRadius(unit.Pos, 6f, Team.Enemy).Count >= 3)
+            {
+                novaCd = 14f;
+                StartCoroutine(Busy(Skills.FireNova(unit, unit.damage * 3f, Team.Enemy, 7f), 1.5f));
+                return;
+            }
             if (attackTimer > 0) attackTimer -= dt;
             if (busy) { unit.Move(Vector3.zero, dt); return; }
 
@@ -81,6 +99,14 @@ namespace KediSovalye
                 if (KS.FlatDist(unit.Pos, slot) > 1.2f) unit.MoveTo(slot, 0.6f, dt, 1.1f);
                 else { unit.Move(Vector3.zero, dt); unit.Face(owner.transform.forward, dt, 4f); }
             }
+        }
+
+        IEnumerator Busy(IEnumerator skill, float lockTime)
+        {
+            busy = true;
+            StartCoroutine(skill);
+            yield return new WaitForSeconds(lockTime);
+            busy = false;
         }
 
         IEnumerator Strike()

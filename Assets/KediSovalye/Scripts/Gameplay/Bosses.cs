@@ -318,27 +318,9 @@ namespace KediSovalye
         IEnumerator Breath()
         {
             busy = true;
-            var t = Target; if (t == null) { busy = false; yield break; }
-            var dir = (t.Pos - unit.Pos).Flat().normalized;
-            unit.FaceInstant(dir);
-            // Koni şeklinde uyarı
-            var tele = new GameObject("nefesUyari");
-            tele.transform.position = unit.Pos + Vector3.up * 0.06f;
-            tele.transform.rotation = Quaternion.LookRotation(dir);
-            tele.AddComponent<MeshFilter>().sharedMesh = MeshGen.Arc(1.5f, 11f, -30, 30);
-            var mr = tele.AddComponent<MeshRenderer>(); mr.sharedMaterial = Mat.FxAlpha(new Color(0.6f, 0.1f, 1f, 0.6f));
-            tele.AddComponent<TelegraphFx>().Init(mr.sharedMaterial, new Color(0.6f, 0.1f, 1f, 0.6f), 1.3f, 1f);
-            unit.rig.Play("cast", 2.2f);
-            AudioFX.Play("roar", 1f, 0);
-            yield return new WaitForSeconds(1.3f);
-            float tt = 0;
-            while (tt < 0.9f)
-            {
-                tt += 0.15f;
-                Fx.Burst(unit.Pos + Vector3.up * 3f + dir * 3f, new Color(0.55f, 0.15f, 1f), 18, 9f, 0.6f, 0.7f, 0.5f, false, 0.6f);
-                foreach (var u in Unit.InCone(unit.Pos, dir, 11f, 60f, Team.Player)) u.TakeDamage(14, unit, false);
-                yield return new WaitForSeconds(0.15f);
-            }
+            var mouth = Models.FindDeep(transform, "Agiz") ?? Models.FindDeep(transform, "Head");
+            yield return Skills.FlameBreath(unit, mouth, Team.Player, 4f, 12f, 55f, phase >= 2 ? 11f : 8f, new Color(0.65f, 0.2f, 1f), phase >= 2 ? 32f : 22f);
+            yield return new WaitForSeconds(0.6f); // Nefesten sonra yorulur: saldırı fırsatı
             busy = false;
         }
 
