@@ -69,14 +69,44 @@ namespace KediSovalye
             Fx.Loop(swordNode, Vector3.zero, new Color(0.4f, 0.85f, 1f, 0.5f), 4, 0.15f, 0.06f, 1.4f, -0.1f, 0.15f, true);
         }
 
+        /// <summary>Story Mode'a basınca: kılıcı topraktan çeker, ucunu öne-yukarı savurup göğe kaldırır; gözler parlar.</summary>
+        public IEnumerator RaiseSword()
+        {
+            if (swordNode == null || uL == null || uR == null) yield break;
+            float tipLen = pommelUp / 0.15f * (0.13f + Models.AldricSword.bladeLength);
+            var q0 = swordNode.rotation; var p0 = swordNode.position;
+            var tip0 = p0 + swordNode.up * tipLen;
+            var p1 = p0 + Vector3.up * (0.12f * height);
+            AudioFX.Play("swing", 0.5f, 0);
+            Fx.Burst(tip0 + Vector3.up * 0.05f, new Color(0.55f, 0.45f, 0.35f, 0.8f), 22, 1.6f, 0.22f, 0.7f, -0.6f, false, 0.25f);   // toprak
+            float t = 0;
+            while (t < 0.3f) { t += Time.unscaledDeltaTime; swordNode.position = Vector3.Lerp(p0, p1, KS.EaseInOut(Mathf.Clamp01(t / 0.3f))); yield return null; }
+            var shoulders = (uL.position + uR.position) * 0.5f;
+            var p2 = shoulders + Vector3.up * (0.16f * height) + transform.forward * (0.1f * height);
+            t = 0;
+            while (t < 0.55f)
+            {
+                t += Time.unscaledDeltaTime;
+                float k = KS.EaseInOut(Mathf.Clamp01(t / 0.55f));
+                swordNode.rotation = Quaternion.AngleAxis(-180f * k, transform.right) * q0;   // uç öne, sonra göğe
+                swordNode.position = Vector3.Lerp(p1, p2, k);
+                yield return null;
+            }
+            Fx.Burst(swordNode.position + swordNode.up * tipLen, new Color(0.45f, 0.85f, 1f), 60, 4.5f, 0.2f, 0.8f, 0f, true, 0.3f);
+            AudioFX.Play("summon", 0.6f, 0);
+            CameraRig.I?.Shake(0.12f, 0.35f);
+            foreach (var l in GetComponentsInChildren<Light>()) if (l.name == "GozIsigi") { l.intensity *= 3f; l.range *= 1.8f; }
+        }
+
         void LateUpdate()
         {
             if (swordNode == null) return;
             // Bilekler kabzanın üstünde, sağ el üstte (topuz), sol el hemen altında; avuç kabzaya otursun diye bilek biraz geride
             Vector3 up = Vector3.up, back = -transform.forward * (0.03f * height), side = transform.right * (0.012f * height);
-            var top = swordNode.position + up * pommelUp;
-            IK.TwoBone(uR, fR, hR, top + up * (0.02f * height) + back + side, transform.right - transform.up * 0.3f);
-            IK.TwoBone(uL, fL, hL, top - up * (0.03f * height) + back - side, -transform.right - transform.up * 0.3f);
+            var axis = -swordNode.up;   // ağızdan topuza (kılıç yere bakarken yukarı, kalkınca aşağı)
+            var top = swordNode.position + axis * pommelUp;
+            IK.TwoBone(uR, fR, hR, top + axis * (0.02f * height) + back + side, transform.right - transform.up * 0.3f);
+            IK.TwoBone(uL, fL, hL, top - axis * (0.03f * height) + back - side, -transform.right - transform.up * 0.3f);
         }
 
         /// <summary>"Kneel" klibini animatör durumundan bağımsız, doğrudan döngüde oynatır (kontrolcü yenilenmemiş olsa da çalışır).</summary>
@@ -147,6 +177,22 @@ namespace KediSovalye
     public class TitleCape : MonoBehaviour
     {
         public Vector3 wind = new Vector3(1.6f, 0f, -0.6f);   // yan rüzgâr: pelerin kameradan görünecek şekilde yana savrulur
+        Cloth cloth;
+
+        /// <summary>Story Mode'a basınca: animasyon açılır, kılıç savrulur, altın parıltı, rüzgâr sertleşir.</summary>
+        public IEnumerator Action()
+        {
+            var rig = GetComponent<Rig>();
+            var an = rig != null ? rig.animator : GetComponentInChildren<Animator>();
+            if (an != null) an.speed = 1f;
+            if (cloth != null) { cloth.externalAcceleration = wind * 3.2f; cloth.randomAcceleration *= 2.2f; }
+            if (rig != null) rig.Play("attack", 0.75f);
+            AudioFX.Play("swing", 0.55f, 0);
+            yield return new WaitForSecondsRealtime(0.35f);
+            var p = rig != null && rig.weapon != null ? rig.weapon.position : transform.position + Vector3.up;
+            Fx.Burst(p, new Color(1f, 0.85f, 0.4f), 45, 3.5f, 0.18f, 0.7f, 0f, true, 0.2f);
+            AudioFX.Play("magic", 0.5f, 0);
+        }
 
         IEnumerator Start()
         {
@@ -187,6 +233,7 @@ namespace KediSovalye
             }
             if (free == 0) { Destroy(cloth); yield break; }
             cloth.coefficients = coef;
+            this.cloth = cloth;
             cloth.stretchingStiffness = 0.9f;
             cloth.bendingStiffness = 0.4f;
             cloth.damping = 0.15f;

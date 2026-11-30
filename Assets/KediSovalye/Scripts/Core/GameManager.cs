@@ -91,6 +91,34 @@ namespace KediSovalye
         /// <summary>Hikâye Modu: ilerleme varsa kaldığı bölümden devam, yoksa baştan başlar.</summary>
         public void PlayStory()
         {
+            if (storyStarting) return;
+            if (titleStage != null && state == State.Title) StartCoroutine(StoryIntroCo());
+            else if (SaveSystem.HasProgress) Continue();
+            else NewGame();
+        }
+
+        bool storyStarting;
+        TitleKnight titleAldric;
+        TitleCape titleCape;
+
+        /// <summary>Story Mode'a basınca: menü kaybolur, kamera yaklaşır, Aldric kılıcını kaldırır, Purrcival savurur, sonra bölüm.</summary>
+        IEnumerator StoryIntroCo()
+        {
+            storyStarting = true;
+            StartCoroutine(UI.I.HideTitleMenu());
+            if (titleAldric != null) StartCoroutine(titleAldric.RaiseSword());
+            if (titleCape != null) StartCoroutine(titleCape.Action());
+            var cam = CameraRig.I;
+            float d0 = cam.distance, t = 0;
+            while (t < 1.9f)
+            {
+                t += Time.unscaledDeltaTime;
+                cam.distance = Mathf.Lerp(d0, d0 * 0.82f, KS.EaseInOut(Mathf.Clamp01(t / 1.9f)));
+                yield return null;
+            }
+            yield return UI.I.FadeTo(1f, 0.45f);
+            storyStarting = false;
+            UI.I.StartCoroutine(UI.I.FadeTo(0f, 0.5f));   // bölüm kartı zaten siyah açılır; perde arkadan kalkar
             if (SaveSystem.HasProgress) Continue();
             else NewGame();
         }
@@ -142,14 +170,14 @@ namespace KediSovalye
             heroGo.transform.localPosition = new Vector3(0.05f, 0.4f, 0);
             heroGo.transform.rotation = Quaternion.Euler(0, YawTo(heroGo.transform.position) + 6f, 0);
             Models.CatKnight(heroGo.transform, new Models.CatOpts { swordId = SaveSystem.Data.equipped });
-            heroGo.AddComponent<TitleCape>();
+            titleCape = heroGo.AddComponent<TitleCape>();
             // Aldric: yanında ayakta, ciddi duruş, kızıl gözleri kameraya kilitli
             var aldGo = new GameObject("TitleAldric");
             aldGo.transform.SetParent(T, false);
             aldGo.transform.localPosition = new Vector3(1.5f, 0.4f, 1.2f);
             aldGo.transform.rotation = Quaternion.Euler(0, YawTo(aldGo.transform.position), 0);
             Models.Arslan(aldGo.transform);
-            aldGo.AddComponent<TitleKnight>();
+            titleAldric = aldGo.AddComponent<TitleKnight>();
 
             // Kenarlarda ağaçlar (merkezi açık bırak)
             var r = new KS.Rng(5);
@@ -295,6 +323,7 @@ namespace KediSovalye
                 hl.color = Color.Lerp(Color.white, th.sun, 0.35f);
             }
             hero.unit.Died += (u, k) => StartCoroutine(HeroDied());
+            CameraRig.I.distance = CameraRig.DefaultDistance;   // giriş ekranının yakın kadrajı bölüme taşınmasın
             CameraRig.I.target = hero.transform;
             CameraRig.I.SnapTo(hero.transform.position);
             PostFX.I?.SetEclipse(false);

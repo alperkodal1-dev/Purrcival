@@ -748,8 +748,12 @@ namespace KediSovalye
                 var cap = UISkin.Rect("devam", t, new Vector2(0.2f, 0), new Vector2(0.5f, 0.5f), new Vector2(0, 226), new Vector2(700, 40));
                 UISkin.Label(cap, "Continue · " + GameManager.ChapterNames[ch], 24, new Color(UISkin.Parchment.r, UISkin.Parchment.g, UISkin.Parchment.b, 0.85f), TextAnchor.MiddleCenter);
                 anim.items.Add(cap);
+                // Baştan başlamak için (onay ister): bölüm seçimi değil, sadece yeni oyun
+                var ng = UISkin.Button(t, "New Game", new Vector2(0.2f, 0), new Vector2(0, 150), new Vector2(500, 80), () => ConfirmRestart(true), 30);
+                anim.items.Add((RectTransform)ng.transform);
             }
-            var settings = UISkin.Button(t, "Settings", new Vector2(0.2f, 0), new Vector2(0, 140), new Vector2(500, 96), () => ShowSettings(true), 36);
+            bool prog = SaveSystem.HasProgress;
+            var settings = UISkin.Button(t, "Settings", new Vector2(0.2f, 0), new Vector2(0, prog ? 58 : 140), new Vector2(500, prog ? 80 : 96), () => ShowSettings(true), prog ? 30 : 36);
             anim.items.Add((RectTransform)settings.transform);
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -822,13 +826,32 @@ namespace KediSovalye
             UISkin.Button(panel, "Close", new Vector2(0.5f, 0), new Vector2(0, 60), new Vector2(260, 74), () => CloseModal(panel));
         }
 
-        void ConfirmRestart()
+        void ConfirmRestart() => ConfirmRestart(false);
+
+        /// <summary>Hikâyeyi sıfırlar. startNow: onaylanınca doğrudan Bölüm I'e başlar (giriş aksiyonuyla).</summary>
+        void ConfirmRestart(bool startNow)
         {
-            var panel = Modal("Restart Story?", 900, 460);
+            var panel = Modal(startNow ? "New Game?" : "Restart Story?", 900, 460);
             UISkin.Label(UISkin.Rect("m", panel, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 30), new Vector2(800, 180)),
                 "The story will start again from Chapter I.\nYour level, gold and swords will be reset.", 30, UISkin.Parchment);
-            UISkin.Button(panel, "Restart", new Vector2(0.5f, 0), new Vector2(-170, 70), new Vector2(300, 84), () => { CloseModal(panel); SaveSystem.NewGame(); ShowTitle(); });
+            UISkin.Button(panel, startNow ? "Start" : "Restart", new Vector2(0.5f, 0), new Vector2(-170, 70), new Vector2(300, 84), () =>
+            {
+                CloseModal(panel); SaveSystem.NewGame();
+                if (startNow) GameManager.I.PlayStory(); else ShowTitle();
+            });
             UISkin.Button(panel, "Cancel", new Vector2(0.5f, 0), new Vector2(170, 70), new Vector2(300, 84), () => CloseModal(panel));
+        }
+
+        /// <summary>Ana menü yumuşakça kaybolur (Story Mode'a basınca giriş aksiyonu sırasında).</summary>
+        public IEnumerator HideTitleMenu(float dur = 0.35f)
+        {
+            var t = menuLayer.Find("Baslik");
+            if (t == null) yield break;
+            if (!t.TryGetComponent<CanvasGroup>(out var cg)) cg = t.gameObject.AddComponent<CanvasGroup>();
+            cg.blocksRaycasts = false; cg.interactable = false;
+            float time = 0;
+            while (time < dur && cg != null) { time += Time.unscaledDeltaTime; cg.alpha = 1 - time / dur; yield return null; }
+            if (cg != null) cg.alpha = 0;
         }
 
         public void ShowPause(bool on)
