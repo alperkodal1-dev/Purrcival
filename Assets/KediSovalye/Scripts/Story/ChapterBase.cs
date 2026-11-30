@@ -183,6 +183,43 @@ namespace KediSovalye
             yield return UI.I.FadeTo(0f, 0.6f, Color.black);
         }
 
+        /// <summary>
+        /// Bölüm geçişi: bir sonraki bölümün boss'u kahramanın karşısında belirir, gövde gösterisi yapar, konuşur ve kaybolur.
+        /// spawn: boss'u kuran fonksiyon (AI kapatılır, hasar almaz). action: rig hareketi (roar/slam/cast...).
+        /// </summary>
+        protected IEnumerator BossTeaser(System.Func<Vector3, Component> spawn, float dist, Color color, string action, params Line[] lines)
+        {
+            if (hero == null) yield break;
+            GameManager.I.Cutscene(true);
+            var fwd = hero.transform.forward.Flat().normalized;
+            if (fwd.sqrMagnitude < 0.01f) fwd = Vector3.forward;
+            var pos = World.Resolve(hero.unit.Pos + fwd * dist, 1.5f);
+            yield return UI.I.FadeTo(0.6f, 0.3f, Color.black);
+            var c = spawn(pos);
+            var go = c.gameObject;
+            foreach (var mb in go.GetComponents<MonoBehaviour>()) if (mb is EnemyAI) mb.enabled = false;
+            var u = go.GetComponent<Unit>();
+            if (u != null) { u.invulnerable = 999f; u.showHpBar = false; }
+            go.transform.rotation = Quaternion.LookRotation((hero.unit.Pos - pos).Flat().normalized);
+            var cam = new GameObject("teaserCam").transform; cam.position = Vector3.Lerp(hero.unit.Pos, pos, 0.65f);
+            CameraRig.I.target = cam;
+            yield return UI.I.FadeTo(0f, 0.5f, Color.black);
+            if (u != null) Story.Entrance(u, color);
+            var rig = go.GetComponentInChildren<Rig>();
+            if (rig != null) rig.Play(action, 1.4f);
+            CameraRig.I.Shake(0.4f, 0.8f);
+            yield return new WaitForSeconds(1.2f);
+            yield return Say(lines);
+            // Kayboluş: duman ve ışık
+            FleeingKing.SmokeBomb(go.transform.position);
+            Fx.Pillar(go.transform.position, color, 14f, 1f, 1.5f);
+            Destroy(go);
+            Destroy(cam.gameObject, 0.1f);
+            yield return new WaitForSeconds(0.8f);
+            CameraRig.I.target = hero.transform;
+            GameManager.I.Cutscene(false);
+        }
+
         protected void Complete() => GameManager.I.CompleteChapter();
     }
 

@@ -200,6 +200,9 @@ namespace KediSovalye
             yield return Say(
                 new Line("aldric", "It is not the Moonstone Gnawrath truly seeks. It is what lies sealed within it..."),
                 new Line("aldric", "Hold the seal and close your eyes. Let me show you what happened 300 years ago."));
+            yield return BossTeaser(p => ShadewingAI.SpawnShadewing(p, transform), 11f, new Color(0.5f, 0.2f, 0.9f), "roar",
+                new Line("", "A shadow sweeps across the moon... wings of darkness, screeching through the centuries."),
+                new Line("aldric", "Shadewing... Nyxmaw's sentinel. I faced it once before. You will see."));
             Complete();
         }
 

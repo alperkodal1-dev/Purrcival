@@ -157,6 +157,10 @@ namespace KediSovalye
             while (GameManager.Paused) yield return null;
             yield return Say(new Line("hero", "Blue flame... it burns in my hands, yet it doesn't hurt."),
                              new Line("aldric", "Look at the sky. The eclipse has begun. The final battle is coming."));
+            yield return BossTeaser(p => WyrmAI.SpawnWyrm(p, transform), 15f, new Color(0.6f, 0.15f, 1f), "roar",
+                new Line("", "The ground shakes. From the broken seal rises a shadow larger than the castle itself..."),
+                new Line("", "NYXMAW, THE ECLIPSE WYRM, IS FREE."),
+                new Line("aldric", "It remembers me, Purrcival. And it will want revenge. To the volcano!"));
             Complete();
         }
 

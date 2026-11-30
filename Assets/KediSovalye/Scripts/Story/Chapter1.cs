@@ -103,8 +103,20 @@ namespace KediSovalye
             yield return Say(new Line("king", "Hehehe! The Moonstone belongs to King Gnawrath now! Let the kitties sit in the dark!"),
                              new Line("hero", "Stop right there, you sneaky rat!"));
             GameManager.I.Cutscene(true);
-            yield return king.Escape(new[] { new Vector3(7, 0, -8), new Vector3(5, 0, 8), new Vector3(1, 0, 22) }, 8f);
+            // Kral ana yolda durur, dönüp zehir şişesi fırlatır: yol zehirli bataklığa döner
+            yield return king.RunTo(new[] { new Vector3(4, 0, -9), new Vector3(1, 0, 5) }, 8f);
+            king.transform.rotation = Quaternion.LookRotation(Vector3.back);
+            var poisonAt = new Vector3(0, 0, -1);
+            CameraRig.I.target = king.transform;
+            yield return Say(new Line("king", "Want to follow me, kitty? Then swim through THIS! Hehehe!"));
+            yield return king.ThrowFlask(poisonAt, new Color(0.45f, 0.95f, 0.25f));
+            PoisonField.Create(transform, new Vector3(-11, 0, -1), new Vector3(11, 0, -1));
+            CameraRig.I.Shake(0.25f, 0.5f);
+            yield return new WaitForSeconds(1.2f);
+            yield return king.Escape(new[] { new Vector3(1, 0, 22) }, 8f, "Hehehe! Find another way, furball!");
+            CameraRig.I.target = hero.transform;
             GameManager.I.Cutscene(false);
+            yield return Say(new Line("hero", "Poison! The main road is blocked... I'll have to go around through the side lanes."));
             yield return Say(
                 new Line("elder", "Purrcival! At last you're here. The Gnawlings grabbed the Moonstone, and now they're tearing our village apart!"),
                 new Line("hero", "My sword is ready, Elder Moonwhisker. Not a single rat will leave with its tail intact."),
@@ -154,6 +166,10 @@ namespace KediSovalye
             );
             Objective("Leave the village through the north gate");
             yield return WaitReach(new Vector3(0, 0, 31), 2.5f);
+            yield return BossTeaser(p => GuardianAI.SpawnGuardian(p, transform), 10f, new Color(0.6f, 0.2f, 1f), "slam",
+                new Line("", "Far to the north, deep in the Whispering Woods... a stone guardian opens its purple eyes."),
+                new Line("hero", "What... is that thing? It's blocking the road to the temple!"),
+                new Line("king", "Hehehe! My new pet will be waiting for you, kitty! Enjoy the temple!"));
             Complete();
         }
     }

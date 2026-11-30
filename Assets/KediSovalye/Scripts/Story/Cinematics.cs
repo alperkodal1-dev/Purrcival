@@ -53,6 +53,44 @@ namespace KediSovalye
             Destroy(gameObject);
         }
 
+        /// <summary>Yol noktalarından koş (kaybolmadan).</summary>
+        public IEnumerator RunTo(Vector3[] path, float speed = 7f)
+        {
+            foreach (var p in path)
+                while (KS.FlatDist(transform.position, p) > 0.3f)
+                {
+                    var dir = (p - transform.position).Flat().normalized;
+                    transform.position += dir * speed * Time.deltaTime;
+                    transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), Time.deltaTime * 10f);
+                    rig.speed01 = 1f;
+                    yield return null;
+                }
+            rig.speed01 = 0f;
+        }
+
+        /// <summary>Kavisli uçuşla zehir şişesi fırlat; düştüğü yerde patlar.</summary>
+        public IEnumerator ThrowFlask(Vector3 target, Color c)
+        {
+            rig.Play("attack", 0.6f);
+            AudioFX.Play("swing", 0.6f);
+            yield return new WaitForSeconds(0.25f);
+            var flask = KS.Node("ZehirSisesi", transform.parent, transform.position + Vector3.up * 1.6f);
+            KS.Part(flask, KS.Sphere, Mat.Lit(c, 0.2f, 0.8f, c * 1.5f), Vector3.zero, Vector3.one * 0.35f);
+            KS.Part(flask, KS.Cylinder, Mat.Lit(KS.Hex("7a5a3a"), 0, 0.3f), new Vector3(0, 0.22f, 0), new Vector3(0.12f, 0.08f, 0.12f));
+            var from = flask.position; float t = 0, dur = 0.8f;
+            while (t < 1f)
+            {
+                t += Time.deltaTime / dur;
+                flask.position = Vector3.Lerp(from, target, t) + Vector3.up * Mathf.Sin(t * Mathf.PI) * 4f;
+                flask.Rotate(400 * Time.deltaTime, 200 * Time.deltaTime, 0);
+                yield return null;
+            }
+            Destroy(flask.gameObject);
+            Fx.Burst(target + Vector3.up * 0.3f, c, 50, 6f, 0.35f, 0.9f, 2f, true, 0.4f);
+            Fx.Shockwave(target, c, 6f, 0.6f);
+            AudioFX.Play("slam", 0.7f);
+        }
+
         public static void SmokeBomb(Vector3 p)
         {
             PackFx.Spawn("smoke_bomb", p + Vector3.up * 0.5f, 1.5f, 3f);
