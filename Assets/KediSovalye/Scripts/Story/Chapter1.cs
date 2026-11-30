@@ -16,6 +16,7 @@ namespace KediSovalye
 
         public override void Build()
         {
+            Props.Season = "";
             size = 72;
             heroSpawn = new Vector3(0, 0, -27);
             heroYaw = 0;

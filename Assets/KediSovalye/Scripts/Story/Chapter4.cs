@@ -19,6 +19,7 @@ namespace KediSovalye
 
         public override void Build()
         {
+            Props.Season = "";
             // Volkanik kraterde, kırık mührün başında son savaş. Diğer bölümlerle aynı yöntem:
             // dokulu Terrain zemin + Tripo kayalar + ışık. (Eski VolcanoArena modeli zemini karanlık/görünmez bırakıyordu.)
             size = 64;

@@ -151,6 +151,43 @@ namespace KediSovalye.EditorTools
             return found;
         }
 
+        // ---- Doğa modelleri (Trees Package Lite): ad → anahtar; _snowy / _fall çeşitleri ayrı anahtar
+        const string TP = "Assets/Trees Package Lite/Prefabs/";
+        static readonly (string key, string[] names)[] PropSets =
+        {
+            ("tree",  new[] { "oak_tree", "tree_1", "tree_2" }),
+            ("pine",  new[] { "pine_tree_1" }),
+            ("bush",  new[] { "bush_01", "bush_02" }),
+            ("rock",  new[] { "rock", "rock_005", "rock_006", "rock_009" }),
+            ("stump", new[] { "stump_005", "stump_006", "stump_007", "stump_008" }),
+            ("fence", new[] { "fence_1" }),
+        };
+
+        static int LinkProps(PackLinks links)
+        {
+            links.props.Clear();
+            int n = 0;
+            foreach (var (key, names) in PropSets)
+                foreach (var nm in names)
+                {
+                    // Karlı ad: "rock_005" → "rock_snowy_005", "tree_1" → "tree_1_snowy", "fence_1" → "fence_snowy_1"
+                    var m = System.Text.RegularExpressions.Regex.Match(nm, @"^(.*)_(\d{3})$");
+                    var snowy = new[] { nm + "_snowy", m.Success ? m.Groups[1].Value + "_snowy_" + m.Groups[2].Value : null, nm.Replace("_1", "_snowy_1") };
+                    var variants = new System.Collections.Generic.List<(string suffix, string file)> { ("", nm), ("_fall", nm + "_fall_001") };
+                    foreach (var sn in snowy) if (sn != null && sn != nm) variants.Add(("_snowy", sn));
+                    bool gotSnowy = false;
+                    foreach (var (suffix, file) in variants)
+                    {
+                        if (suffix == "_snowy" && gotSnowy) continue;
+                        var g = AssetDatabase.LoadAssetAtPath<GameObject>(TP + file + ".prefab");
+                        if (g == null) continue;
+                        if (suffix == "_snowy") gotSnowy = true;
+                        links.props.Add(new PackLinks.FxLink { key = key + suffix, prefab = g }); n++;
+                    }
+                }
+            return n;
+        }
+
         static PackLinker() { EditorApplication.delayCall += () => Build(false); }
 
         [MenuItem("Kedi Şövalye/Paketleri Bağla")]
@@ -168,10 +205,11 @@ namespace KediSovalye.EditorTools
             foreach (var (k, p) in Sounds) { total++; var c = AssetDatabase.LoadAssetAtPath<AudioClip>(p); if (c) { found++; links.sounds.Add(new PackLinks.ClipLink { key = k, clip = c }); } else if (log) Debug.LogWarning("[Paket] bulunamadı: " + p); }
             foreach (var (k, p) in Effects) { if (links.effects.Exists(e => e.key == k)) continue; total++; var g = AssetDatabase.LoadAssetAtPath<GameObject>(p); if (g) { found++; links.effects.Add(new PackLinks.FxLink { key = k, prefab = g }); } else if (log) Debug.LogWarning("[Paket] bulunamadı: " + p); }
             found += LinkIcons(links, log);
+            found += LinkProps(links);
             if (isNew) { if (found == 0) return; AssetDatabase.CreateAsset(links, Out); }
             else EditorUtility.SetDirty(links);
             AssetDatabase.SaveAssets();
-            if (log || isNew) Debug.Log($"[Kedi Şövalye] Paketler bağlandı: {found}/{total} (müzik {links.music.Count}, ses {links.sounds.Count}, efekt {links.effects.Count}, simge {links.icons.Count})");
+            if (log || isNew) Debug.Log($"[Kedi Şövalye] Paketler bağlandı: {found}/{total} (müzik {links.music.Count}, ses {links.sounds.Count}, efekt {links.effects.Count}, simge {links.icons.Count}, doğa {links.props.Count})");
         }
     }
 }

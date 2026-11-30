@@ -24,6 +24,7 @@ namespace KediSovalye
 
         public override void Build()
         {
+            Props.Season = "";
             size = 74;
             heroSpawn = new Vector3(0, 0, -31);
             var th = LevelBuilder.Castle;

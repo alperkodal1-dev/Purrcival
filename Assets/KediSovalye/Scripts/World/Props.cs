@@ -209,10 +209,42 @@ namespace KediSovalye
             return t;
         }
 
+        /// <summary>Bölüm mevsimi: "" (yaz), "fall" (sonbahar), "snowy" (karlı). Paket modellerinin çeşidini seçer.</summary>
+        public static string Season = "";
+
+        /// <summary>Paketteki doğa modelinden birini koyar (mevsim çeşidi varsa onu). Yoksa null.</summary>
+        public static GameObject PackProp(string kind, Transform parent, Vector3 pos, float yaw, float height, KS.Rng r)
+        {
+            var list = Season != "" ? PackLinks.Props(kind + "_" + Season) : null;
+            if (list == null || list.Count == 0) list = PackLinks.Props(kind);
+            if (list.Count == 0) return null;
+            var go = Object.Instantiate(list[Mathf.Min(list.Count - 1, (int)(r.Next() * list.Count))], parent);
+            go.transform.position = pos;
+            go.transform.rotation = Quaternion.Euler(0, yaw, 0);
+            var b = BoundsOf(go);
+            if (b.size.y > 0.0001f)
+            {
+                go.transform.localScale *= height / b.size.y;
+                b = BoundsOf(go);
+                go.transform.position += Vector3.up * (pos.y - b.min.y);
+            }
+            foreach (var c in go.GetComponentsInChildren<Collider>()) Object.Destroy(c);   // Çarpışmayı World sistemi yönetir
+            return go;
+        }
+
         public static void Tree(Transform parent, Vector3 pos, KS.Rng r, bool pine = false, Color? leafTint = null)
         {
             float s = r.Range(0.85f, 1.35f);
             World.Add(pos, 0.45f * s);
+            // Paket varsa: yarısı paket ağaçları (çeşitlilik + mevsim), dibine bazen çalı/kütük
+            if (PackLinks.Props(pine ? "pine" : "tree").Count > 0 && (Season != "" || r.Next() < 0.5f))
+            {
+                if (PackProp(pine ? "pine" : "tree", parent, pos, r.Range(0, 360), (pine ? 5.6f : 4.8f) * s, r) != null)
+                {
+                    if (r.Next() < 0.35f) PackProp(r.Next() < 0.7f ? "bush" : "stump", parent, pos + new Vector3(r.Range(-1.4f, 1.4f), 0, r.Range(-1.4f, 1.4f)), r.Range(0, 360), r.Range(0.6f, 1.1f), r);
+                    return;
+                }
+            }
             if (Fit(pine ? "Pine" : "Tree", parent, pos, r.Range(0, 360), (pine ? 5.6f : 4.6f) * s) != null) return;
             var t = Root(pine ? "Cam" : "Agac", parent, pos, r.Range(0, 360), s);
             var bark = Mat.Lit(KS.Hex("5b3b24"), 0, 0.2f);
@@ -241,6 +273,7 @@ namespace KediSovalye
         {
             float s = size * r.Range(0.7f, 1.3f);
             if (block) World.Add(pos, 0.55f * s);
+            if ((Season != "" || r.Next() < 0.5f) && PackProp("rock", parent, pos, r.Range(0, 360), 1.0f * s, r) != null) return;
             if (Fit("Rock", parent, pos, r.Range(0, 360), 1.0f * s) != null) return;
             var t = Root("Kaya", parent, pos, r.Range(0, 360), s);
             var m = Mat.Lit(Color.white, 0, 0.25f, default, Tex.Stone(11, KS.Hex("6d6a66"), KS.Hex("a19c95")));

@@ -19,6 +19,7 @@ namespace KediSovalye
 
         public override void Build()
         {
+            Props.Season = "snowy";
             size = 80;
             heroSpawn = new Vector3(0, 0, -34);
             var th = LevelBuilder.Mountain;

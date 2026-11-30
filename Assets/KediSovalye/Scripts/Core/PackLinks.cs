@@ -13,6 +13,15 @@ namespace KediSovalye
         [System.Serializable] public class FxLink { public string key; public GameObject prefab; }
         [System.Serializable] public class IconLink { public string key; public Texture2D tex; }
         public List<IconLink> icons = new List<IconLink>();
+        public List<FxLink> props = new List<FxLink>();   // Aynı anahtarla birden çok model (ağaç çeşitleri)
+
+        /// <summary>Paket doğa modelleri: anahtar ör. "tree", "tree_snowy", "bush_fall".</summary>
+        public static List<GameObject> Props(string key)
+        {
+            var res = new List<GameObject>(); var p = I; if (p == null) return res;
+            foreach (var l in p.props) if (l.key == key && l.prefab) res.Add(l.prefab);
+            return res;
+        }
         public List<ClipLink> sounds = new List<ClipLink>();
         public List<ClipLink> music = new List<ClipLink>();
         public List<FxLink> effects = new List<FxLink>();

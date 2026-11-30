@@ -28,6 +28,7 @@ namespace KediSovalye
 
         public override void Build()
         {
+            Props.Season = "fall";
             size = 76;
             heroSpawn = new Vector3(0, 0, -32);
             var th = LevelBuilder.Forest;

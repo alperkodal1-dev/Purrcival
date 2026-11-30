@@ -80,6 +80,7 @@ namespace KediSovalye
             Paused = false; Time.timeScale = 1f;
             ClearLevel();
             state = State.Title;
+            Props.Season = "";
             BuildTitleStage();
             AudioFX.PlayMusic("title");
             AudioFX.PlayAmbience("night");
