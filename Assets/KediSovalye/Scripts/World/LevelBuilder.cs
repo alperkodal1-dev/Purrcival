@@ -48,10 +48,11 @@ namespace KediSovalye
         public static readonly Theme Castle = new Theme
         {
             name = "Castle",
-            heroLight = 1.4f, grade = new Color(0.94f, 0.9f, 1f), saturation = 0f, contrast = 14f, exposure = 0.4f, splitShadows = KS.Hex("4a3a6a"), splitHighlights = KS.Hex("9a9ab8"),
-            grassA = KS.Hex("3a3640"), grassB = KS.Hex("5a5560"), dirt = KS.Hex("4a4048"), fog = KS.Hex("2a1f3d"),
-            ambientSky = KS.Hex("7e6aa8"), ambientEquator = KS.Hex("3d3150"), ambientGround = KS.Hex("16121c"),
-            sun = KS.Hex("c9b9ff"), sunIntensity = 1.1f, sunEuler = new Vector3(60, 140, 0), tuft = KS.Hex("4a4a3a"), flowers = false, fogStart = 25, fogEnd = 65
+            // Ay ışığında kale: karanlık havası korunur ama zemin, karakterler ve düşmanlar net görünür
+            heroLight = 2.4f, grade = new Color(0.97f, 0.94f, 1f), saturation = 4f, contrast = 12f, exposure = 0.95f, splitShadows = KS.Hex("4e4470"), splitHighlights = KS.Hex("c8c4e0"),
+            grassA = KS.Hex("5e5a66"), grassB = KS.Hex("7e7886"), dirt = KS.Hex("6a5e68"), fog = KS.Hex("4a3e68"),
+            ambientSky = KS.Hex("b4a6dc"), ambientEquator = KS.Hex("72658e"), ambientGround = KS.Hex("3a3248"),
+            sun = KS.Hex("e6deff"), sunIntensity = 1.7f, sunEuler = new Vector3(55, 140, 0), tuft = KS.Hex("5a5a4a"), flowers = false, fogStart = 30, fogEnd = 80
         };
 
         public static readonly Theme Mountain = new Theme
