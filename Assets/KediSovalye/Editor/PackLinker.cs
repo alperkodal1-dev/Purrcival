@@ -294,6 +294,14 @@ namespace KediSovalye.EditorTools
                     bestButton = t;
                 if (isPanel && (bestPanel == null || t.width * t.height > bestPanel.width * bestPanel.height)) bestPanel = t;
             }
+            // GUI Fantasy Kit için doğru dosyalar (listeden seçildi)
+            const string GK = "Assets/kudriavtseva003/GUI Fantasy Kit/Assets/GUI_Fantasy_Kit/";
+            var kp = AssetDatabase.LoadAssetAtPath<Texture2D>(GK + "pop-up-window-01.png");
+            var kb = AssetDatabase.LoadAssetAtPath<Texture2D>(GK + "button-1.png");
+            var ks = AssetDatabase.LoadAssetAtPath<Texture2D>(GK + "inventory-slot-medium.png");
+            if (kp != null) bestPanel = kp;
+            if (kb != null) bestButton = kb;
+            links.uiSlot = ks;
             links.uiPanel = bestPanel; links.uiButton = bestButton;
             if (bestPanel != null) Debug.Log("[Arayüz] pencere: " + AssetDatabase.GetAssetPath(bestPanel));
             if (bestButton != null) Debug.Log("[Arayüz] düğme: " + AssetDatabase.GetAssetPath(bestButton));

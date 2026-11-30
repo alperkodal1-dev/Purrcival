@@ -14,7 +14,7 @@ namespace KediSovalye
         [System.Serializable] public class IconLink { public string key; public Texture2D tex; }
         public List<IconLink> icons = new List<IconLink>();
         public List<FxLink> props = new List<FxLink>();
-        public Texture2D uiPanel, uiButton;   // Arayüz paketi: pencere ve düğme görselleri (9 dilim)
+        public Texture2D uiPanel, uiButton, uiSlot;   // Arayüz paketi: pencere ve düğme görselleri (9 dilim)
         [System.Serializable] public class SkyLink { public string key; public Material mat; }
         public List<SkyLink> skies = new List<SkyLink>();
         public static Material Sky(string key) { if (!UseSkies) return null; var p = I; if (p == null) return null; foreach (var l in p.skies) if (l.key == key && l.mat) return l.mat; return null; }   // Aynı anahtarla birden çok model (ağaç çeşitleri)

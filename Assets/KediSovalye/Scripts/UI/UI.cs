@@ -539,7 +539,7 @@ namespace KediSovalye
                 foreach (var g in Gear.Equipped()) if (g.slot == slots[k]) eqg = g;
                 float sx = 118 + k * 78;
                 var sc = Norm("ekipman_" + k, panel, sx, 604, sx + 72, 676, W, H);
-                var si = sc.gameObject.AddComponent<Image>(); si.sprite = UISkin.Panel; si.type = Image.Type.Sliced;
+                var si = sc.gameObject.AddComponent<Image>(); si.sprite = UISkin.Slot ?? UISkin.Panel; si.type = Image.Type.Sliced;
                 si.color = eqg != null ? Color.white : new Color(1, 1, 1, 0.45f);
                 if (eqg != null) UISkin.Img(UISkin.Stretch("kenar", sc, 2), UISkin.Ring, eqg.RarityColor);
                 var eicon = eqg != null ? PackLinks.Icon(eqg.id) : null;
@@ -567,7 +567,7 @@ namespace KediSovalye
                 bool on = gd != null ? Gear.IsEquipped(id) : id == d.equipped;
                 float x = xs[i % 4], y = ys[i / 4];
                 var cell = Norm("yuva_" + id, panel, x + 10, y + 10, x + 150, y + 150, W, H);
-                var im = cell.gameObject.AddComponent<Image>(); im.sprite = UISkin.Panel; im.type = Image.Type.Sliced;
+                var im = cell.gameObject.AddComponent<Image>(); im.sprite = UISkin.Slot ?? UISkin.Panel; im.type = Image.Type.Sliced;
                 im.color = on ? new Color(1.2f, 1.1f, 0.7f) : new Color(1, 1, 1, 0.9f);
                 UISkin.Img(UISkin.Stretch("kenar", cell, 2), UISkin.Ring, new Color(rc.r, rc.g, rc.b, on ? 1f : 0.6f));
                 var icon = PackLinks.Icon(id);

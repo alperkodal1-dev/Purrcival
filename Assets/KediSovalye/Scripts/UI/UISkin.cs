@@ -11,6 +11,7 @@ namespace KediSovalye
     {
         public static Font Title, Body;
         public static Sprite Panel, PanelLight, Round, Ring, Bar, Soft, Square;
+        public static Sprite Slot;   // Çanta yuvası (paket varsa), yoksa Panel
         public static readonly Color Gold = KS.Hex("e2bd6a");
         public static readonly Color GoldDark = KS.Hex("8a6a2e");
         public static readonly Color Ink = KS.Hex("120f16");
@@ -31,6 +32,7 @@ namespace KediSovalye
             Bar = MakePanel(32, 8, Color.white, Color.white, 0);
             Round = MakeCircle(128, false);
             Ring = MakeCircle(128, true);
+            Slot = null;
             Soft = Sprite.Create(Tex.SoftDot(), new Rect(0, 0, 64, 64), new Vector2(0.5f, 0.5f));
             // Arayüz paketi varsa: pencere ve düğmeler onun görselleriyle (kenarları esneyen 9 dilim)
             var pl = PackLinks.I;
@@ -38,6 +40,7 @@ namespace KediSovalye
             {
                 if (pl.uiPanel != null) Panel = Sliced(pl.uiPanel, 0.3f);
                 if (pl.uiButton != null) PanelLight = Sliced(pl.uiButton, 0.35f);
+                if (pl.uiSlot != null) Slot = Sliced(pl.uiSlot, 0.25f);
             }
         }
 
