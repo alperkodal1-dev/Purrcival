@@ -18,22 +18,24 @@ namespace KediSovalye
             var f = go.AddComponent<PoisonField>();
             f.a = a; f.b = b;
             World.AddLine(a, b, 1.7f, f);
-            var col = new Color(0.4f, 0.9f, 0.25f);
-            var pool = Mat.Lit(KS.Hex("3f7a26"), 0.1f, 0.9f, KS.Hex("2a6a10") * 1.2f);
+            var col = new Color(0.45f, 0.8f, 0.3f);
+            var pool = Mat.Lit(KS.Hex("2c3f1a"), 0.2f, 0.95f, KS.Hex("1f4a0c") * 0.35f);       // koyu, ıslak bataklık
+            var scum = Mat.Lit(KS.Hex("4d6b22"), 0f, 0.6f, KS.Hex("3a7a12") * 0.25f);         // üstte yosunlu köpük
             int n = Mathf.CeilToInt(Vector3.Distance(a, b) / 1.6f);
             for (int i = 0; i <= n; i++)
             {
                 var p = Vector3.Lerp(a, b, (float)i / n) + new Vector3(Random.Range(-0.4f, 0.4f), 0.03f, Random.Range(-0.8f, 0.8f));
-                KS.Part(go.transform, KS.Cylinder, pool, p - parent.position, new Vector3(Random.Range(2.2f, 3.2f), 0.02f, Random.Range(2.4f, 3.4f)), shadows: false);
+                KS.Part(go.transform, KS.Cylinder, pool, p - parent.position, new Vector3(Random.Range(2.0f, 3.0f), 0.02f, Random.Range(2.2f, 3.2f)), new Vector3(0, Random.Range(0, 360), 0), shadows: false);
+                if (Random.value < 0.6f) KS.Part(go.transform, KS.Cylinder, scum, p - parent.position + new Vector3(Random.Range(-0.6f, 0.6f), 0.025f, Random.Range(-0.6f, 0.6f)), new Vector3(Random.Range(0.5f, 1.1f), 0.01f, Random.Range(0.4f, 0.9f)), shadows: false);
                 if (i % 2 == 0)
                 {
-                    Fx.Loop(go.transform, p - parent.position + Vector3.up * 0.2f, new Color(col.r, col.g, col.b, 0.55f), 6, 0.5f, 0.9f, 2.5f, -0.15f, 1f, false);
-                    Fx.Loop(go.transform, p - parent.position + Vector3.up * 0.1f, new Color(0.7f, 1f, 0.4f), 5, 0.6f, 0.12f, 1.2f, -0.6f, 0.9f, true);
+                    Fx.Loop(go.transform, p - parent.position + Vector3.up * 0.3f, new Color(0.35f, 0.55f, 0.25f, 0.28f), 4, 0.35f, 1.4f, 3f, -0.1f, 1.2f, false);   // ağır, soluk zehir sisi
+                    Fx.Loop(go.transform, p - parent.position + Vector3.up * 0.05f, new Color(0.6f, 0.85f, 0.35f, 0.8f), 3, 0.3f, 0.09f, 0.8f, -0.4f, 0.8f, true); // patlayan kabarcıklar
                 }
             }
             var l = new GameObject("zehirIsigi").AddComponent<Light>();
             l.transform.SetParent(go.transform, false); l.transform.position = Vector3.Lerp(a, b, 0.5f) + Vector3.up * 2f;
-            l.type = LightType.Point; l.color = col; l.range = 14; l.intensity = 1.6f; l.shadows = LightShadows.None;
+            l.type = LightType.Point; l.color = col; l.range = 12; l.intensity = 0.7f; l.shadows = LightShadows.None;
             return f;
         }
 

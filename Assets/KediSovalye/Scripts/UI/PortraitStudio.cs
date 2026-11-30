@@ -78,7 +78,9 @@ namespace KediSovalye
             if (model != null)
             {
                 bool any = false; var b = new Bounds();
-                foreach (var r in model.GetComponentsInChildren<Renderer>())
+                var rends = model.GetComponentsInChildren<SkinnedMeshRenderer>();
+                var list = rends.Length > 0 ? (Renderer[])rends : model.GetComponentsInChildren<Renderer>();
+                foreach (var r in list)
                 {
                     if (r is ParticleSystemRenderer) continue;
                     if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
