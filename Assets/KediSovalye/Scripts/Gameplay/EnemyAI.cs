@@ -160,6 +160,7 @@ namespace KediSovalye
             if (alerted) return;
             alerted = true;
             FloatingText.Show(unit.Pos + Vector3.up * (unit.hpBarHeight + 0.3f), "!", new Color(1f, 0.3f, 0.2f), 1.5f);
+            if (!unit.isBoss) Barks.Rat(unit, 0.6f);
             // Yakındaki arkadaşlarını da uyandır
             foreach (var u in Unit.All)
             {
@@ -178,6 +179,7 @@ namespace KediSovalye
             attackTimer = unit.attackCooldown * Random.Range(0.9f, 1.15f);
             unit.rig.Play(kind == Models.RatKind.Iri ? "slam" : "attack", kind == Models.RatKind.Iri ? 0.9f : 0.6f);
             AudioFX.Play("enemy_swing", 0.35f);
+            Barks.Rat(unit, 0.2f);
             yield return new WaitForSeconds(kind == Models.RatKind.Iri ? 0.6f : 0.3f);
             if (!unit.Dead && t != null && !t.Dead)
             {

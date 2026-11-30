@@ -387,6 +387,7 @@ namespace KediSovalye
             var target = attackTarget ?? Unit.Nearest(unit.Pos, Team.Enemy, 6f);
             if (target != null) unit.FaceInstant(target.Pos - unit.Pos);
 
+            Barks.Hero(unit, a.id);
             switch (a.id)
             {
                 case "cleave": StartCoroutine(DoCleave()); break;

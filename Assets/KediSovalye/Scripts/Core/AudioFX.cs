@@ -90,6 +90,23 @@ namespace KediSovalye
 
         static readonly HashSet<string> logged = new HashSet<string>();
 
+        /// <summary>Resources/Audio/{id}1..{count} arasından rastgele biri (perde hafif değişir).</summary>
+        public static void PlayVariant(string id, int count, float vol = 0.6f)
+        {
+            if (I == null || !SaveSystem.Data.sound) return;
+            var c = Resources.Load<AudioClip>("Audio/" + id + Random.Range(1, count + 1));
+            if (c == null) return;
+            I.sfx.pitch = Random.Range(0.92f, 1.15f);
+            I.sfx.PlayOneShot(c, vol * SaveSystem.Data.sfxVol);
+        }
+
+        public static void PlayClip(AudioClip c, float vol = 0.8f)
+        {
+            if (I == null || c == null || !SaveSystem.Data.sound) return;
+            I.sfx.pitch = 1f;
+            I.sfx.PlayOneShot(c, vol * SaveSystem.Data.sfxVol);
+        }
+
         public static void PlayMusic(string theme)
         {
             if (I == null) return;
