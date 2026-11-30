@@ -367,13 +367,19 @@ namespace KediSovalye
         }
 
         // ---------------------------------------------------------------- Aldric the Undying
+        /// <summary>Aldric'in kılıcı (elde, sırtta ve giriş ekranında yere saplı hali aynı).</summary>
+        public static SwordDef AldricSword => new SwordDef { id = "aldric", bladeColor = KS.Hex("e9fbff"), glow = KS.Hex("2fd5ff") * 2.2f, guardColor = Pal.Gold, bladeLength = 1.25f };
+
         public static Rig Arslan(Transform parent)
         {
             var custom = TryCustom(parent, "Aldric", 3.0f);
             if (custom != null)
             {
                 if (custom.weapon != null)
-                    BuildSword(custom.weapon, new SwordDef { id = "aldric", bladeColor = KS.Hex("e9fbff"), glow = KS.Hex("2fd5ff") * 2.2f, guardColor = Pal.Gold, bladeLength = 1.25f }, 1.55f);
+                {
+                    BuildSword(custom.weapon, AldricSword, 1.55f);
+                    custom.gameObject.AddComponent<TwoHandedGrip>();   // sol el kabzaya: iki elle tutuş
+                }
                 return custom;
             }
 

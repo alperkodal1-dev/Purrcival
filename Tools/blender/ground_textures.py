@@ -195,7 +195,7 @@ def lava(name, seed):
     f1, f2, ids = voronoi(9, seed, 0.9)
     edge = f2 - f1
     n = fbm(16, 5, seed + 1)
-    rock = lerp(hexc("1c1716"), hexc("3b302c"), n * 1.3 - 0.2)
+    rock = lerp(hexc("4a3d36"), hexc("7d6a5c"), n * 1.3 - 0.2)
     glow = np.clip(1 - edge / 7.0, 0, 1) ** 1.5
     hot = lerp(hexc("c2410c"), hexc("ffb347"), glow)
     img = lerp(rock, hot, glow * 0.95)
@@ -276,5 +276,5 @@ for reg in REGIONS:
         dirt("Mountain_Path", hexc("7a7468"), hexc("a39d90"), hexc("6b655b"), 91)
     elif reg == "Volcano":
         lava("Volcano_Ground", 101)
-        cobble("Volcano_Path", hexc("1e1a19"), hexc("3a3230"), hexc("8a2a0c"), hexc("ff7a1a"), 111, cells=7, moss=0)
+        cobble("Volcano_Path", hexc("5a4c44"), hexc("8a786a"), hexc("6a2a10"), hexc("e0601a"), 111, cells=7, moss=0)
 print("DONE")

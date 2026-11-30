@@ -40,9 +40,10 @@ Oyunun tamamı bu repodadır (Unity 6000.0.32f1, URP). Hikaye: `HIKAYE.md`, Unit
 
 - **Sallanan çim:** `LevelBuilder.AddGrass` (Terrain detayı, `Ground/GrassBlades|GrassFlowers.png`), yollara/engellere girmez; tema `grassDensity`. Dokulu zeminde eski koddan çim külahı/çiçek çizilmez.
 - **Renk ayarı:** her temada `grade/saturation/contrast/exposure/splitShadows/splitHighlights` → `PostFX.SetTheme`. Karanlık bölgelerde `heroLight` (kahramanı takip eden ışık).
-- **Bölüm 4:** VolcanoArena artık `Props.SnapFloor` ile zemine oturtuluyor (eski sabit ofset zemini yukarıda bırakıp kahramanı gizliyordu, sahne kararıyordu). Unity'de doğrulanmadı.
+- **Bölüm 4 baştan kuruldu:** VolcanoArena modeli kullanılmıyor (zemini karanlık/görünmez bırakıyordu). Dokulu Terrain (açık tonlu `Volcano_Ground/_Path`), Tripo kaya halkası (güneyde giriş), parlayan lav çatlakları + közler, 6 lav ışığı, ortada mor mühür. Unity'de doğrulanmadı.
 - **Geliştirici bölüm seçimi** (sürüm yazısına 5 dokunuş) artık kaydı değiştirmez (`GameManager.devRun`).
 - Kahraman çerçevesi (HUD) %70 (`UI.HeroFrameScale`).
+- **Aldric kılıcı:** iki elle tutuş (`TwoHandedGrip`, sol kol iki kemikli IK `IK.TwoBone`, `SwordGrip.cs`); dövüş dışında sırtta (oynanabilir Aldric `backCarry`, müttefik `ArslanAI.UpdateSheath`). Giriş ekranında ayakta, kılıç önünde ucu yere saplı, iki eli kabzada (`TitleKnight.PlantSword`). Unity'de doğrulanmadı.
 - **Unity 6000.6 uyarısı:** proje bir kez 6000.6 ile açılmış, manifest'i bozmuştu (düzeltildi). `Assets/UniversalRenderPipelineGlobalSettings.asset` ve `Assets/DefaultVolumeProfile.asset` hâlâ 6000.6'dan (repoda değil, "Missing types" uyarısı) → silinip Unity'nin yeniden oluşturması gerekebilir. Projeyi hep **6000.0.32f1** ile aç.
 - Editör kaydı test sırasında Bölüm IV'te kalmıştı: Settings → Restart Story.
 
@@ -58,4 +59,4 @@ Oyunun tamamı bu repodadır (Unity 6000.0.32f1, URP). Hikaye: `HIKAYE.md`, Unit
 
 ## Boss arenaları (eklendi)
 `ChapterBase.EnterArena(prop, backdrop, ışık)` arenayı (600,0,0)'da kurar, zemini ışınla ölçer, kahramanı kararmayla taşır; `AP()` arena içi konum, `LeaveArena()` geri döndürür.
-- Bölüm 1 Gnasher → `VillageGate`, Bölüm 2 Muhafız → `TempleArena`, Aldric/Nyxmaw → `MountainArena`, Bölüm 3 Gnawrath → `ThroneArena`, Bölüm 4 → `VolcanoArena` (bölüm zemini olarak, `Props.SnapFloor`).
+- Bölüm 1 Gnasher → `VillageGate`, Bölüm 2 Muhafız → `TempleArena`, Aldric/Nyxmaw → `MountainArena`, Bölüm 3 Gnawrath → `ThroneArena`, Bölüm 4 → `VolcanoArena` kullanılmıyor (Bölüm 4 kendi sahnesinde).

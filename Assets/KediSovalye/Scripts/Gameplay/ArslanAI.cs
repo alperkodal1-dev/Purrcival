@@ -52,10 +52,23 @@ namespace KediSovalye
             return ai;
         }
 
+        float lastCombat = -99f;
+
+        /// <summary>Yakında düşman yoksa 4 sn sonra kılıç sırta, düşman yaklaşınca ele.</summary>
+        void UpdateSheath()
+        {
+            var rig = unit.rig;
+            if (rig == null || rig.backSocket == null) return;
+            if (Unit.Nearest(unit.Pos, Team.Enemy, 9f) != null || busy) lastCombat = Time.time;
+            bool want = Time.time - lastCombat > 4f && !rig.Busy;
+            if (want != rig.sheathed) rig.SetSheathed(want);
+        }
+
         void Update()
         {
             if (unit.Dead) return;
             float dt = Time.deltaTime;
+            UpdateSheath();
             if (!GameManager.CanControl) { unit.Move(Vector3.zero, dt); return; }
             if (!permanent) remaining -= dt;
             if (remaining <= 0) { unit.hp = 0; StartCoroutine(Vanish()); enabled = false; return; }

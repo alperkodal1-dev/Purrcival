@@ -17,55 +17,80 @@ namespace KediSovalye
 
         public override void Build()
         {
-            size = 70;
-            heroSpawn = new Vector3(0, 0, -26);
+            // Volkanik kraterde, kırık mührün başında son savaş. Diğer bölümlerle aynı yöntem:
+            // dokulu Terrain zemin + Tripo kayalar + ışık. (Eski VolcanoArena modeli zemini karanlık/görünmez bırakıyordu.)
+            size = 64;
+            heroSpawn = new Vector3(0, 0, -18);
+            heroYaw = 0;
             var th = LevelBuilder.Eclipse;
             LevelBuilder.ApplyTheme(th);
-            paths = new List<Vector2[]> { new[] { new Vector2(0, -35), new Vector2(0, 35) } };
-            LevelBuilder.Ground(transform, th, size, paths, 3f, 99);
-            var stone = Mat.Lit(Color.white, 0, 0.22f, default, Tex.Stone(55, KS.Hex("2e2836"), KS.Hex("58506a"), 5), new Vector2(4, 2));
-            // Tripo volkan arenası: varsa sütun halkası yerine o kullanılır
-            const float S = 60f;
-            var arena = Props.Decor("VolcanoArena", transform, new Vector3(0, -0.342f * S, 4), 0, S);
-            if (arena != null)
+            var c = new Vector3(0, 0, 4);   // savaş alanının merkezi (bosslar burada doğar)
+            paths = new List<Vector2[]>
             {
-                // Zemini ölç ve kahramanın bastığı yüksekliğe (y=0) oturt (sabit ofset bazı modellerde zemini yukarıda bırakıyordu)
-                Props.SnapFloor(arena, new Vector3(0, 0, 4), 12f, 0f);
-                var g = transform.Find("Zemin"); if (g) g.gameObject.SetActive(false);
-                for (int i = 0; i < 48; i++) { float a = i / 48f * Mathf.PI * 2; World.Add(new Vector3(Mathf.Cos(a) * 21f, 0, Mathf.Sin(a) * 21f + 4), 1.2f); }
-                heroSpawn = new Vector3(0, 0, -13);
-                foreach (var p in new[] { new Vector3(-14, 0, 4), new Vector3(14, 0, 4), new Vector3(0, 0, 18) })
-                {
-                    var l = new GameObject("lavIsigi").AddComponent<Light>(); l.transform.SetParent(transform, false); l.transform.position = p + Vector3.up * 2;
-                    l.type = LightType.Point; l.color = new Color(1f, 0.45f, 0.1f); l.range = 16; l.intensity = 2.5f; l.shadows = LightShadows.None; l.gameObject.AddComponent<Flicker>();
-                }
-                var seal0 = KS.Node("Muhur", transform, new Vector3(0, 0, 6));
-                KS.Part(seal0, MeshGen.Torus(3.6f, 0.08f), Mat.Lit(KS.Hex("b35cff"), 0, 1, KS.Hex("8a2be2") * 2.5f), new Vector3(0, 0.1f, 0), Vector3.one, shadows: false);
-                LevelBuilder.Ambient(transform, new Color(1f, 0.5f, 0.15f, 0.8f), 40);
-                LevelBuilder.Backdrop(transform, "Volcano", 60f, 40f);
-                PostFX.I?.SetEclipse(true);
-                return;
+                new[] { new Vector2(0, -32), new Vector2(0, -12), new Vector2(0, 4) },
+                // mührün etrafında halka yol
+                Ring(new Vector2(c.x, c.z), 7.5f, 16),
+            };
+            LevelBuilder.Ground(transform, th, size, paths, 2.2f, 99);
+
+            // Arena sınırı: iri volkanik kaya halkası, güneyde giriş açıklığı
+            for (int i = 0; i < 26; i++)
+            {
+                float a = i / 26f * Mathf.PI * 2;
+                if (Mathf.Abs(Mathf.DeltaAngle(a * Mathf.Rad2Deg, 270f)) < 16f) continue;   // giriş (güney)
+                float r = 21f + rng.Range(-1.2f, 1.5f);
+                Props.Rock(transform, c + new Vector3(Mathf.Cos(a) * r, 0, Mathf.Sin(a) * r), rng, rng.Range(2.4f, 3.8f));
             }
-            // Yıkık kale avlusu: kırık sütun halkası
+            // Arenanın dışı: dağınık büyük kayalar
+            for (int i = 0; i < 18; i++)
+            {
+                var p = new Vector3(rng.Range(-29, 29), 0, rng.Range(-29, 29));
+                if ((p - c).magnitude < 25f || World.Blocked(p, 2f)) continue;
+                Props.Rock(transform, p, rng, rng.Range(2f, 3.5f));
+            }
+
+            // Yerde parlayan lav çatlakları (arena içinde, mührün etrafında ışınsal)
+            var lava = Mat.Lit(KS.Hex("ff7a1a"), 0, 0.6f, KS.Hex("ff4a0a") * 3.2f);
             for (int i = 0; i < 14; i++)
             {
-                float a = i / 14f * Mathf.PI * 2;
-                Props.Pillar(transform, new Vector3(Mathf.Cos(a) * 22, 0, Mathf.Sin(a) * 22 + 4), rng, rng.Range(3f, 6f), rng.Next() < 0.6f);
+                float a = i / 14f * 360f + rng.Range(-8f, 8f);
+                float r0 = rng.Range(9.5f, 12f), len = rng.Range(3f, 6.5f);
+                var dir = Quaternion.Euler(0, a, 0) * Vector3.forward;
+                var p = c + dir * (r0 + len / 2);
+                KS.Part(transform, KS.Cube, lava, p + Vector3.up * 0.02f, new Vector3(rng.Range(0.12f, 0.25f), 0.03f, len), new Vector3(0, a + rng.Range(-10f, 10f), 0), false);
+                if (i % 3 == 0) Fx.Loop(transform, p, new Color(1f, 0.5f, 0.15f, 0.8f), 5, 0.5f, 0.12f, 1.4f, -0.4f, 1.2f, true);
             }
-            for (int i = 0; i < 16; i++)
+            // Lav ışıkları: arenayı sıcak turuncu ışıkla çevreler
+            for (int i = 0; i < 6; i++)
             {
-                var p = new Vector3(rng.Range(-30, 30), 0, rng.Range(-30, 30));
-                if (p.magnitude < 26 || World.Blocked(p, 1.5f)) continue;
-                Props.Rock(transform, p, rng, rng.Range(1.5f, 3f));
+                float a = i / 6f * Mathf.PI * 2 + 0.3f;
+                var l = new GameObject("lavIsigi").AddComponent<Light>();
+                l.transform.SetParent(transform, false);
+                l.transform.position = c + new Vector3(Mathf.Cos(a) * 15f, 2.5f, Mathf.Sin(a) * 15f);
+                l.type = LightType.Point; l.color = new Color(1f, 0.5f, 0.18f); l.range = 14f; l.intensity = 1.6f; l.shadows = LightShadows.None;
+                l.gameObject.AddComponent<Flicker>();
             }
-            // Mühür taşı (ortada)
-            var seal = KS.Node("Muhur", transform, new Vector3(0, 0, 6));
-            KS.Part(seal, KS.Cylinder, stone, new Vector3(0, 0.15f, 0), new Vector3(8, 0.15f, 8));
-            KS.Part(seal, MeshGen.Torus(3.6f, 0.08f), Mat.Lit(KS.Hex("b35cff"), 0, 1, KS.Hex("8a2be2") * 2.5f), new Vector3(0, 0.33f, 0), Vector3.one, shadows: false);
-            LevelBuilder.Scatter(transform, th, size, rng, 140, paths, 3f);
-            LevelBuilder.Ambient(transform, new Color(1f, 0.5f, 0.15f, 0.8f), size);
+
+            // Kırık mühür (ortada): taş kaide + mor parlayan halka + yükselen mor duman
+            var stone = Mat.Lit(Color.white, 0, 0.22f, default, Tex.Stone(55, KS.Hex("5a5064"), KS.Hex("8a7f96"), 5), new Vector2(4, 2));
+            var seal = KS.Node("Muhur", transform, c + new Vector3(0, 0, 2));
+            KS.Part(seal, KS.Cylinder, stone, new Vector3(0, 0.12f, 0), new Vector3(7, 0.12f, 7));
+            KS.Part(seal, MeshGen.Torus(3.2f, 0.09f), Mat.Lit(KS.Hex("c08aff"), 0, 1, KS.Hex("8a2be2") * 2.6f), new Vector3(0, 0.27f, 0), Vector3.one, shadows: false);
+            Fx.Loop(seal, new Vector3(0, 0.4f, 0), new Color(0.6f, 0.3f, 1f, 0.5f), 8, 0.6f, 0.5f, 2.5f, -0.3f, 2.5f, false);
+            var sl = new GameObject("muhurIsigi").AddComponent<Light>();
+            sl.transform.SetParent(seal, false); sl.transform.localPosition = new Vector3(0, 2f, 0);
+            sl.type = LightType.Point; sl.color = new Color(0.7f, 0.45f, 1f); sl.range = 10f; sl.intensity = 1.4f; sl.shadows = LightShadows.None;
+
+            LevelBuilder.Scatter(transform, th, size, rng, 70, paths, 2.2f);   // küçük kayalar (dokulu zeminde çim külahı çizilmez)
+            LevelBuilder.Ambient(transform, new Color(1f, 0.5f, 0.15f, 0.8f), size);   // uçuşan közler
             LevelBuilder.Backdrop(transform, "Volcano", 60f, 40f);
-            PostFX.I?.SetEclipse(true);
+        }
+
+        static Vector2[] Ring(Vector2 c, float r, int n)
+        {
+            var pts = new Vector2[n + 1];
+            for (int i = 0; i <= n; i++) { float a = i / (float)n * Mathf.PI * 2; pts[i] = c + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r; }
+            return pts;
         }
 
         public override IEnumerator Run()

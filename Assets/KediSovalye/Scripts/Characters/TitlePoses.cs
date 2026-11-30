@@ -9,6 +9,7 @@ namespace KediSovalye
     /// Ana menü sahnesi için Aldric: diz çökmüş ("Kneel" klibi), kızıl parlayan gözlerle kameraya bakar,
     /// kılıcı elinde ucu yere saplı. Sadece giriş ekranında kullanılır.
     /// </summary>
+    [DefaultExecutionOrder(100)]   // StoicPose ve TwoHandedGrip'ten sonra: kollar kabzaya en son yerleşir
     public class TitleKnight : MonoBehaviour
     {
         public float height = 3f;   // Models.Arslan ölçüsü (TryCustom yüksekliği)
@@ -26,9 +27,40 @@ namespace KediSovalye
             var head = Models.FindDeep(transform, "mixamorig:Head") ?? Models.FindDeep(transform, "Head");
             if (head != null) AddEyes(head);
 
-            // Diz çökmüşken kılıç ucu yere saplı; ayaktayken elinde kendi duruşunda kalır
+            // Diz çökmüşken kılıç elde, ucu yere saplı
             if (kneel && rig != null && rig.weapon != null)
                 rig.weapon.rotation = Quaternion.AngleAxis(-8f, transform.right) * Quaternion.LookRotation(transform.forward, Vector3.down);
+            // Ayakta: kılıç önünde ucu yere saplı, iki eli kabzanın üstünde
+            if (!kneel) PlantSword(rig);
+        }
+
+        Transform swordNode, uL, fL, hL, uR, fR, hR;
+
+        void PlantSword(Rig rig)
+        {
+            var hips = Models.FindDeep(transform, "mixamorig:Hips");
+            uL = Models.FindDeep(transform, "mixamorig:LeftArm"); fL = Models.FindDeep(transform, "mixamorig:LeftForeArm"); hL = Models.FindDeep(transform, "mixamorig:LeftHand");
+            uR = Models.FindDeep(transform, "mixamorig:RightArm"); fR = Models.FindDeep(transform, "mixamorig:RightForeArm"); hR = Models.FindDeep(transform, "mixamorig:RightHand");
+            if (hips == null || hL == null || hR == null) return;
+            if (rig != null && rig.weapon != null) rig.weapon.gameObject.SetActive(false);   // eldeki kılıç gizlenir
+            // Kabza bel hizasında; ağız aşağı, ucu toprağa gömülü
+            float pommelY = hips.position.y + 0.04f * height;
+            swordNode = new GameObject("YereSapliKilic").transform;
+            swordNode.SetParent(transform, false);
+            swordNode.rotation = Quaternion.LookRotation(transform.forward, Vector3.down);   // kılıcın +Y'si (ağız) aşağı
+            swordNode.position = transform.position + transform.forward * (0.15f * height) + Vector3.up * (pommelY - transform.position.y - 0.08f * height);
+            Models.BuildSword(swordNode, Models.AldricSword, 1.55f * height / 3f);
+            Fx.Loop(swordNode, Vector3.zero, new Color(0.4f, 0.85f, 1f, 0.5f), 4, 0.15f, 0.06f, 1.4f, -0.1f, 0.15f, true);
+        }
+
+        void LateUpdate()
+        {
+            if (swordNode == null) return;
+            // Bilekler kabzanın üstünde, sağ el üstte (topuz), sol el hemen altında; avuç kabzaya otursun diye bilek biraz geride
+            Vector3 up = Vector3.up, back = -transform.forward * (0.03f * height), side = transform.right * (0.012f * height);
+            var top = swordNode.position + up * (0.075f * height);
+            IK.TwoBone(uR, fR, hR, top + up * (0.02f * height) + back + side, transform.right - transform.up * 0.3f);
+            IK.TwoBone(uL, fL, hL, top - up * (0.03f * height) + back - side, -transform.right - transform.up * 0.3f);
         }
 
         /// <summary>"Kneel" klibini animatör durumundan bağımsız, doğrudan döngüde oynatır (kontrolcü yenilenmemiş olsa da çalışır).</summary>

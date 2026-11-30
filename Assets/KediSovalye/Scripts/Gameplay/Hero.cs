@@ -111,7 +111,7 @@ namespace KediSovalye
             u.radius = 0.75f; u.moveSpeed = 4.8f; u.attackRange = 2.6f; u.attackCooldown = 0.9f; u.hpBarHeight = 3.6f; u.showHpBar = false;
             var h = go.AddComponent<Hero>();
             h.unit = u; h.isAldric = true;
-            h.sword = new SwordDef { id = "aldric", name = "Lionheart", bonusDamage = 0, bonusCrit = 0.12f, manaRegen = 4f, bladeColor = KS.Hex("e9fbff"), glow = KS.Hex("2fd5ff") * 2.2f, guardColor = Pal.Gold, bladeLength = 1.25f };
+            h.sword = new SwordDef { id = "aldric", name = "Lionheart", bonusDamage = 0, bonusCrit = 0.12f, manaRegen = 4f, bladeColor = KS.Hex("e9fbff"), glow = KS.Hex("2fd5ff") * 2.2f, guardColor = Pal.Gold, bladeLength = 1.25f, backCarry = true };   // dövüş dışında sırtta
             var rig = Models.Arslan(go.transform);
             u.Init(rig, new Color(0.3f, 1f, 0.4f), 1.6f);
             h.RecalcStats(true);
