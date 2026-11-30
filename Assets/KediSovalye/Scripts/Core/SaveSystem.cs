@@ -22,6 +22,7 @@ namespace KediSovalye
         public bool sound = true;
         public bool music = true;
         public float musicVol = 1f, sfxVol = 1f;   // 0..1
+        public bool combatMusic = true;            // Kapalıysa savaşta da huzurlu müzik çalar
         public int quality = 1; // 0 düşük, 1 orta, 2 yüksek
         public bool hasSave = false;
     }
@@ -55,6 +56,7 @@ namespace KediSovalye
             var raw = PlayerPrefs.GetString(Key, "");
             if (!raw.Contains("\"musicVol\"")) Data.musicVol = 1f;
             if (!raw.Contains("\"sfxVol\"")) Data.sfxVol = 1f;
+            if (!raw.Contains("\"combatMusic\"")) Data.combatMusic = true;
             // Bu güncellemeden önce kaydedilmiş 0 değerleri (ikisi birden 0 ise kullanıcı ayarı değil)
             if (Data.musicVol <= 0f && Data.sfxVol <= 0f) { Data.musicVol = 1f; Data.sfxVol = 1f; }
         }

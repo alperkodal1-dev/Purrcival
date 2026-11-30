@@ -81,6 +81,8 @@ namespace KediSovalye
 
         AudioClip Resolve(string theme)
         {
+            // Huzurlu müzikler orkestral (Resources/Audio/music_calm_*) önce gelir
+            if (theme.StartsWith("calm_")) { var oc = Resources.Load<AudioClip>("Audio/music_" + theme); if (oc != null) return oc; }
             var c = PackLinks.Music(theme);
             if (c == null) c = Resources.Load<AudioClip>("Audio/music_" + theme);
             if (c == null && (theme == "final" || theme == "fight")) c = PackLinks.Music("boss") ?? Resources.Load<AudioClip>("Audio/music_boss");
@@ -135,7 +137,7 @@ namespace KediSovalye
 
         void Update()
         {
-            float target = 0.32f * SaveSystem.Data.musicVol;
+            float target = 0.6f * SaveSystem.Data.musicVol;
             if (fade < 1f)
             {
                 fade = Mathf.Min(1f, fade + Time.unscaledDeltaTime * fadeSpeed);
@@ -158,7 +160,7 @@ namespace KediSovalye
                     var ai = u.GetComponent<EnemyAI>();
                     if (ai != null && ai.alerted) { fight = true; break; }
                 }
-            if (fight) combatHold = 5f; else combatHold -= 0.5f;
+            if (fight && SaveSystem.Data.combatMusic) combatHold = 5f; else combatHold -= 0.5f;
             CrossTo(combatHold > 0 ? "fight_" + baseTheme : "calm_" + baseTheme, combatHold > 0 ? 0.8f : 3f);
         }
 
@@ -174,7 +176,7 @@ namespace KediSovalye
         void ApplyVolumes()
         {
             var d = SaveSystem.Data;
-            if (fade >= 1f) music.volume = 0.32f * d.musicVol;
+            if (fade >= 1f) music.volume = 0.6f * d.musicVol;
             if (musicB) musicB.mute = !d.music;
             if (ambience) { ambience.volume = 0.22f * d.sfxVol; ambience.mute = !d.sound; }
         }

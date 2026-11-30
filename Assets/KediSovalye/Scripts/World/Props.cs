@@ -125,7 +125,7 @@ namespace KediSovalye
         };
 
         static readonly System.Collections.Generic.Dictionary<string, int> DecorCounts = new System.Collections.Generic.Dictionary<string, int>
-        { ["Village"] = 28, ["Forest"] = 24, ["Mountain"] = 14, ["Castle"] = 16, ["Volcano"] = 16 };
+        { ["Village"] = 40, ["Forest"] = 36, ["Mountain"] = 22, ["Castle"] = 24, ["Volcano"] = 22 };
 
         /// <summary>
         /// Bölüm kurulduktan sonra boş alanlara bölgeye uygun Tripo dekorları serpiştirir.
@@ -160,6 +160,57 @@ namespace KediSovalye
                 if (item.block > 0) World.Add(p, item.block);
                 placed.Add(p);
             }
+        }
+
+        /// <summary>
+        /// Mekan süsleme: yol kenarlarına bölgeye özgü küçük sahneler (fener, çiçek tarhı, fıçı-sandık yığını,
+        /// sancak, kaya kümesi...). Yollara ve engellere girmez; birkaç fenerde gerçek ışık yanar.
+        /// </summary>
+        public static void Dress(Transform parent, string region, System.Collections.Generic.List<Vector2[]> paths, float pathWidth, Vector3 heroSpawn, int seed)
+        {
+            if (paths == null) return;
+            var r = new KS.Rng(seed + 911);
+            int lights = 0;
+            Color banner = region == "Castle" ? KS.Hex("4b1d6b") : region == "Forest" ? KS.Hex("2d5a8a") : KS.Hex("9a2a2a");
+            foreach (var path in paths)
+                for (int i = 0; i < path.Length - 1; i++)
+                {
+                    Vector2 a = path[i], b = path[i + 1];
+                    float len = Vector2.Distance(a, b);
+                    var d = (b - a).normalized; var n = new Vector2(-d.y, d.x);
+                    for (float s = 3f; s < len - 2f; s += r.Range(6.5f, 9.5f))
+                    {
+                        float side = ((int)(s / 7f) % 2 == 0) ? 1 : -1;
+                        var q = a + d * s + n * side * (pathWidth + 1.6f);
+                        var p = new Vector3(q.x, 0, q.y);
+                        if (Mathf.Abs(p.x) > World.Bounds.xMax - 3 || Mathf.Abs(p.z) > World.Bounds.yMax - 3) continue;
+                        if (KS.FlatDist(p, heroSpawn) < 4f || World.Blocked(p, 1.2f)) continue;
+                        float pick = r.Next();
+                        switch (region)
+                        {
+                            case "Village":
+                                if (pick < 0.3f) { Torch(parent, p, lights++ % 3 == 0); }
+                                else if (pick < 0.6f) { for (int k = 0; k < 6; k++) Flower(parent, p + new Vector3(r.Range(-1f, 1f), 0, r.Range(-1f, 1f)), r); }
+                                else if (pick < 0.85f) { Barrel(parent, p, r); Crate(parent, p + new Vector3(0.9f, 0, 0.4f), r, 0.8f); }
+                                else Banner(parent, p, Mathf.Atan2(d.x, d.y) * Mathf.Rad2Deg + 90, banner);
+                                break;
+                            case "Forest":
+                                if (pick < 0.45f) { for (int k = 0; k < 7; k++) Flower(parent, p + new Vector3(r.Range(-1.2f, 1.2f), 0, r.Range(-1.2f, 1.2f)), r); }
+                                else if (pick < 0.75f) { Rock(parent, p, r, 0.7f, false); Rock(parent, p + new Vector3(0.8f, 0, 0.5f), r, 0.45f, false); }
+                                else Torch(parent, p, lights++ % 2 == 0);
+                                break;
+                            case "Castle":
+                                if (pick < 0.4f) Torch(parent, p, lights++ % 2 == 0);
+                                else if (pick < 0.7f) Banner(parent, p, Mathf.Atan2(d.x, d.y) * Mathf.Rad2Deg + 90, banner);
+                                else { Barrel(parent, p, r); Crate(parent, p + new Vector3(0.8f, 0, -0.4f), r, 0.9f); }
+                                break;
+                            default: // Dağ, Yanardağ
+                                if (pick < 0.6f) { Rock(parent, p, r, 0.8f, false); Rock(parent, p + new Vector3(-0.9f, 0, 0.4f), r, 0.5f, false); }
+                                else Torch(parent, p, lights++ % 2 == 0);
+                                break;
+                        }
+                    }
+                }
         }
 
         /// <summary>Yol kenarlarına aralıklı taş kümeleri (PathEdgeStones): çim/yol geçişini doğal gösterir.</summary>

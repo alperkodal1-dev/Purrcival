@@ -183,6 +183,7 @@ namespace KediSovalye
         {
             if (last.root == null || last.th == null) return;
             Props.Scatter(last.root, last.th.name, last.size, last.paths, last.pathWidth, heroSpawn, last.seed + 404);
+            Props.Dress(last.root, last.th.name, last.paths, last.pathWidth, heroSpawn, last.seed);
             if (lastTerrain != null) AddGrass(lastTerrain, last.th, last.size, last.paths, last.pathWidth, last.seed + 77);
             last = default;
             lastTerrain = null;

@@ -182,7 +182,7 @@ namespace KediSovalye
         {
             var box = UISkin.Rect("Hedef", hud, new Vector2(0, 1), new Vector2(0, 1), new Vector2(24, -24), new Vector2(700, 130));
             UISkin.Img(box, UISkin.Panel, new Color(1, 1, 1, 0.92f));
-            objectiveText = UISkin.Label(UISkin.Stretch("t", box, 22), "", 32, UISkin.Parchment, TextAnchor.MiddleLeft, true);
+            objectiveText = UISkin.Label(UISkin.Stretch("t", box, 22), "", 28, UISkin.Parchment, TextAnchor.MiddleLeft);
             // Çanta (envanter) ve duraklatma
             var bag = UISkin.Button(hud, "Bag", new Vector2(0, 1), new Vector2(120, -212), new Vector2(190, 80), ShowInventory, 30);
             var pause = UISkin.Button(hud, "II", new Vector2(0, 1), new Vector2(240, -200), new Vector2(70, 70), () => GameManager.I.Pause(true), 28);
@@ -790,7 +790,7 @@ namespace KediSovalye
         void ShowSettings(bool fromTitle)
         {
             bool canRestart = fromTitle && SaveSystem.HasProgress;
-            var panel = Modal("Settings", 820, canRestart ? 950 : 840);
+            var panel = Modal("Settings", 820, canRestart ? 960 : 870);
             var d = SaveSystem.Data;
             Text sTxt = null, mTxt = null, qTxt = null;
             string[] q = { "Low", "Medium", "High" };
@@ -807,6 +807,9 @@ namespace KediSovalye
             svTxt = UISkin.Button(panel, "", new Vector2(0.5f, 1), new Vector2(160, -590), new Vector2(300, 80), () => { d.sfxVol = NextVol(d.sfxVol); SaveSystem.Save(); AudioFX.RefreshMute(); AudioFX.Play("click"); svTxt.text = Loc.T("Effects volume") + $" {d.sfxVol * 100:0}%"; }, 26).GetComponentInChildren<Text>();
             mvTxt.text = Loc.T("Music volume") + $" {d.musicVol * 100:0}%";
             svTxt.text = Loc.T("Effects volume") + $" {d.sfxVol * 100:0}%";
+            Text cmTxt = null;
+            cmTxt = UISkin.Button(panel, "", new Vector2(0.5f, 1), new Vector2(0, -700), new Vector2(620, 80), () => { d.combatMusic = !d.combatMusic; SaveSystem.Save(); cmTxt.text = Loc.T("Combat music: " + OnOff(d.combatMusic)); }, 28).GetComponentInChildren<Text>();
+            cmTxt.text = Loc.T("Combat music: " + OnOff(d.combatMusic));
             UISkin.Button(panel, Loc.T("Language: ") + Loc.LanguageName, new Vector2(0.5f, 1), new Vector2(0, -480), new Vector2(620, 88), () =>
             {
                 Loc.Next();
@@ -815,7 +818,7 @@ namespace KediSovalye
                 ShowSettings(fromTitle);
             });
             if (canRestart)
-                UISkin.Button(panel, "Restart Story", new Vector2(0.5f, 1), new Vector2(0, -700), new Vector2(620, 88), () => { CloseModal(panel); ConfirmRestart(); }, 32);
+                UISkin.Button(panel, "Restart Story", new Vector2(0.5f, 1), new Vector2(0, -810), new Vector2(620, 88), () => { CloseModal(panel); ConfirmRestart(); }, 32);
             UISkin.Button(panel, "Close", new Vector2(0.5f, 0), new Vector2(0, 60), new Vector2(260, 74), () => CloseModal(panel));
         }
 
