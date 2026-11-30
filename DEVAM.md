@@ -84,6 +84,14 @@ Oyunun tamamı bu repodadır (Unity 6000.0.32f1, URP). Hikaye: `HIKAYE.md`, Unit
 - Bölüm 3 aydınlatıldı; görüntü kalitesi (`PostFX.ApplyQuality`): masaüstünde %100 çözünürlük, 4x MSAA + SMAA, 4 gölge kademesi, anizotropik.
 - Sıradaki: kullanıcı testi (çanta/ekipman fotoğrafı), Android, seslendirme, mağaza.
 
+## Gece çalışması (1.12)
+- Mağaza: `MAGAZA.md` (TR/EN açıklamalar, kategori, görsel listesi), `docs/privacy.html` (gizlilik politikası; GitHub Pages ile yayınlanabilir).
+- Player ayarları 1.0.0, Android 7.0+ (API 24), hedef API otomatik, iOS IL2CPP; `Resources/UI/AppIcon.png` konursa simge otomatik.
+- Görsel: SSAO (editörde otomatik eklenir), 4096 yumuşak gölge, ara sahnede DOF, bölge atmosfer parçacıkları.
+- Nyxmaw Cehennem Girdabı; boss ganimeti yana fırlar; final Warcraft tarzı sinematik; bölüm sonu çıkışları (Doors/Portal/Crumble/Bridge); B1 zehir tam engel + batı geçidi.
+- Portre: kafa kemiğine hizalı; giriş ekranı ayak hizalama (`GameManager.SnapFeetLater`).
+- Eksik: AppIcon + tanıtım görseli + ekran görüntüleri, Android testi, seslendirme, Google Play hesabı.
+
 ## Ganimet ve ekipman (eklendi)
 - `Gameplay/Loot.cs`: 20 ekipman (`Gear`: Miğfer/Zırh/Kolye/Yüzük, nadirlik + `tier` = en erken bölüm), 5 ganimet kılıcı (`SwordDef.droppable/dropTier`: Gnawbone Cleaver, Captain's Cutlass, Thornwood Saber, Shadowfang, Emberheart).
 - Düşme: boss %100 (+ikinci eşya şansı; bölüm 2+ destansı ve üstü), elit %40, sıradan %4; sahip olunmayanlardan seçilir. `LootDrop`: nadirlik renginde ışık sütunu, yaklaşınca toplanır.
