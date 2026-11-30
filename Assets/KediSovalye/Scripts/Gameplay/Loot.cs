@@ -149,11 +149,16 @@ namespace KediSovalye
             if (Random.value > chance) return;
             Rarity min = u.isBoss ? (tier >= 2 ? Rarity.Destansi : Rarity.Nadir) : Rarity.Siradan;
             var id = Roll(tier, min, u.isBoss);
-            if (id != null) LootDrop.Spawn(u.Pos, id);
+            // Ganimet cesedin içine değil, ekranda sağ yana fırlayıp yere düşer (boss'ta daha uzağa)
+            var cam = CameraRig.I != null ? CameraRig.I.cam.transform : null;
+            var side = cam != null ? cam.right.Flat().normalized : Vector3.right;
+            var back = cam != null ? -cam.forward.Flat().normalized : Vector3.back;
+            float far = u.isBoss ? u.radius + 3.2f : u.radius + 1.6f;
+            if (id != null) LootDrop.Spawn(u.Pos, World.Resolve(u.Pos + side * far + back * 0.8f, 0.6f), id, u.isBoss);
             if (u.isBoss)   // Bosslar ikinci bir eşya da düşürebilir
             {
                 var id2 = Roll(tier, Rarity.Nadir, false);
-                if (id2 != null && id2 != id) LootDrop.Spawn(u.Pos + new Vector3(1.4f, 0, 0.6f), id2);
+                if (id2 != null && id2 != id) LootDrop.Spawn(u.Pos, World.Resolve(u.Pos + side * (far + 2.2f) + back * 2.2f, 0.6f), id2, true);
             }
         }
 
@@ -206,32 +211,61 @@ namespace KediSovalye
         Transform icon;
         float t;
 
-        public static void Spawn(Vector3 pos, string id)
+        bool big;
+
+        public static void Spawn(Vector3 pos, string id) => Spawn(pos, pos, id, false);
+
+        /// <summary>from: düştüğü yer (ceset), to: yere indiği yer. big: boss ganimeti (daha büyük ışık, duyuru).</summary>
+        public static void Spawn(Vector3 from, Vector3 to, string id, bool big)
         {
             var go = new GameObject("Ganimet_" + id);
-            go.transform.position = World.Resolve(pos, 0.5f);
-            var ld = go.AddComponent<LootDrop>(); ld.id = id;
+            go.transform.position = World.Resolve(to, 0.5f);
+            var ld = go.AddComponent<LootDrop>(); ld.id = id; ld.big = big;
+            ld.arcFrom = from + Vector3.up * 1.5f;
             var c = Loot.ColorOf(id);
             // Işık sütunu
-            KS.Part(go.transform, KS.Cylinder, Mat.FxAdd(new Color(c.r, c.g, c.b, 0.35f)), new Vector3(0, 2.5f, 0), new Vector3(0.35f, 2.5f, 0.35f), shadows: false);
+            float beam = big ? 6f : 2.5f;
+            KS.Part(go.transform, KS.Cylinder, Mat.FxAdd(new Color(c.r, c.g, c.b, big ? 0.5f : 0.35f)), new Vector3(0, beam, 0), new Vector3(big ? 0.6f : 0.35f, beam, big ? 0.6f : 0.35f), shadows: false);
+            if (big)
+            {
+                // Boss ganimeti: duyuru + uzaktan görünen ikinci halka
+                KS.Part(go.transform, MeshGen.Ring(0.9f, 1.15f), Mat.FxAdd(new Color(c.r, c.g, c.b, 0.6f)), new Vector3(0, 0.06f, 0), Vector3.one, new Vector3(90, 0, 0), shadows: false);
+                FloatingText.Show(go.transform.position + Vector3.up * 3f, Loc.T(Loot.NameOf(id)), c, 1.2f);
+                UI.I?.Toast(Loc.T("Loot dropped!") + " " + Loc.T(Loot.NameOf(id)));
+            }
             KS.Part(go.transform, MeshGen.Ring(0.45f, 0.6f), Mat.FxAdd(new Color(c.r, c.g, c.b, 0.7f)), new Vector3(0, 0.05f, 0), Vector3.one, new Vector3(90, 0, 0), shadows: false);
             // Dönen simge: kılıç ya da parlak taş
             ld.icon = KS.Node("simge", go.transform, go.transform.position + Vector3.up * 0.9f);
             if (Gear.Get(id) == null) { Models.BuildSword(ld.icon, Items.Get(id), 0.6f); ld.icon.localRotation = Quaternion.Euler(0, 0, 25); }
             else KS.Part(ld.icon, MeshGen.Prism(0.4f, 0.4f, 0.5f), Mat.Lit(c, 0.6f, 0.8f, c * 1.6f), Vector3.zero, Vector3.one);
             var l = new GameObject("isik").AddComponent<Light>(); l.transform.SetParent(go.transform, false); l.transform.localPosition = Vector3.up;
-            l.type = LightType.Point; l.color = c; l.range = 4; l.intensity = 2f; l.shadows = LightShadows.None;
+            l.type = LightType.Point; l.color = c; l.range = big ? 7 : 4; l.intensity = big ? 3.5f : 2f; l.shadows = LightShadows.None;
             Fx.Burst(go.transform.position + Vector3.up * 0.6f, c, 16, 3f, 0.2f, 0.8f, 1.2f, true);
             PackFx.Spawn("loot_glow", go.transform.position + Vector3.up * 0.9f, 1f, 600f, go.transform);
             AudioFX.Play("chest", 0.6f);
         }
 
+        Vector3 arcFrom;
+        const float ArcTime = 0.7f;
+
         void Update()
         {
             t += Time.deltaTime;
-            if (icon) { icon.Rotate(0, 120 * Time.deltaTime, 0, Space.World); icon.localPosition = Vector3.up * (0.9f + Mathf.Sin(t * 2.5f) * 0.12f); }
+            if (icon)
+            {
+                icon.Rotate(0, 120 * Time.deltaTime, 0, Space.World);
+                float s = big ? 1.6f : 1f;
+                icon.localScale = Vector3.one * s;
+                if (t < ArcTime)
+                {
+                    // Cesetten kavis çizerek yere iner
+                    float k = t / ArcTime;
+                    icon.position = Vector3.Lerp(arcFrom, transform.position + Vector3.up * 0.9f, k) + Vector3.up * Mathf.Sin(k * Mathf.PI) * 2.5f;
+                }
+                else icon.localPosition = Vector3.up * (0.9f + Mathf.Sin(t * 2.5f) * 0.12f);
+            }
             var h = Hero.I;
-            if (h == null || h.unit.Dead || t < 0.6f) return;
+            if (h == null || h.unit.Dead || t < ArcTime + 0.8f) return;
             if (KS.FlatDist(h.unit.Pos, transform.position) < 1.6f) Pick();
         }
 
