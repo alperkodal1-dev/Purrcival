@@ -367,9 +367,12 @@ namespace KediSovalye
             item.gameObject.AddComponent<FloatSpin>();
             Fx.Loop(item, Vector3.zero, color, 14, 0.4f, 0.15f, 1f, -0.3f, 0.3f, true);
             bool taken = false, placed = false;
-            Interactable.Add(item.gameObject, "Take the " + itemName, 2.4f, () =>
+            Interactable takeIt = null;
+            takeIt = Interactable.Add(item.gameObject, "Take the " + itemName, 2.4f, () =>
             {
-                taken = true; AudioFX.Play("coin", 0.8f);
+                if (taken) return;
+                taken = true; takeIt.available = false;   // Kaideye taşınınca tekrar "Al" yazmasın
+                AudioFX.Play("coin", 0.8f);
                 Fx.Burst(item.position, color, 20, 3f, 0.2f, 0.6f, -0.5f, true);
                 item.gameObject.SetActive(false);
             });
