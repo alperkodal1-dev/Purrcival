@@ -16,10 +16,46 @@ bpy.ops.object.transform_apply(location=True,rotation=True,scale=True)
 for o in list(bpy.context.scene.objects):
     if o.type=='EMPTY': bpy.data.objects.remove(o)
 mesh.name="Purrcival"
+# Tripo'nun kendi iskeletini sök
+for m in list(mesh.modifiers): mesh.modifiers.remove(m)
+mesh.vertex_groups.clear()
+for o in list(bpy.context.scene.objects):
+    if o.type=='ARMATURE': bpy.data.objects.remove(o)
+HSCALE=max((v.co.z for v in mesh.data.vertices))
+# RECOLOR: dokuları 2K'ya indir, sarı kumaşı koyu altına boya
+import numpy as np, colorsys
+for img in list(bpy.data.images):
+    if img.size[0]==0:
+        base=bpy.data.images.get(img.name.rsplit('.',1)[0]) if img.name[-4:-3]=='.' else None
+        if base and base!=img and base.size[0]>0: img.user_remap(base); bpy.data.images.remove(img)
+        continue
+    if img.size[0]>2048: img.scale(2048,2048)
+    if 'basecolor' in img.name.lower():
+        a=np.array(img.pixels[:],dtype=np.float32).reshape(-1,4)
+        r,g,b=a[:,0],a[:,1],a[:,2]
+        mx=np.max(a[:,:3],1); mn=np.min(a[:,:3],1); d=mx-mn+1e-6
+        h=np.where(mx==r,((g-b)/d)%6,np.where(mx==g,(b-r)/d+2,(r-g)/d+4))/6.0
+        sat=d/(mx+1e-6)
+        m=(h>0.12)&(h<0.19)&(sat>0.45)&(mx>0.45)
+        # Görüntü pikselleri lineer olabilir; oransal karartma yeterli
+        lum=(r+g+b)/3
+        tgt=np.stack([lum*0.78,lum*0.62,lum*0.38],1)
+        a[m,:3]=tgt[m]*0.9
+        img.pixels[:]=a.ravel()
+        print("RECOLOR",int(m.sum()))
+    # Diske yaz + paketle: FBX'e gömülebilsin
+    import os, tempfile
+    ext='.png' if img.name.lower().endswith('.png') else '.jpg'
+    path=os.path.join(tempfile.gettempdir(),'ks_'+img.name.replace('.jpg','').replace('.png','')+ext)
+    img.filepath_raw=path; img.file_format='PNG' if ext=='.png' else 'JPEG'
+    try:
+        img.save(); img.filepath=path; img.reload(); img.pack()
+    except Exception as e: print('pack skip',img.name,e)
+print("HSCALE",HSCALE)
 
 P="mixamorig:"
 B={}
-def L(name,h,t,parent=None): B[name]=(Vector(h),Vector(t),parent)
+def L(name,h,t,parent=None): B[name]=(Vector(h)*HSCALE,Vector(t)*HSCALE,parent)
 L("Hips",(0,-0.02,0.24),(0,-0.02,0.30))
 L("Spine",(0,-0.02,0.30),(0,-0.03,0.37),"Hips")
 L("Spine1",(0,-0.03,0.37),(0,-0.04,0.44),"Spine")
@@ -56,7 +92,8 @@ def segd(p,a,b):
 groups={n:mesh.vertex_groups.new(name=P+n) for n in B}
 torso=["Hips","Spine","Spine1","Spine2","Neck"]
 for v in mesh.data.vertices:
-    p=v.co
+    p=v.co/HSCALE
+    pw=v.co
     side="Left" if p.x>0 else "Right"
     if p.z>0.62: cand=["Head"]
     elif p.z>0.56 and abs(p.x)<0.22: cand=["Neck","Head","Spine2"]
@@ -68,7 +105,7 @@ for v in mesh.data.vertices:
         groups[cand[0]].add([v.index],1.0,'REPLACE'); continue
     ws=[]
     for n in cand:
-        h,t,_=B[n]; d=segd(p,h,t); ws.append((1.0/(d**4+1e-7),n))
+        h,t,_=B[n]; d=segd(pw,h,t)/HSCALE; ws.append((1.0/(d**4+1e-7),n))
     ws.sort(reverse=True); ws=ws[:3]; tot=sum(w for w,_ in ws)
     for w,n in ws: groups[n].add([v.index],w/tot,'REPLACE')
 mod=mesh.modifiers.new("Armature",'ARMATURE'); mod.object=arm
@@ -168,7 +205,24 @@ rot("LeftLeg",(1,0,0),35)
 rot("Head",(0,1,0),12); rot("Spine1",(0,0,1),15)
 bpy.ops.object.mode_set(mode='OBJECT')
 # Test pozları: koşma ve saldırı karelerini GLB'ye çıkar
+def fix_images():
+    print("IMGS",[(i.name,i.has_data,tuple(i.size),i.packed_file is not None,i.source) for i in bpy.data.images])
+    for img in list(bpy.data.images):
+        if not img.has_data:
+            try: img.reload()
+            except Exception: pass
+        if not img.has_data or img.size[0]==0:
+            base=None
+            for o in bpy.data.images:
+                if o!=img and o.size[0]>0 and (img.name.startswith(o.name) or o.name.startswith(img.name.split('.jpg')[0])): base=o;break
+            print('fix',img.name,'->',base.name if base else None)
+            if base is None:
+                for o in bpy.data.images:
+                    if o!=img and o.has_data and img.name.split('.')[0]==o.name.split('.')[0]: base=o;break
+            if base: img.user_remap(base)
+            bpy.data.images.remove(img)
 def bake_test(action_name,frame,out):
+    fix_images()
     arm.animation_data.action=bpy.data.actions[action_name]
     bpy.context.scene.frame_set(frame)
     bpy.ops.object.select_all(action='DESELECT')
