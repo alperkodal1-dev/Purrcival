@@ -215,6 +215,12 @@ namespace KediSovalye
             // İksir
             var pot = UISkin.Rect("iksirBtn", area, new Vector2(1, 0), new Vector2(0.5f, 0.5f), new Vector2(-470, 70), new Vector2(100, 100));
             var pi = pot.gameObject.AddComponent<Image>(); pi.sprite = UISkin.AbilityIcon("potion", KS.Hex("e2405a"));
+            var ring = Resources.Load<Texture2D>("UI/SlotRing");
+            if (ring != null)
+            {
+                var rr = UISkin.Stretch("halka", pot, -14).gameObject.AddComponent<Image>();
+                rr.sprite = Sprite.Create(ring, new Rect(0, 0, ring.width, ring.height), new Vector2(0.5f, 0.5f)); rr.raycastTarget = false;
+            }
             pot.gameObject.AddComponent<Button>().onClick.AddListener(() => hero.DrinkPotion());
             pot.gameObject.AddComponent<ButtonPop>();
             // Etkileşim düğmesi (yakında bir şey varsa görünür)
