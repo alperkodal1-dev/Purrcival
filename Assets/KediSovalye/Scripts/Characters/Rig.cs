@@ -55,7 +55,7 @@ namespace KediSovalye
             action = act; actionT = 0; actionDur = dur;
             if (animator)
             {
-                string trig = act == "cast" ? "Cast" : act == "spin" ? "Spin" : "Attack";
+                string trig = act == "cast" ? "Cast" : act == "spin" ? "Spin" : act == "dash" ? "Dash" : act == "victory" ? "Victory" : act == "interact" ? "Interact" : "Attack";
                 Trigger(trig);
             }
         }

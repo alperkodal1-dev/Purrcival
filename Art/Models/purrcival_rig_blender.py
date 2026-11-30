@@ -180,6 +180,90 @@ for b in pb: b.rotation_quaternion=(1,0,0,0); b.location=(0,0,0)
 bpy.ops.object.mode_set(mode='OBJECT')
 bpy.context.scene.render.fps=30
 
+# ---- Quaternius UAL (CC0) animasyonlarını kedinin iskeletine aktar (retarget)
+import os
+UAL=os.environ.get("UAL_PATH")
+if UAL and os.path.exists(UAL):
+    bpy.ops.object.mode_set(mode='OBJECT')
+    before=set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=UAL)
+    src=[o for o in bpy.data.objects if o not in before and o.type=='ARMATURE'][0]
+    junk=[o for o in bpy.data.objects if o not in before]
+    MAP={"Hips":"DEF-hips","Spine":"DEF-spine.001","Spine1":"DEF-spine.002","Spine2":"DEF-spine.003","Neck":"DEF-neck","Head":"DEF-head"}
+    for side,sx in (("Left","L"),("Right","R")):
+        MAP.update({side+"Shoulder":"DEF-shoulder."+sx,side+"Arm":"DEF-upper_arm."+sx,side+"ForeArm":"DEF-forearm."+sx,side+"Hand":"DEF-hand."+sx,
+                    side+"UpLeg":"DEF-thigh."+sx,side+"Leg":"DEF-shin."+sx,side+"Foot":"DEF-foot."+sx,side+"ToeBase":"DEF-toe."+sx})
+    order=[n for n in B]  # ebeveyn-önce sırası (B sözlüğü hiyerarşik eklendi)
+    src_hips_h=src.data.bones["DEF-hips"].head_local.z
+    tgt_hips_h=B["Hips"][0].z
+    ratio=tgt_hips_h/src_hips_h
+    def retarget(src_action,name,in_place=True,speed=1.0):
+        # Aynı adlı eski (elle yapılmış) animasyonu sil
+        old=bpy.data.actions.get(name)
+        if old:
+            for tr in list(arm.animation_data.nla_tracks):
+                if tr.name==name: arm.animation_data.nla_tracks.remove(tr)
+            bpy.data.actions.remove(old)
+        sa=bpy.data.actions[src_action]
+        src.animation_data_create(); src.animation_data.action=sa
+        act=bpy.data.actions.new(name); arm.animation_data_create(); arm.animation_data.action=act
+        f0,f1=int(sa.frame_range[0]),int(sa.frame_range[1])
+        rest_hips=src.data.bones["DEF-hips"].head_local.copy()
+        pbs=arm.pose.bones
+        for b in pbs: b.rotation_mode='QUATERNION'
+        tf=1
+        f=f0
+        while f<=f1+0.001:
+            bpy.context.scene.frame_set(int(f),subframe=f-int(f))
+            desired={}
+            for n in order:
+                tb=arm.data.bones[P+n]
+                Rt_rest=tb.matrix_local.to_3x3()
+                if n in MAP:
+                    sb=src.data.bones[MAP[n]]
+                    Rs=src.pose.bones[MAP[n]].matrix.to_3x3()
+                    delta=Rs@sb.matrix_local.to_3x3().inverted()
+                    D=delta@Rt_rest
+                else:
+                    par=tb.parent
+                    D=(desired[par.name[len(P):]]@par.matrix_local.to_3x3().inverted()@Rt_rest) if par else Rt_rest
+                desired[n]=D
+                par=tb.parent
+                if par:
+                    rest_rel=par.matrix_local.to_3x3().inverted()@Rt_rest
+                    basis=rest_rel.inverted()@desired[par.name[len(P):]].inverted()@D
+                else:
+                    basis=Rt_rest.inverted()@D
+                pb=pbs[P+n]
+                pb.rotation_quaternion=basis.to_quaternion()
+                pb.keyframe_insert("rotation_quaternion",frame=tf)
+            # Kalça hareketi (oranlanmış); döngülerde yerinde
+            dp=(src.pose.bones["DEF-hips"].head-rest_hips)*ratio
+            if in_place: dp.x=0; dp.y=0
+            hb=arm.data.bones[P+"Hips"]
+            loc=hb.matrix_local.to_3x3().inverted()@dp
+            pbs[P+"Hips"].location=loc
+            pbs[P+"Hips"].keyframe_insert("location",frame=tf)
+            tf+=1; f+=speed
+        act.use_fake_user=True
+        tr=arm.animation_data.nla_tracks.new(); tr.name=name; tr.strips.new(name,1,act); tr.mute=True
+        print("RETARGET",name,"<-",src_action,tf-1,"kare")
+    retarget("Sword_Idle_Rig","Idle")
+    retarget("Jog_Fwd_Loop_Rig","Run")
+    retarget("Sword_Attack_Rig","Attack",speed=1.4)
+    retarget("Spell_Simple_Shoot_Rig","Cast")
+    retarget("Hit_Chest_Rig","Hit")
+    retarget("Death01_Rig","Death",in_place=False)
+    retarget("Roll_Rig","Dash",speed=1.3)
+    retarget("Dance_Loop_Rig","Victory")
+    retarget("Interact_Rig","Interact")
+    arm.animation_data.action=None
+    for b in arm.pose.bones: b.rotation_quaternion=(1,0,0,0); b.location=(0,0,0)
+    # Kaynak iskeleti ve animasyonlarını temizle (FBX'e girmesin)
+    for o in junk: bpy.data.objects.remove(o,do_unlink=True)
+    for a in list(bpy.data.actions):
+        if a.name.endswith("_Rig"): bpy.data.actions.remove(a)
+
 # ---- Dışa aktar (Unity için)
 bpy.ops.object.select_all(action='DESELECT')
 arm.select_set(True); mesh.select_set(True)
@@ -235,6 +319,8 @@ def bake_test(action_name,frame,out):
 bake_test("Idle",1,test_png.replace('.png','_idle.glb'))
 bake_test("Run",1,test_png.replace('.png','_run.glb'))
 bake_test("Attack",7,test_png.replace('.png','_atk.glb'))
-bake_test("Cast",15,test_png.replace('.png','_cast.glb'))
+bake_test("Attack",14,test_png.replace('.png','_atk2.glb'))
+bake_test("Dash",12,test_png.replace('.png','_dash.glb'))
+bake_test("Cast",6,test_png.replace('.png','_cast.glb'))
 bake_test("Spin",9,test_png.replace('.png','_spin.glb'))
 print("DONE")

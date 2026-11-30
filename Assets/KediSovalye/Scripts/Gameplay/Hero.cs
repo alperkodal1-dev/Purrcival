@@ -406,6 +406,7 @@ namespace KediSovalye
             unit.FaceInstant(dir);
             lockT = 0.25f;
             unit.invulnerable = 0.35f;
+            unit.rig.Play("dash", 0.4f);
             AudioFX.Play("spin", 0.5f, 0);
             var hit = new System.Collections.Generic.HashSet<Unit>();
             float t = 0, dur = 0.2f, dist = 6.5f;

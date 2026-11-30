@@ -41,7 +41,7 @@ namespace KediSovalye.EditorTools
             foreach (var c in clips)
             {
                 string n = c.name.ToLowerInvariant();
-                bool loop = n.Contains("idle") || n.Contains("run") || n.Contains("walk");
+                bool loop = n.Contains("idle") || n.Contains("run") || n.Contains("walk") || n.Contains("victory");
                 c.loopTime = loop;
                 c.loopPose = loop;
                 c.lockRootRotation = true;
@@ -91,7 +91,7 @@ namespace KediSovalye.EditorTools
             AssetDatabase.DeleteAsset(ctrlPath);
             var ctrl = AnimatorController.CreateAnimatorControllerAtPath(ctrlPath);
             ctrl.AddParameter("Speed", AnimatorControllerParameterType.Float);
-            foreach (var t in new[] { "Attack", "Cast", "Spin", "Hit", "Die" })
+            foreach (var t in new[] { "Attack", "Cast", "Spin", "Hit", "Die", "Dash", "Victory", "Interact" })
                 ctrl.AddParameter(t, AnimatorControllerParameterType.Trigger);
             var sm = ctrl.layers[0].stateMachine;
 
@@ -130,6 +130,9 @@ namespace KediSovalye.EditorTools
             OneShot("Spin", "Spin", spinClip);
             OneShot("Hit", "Hit", hitClip);
             OneShot("Death", "Die", dieClip, false);
+            OneShot("Dash", "Dash", Find(clips, "dash", "roll"));
+            OneShot("Victory", "Victory", Find(clips, "victory", "dance"), false);
+            OneShot("Interact", "Interact", Find(clips, "interact", "pickup"));
             EditorUtility.SetDirty(ctrl);
             AssetDatabase.SaveAssets();
             Debug.Log($"[Kedi Şövalye] {name}: {clips.Count} animasyon bağlandı → {ctrlPath}");

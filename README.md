@@ -25,3 +25,7 @@ Warcraft 3 tarzı, hikâyeli 3D mobil aksiyon-macera oyunu (Unity 6, URP). Andro
 - `Art/`: referans görseller
 
 Bir klasörde model yoksa oyun, koddan üretilen geçici 3D modeli kullanır.
+
+## Lisanslar (üçüncü taraf)
+- **Animasyonlar:** Universal Animation Library, Quaternius (quaternius.com), CC0 1.0. Kedinin iskeletine Blender ile aktarıldı.
+- **Fontlar:** Cinzel ve Nunito, SIL Open Font License (Google Fonts).
