@@ -35,6 +35,15 @@ namespace KediSovalye.EditorTools
         /// <summary>Karakter dokuları: _Normal → normal map, diğerleri sRGB renk; mobil için 2K sınırı.</summary>
         void OnPreprocessTexture()
         {
+            if (assetPath.StartsWith("Assets/KediSovalye/Resources/UI/"))
+            {
+                var ui = (TextureImporter)assetImporter;
+                ui.textureType = TextureImporterType.Sprite;
+                ui.alphaIsTransparency = true;
+                ui.mipmapEnabled = false;
+                ui.maxTextureSize = 512;
+                return;
+            }
             if (!assetPath.StartsWith(Folder + "Tex/")) return;
             var ti = (TextureImporter)assetImporter;
             bool normal = Path.GetFileNameWithoutExtension(assetPath).EndsWith("_Normal");

@@ -86,6 +86,14 @@ namespace KediSovalye
         public static Sprite AbilityIcon(string id, Color c)
         {
             if (icons.TryGetValue(id, out var s)) return s;
+            // Önce el çizimi ikon (Resources/UI/Icons/{id}.png), yoksa koddan üretilen ikon
+            var art = Resources.Load<Texture2D>("UI/Icons/" + id);
+            if (art != null)
+            {
+                s = Sprite.Create(art, new Rect(0, 0, art.width, art.height), new Vector2(0.5f, 0.5f));
+                icons[id] = s;
+                return s;
+            }
             const int S = 128;
             var t = Tex.New(S, S, true, TextureWrapMode.Clamp);
             var px = new Color[S * S];
