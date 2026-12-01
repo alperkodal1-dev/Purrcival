@@ -186,7 +186,7 @@ namespace KediSovalye
     public class CreekBridge : MonoBehaviour
     {
         PoisonCreek creek;
-        float length;
+        float length; bool isModel;
         readonly List<Transform> pieces = new List<Transform>();
 
         public static CreekBridge Create(Transform parent, PoisonCreek creek, Vector3 center, float length, float width, bool small = false)
@@ -196,6 +196,8 @@ namespace KediSovalye
             go.transform.position = center;
             var br = go.AddComponent<CreekBridge>(); br.creek = creek; br.length = length;
             var model = Props.Fit(small ? "FootBridge" : "WoodBridge", go.transform, center, 0, small ? 1.2f : 1.8f);
+            bool narrowed = false;
+            if (model == null && small) { model = Props.Fit("WoodBridge", go.transform, center, 0, 1.4f); narrowed = model != null; }
             if (model != null)
             {
                 // Modeli dereye dik olacak şekilde boyutlandır: en uzun kenar = köprü boyu
@@ -204,7 +206,9 @@ namespace KediSovalye
                 bb = Props.BoundsOf(model);
                 float s = length / Mathf.Max(0.01f, Mathf.Max(bb.size.x, bb.size.z));
                 model.transform.localScale *= s;
+                if (narrowed) { var ls = model.transform.localScale; model.transform.localScale = new Vector3(ls.x * 0.6f, ls.y * 0.8f, ls.z); }   // dar, alçak yaya köprüsü
                 br.pieces.Add(model.transform);
+                br.isModel = true;
                 return br;
             }
             var wood = Mat.Lit(KS.Hex("7a5434"), 0f, 0.25f);
@@ -238,6 +242,32 @@ namespace KediSovalye
             Fx.Burst(transform.position + Vector3.up * 0.3f, green, 40, 5f, 0.3f, 0.9f, 2f, true, 0.4f);
             CameraRig.I?.Shake(0.4f, 0.7f);
             AudioFX.Play("slam", 0.9f);
+            if (isModel && pieces.Count > 0 && pieces[0])
+            {
+                var m = pieces[0]; var p0 = m.position; var r0 = m.rotation;
+                for (float k = 0; k < 0.35f; k += Time.deltaTime) { m.position = p0 + Random.insideUnitSphere * 0.08f; yield return null; }   // çatırdama
+                float tilt = Random.value < 0.5f ? -1f : 1f;
+                for (float k = 0; k < 1f; k += Time.deltaTime / 1.3f)
+                {
+                    float e = k * k;
+                    m.position = p0 + Vector3.down * 1.6f * e;
+                    m.rotation = Quaternion.Euler(18f * tilt * e, 0, 10f * tilt * e) * r0;
+                    if (Random.value < 0.15f) Fx.Burst(p0 + new Vector3(Random.Range(-1.5f, 1.5f), 0, Random.Range(-length / 2f, length / 2f)), green, 8, 3f, 0.2f, 0.6f, 1.5f, true);
+                    yield return null;
+                }
+                for (int i = 0; i < 6; i++) Fx.Burst(p0 + new Vector3(Random.Range(-1.5f, 1.5f), 0, Random.Range(-2f, 2f)), green, 12, 3.5f, 0.25f, 0.7f, 1.8f, true);
+                m.gameObject.SetActive(Props.BoundsOf(m.gameObject).max.y > -0.2f);   // tamamen battıysa gizle, uçları görünüyorsa kalsın
+                var bk = Props.Fit("BrokenBridge", transform.parent, transform.position, 0, 1.6f);
+                if (bk != null)
+                {
+                    m.gameObject.SetActive(false);
+                    var b2 = Props.BoundsOf(bk);
+                    if (b2.size.x > b2.size.z) bk.transform.rotation = Quaternion.Euler(0, 90, 0) * bk.transform.rotation;
+                    b2 = Props.BoundsOf(bk);
+                    bk.transform.localScale *= length / Mathf.Max(0.01f, Mathf.Max(b2.size.x, b2.size.z));
+                }
+                yield break;
+            }
             var vel = new List<Vector3>(); var spin = new List<Vector3>();
             foreach (var p in pieces) { vel.Add(new Vector3(Random.Range(-2f, 2f), Random.Range(2f, 5f), Random.Range(-2f, 2f))); spin.Add(Random.insideUnitSphere * 360f); }
             float t = 0;

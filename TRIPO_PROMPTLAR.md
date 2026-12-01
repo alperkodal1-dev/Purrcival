@@ -132,3 +132,5 @@ Dere koddan çiziliyor (akan parlak yeşil su, çamurlu kıyı, sis, kabarcık: 
 | `CreekRock` | `cluster of smooth wet riverbank stones with green slime and moss, low and flat` | Kıyı süsü. ~2k üçgen |
 | `SwampReeds` | `clump of tall swamp reeds and cattails with a few sickly yellow-green leaves` | Kıyı süsü. ~2k üçgen |
 | `DeadTree` | `small twisted dead tree with bare black branches, poisoned bark with green glowing cracks` | Kıyıda seyrek. ~4k üçgen |
+
+**Az krediyle (öncelik):** 1) `WoodBridge` 2) `CreekSegment` — bu ikisi yeter (yaya köprüsü = WoodBridge dar ölçek, köprü çökünce model eğilip zehre gömülür, kıyı süsleri CreekSegment'in içinde). 3) İsteğe bağlı `BrokenBridge` (çöküşten sonra kalan kırık uçlar).
