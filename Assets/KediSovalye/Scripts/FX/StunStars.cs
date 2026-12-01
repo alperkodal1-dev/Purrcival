@@ -5,15 +5,18 @@ namespace KediSovalye
     /// <summary>Sersemleme efekti: başın üstünde dönen parlak sarı yıldızlar (çizgi film tarzı) + hafif ışık.</summary>
     public class StunStars : MonoBehaviour
     {
-        Transform ring;
-        float t;
+        Transform ring, follow;
+        float t, height;
 
         public static StunStars Attach(Transform target, float height)
         {
             var go = new GameObject("SersemYildizlar");
-            go.transform.SetParent(target, false);
-            go.transform.localPosition = Vector3.up * height;
+            // Kafa kemiğini takip eder (yere düşünce yıldızlar başın üstünde kalsın), kemiğin dönüşünü almaz
+            var head = Models.FindDeep(target, "mixamorig:Head") ?? Models.FindDeep(target, "Head");
+            go.transform.SetParent(target, true);
             var s = go.AddComponent<StunStars>();
+            s.follow = head != null ? head : target; s.height = head != null ? 0.32f : height;
+            go.transform.position = s.follow.position + Vector3.up * s.height;
             s.ring = new GameObject("halka").transform; s.ring.SetParent(go.transform, false);
             var mat = Mat.FxAdd(new Color(1f, 0.92f, 0.35f, 1f), Tex.Spark());
             for (int i = 0; i < 5; i++)
@@ -28,6 +31,7 @@ namespace KediSovalye
         void Update()
         {
             t += Time.deltaTime;
+            if (follow) { transform.position = follow.position + Vector3.up * height; transform.rotation = Quaternion.identity; }
             ring.localRotation = Quaternion.Euler(Mathf.Sin(t * 2f) * 12f, t * 220f, 0);
             var cam = CameraRig.I ? CameraRig.I.cam.transform : null;
             foreach (Transform c in ring)

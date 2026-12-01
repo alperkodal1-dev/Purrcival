@@ -187,6 +187,12 @@ namespace KediSovalye
             // Sersemletme: kedi yere düşer, başının üstünde yıldızlar döner, ekran sarsılır ve bulanıklaşır
             hero.unit.rig?.Die();
             var stars = StunStars.Attach(hero.transform, 1.1f);
+            // Yakın çekim: kamera yerdeki kediye, yandan ve hafif yukarıdan (kral arka planda)
+            {
+                var toK = (kp - hp).Flat().normalized; var acr = Vector3.Cross(Vector3.up, toK);
+                if (World.Blocked(hp + acr * 3f, 0.8f)) acr = -acr;
+                CameraRig.I.Shot(hp + acr * 3.4f - toK * 1.6f + Vector3.up * 2.4f, hp + acr * 2.6f - toK * 1.2f + Vector3.up * 1.9f, hp + Vector3.up * 0.35f + toK * 0.6f, 4f);
+            }
             FloatingText.Show(hero.unit.Pos + Vector3.up * 2.4f, "STUNNED", new Color(1f, 0.95f, 0.5f), 1.1f);
             PostFX.I?.Flash(0.6f);
             CameraRig.I.Shake(0.4f, 0.6f);
