@@ -319,6 +319,7 @@ namespace KediSovalye
             Solidify.Clear();
             Solidify.Run(levelRoot.transform, current.heroSpawn);   // katı objeler: karakter içinden geçmez, kamera içine girmez
             bool asAldric = current is AldricChapter;
+            if (!asAldric) Hero.EnsureChapterLevel(index);
             var hero = Hero.Spawn(current.heroSpawn, current.heroYaw, asAldric);
             // Karanlık bölgeler: kahramanı her zaman görünür kılan, onu takip eden yumuşak ışık
             var th = LevelBuilder.Current;

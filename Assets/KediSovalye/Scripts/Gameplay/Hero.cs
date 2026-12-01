@@ -8,7 +8,8 @@ namespace KediSovalye
         public float cooldown, manaCost, cd;
         public Color color;
         public string requiresRelic;   // Bu eşya kazanılmadan kilitli
-        public bool Unlocked => string.IsNullOrEmpty(requiresRelic) || Relics.Has(requiresRelic);
+        public int reqLevel = 1;       // Bu seviyeye gelmeden kilitli (yetenekler seviye seviye açılır)
+        public bool Unlocked => (string.IsNullOrEmpty(requiresRelic) || Relics.Has(requiresRelic)) && (Hero.I == null || Hero.I.isAldric || SaveSystem.Data.level >= reqLevel);
         public bool Ready(Hero h) => Unlocked && cd <= 0 && h.mana >= manaCost;
     }
 
@@ -59,7 +60,16 @@ namespace KediSovalye
         public int Level => SaveSystem.Data.level;
         public int XpNext => 100 + (Level - 1) * 60;
 
-        public float BaseDamage => 16 + Level * 3 + sword.bonusDamage;
+        /// <summary>Bölümlerin hedef seviyesi: I → 1, II → 5, Ara → (Aldric), III → 9, IV → 13. Altındaysa bölüm başında yükseltilir.</summary>
+        public static readonly int[] ChapterMinLevel = { 1, 5, 5, 9, 13 };
+        public static void EnsureChapterLevel(int chapter)
+        {
+            var d = SaveSystem.Data;
+            int min = ChapterMinLevel[Mathf.Clamp(chapter, 0, ChapterMinLevel.Length - 1)];
+            if (d.level < min) { d.level = min; d.xp = 0; SaveSystem.Save(); }
+        }
+
+        public float BaseDamage => 16 + Level * 4 + sword.bonusDamage;   // her seviye belirgin güç
 
         public bool isAldric;   // Ara bölüm: oyuncu genç Aldric'i yönetir
 
@@ -89,11 +99,11 @@ namespace KediSovalye
             h.abilities = new[]
             {
                 new Ability { id = "cleave", key = "Q", name = "Sword Sweep", desc = "Swings in a wide arc, dealing 2x damage to every enemy in front of you.", cooldown = 4f, manaCost = 15, color = KS.Hex("ffd27a") },
-                new Ability { id = "spin", key = "E", name = "Storm Spin", desc = "Spins with the sword, hitting all nearby enemies 3 times.", cooldown = 9f, manaCost = 30, color = KS.Hex("7ad7ff") },
-                new Ability { id = "light", key = "C", name = "Holy Light", desc = "Restores 35% of your health and halves damage taken for 6 s.", cooldown = 14f, manaCost = 25, color = KS.Hex("fff1a8") },
+                new Ability { id = "spin", reqLevel = 3, key = "E", name = "Storm Spin", desc = "Spins with the sword, hitting all nearby enemies 3 times.", cooldown = 9f, manaCost = 30, color = KS.Hex("7ad7ff") },
+                new Ability { id = "light", reqLevel = 5, key = "C", name = "Holy Light", desc = "Restores 35% of your health and halves damage taken for 6 s.", cooldown = 14f, manaCost = 25, color = KS.Hex("fff1a8") },
                 new Ability { id = "dash", key = "Shift", name = "Moon Step", desc = "Power of the Moon Cloak: dash forward, take no damage while dashing, and slam into enemies in your path.", cooldown = 5f, manaCost = 10, color = KS.Hex("6f9bff"), requiresRelic = Relics.MoonCloak },
-                new Ability { id = "ulti", requiresRelic = Relics.OathSigil, key = "R", name = "Aldric's Call", desc = "ULTIMATE: Summons the legendary Aldric the Undying to your side for 25 seconds. His arrival sends out a shockwave.", cooldown = 60f, manaCost = 60, color = KS.Hex("ff9a2e") },
-                new Ability { id = "combo", requiresRelic = Relics.Bond, key = "T", name = "Moon & Oath Strike", desc = "COMBO: Purrcival leaps into the air as Aldric slams his sword down. Huge area damage and stun. Usable while Aldric is with you.", cooldown = 25f, manaCost = 50, color = KS.Hex("bfe8ff") },
+                new Ability { id = "ulti", reqLevel = 9, requiresRelic = Relics.OathSigil, key = "R", name = "Aldric's Call", desc = "ULTIMATE: Summons the legendary Aldric the Undying to your side for 25 seconds. His arrival sends out a shockwave.", cooldown = 60f, manaCost = 60, color = KS.Hex("ff9a2e") },
+                new Ability { id = "combo", reqLevel = 13, requiresRelic = Relics.Bond, key = "T", name = "Moon & Oath Strike", desc = "COMBO: Purrcival leaps into the air as Aldric slams his sword down. Huge area damage and stun. Usable while Aldric is with you.", cooldown = 25f, manaCost = 50, color = KS.Hex("bfe8ff") },
             };
             I = h;
             return h;
@@ -140,7 +150,7 @@ namespace KediSovalye
                 if (full) { unit.hp = unit.maxHp; mana = maxMana; }
                 return;
             }
-            unit.maxHp = 220 + (Level - 1) * 35 + (Relics.Has(Relics.MoonCloak) ? 60 : 0);
+            unit.maxHp = 220 + (Level - 1) * 48 + (Relics.Has(Relics.MoonCloak) ? 60 : 0);
             unit.moveSpeed = 5.2f * (Relics.Has(Relics.MoonCloak) ? 1.15f : 1f);
             unit.armor = 3 + Level;
             unit.damage = BaseDamage * (Relics.Has(Relics.OathSigil) ? 1.1f : 1f);
@@ -191,6 +201,10 @@ namespace KediSovalye
                 Fx.Burst(unit.Pos + Vector3.up, new Color(1f, 0.85f, 0.4f), 40, 4f, 0.3f, 1f, -0.5f, true);
                 FloatingText.Show(unit.Pos + Vector3.up * 2.6f, "LEVEL " + d.level + "!", new Color(1f, 0.85f, 0.3f), 1.6f);
                 AudioFX.Play("levelup", 0.8f, 0);
+                UI.I?.Toast(Loc.T("Level") + " " + d.level + "!  +48 " + Loc.T("health") + ", +4 " + Loc.T("damage"));
+                foreach (var a in abilities)
+                    if (a.reqLevel == d.level && (string.IsNullOrEmpty(a.requiresRelic) || Relics.Has(a.requiresRelic)))
+                        UI.I?.AbilityUnlocked(a);
                 PackFx.Spawn("levelup", unit.Pos, 1f, 2.5f, transform);
                 PackFx.Spawn("levelup_stars", unit.Pos + Vector3.up * 3f, 1f, 3f);
             }

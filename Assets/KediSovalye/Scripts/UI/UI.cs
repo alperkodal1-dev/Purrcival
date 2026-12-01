@@ -709,6 +709,33 @@ namespace KediSovalye
             UISkin.Button(panel, "To Bag", new Vector2(0.5f, 0), new Vector2(170, 66), new Vector2(300, 78), () => { CloseModal(panel); done?.Invoke(); }, 28);
         }
 
+        /// <summary>Seviye atlayınca açılan yetenek: ekran ortasında simge + ad + açıklama, eylem çubuğundaki düğme parlar.</summary>
+        public void AbilityUnlocked(Ability a)
+        {
+            StartCoroutine(AbilityUnlockedCo(a));
+        }
+
+        IEnumerator AbilityUnlockedCo(Ability a)
+        {
+            yield return new WaitForSeconds(0.8f);
+            var root = UISkin.Rect("YeniYetenek", overlayLayer, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 140), new Vector2(760, 190));
+            var cg = root.gameObject.AddComponent<CanvasGroup>(); cg.blocksRaycasts = false;
+            var band = UISkin.Img(root, UISkin.Radial, new Color(0, 0, 0, 0.75f)); band.rectTransform.localScale = new Vector3(1.2f, 1.4f, 1);
+            var ic = UISkin.Rect("simge", root, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(30, 0), new Vector2(130, 130));
+            UISkin.Img(UISkin.Stretch("hale", ic, -30), UISkin.Radial, new Color(a.color.r, a.color.g, a.color.b, 0.8f));
+            UISkin.Img(ic, UISkin.AbilityIcon(a.id, a.color), Color.white);
+            var t = UISkin.Label(UISkin.Rect("yazi", root, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(185, 0), new Vector2(560, 170)),
+                $"<size=22><color=#ffd24a>{Loc.T("NEW ABILITY")}</color></size>\n<size=36>{Loc.T(a.name)}  <color=#ffffff>({a.key})</color></size>\n<size=19>{Loc.T(a.desc)}</size>", 30, new Color(1f, 0.92f, 0.7f), TextAnchor.MiddleLeft, true);
+            t.horizontalOverflow = HorizontalWrapMode.Wrap;
+            t.gameObject.AddComponent<Outline>().effectColor = Color.black;
+            AudioFX.Play("magic", 0.7f, 0);
+            for (float k = 0; k < 1f; k += Time.unscaledDeltaTime / 0.35f) { cg.alpha = k; root.localScale = Vector3.one * Mathf.Lerp(0.8f, 1f, KS.EaseOutBack(k)); yield return null; }
+            cg.alpha = 1; root.localScale = Vector3.one;
+            yield return new WaitForSecondsRealtime(3.2f);
+            for (float k = 1; k > 0f; k -= Time.unscaledDeltaTime / 0.5f) { cg.alpha = k; yield return null; }
+            Destroy(root.gameObject);
+        }
+
         public void ShowRelic(RelicDef r)
         {
             var panel = Modal("New Power!", 900, 480);
@@ -1208,7 +1235,7 @@ namespace KediSovalye
         readonly int index;
         readonly Hero hero;
         readonly Image cdFill, lockImg, icon;
-        readonly Text cdText;
+        readonly Text cdText; Text lockText;
         readonly GameObject go;
 
         public AbilityButton(RectTransform parent, int index, string id, Color c, Vector2 pos, float size, string key, Hero hero)
@@ -1226,7 +1253,7 @@ namespace KediSovalye
             cdFill.type = Image.Type.Filled; cdFill.fillMethod = Image.FillMethod.Radial360; cdFill.fillOrigin = 2; cdFill.fillClockwise = false;
             cdText = UISkin.Label(rt, "", (int)(size * 0.3f), Color.white, TextAnchor.MiddleCenter, true);
             lockImg = UISkin.Img(rt, UISkin.Round, new Color(0.05f, 0.05f, 0.08f, 0.82f), "kilit");
-            UISkin.Label(lockImg.transform, "Locked", (int)(size * 0.16f), new Color(1, 1, 1, 0.7f), TextAnchor.MiddleCenter, true);
+            lockText = UISkin.Label(lockImg.transform, "Locked", (int)(size * 0.16f), new Color(1, 1, 1, 0.7f), TextAnchor.MiddleCenter, true);
             if (index >= 0 && !Input.touchSupported)
             {
                 var keyBadge = UISkin.Rect("tus", rt, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-4, 4), new Vector2(size * 0.8f, 26));
@@ -1242,6 +1269,8 @@ namespace KediSovalye
             bool unlocked = a.Unlocked;
             if (a.id == "combo") go.SetActive(unlocked);
             lockImg.gameObject.SetActive(!unlocked);
+            if (!unlocked && lockText != null)
+                lockText.text = !string.IsNullOrEmpty(a.requiresRelic) && !Relics.Has(a.requiresRelic) ? Loc.T("Locked") : Loc.T("Lv") + " " + a.reqLevel;
             cdFill.fillAmount = a.cd > 0 ? a.cd / a.cooldown : 0;
             cdText.text = (a.cd > 0 ? Mathf.CeilToInt(a.cd).ToString() : "");
             icon.color = unlocked && hero.mana < a.manaCost ? new Color(0.45f, 0.55f, 1f) : Color.white;
