@@ -240,7 +240,7 @@ namespace KediSovalye
             if (flowersTex != null) td.SetDetailLayer(0, 0, 1, flower);
             int q = SaveSystem.Data.quality;
             t.drawTreesAndFoliage = true;
-            t.detailObjectDistance = q == 0 ? 22f : q == 1 ? 32f : 45f;
+            t.detailObjectDistance = q == 0 ? 30f : q == 1 ? 50f : 80f;   // arkadan kamerada çim ufukta "patlayarak" beliriyordu
             t.detailObjectDensity = q == 0 ? 0.45f : q == 1 ? 0.75f : 1f;
         }
 

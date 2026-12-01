@@ -114,8 +114,8 @@ namespace KediSovalye
             AudioFX.Play("die", 0.6f);
             Fx.Burst(unit.Pos + Vector3.up * 0.5f, new Color(0.75f, 0.72f, 0.7f, 0.85f), 26, 2.2f, 0.9f, 1.1f, -0.4f, false, 0.6f);
             Fx.Burst(unit.Pos + Vector3.up * 0.8f, unit.isElite || unit.isBoss ? new Color(1f, 0.75f, 0.25f) : new Color(1f, 1f, 1f), unit.isElite ? 30 : 14, 4f, 0.18f, 0.5f, 1f, true, 0.3f);
-            if (unit.isElite || unit.isBoss) PackFx.Spawn("death_elite", unit.Pos + Vector3.up * 0.6f, unit.isBoss ? 2f : 1.2f, 3f);
-            else PackFx.Spawn("death", unit.Pos + Vector3.up * 0.4f, 1f, 2f);
+            if (unit.isElite || unit.isBoss) PackFx.Spawn("death_elite", unit.Pos + Vector3.up * 0.6f, unit.isBoss ? 1.3f : 0.8f, 2.5f);
+            else PackFx.Spawn("death", unit.Pos + Vector3.up * 0.4f, 0.6f, 1.5f);
             onDeath?.Invoke(this);
             Destroy(gameObject, 3f);
             enabled = false;
@@ -177,6 +177,13 @@ namespace KediSovalye
             {
                 unit.Move(Vector3.zero, dt);
                 unit.Face(target.Pos - unit.Pos, dt, 10f);
+                // PvP hissi: rolüne göre okunaklı (uyarılı) özel yetenek
+                if (!unit.isBoss && specialT <= Time.time && (kind == Models.RatKind.Kalkan || kind == Models.RatKind.Iri))
+                {
+                    specialT = Time.time + (kind == Models.RatKind.Kalkan ? 8f : 9f) + Random.Range(0f, 2f);
+                    StartCoroutine(kind == Models.RatKind.Kalkan ? ShieldBash(target) : BruteSmash(target));
+                    return;
+                }
                 if (attackTimer <= 0) StartCoroutine(Attack(target));
             }
         }
@@ -197,6 +204,53 @@ namespace KediSovalye
                     if (ai != null && !ai.alerted) { ai.alerted = true; }
                 }
             }
+        }
+
+        float specialT = 3f;
+
+        /// <summary>Kalkanlı fare: kalkanını kaldırır (0.7 sn uyarı), öne atılıp vurur; isabet ederse sersemletir ve geri iter.</summary>
+        IEnumerator ShieldBash(Unit t)
+        {
+            busy = true;
+            var red = new Color(1f, 0.35f, 0.2f);
+            var dir = (t.Pos - unit.Pos).Flat().normalized;
+            var hitPos = unit.Pos + dir * 1.6f;
+            Fx.Telegraph(hitPos, 1.3f, 0.7f, new Color(red.r, red.g, red.b, 0.7f));
+            FloatingText.Show(unit.Pos + Vector3.up * (unit.hpBarHeight + 0.3f), "!", red, 1.2f);
+            unit.rig.Play("cast", 0.7f);
+            yield return new WaitForSeconds(0.7f);
+            if (unit.Dead || unit.stunTime > 0) { busy = false; yield break; }
+            unit.rig.Play("attack", 0.5f);
+            transform.position = World.Resolve(unit.Pos + dir * 0.8f, unit.radius);
+            AudioFX.Play("slam", 0.6f);
+            Fx.Shockwave(hitPos, red, 1.3f, 0.3f);
+            foreach (var u in Unit.InRadius(hitPos, 1.3f, Team.Player))
+            {
+                u.TakeDamage(unit.damage * 0.8f, unit);
+                if (!u.isBoss) { u.Stun(0.9f); u.transform.position = World.Resolve(u.Pos + dir * 1.5f, u.radius); }
+            }
+            yield return new WaitForSeconds(0.5f);
+            busy = false;
+        }
+
+        /// <summary>İri fare: sopasını kaldırır (1 sn uyarı çemberi), yere vurur; alanda kalan ağır hasar alır.</summary>
+        IEnumerator BruteSmash(Unit t)
+        {
+            busy = true;
+            var orange = new Color(1f, 0.55f, 0.15f);
+            var p = t.Pos;
+            Fx.Telegraph(p, 1.9f, 1f, new Color(orange.r, orange.g, orange.b, 0.7f));
+            unit.FaceInstant(p - unit.Pos);
+            unit.rig.Play("slam", 1.1f);
+            yield return new WaitForSeconds(1f);
+            if (unit.Dead || unit.stunTime > 0) { busy = false; yield break; }
+            Fx.Shockwave(p, orange, 1.9f, 0.35f);
+            Fx.Burst(p + Vector3.up * 0.2f, new Color(0.6f, 0.5f, 0.4f), 18, 3f, 0.3f, 0.6f, 0.8f, false, 0.6f);
+            AudioFX.Play("slam", 0.8f);
+            CameraRig.I?.Shake(0.12f, 0.15f);
+            foreach (var u in Unit.InRadius(p, 1.9f, Team.Player)) u.TakeDamage(unit.damage * 1.7f, unit);
+            yield return new WaitForSeconds(0.6f);
+            busy = false;
         }
 
         Unit HurtAlly(float range)
@@ -287,8 +341,8 @@ namespace KediSovalye
         {
             // Yarı canda: zehir şişesi fırlatır (kahraman sersemler + zehirlenir), duman bombasıyla salonun öbür ucuna kaçar
             if (!poisoned && HpPct < 0.5f) { poisoned = true; StartCoroutine(PoisonFlee()); return; }
-            if (phase == 0 && HpPct < 0.7f) { phase = 1; onPhase?.Invoke(1); StartCoroutine(PhaseTalk(1, SummonAdds(Models.RatKind.Asker, Models.RatKind.Sapanci, Models.RatKind.Asker))); }
-            else if (phase == 1 && HpPct < 0.4f) { phase = 2; onPhase?.Invoke(2); StartCoroutine(PhaseTalk(2, SummonAdds(Models.RatKind.Iri, Models.RatKind.Sapanci, Models.RatKind.Asker, Models.RatKind.Sapanci))); }
+            if (phase == 0 && HpPct < 0.7f) { phase = 1; onPhase?.Invoke(1); PhaseBanner(1); StartCoroutine(PhaseTalk(1, Intermission(Models.RatKind.Kalkan, Models.RatKind.Okcu, Models.RatKind.Buyucu))); }
+            else if (phase == 1 && HpPct < 0.4f) { phase = 2; onPhase?.Invoke(2); PhaseBanner(2); StartCoroutine(PhaseTalk(2, SummonAdds(Models.RatKind.Iri, Models.RatKind.Sapanci, Models.RatKind.Asker, Models.RatKind.Sapanci))); }
         }
 
         IEnumerator PoisonFlee()
@@ -399,7 +453,7 @@ namespace KediSovalye
         /// <summary>Büyü küresi düştüğü yerde kısa süre yanan küçük bir alev bırakır (sapan taşı bırakmaz).</summary>
         void Scorch(Vector3 at)
         {
-            if (!homing) return;
+            if (!homing || src == null || !src.isBoss) return;   // sıradan büyücü küresi kahramanın dibinde yeşil alev sütunu bırakıyordu
             var g = at; g.y = target != null ? target.Pos.y : 0f;
             GroundFire.Spawn(g, 0.9f, 2f, dmg * 0.2f, src, col);
         }

@@ -197,6 +197,7 @@ namespace KediSovalye
         public override IEnumerator Run()
         {
             yield return Say(
+                new Line("", "Across the moonstone bridge, the crater of the burning mountain opened beneath them."),
                 new Line("", "The moon has gone dark. A purple darkness rises from the broken seal."),
                 new Line("aldric", "Purrcival. This time I will not wait to be called. My oath is with you, to the very end."));
             // Kalıcı Aldric + Yemin Bağı

@@ -77,7 +77,7 @@ namespace KediSovalye
             var urp = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
             if (urp != null)
             {
-                urp.shadowDistance = q == 0 ? 25f : q == 1 ? 45f : 70f;
+                urp.shadowDistance = q == 0 ? 30f : q == 1 ? 55f : 90f;
                 urp.renderScale = q == 0 ? 0.8f : 1f;                       // Bulanıklığın asıl sebebi 0.9 idi
                 urp.msaaSampleCount = q == 0 ? 1 : q == 1 ? 2 : 4;
                 urp.shadowCascadeCount = q == 0 ? 1 : q == 1 ? 2 : 4;

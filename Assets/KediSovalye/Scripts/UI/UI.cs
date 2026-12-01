@@ -262,7 +262,7 @@ namespace KediSovalye
         void BuildAbilities()
         {
             // WoW eylem çubuğu: altta ortada eşit boy kareler (tuşu köşede) + iksir; sağ altta büyük saldırı
-            int n = Mathf.Min(hero.abilities.Length, 6);
+            int n = Mathf.Min(hero.abilities.Length, 7);
             const float S = 100, G = 12;
             float W = (n + 2) * (S + G) - G;   // yetenekler + can iksiri + mana iksiri (WC3 eşya yuvaları)
             var bar = UISkin.Rect("EylemCubugu", hud, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 18), new Vector2(W + 28, S + 28));

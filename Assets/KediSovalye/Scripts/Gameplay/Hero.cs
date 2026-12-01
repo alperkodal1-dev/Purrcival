@@ -163,6 +163,7 @@ namespace KediSovalye
                 new Ability { id = "light", key = "C", name = "Holy Light", desc = "Restores 35% of your health and halves damage taken for 6 s.", cooldown = 14f, manaCost = 25, color = KS.Hex("fff1a8") },
                 new Ability { id = "dash", key = "Shift", name = "Moon Step", desc = "Power of the Moon Cloak: dash forward, take no damage while dashing, and slam into enemies in your path.", cooldown = 5f, manaCost = 10, color = KS.Hex("6f9bff"), requiresRelic = Relics.MoonCloak },
                 new Ability { id = "ulti", ult = true, requiresRelic = Relics.OathSigil, key = "R", name = "Aldric's Call", desc = "ULTIMATE: Summons the legendary Aldric the Undying to your side for 25 seconds. His arrival sends out a shockwave.", cooldown = 60f, manaCost = 60, color = KS.Hex("ff9a2e") },
+                new Ability { id = "shadow", key = "V", name = "Shadowstep Execution", reqLevel = 7, desc = "Vanish into shadow, reappear behind a nearby enemy and execute it with both daggers. Does not work on bosses.", cooldown = 18f, manaCost = 35, color = KS.Hex("6fb0ff") },
                 new Ability { id = "combo", ult = true, free = true, requiresRelic = Relics.Bond, key = "T", name = "Moon & Oath Strike", desc = "COMBO: Purrcival leaps into the air as Aldric slams his sword down. Huge area damage and stun. Usable while Aldric is with you.", cooldown = 25f, manaCost = 50, color = KS.Hex("bfe8ff") },
             };
             I = h;
@@ -262,7 +263,7 @@ namespace KediSovalye
                 RecalcStats(true);
                 // WC3: kısa, dar altın ışık sütunu; savaşı kapatan dev parıltı yok
                 Fx.Pillar(unit.Pos, new Color(1f, 0.85f, 0.4f), 4f, 0.45f, 0.9f);
-                FloatingText.Show(unit.Pos + Vector3.up * 2.6f, "LEVEL " + d.level + "!", new Color(1f, 0.85f, 0.3f), 1.6f);
+                // (seviye yazısı üstteki bildirimde; kahramanın üstünde ikinci dev yazı yok)
                 AudioFX.Play("levelup", 0.8f, 0);
                 UI.I?.Toast(Loc.T("Level") + " " + d.level + "!  +48 " + Loc.T("health") + ", +4 " + Loc.T("damage"));
                 // Yetenek puanı ipucu sadece ilk seferde (her seviyede uzun yazı amatör duruyordu; "+" düğmeleri zaten parlıyor)
@@ -399,7 +400,8 @@ namespace KediSovalye
             if (Input.GetKeyDown(KeyCode.C) || Input.GetKeyDown(KeyCode.Alpha3)) Cast(2);
             if (Input.GetKeyDown(KeyCode.LeftShift) || Input.GetKeyDown(KeyCode.Alpha4)) Cast(3);
             if (Input.GetKeyDown(KeyCode.R) || Input.GetKeyDown(KeyCode.Alpha5)) Cast(isAldric ? 3 : 4);
-            if (Input.GetKeyDown(KeyCode.T) || Input.GetKeyDown(KeyCode.Alpha6)) Cast(5);
+            if (Input.GetKeyDown(KeyCode.T) || Input.GetKeyDown(KeyCode.Alpha6)) Cast(isAldric ? 5 : 6);
+            if (!isAldric && (Input.GetKeyDown(KeyCode.V) || Input.GetKeyDown(KeyCode.Alpha7))) Cast(5);
             if (Input.GetKeyDown(KeyCode.Space)) AttackNearest();
             if (Input.GetKeyDown(KeyCode.Tab)) CycleTarget();
             if (Input.GetKeyDown(KeyCode.F) || Input.GetKeyDown(KeyCode.Return)) Interact();
@@ -498,7 +500,7 @@ namespace KediSovalye
             if (sword.burnDps > 0) t.SetBurn(sword.burnDps, 3f, unit);
             Fx.Slash(unit.Pos, transform.eulerAngles.y + (altSwing ? 20 : -20), sword.glow.maxColorComponent > 0.3f ? sword.glow : new Color(1f, 0.95f, 0.8f), 1.8f, 110f);
             AudioFX.Play(crit ? "crit" : "hit", 0.7f);
-            if (crit) PackFx.Spawn("crit_hit", t.Pos + Vector3.up, 0.8f, 1.5f);
+            if (crit) PackFx.Spawn("crit_hit", t.Pos + Vector3.up, 0.55f, 1.2f);
             else PackFx.Spawn("hit_small", t.Pos + Vector3.up, 0.6f, 1f);
             if (crit) CameraRig.I.Shake(0.12f, 0.15f);
         }
@@ -570,6 +572,11 @@ namespace KediSovalye
             if (mana < a.manaCost) { FloatingText.Show(unit.Pos + Vector3.up * 2.3f, "Not enough mana", new Color(0.5f, 0.7f, 1f), 0.9f); AudioFX.Play("wrong", 0.25f); return false; }
             bool aldricHere = summon != null && !summon.unit.Dead;
             if (a.id == "ulti" && aldricHere && !summon.permanent) { FloatingText.Show(unit.Pos + Vector3.up * 2.3f, "Aldric is already with you!", Pal.UIGold, 0.9f); return false; }
+            if (a.id == "shadow")
+            {
+                var st = ShadowTarget(out bool bossOnly);
+                if (st == null) { FloatingText.Show(unit.Pos + Vector3.up * 2.3f, bossOnly ? "Bosses cannot be executed!" : "No target", new Color(0.8f, 0.6f, 1f), 0.9f); AudioFX.Play("wrong", 0.25f); return false; }
+            }
             if (a.id == "combo" && !aldricHere) { FloatingText.Show(unit.Pos + Vector3.up * 2.3f, "Aldric must be at your side!", Pal.UIGold, 0.9f); AudioFX.Play("wrong", 0.25f); return false; }
 
             mana -= a.manaCost;
@@ -598,8 +605,75 @@ namespace KediSovalye
                 case "fire_nova": lockT = 1.5f; StartCoroutine(Skills.FireNova(unit, unit.damage * 3.2f, Team.Enemy, 7.5f)); CameraRig.I.HitStop(0.08f); break;
                 case "combo": StartCoroutine(DoCombo()); break;
                 case "dash": StartCoroutine(DoDash()); break;
+                case "shadow": StartCoroutine(DoShadowstep(ShadowTarget(out _))); break;
             }
             return true;
+        }
+
+        /// <summary>Gölge Adımı hedefi: seçili/yakın (14 m) boss olmayan düşman. bossOnly: yakında sadece boss var.</summary>
+        Unit ShadowTarget(out bool bossOnly)
+        {
+            bossOnly = false;
+            if (attackTarget != null && !attackTarget.Dead && KS.FlatDist(unit.Pos, attackTarget.Pos) < 14f)
+            {
+                if (!attackTarget.isBoss) return attackTarget;
+                bossOnly = true;
+            }
+            Unit best = null; float bd = 14f;
+            foreach (var u in Unit.All)
+            {
+                if (u == null || u.Dead || u.team != Team.Enemy || !u.isActiveAndEnabled) continue;
+                float d = KS.FlatDist(unit.Pos, u.Pos);
+                if (d >= bd) continue;
+                if (u.isBoss) { bossOnly = true; continue; }
+                best = u; bd = d;
+            }
+            if (best != null) bossOnly = false;
+            return best;
+        }
+
+        /// <summary>
+        /// Gölge Adımı (rogue): okunaklı, acelesiz üç adım — (1) mor dumanla görünmez olur, hedefin altında mor işaret belirir,
+        /// (2) ~1 sn sonra hedefin ARKASINDA belirir (kısa hazırlık), (3) iki hançerle infaz eder. Bosslara işlemez.
+        /// </summary>
+        System.Collections.IEnumerator DoShadowstep(Unit t)
+        {
+            if (t == null) yield break;
+            var purple = KS.Hex("6fb0ff");   // simgeyle aynı mavi
+            lockT = 2.2f; unit.invulnerable = 1.6f; attackTarget = t;
+            // 1) Kaybolma
+            unit.rig.Play("cast", 0.5f);
+            AudioFX.Play("magic", 0.7f, 0);
+            yield return new WaitForSeconds(0.35f);
+            Fx.Burst(unit.Pos + Vector3.up * 0.8f, new Color(0.08f, 0.14f, 0.32f, 0.85f), 30, 1.6f, 0.5f, 0.9f, -0.2f, false, 0.6f);
+            Fx.Shockwave(unit.Pos, purple, 1.8f, 0.4f);
+            var model = unit.rig != null ? unit.rig.model : null;
+            if (model) model.gameObject.SetActive(false);
+            FloatingText.Show(t.Pos + Vector3.up * (t.hpBarHeight + 0.4f), "!", purple, 1.4f);
+            Fx.Telegraph(t.Pos, 1.3f, 0.95f, purple);
+            // 2) Hedefin arkasında belirir
+            for (float k = 0; k < 0.95f && t != null && !t.Dead; k += Time.deltaTime) yield return null;
+            if (t == null || t.Dead) { if (model) model.gameObject.SetActive(true); lockT = 0; yield break; }
+            var behind = t.Pos - t.transform.forward.Flat().normalized * (t.radius + 0.9f);
+            transform.position = World.Resolve(behind, unit.radius);
+            unit.FaceInstant(t.Pos - unit.Pos);
+            if (model) model.gameObject.SetActive(true);
+            Fx.Burst(unit.Pos + Vector3.up * 0.8f, new Color(0.08f, 0.14f, 0.32f, 0.85f), 24, 1.4f, 0.45f, 0.8f, -0.2f, false, 0.5f);
+            AudioFX.Play("dodge", 0.7f, 0);
+            yield return new WaitForSeconds(0.4f);   // hazırlık: oyuncu kedinin arkada belirdiğini görsün
+            // 3) İnfaz
+            unit.rig.Play("attack2", 0.6f);
+            yield return new WaitForSeconds(0.22f);
+            if (t != null && !t.Dead)
+            {
+                Fx.Slash(unit.Pos, transform.eulerAngles.y, purple, 2.2f, 120f, 0.35f);
+                Fx.Burst(t.Pos + Vector3.up * 0.9f, purple, 36, 3.5f, 0.2f, 0.7f, 0.5f, true, 0.3f);
+                t.TakeDamage(t.hp + unit.damage, unit, true);
+                FloatingText.Show(t.Pos + Vector3.up * (t.hpBarHeight + 0.6f), "EXECUTED!", purple, 1.3f);
+                AudioFX.Play("crit", 1f, 0);
+                CameraRig.I.HitStop(0.1f); CameraRig.I.Shake(0.2f, 0.25f);
+            }
+            lockT = 0.3f;
         }
 
         System.Collections.IEnumerator DoCleave(float range = 2.9f, float mult = 2f)
@@ -627,8 +701,8 @@ namespace KediSovalye
             lockT = 0.75f;
             unit.rig.Play("spin", 0.8f);
             AudioFX.Play("spin", 0.8f, 0);
-            if (!PackFx.Spawn(sword.burnDps > 0 ? "fire_trail" : "spin_trail", unit.Pos + Vector3.up * 0.9f, 1.3f, 1.5f, transform))
-                PackFx.Spawn("spin", unit.Pos + Vector3.up * 0.8f, 1.4f, 1.5f, transform);
+            if (!PackFx.Spawn(sword.burnDps > 0 ? "fire_trail" : "spin_trail", unit.Pos + Vector3.up * 0.9f, 0.9f, 1.2f, transform))
+                PackFx.Spawn("spin", unit.Pos + Vector3.up * 0.8f, 1f, 1.2f, transform);
             // Dönerken etrafında mavi kılıç kasırgası
             var whirl = Fx.Loop(transform, new Vector3(0, 0.8f, 0), KS.Hex("7ad7ff"), 90, 3.5f, 0.28f, 0.35f, 0f, 1.4f, true);
             var wsh = whirl.shape; wsh.shapeType = ParticleSystemShapeType.Circle; wsh.radius = 1.6f;

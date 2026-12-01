@@ -122,9 +122,9 @@ namespace KediSovalye
             yield return Say(
                 new Line("", "The Whispering Woods. A silence centuries old hangs between the trees."),
                 new Line("hero", "The rat tracks lead into the temple... but the door is shut."),
-                new Line("aldric", "...Young knight..."),
-                new Line("hero", "Who's there?!"),
-                new Line("aldric", "Do not be afraid. I am Aldric. The seal on your sword has bound me to you. This temple is where I swore my oath."),
+                new Line("aldric", "...Little knight. You came far."),
+                new Line("hero", "Aldric! You followed me from Pawhaven?"),
+                new Line("aldric", "The seal on your sword binds my spirit to you now. And this temple... is where I swore my oath, three hundred years ago."),
                 new Line("aldric", "These doors open to wisdom, not brute force. The old moon altar holds the answer. Read it.")
             );
 

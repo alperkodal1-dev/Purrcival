@@ -422,7 +422,10 @@ namespace KediSovalye
             fwd = fwd.sqrMagnitude > 1f ? fwd.normalized : hero.transform.forward.Flat().normalized;
             if (fwd.sqrMagnitude < 0.01f) fwd = Vector3.forward;
             var right = Vector3.Cross(Vector3.up, fwd);
-            var itemPos = World.Resolve(center - fwd * 3.5f + right * 1.8f, 0.5f);
+            var itemPos = center - fwd * 3.5f + right * 1.8f;
+            // Boss sandığının yanına düşerse sandık engeli eşyayı alınamaz yapıyordu: sandıktan uzaklaştır
+            if (BossChest.Last != null && KS.FlatDist(BossChest.Last.transform.position, itemPos) < 3f) itemPos = center - fwd * 3.5f - right * 1.8f;
+            itemPos = World.Resolve(itemPos, 1.2f);
             var socketPos = World.Resolve(center, 0.8f);
             var gatePos = center + fwd * 5f;
             var root = KS.Node("Cikis_" + style, transform, gatePos);

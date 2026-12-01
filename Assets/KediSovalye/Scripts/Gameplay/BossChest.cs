@@ -24,7 +24,7 @@ namespace KediSovalye
             var ch = GameManager.I != null ? GameManager.I.current : null;
             if (ch != null) go.transform.SetParent(ch.transform, false);
             if (World.ArenaCenter.HasValue) { pos = World.ClampArena(pos, 2.5f); pos.y = World.ArenaCenter.Value.y; }   // sandık hep erişilebilir yerde
-            go.transform.position = World.Resolve(pos, 1f);
+            go.transform.position = World.Resolve(pos, 2f);   // engelden uzak: araba/sütun yanına sıkışıp açılamıyordu
             go.transform.rotation = Quaternion.LookRotation((faceTo - go.transform.position).Flat().normalized + Vector3.forward * 0.0001f);
             var c = go.AddComponent<BossChest>(); c.itemId = itemId; Last = c;
             var rc = Loot.ColorOf(itemId);
@@ -56,6 +56,8 @@ namespace KediSovalye
             UI.I?.Toast(Loc.T("A treasure chest appeared! Open it."));
             return c;
         }
+
+        public void ForceOpen() => Open();
 
         void Open()
         {

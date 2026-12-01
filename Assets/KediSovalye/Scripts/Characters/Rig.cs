@@ -338,8 +338,11 @@ namespace KediSovalye
                 yawVel = Mathf.Lerp(yawVel, yv, dt * 8f);
                 float av = (speed01 - lastSpeed) / dt; lastSpeed = speed01;
                 accel = Mathf.Lerp(accel, av, dt * 6f);
-                float wantBank = dead || action != "" ? 0f : Mathf.Clamp(-yawVel * 0.035f * speed01, -11f, 11f);
-                float wantPitch = dead || action != "" ? 0f : Mathf.Clamp(accel * 3.5f, -6f, 7f) + speed01 * 3f;
+                // Ara sahnede ya da anlık döndürmede (yv çok büyük) eğilme yok: Aldric/karakterler yamuk kalıyordu
+                bool calm = dead || action != "" || Mathf.Abs(yv) > 600f || speed01 < 0.4f || (GameManager.I != null && GameManager.I.state != GameManager.State.Playing);
+                if (Mathf.Abs(yv) > 600f) yawVel = 0f;
+                float wantBank = calm ? 0f : Mathf.Clamp(-yawVel * 0.02f * speed01, -5f, 5f);
+                float wantPitch = calm ? 0f : Mathf.Clamp(accel * 2f, -3f, 4f) + speed01 * 2f;
                 bank = Mathf.Lerp(bank, wantBank, dt * 7f);
                 pitchLean = Mathf.Lerp(pitchLean, wantPitch, dt * 6f);
                 if (model)

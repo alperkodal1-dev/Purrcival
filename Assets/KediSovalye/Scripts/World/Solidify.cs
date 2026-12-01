@@ -39,6 +39,7 @@ namespace KediSovalye
                     if (World.Blocked(c, 0.05f)) continue;
                     World.Add(c, Mathf.Clamp(Mathf.Min(b.extents.x, b.extents.z) * 0.22f, 0.3f, 0.7f));
                     Solids.Add(new Bounds(b.center, b.size * 0.8f));
+                    AddCamCollider(r);   // ağaç tacı da kameraya yüzey: kahramanı gizlemesin, kamera önüne gelsin
                     added++; continue;
                 }
                 float ex = b.extents.x, ez = b.extents.z;

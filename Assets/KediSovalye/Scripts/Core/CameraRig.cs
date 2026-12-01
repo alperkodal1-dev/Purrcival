@@ -57,7 +57,7 @@ namespace KediSovalye
         /// <summary>Sinematik sabit çekim: kamera 'from'dan 'to'ya yavaşça kayar (dolly), hep 'look'a bakar. Nesneler gizlenmez.</summary>
         /// <param name="closeUp">Bilerek yakın çekim (yüz, omuz üstü): kadraj koruması kamerayı geri çekmez.</param>
         /// <summary>WC3 tarzı ara sahne: kamera hep yüksekten ve uzaktan bakar (iki konuşan + çevrede olan biten görünsün).</summary>
-        public const float CineMinDist = 13f, CineMinPitch = 38f, CineMinDistClose = 9f;
+        public const float CineMinDist = 13f, CineMinPitch = 38f, CineMinDistClose = 13f;   // kullanıcı: ara sahnelerde kesinlikle yakın çekim yok
         static Vector3 Widen(Vector3 p, Vector3 look, float minDist)
         {
             var d = p - look; var flat = new Vector3(d.x, 0, d.z);
@@ -233,7 +233,7 @@ namespace KediSovalye
             if (orbitMode && !showcase && GameManager.I != null && GameManager.I.state != GameManager.State.Title)
             {
                 var look = shotMode ? shotLook : center;
-                bool close = shotMode && shotCloseUp;
+                bool close = false;   // yakın çekim yok: kadraj koruması herkesi sığdırır
                 pos = FrameSubjects(pos, rot, look, dt, close);   // yakın çekim: sadece kahraman, en fazla 4 m geri
                 pos = KeepLineOfSight(pos, look, dt);   // yakın çekimde de: önüne çit/kaya/sütun girmesin
                 if (!shotMode) rot = Quaternion.LookRotation(look - pos);
@@ -250,7 +250,38 @@ namespace KediSovalye
             if (Hero.I != null)
             {
                 var look = pos + rot * Vector3.forward * (shotMode ? Vector3.Distance(pos, shotLook) : distance);
-                for (int i = 0; i < 14 && Solidify.Inside(pos, out _); i++) pos = Vector3.MoveTowards(pos, look, 0.6f);
+                // Önce yukarı (kaba kutular çoğu zaman alçakta), sonra en fazla bakış noktasına 3.5 m kalana dek öne
+                var p0 = pos;
+                for (int i = 0; i < 10 && Solidify.Inside(pos, out _); i++) pos += Vector3.up * 0.8f;
+                if (Solidify.Inside(pos, out _))
+                {
+                    pos = p0;
+                    for (int i = 0; i < 14 && Solidify.Inside(pos, out _) && Vector3.Distance(pos, look) > 3.5f; i++) pos = Vector3.MoveTowards(pos, look, 0.6f);
+                }
+                if (pos != p0) rot = Quaternion.LookRotation(look - pos);
+            }
+            // Son güvence (oynanış): kahramanı hiçbir şey gizlemesin. Kamera → kahraman doğrusunu kesen bir yüzey varsa
+            // kamera o yüzeyin önüne gelir (ev/duvar/kaya arkasında kalan kahraman görünmüyordu).
+            if (!orbitMode && Hero.I != null && Hero.I.unit != null && GameManager.I != null && GameManager.I.state != GameManager.State.Title)
+            {
+                var hp = Hero.I.unit.Pos + Vector3.up * Mathf.Clamp(Hero.I.unit.hpBarHeight * 0.55f, 0.8f, 2f);
+                var dir = pos - hp; float dl = dir.magnitude;
+                const int mask = 1 << Solidify.CamLayer;
+                if (dl > 1.3f && Physics.SphereCast(hp, 0.2f, dir / dl, out var hh, dl - 0.2f, mask, QueryTriggerInteraction.Ignore))
+                {
+                    // Önce yüksel (üstten bak): ancak yükselmek yetmezse yaklaş, o zaman da kahramana en fazla 3.5 m sokul
+                    Vector3 safe = pos; bool found = false;
+                    for (float up = 2f; up <= 12f; up += 2f)
+                    {
+                        var c = pos + Vector3.up * up; var cd = c - hp;
+                        if (!Physics.SphereCast(hp, 0.2f, cd.normalized, out _, cd.magnitude - 0.2f, mask, QueryTriggerInteraction.Ignore)) { safe = c; found = true; break; }
+                    }
+                    if (!found) safe = hp + dir / dl * Mathf.Max(3.5f, hh.distance - 0.25f) + Vector3.up * 2f;
+                    losSafe = Vector3.Lerp(losSafe == Vector3.zero ? pos : losSafe, safe, 1f - Mathf.Exp(-(dt <= 0 ? 60f : dt * 6f)));
+                    pos = losSafe;
+                    rot = Quaternion.LookRotation(hp - pos);
+                }
+                else losSafe = Vector3.zero;
             }
             transform.SetPositionAndRotation(pos, rot);
             if (hidden.Count > 0) ShowAll();
@@ -386,13 +417,13 @@ namespace KediSovalye
             // Gerçek yüzey (Solidify kamera katmanı): omuzdan geriye küre at, ilk yüzeyin önünde dur
             var back = want - center; float bl = back.magnitude;
             if (!hugging && bl > 0.1f && Physics.SphereCast(center, 0.25f, back / bl, out var rh, bl, 1 << Solidify.CamLayer, QueryTriggerInteraction.Ignore))
-                allowed = Mathf.Min(allowed, Mathf.Max(rh.distance - 0.15f, 1.2f));
+                allowed = Mathf.Min(allowed, Mathf.Max(rh.distance - 0.15f, distance * 0.55f));   // kahramanın kafasına yapışmasın (mağara duvarı)
             if (clipCur <= 0f) clipCur = distance;
             float k = 1f - Mathf.Exp(-dt * (allowed < clipCur ? 14f : 2f));   // yaklaşırken hızlı (objenin içinden görünmesin), açılırken yumuşak
             clipCur = Mathf.Lerp(clipCur, allowed, dt <= 0 ? 1f : k);
             return clipCur;
         }
-        float camDist = -1f, clipCur;
+        float camDist = -1f, clipCur; Vector3 losSafe;
 
         /// <summary>Arkadan kamera: omuz → kamera doğrusu kapalıysa kamera 0–30° yükselerek açık bir açı arar.</summary>
         float ChaseLift(Vector3 center, float dt)

@@ -122,6 +122,7 @@ namespace KediSovalye
             {
                 yield return new WaitForSeconds(0.5f);
                 yield return UI.I.FadeTo(0f, 1f, Color.black);   // bölüm başlığı kararması kalkmadan konuşma siyah ekranda geçiyordu
+                yield return Say(new Line("", "Beyond the mountain pass rose Gnawrath's castle. At its foot, smoke curled from a camp of armored badgers."));
                 yield return CinematicSay(bromgar.position, 6f,
                     new Line("bromgar", "Hold, little cat! You carry the Moonstone's light. Aldric's light."),
                     new Line("bromgar", "I am Bromgar, King of the Badger Clan. Our forges made his blade, three hundred years ago."),
@@ -192,7 +193,22 @@ namespace KediSovalye
             AudioFX.Play("roar", 1f, 0);
             PostFX.I?.SetEclipse(true);
             yield return new WaitForSeconds(1.2f);
-            // Mühürden düşen kılıç
+            // Mühürden düşen kılıç: efsanevi boss sandığıyla üst üste düşmesin (sandık engeli kılıcı alınamaz yapıyordu)
+            // Kılıç arenanın ortasında, sandıktan en az 4 m uzakta belirir (kenarda sandık/duvar arasında alınamıyordu)
+            if (World.ArenaCenter.HasValue)
+            {
+                var ac = World.ArenaCenter.Value;
+                deathPos = ac;
+                if (BossChest.Last != null)
+                {
+                    var cp = BossChest.Last.transform.position;
+                    var away = (ac - cp).Flat();
+                    if (away.sqrMagnitude < 0.01f) away = Vector3.forward;
+                    if (KS.FlatDist(cp, ac) < 4f) deathPos = cp + away.normalized * 4f;
+                }
+                deathPos = World.ClampArena(deathPos, 2.5f); deathPos.y = ac.y;
+                deathPos = World.Resolve(deathPos, 1.2f);
+            }
             swordPickup = KS.Node("Oathblade", transform, deathPos + Vector3.up * 1.4f);
             Models.BuildSword(swordPickup, Items.Get("oathblade"), 1.2f);
             swordPickup.gameObject.AddComponent<FloatSpin>();

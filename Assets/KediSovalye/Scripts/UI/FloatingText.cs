@@ -16,9 +16,16 @@ namespace KediSovalye
 
         static Font damageFont;
 
+        static readonly System.Collections.Generic.Dictionary<string, float> recent = new System.Collections.Generic.Dictionary<string, float>();
         public static void Show(Vector3 worldPos, string msg, Color c, float size = 1f)
         {
             if (UI.I == null || CameraRig.I == null) return;
+            // Aynı durum yazısı (ZEHİRLENDİN!, SERSEMLEDİ...) kısa sürede üst üste yığılmasın; sayılar (hasar) serbest
+            if (msg.Length > 0 && !char.IsDigit(msg[0]) && msg[0] != '+' && msg[0] != '-' && !msg.StartsWith("CRIT"))
+            {
+                if (recent.TryGetValue(msg, out var tLast) && Time.time - tLast < 1.5f) return;
+                recent[msg] = Time.time;
+            }
             if (layer == null)
             {
                 layer = UISkin.Stretch("YuzenYazilar", UI.I.transform);

@@ -139,7 +139,7 @@ namespace KediSovalye
             // Bu sırada gökten ateş topları atar. Bütün yavrular ölünce yere iner (öfkeli Evre 3).
             yield return FlightPhase(nyx);
             // ---- Evre 3 (%50 → %35): öfkeli, daha sık yetenek
-            while (nyx != null && !nyx.unit.Dead && nyx.unit.hp / nyx.unit.maxHp > 0.35f) yield return null;
+            while (nyx != null && !nyx.unit.Dead && nyx.unit.hp / nyx.unit.maxHp > 0.36f) yield return null;
             nyx.unit.invulnerable = 999f;
             UI.I.SetBoss(null);
 
@@ -324,6 +324,7 @@ namespace KediSovalye
             yield return wings.Fly(nyx.transform, from, land + Vector3.up * 1.2f, 1.8f, 3, false, false);   // çırparak alçalır
             for (float k = 0; k < 1f; k += Time.deltaTime / 0.15f) { nyx.transform.position = Vector3.Lerp(land + Vector3.up * 1.2f, land, k); yield return null; }   // son metre: çakılır
             nyx.transform.position = land;
+            if (nyx.unit.rig) { nyx.unit.rig.airY = 0; nyx.unit.rig.airBob = 0; nyx.unit.rig.airPitch = 0; }   // havada asılı kalıp vurulamaz oluyordu
             CameraRig.I.Shake(0.6f, 0.8f);
             Fx.Shockwave(land, new Color(0.6f, 0.2f, 1f), 10f, 0.7f);
             foreach (var pl in Unit.InRadius(land, 4f, Team.Player)) pl.TakeDamage(40, u);

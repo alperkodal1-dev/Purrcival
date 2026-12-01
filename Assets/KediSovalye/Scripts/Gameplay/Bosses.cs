@@ -8,7 +8,7 @@ namespace KediSovalye
     /// Boss ortak altyapısı: uyarı daireleri, evreler, öfke modu.
     /// Kural: her güçlü saldırı önce yerde uyarı gösterir; dikkatli oyuncu kaçabilir, dikkatsiz olan ağır bedel öder.
     /// </summary>
-    public abstract class BossAI : EnemyAI
+    public abstract partial class BossAI : EnemyAI
     {
         protected float skillT = 3f;
         protected int phase;
@@ -107,7 +107,7 @@ namespace KediSovalye
             unit.attackCooldown *= 0.7f;
             unit.damage *= 1.25f;
             FloatingText.Show(unit.Pos + Vector3.up * (unit.hpBarHeight + 0.5f), "ENRAGED!", new Color(1f, 0.2f, 0.15f), 1.8f);
-            UI.I.Toast(string.Format(Loc.T("{0} is enraged! Its attacks are faster."), Loc.T(unit.displayName)));
+            UI.I.RaidWarning(string.Format(Loc.T("{0} is enraged! Its attacks are faster."), Loc.T(unit.displayName)), new Color(1f, 0.2f, 0.15f));
             AudioFX.Play("roar", 1f, 0);
             CameraRig.I.Shake(0.3f, 0.8f);
             Fx.Loop(transform, new Vector3(0, 1f, 0), new Color(1f, 0.15f, 0.1f), 25, 1f, 0.5f, 1f, -0.4f, unit.radius);
@@ -170,8 +170,8 @@ namespace KediSovalye
             if (phase == 0 && HpPct < 0.5f)
             {
                 phase = 1; step = 0;
-                onPhase?.Invoke(1);
-                StartCoroutine(PhaseTalk(1, SummonAdds(Models.RatKind.Asker, Models.RatKind.Asker, Models.RatKind.Sapanci)));
+                onPhase?.Invoke(1); PhaseBanner(1);
+                StartCoroutine(PhaseTalk(1, Intermission(Models.RatKind.Asker, Models.RatKind.Asker, Models.RatKind.Sapanci)));
             }
         }
 
@@ -430,7 +430,7 @@ namespace KediSovalye
             u.team = Team.Enemy;
             u.displayName = "Corrupted Guardian";
             u.maxHp = 1700; u.damage = 28; u.armor = 12; u.moveSpeed = 2.4f; u.attackRange = 2.6f; u.attackCooldown = 2f;
-            u.radius = 1.3f; u.isBoss = true; u.showHpBar = false; u.hpBarHeight = 5f; u.attackRange = 2.9f; u.aggroRange = 14f; u.xpReward = 400; u.goldReward = 90;
+            u.radius = 1.15f; u.isBoss = true; u.showHpBar = false; u.hpBarHeight = 4.3f; u.attackRange = 2.6f; u.aggroRange = 14f; u.xpReward = 400; u.goldReward = 90;
             var ai = go.AddComponent<GuardianAI>();
             ai.unit = u; ai.home = pos; ai.kind = Models.RatKind.Iri;
             // Özel model (Tripo → Tools/blender/auto_rig.py → Resources/Models/Guardian.fbx) varsa onu kullan
@@ -466,8 +466,8 @@ namespace KediSovalye
             if (phase == 0 && HpPct < 0.55f)
             {
                 phase = 1;
-                onPhase?.Invoke(1);
-                StartCoroutine(PhaseTalk(1, SummonAdds(Models.RatKind.Sapanci, Models.RatKind.Sapanci, Models.RatKind.Asker)));
+                onPhase?.Invoke(1); PhaseBanner(1);
+                StartCoroutine(PhaseTalk(1, Intermission(Models.RatKind.Sapanci, Models.RatKind.Buyucu, Models.RatKind.Asker)));
             }
         }
 
@@ -589,7 +589,7 @@ namespace KediSovalye
             u.team = Team.Enemy;
             u.displayName = "Shadewing, Guardian of Nyxmaw";
             u.maxHp = 2600; u.damage = 30; u.armor = 10; u.moveSpeed = 3.6f; u.attackRange = 2.4f; u.attackCooldown = 1.5f;
-            u.radius = 1.5f; u.isBoss = true; u.showHpBar = false; u.hpBarHeight = 5.6f; u.attackRange = 3.2f; u.aggroRange = 18f; u.xpReward = 600; u.goldReward = 120;
+            u.radius = 1.4f; u.isBoss = true; u.showHpBar = false; u.hpBarHeight = 5.1f; u.attackRange = 3f; u.aggroRange = 18f; u.xpReward = 600; u.goldReward = 120;
             var ai = go.AddComponent<ShadewingAI>();
             ai.unit = u; ai.home = pos; ai.kind = Models.RatKind.Iri; ai.leash = 60f;
             var rig = Models.Shadewing(go.transform);
@@ -604,7 +604,7 @@ namespace KediSovalye
 
         protected override void CheckPhases()
         {
-            if (!flew && HpPct < 0.5f) { flew = true; phase = 1; onPhase?.Invoke(1); StartCoroutine(PhaseTalk(1, SkyFire())); }
+            if (!flew && HpPct < 0.5f) { flew = true; phase = 1; onPhase?.Invoke(1); PhaseBanner(1); StartCoroutine(PhaseTalk(1, SkyFire())); }
         }
 
         protected override IEnumerator UseSkill()
@@ -705,7 +705,7 @@ namespace KediSovalye
         protected override Line[] EnrageLines() => new[] { new Line("nyxmaw", "I WILL SWALLOW THE LIGHT ITSELF!") };
         /// <summary>size: 1 = Ara Bölüm'ün genç Nyxmaw'ı; final (Tutulma Ejderi) WoW baskın boss'u gibi dev (varsayılan 1.8).</summary>
         public float size = 1f;
-        public static WyrmAI SpawnWyrm(Vector3 pos, Transform parent, float size = 1.45f)
+        public static WyrmAI SpawnWyrm(Vector3 pos, Transform parent, float size = 1.2f)
         {
             var go = new GameObject("Nyxmaw_Eclipse_Wyrm");
             go.transform.SetParent(parent, false);
@@ -733,13 +733,13 @@ namespace KediSovalye
             if (phase == 0 && HpPct < 0.7f)
             {
                 phase = 1;
-                onPhase?.Invoke(1);
-                StartCoroutine(PhaseTalk(1, SummonAdds(Models.RatKind.Iri, Models.RatKind.Asker, Models.RatKind.Asker, Models.RatKind.Sapanci)));
+                onPhase?.Invoke(1); PhaseBanner(1);
+                StartCoroutine(PhaseTalk(1, Intermission(Models.RatKind.Iri, Models.RatKind.Asker, Models.RatKind.Buyucu, Models.RatKind.Sapanci)));
             }
             else if (phase == 1 && HpPct < 0.4f)
             {
                 phase = 2;
-                onPhase?.Invoke(2);
+                onPhase?.Invoke(2); PhaseBanner(2);
                 StartCoroutine(PhaseTalk(2, Eclipse()));
             }
         }

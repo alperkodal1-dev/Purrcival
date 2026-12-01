@@ -141,6 +141,7 @@ namespace KediSovalye
             // Ganimet sadece bossta: bölüm başına tek bir efsanevi eşya (yoksa destansı), cesedin yerinde beliren hazine sandığında
             if (GameManager.I != null && GameManager.I.Chapter != dropChapter) { dropChapter = GameManager.I.Chapter; dropsThisChapter = 0; legendThisChapter = false; }
             if (!u.isBoss || legendThisChapter) return;
+            if (Hero.I.isAldric) return;   // Ara Bölüm (geçmiş, Aldric oynanır): ganimet yok; sandık hikâyeyi kilitliyordu
             // Her boss tek bir EFSANEVİ eşya bırakır (sandıktan, adı + simgesiyle). Kılıç vb. başka hiçbir şey düşmez.
             var ai = u.GetComponent<EnemyAI>();
             string id = ai is RatKingAI ? "h_horned" : ai is WyrmAI ? "a_oath" : ai is CaptainAI ? "r_swift" : ai is GuardianAI ? "am_moon" : ai is ShadewingAI ? "b_moonstride" : null;

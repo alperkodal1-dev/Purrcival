@@ -93,7 +93,7 @@ namespace KediSovalye
 
         public static void SmokeBomb(Vector3 p)
         {
-            PackFx.Spawn("smoke_bomb", p + Vector3.up * 0.5f, 1.5f, 3f);
+            PackFx.Spawn("smoke_bomb", p + Vector3.up * 0.5f, 1.0f, 2.5f);
             PackFx.Spawn("poof", p + Vector3.up * 0.8f, 1.2f, 2f);
             Fx.Burst(p + Vector3.up * 0.8f, new Color(0.55f, 0.5f, 0.6f, 0.8f), 50, 3.5f, 1.2f, 1.6f, -0.3f, false, 0.8f);
             Fx.Burst(p + Vector3.up * 0.8f, new Color(0.7f, 0.3f, 1f), 25, 5f, 0.4f, 0.7f, 0, true, 0.3f);
@@ -129,7 +129,14 @@ namespace KediSovalye
             {
                 UI.I.SetObjective("Open the treasure chest");
                 GameManager.I.current?.SetGuide(chest.transform.position);
-                while (chest != null && !chest.taken) yield return null;
+                // Kilitlenmesin: yaklaşınca (4.5 m) ya da 30 sn sonra sandık kendiliğinden açılır
+                float tw = 0f;
+                while (chest != null && !chest.taken)
+                {
+                    tw += Time.deltaTime;
+                    if (!chest.opened && (tw > 30f || (Hero.I != null && KS.FlatDist(Hero.I.unit.Pos, chest.transform.position) < 4.5f))) chest.ForceOpen();
+                    yield return null;
+                }
                 GameManager.I.current?.SetGuide(null);
                 BossChest.Last = null;
             }
