@@ -736,12 +736,33 @@ namespace KediSovalye
             Destroy(root.gameObject);
         }
 
+        /// <summary>
+        /// Yeni güç (kalıntı): WoW efsanevi eşya gibi: arkasında dönen ışın halesi, büyük parlayan simge (altın çerçeve),
+        /// kalıntının renginde ad, "Efsanevi Kalıntı", güç ve hikâye satırı.
+        /// </summary>
         public void ShowRelic(RelicDef r)
         {
-            var panel = Modal("New Power!", 900, 480);
-            UISkin.Label(UISkin.Rect("m", panel, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 30), new Vector2(820, 300)),
-                $"<size=44><color=#{ColorUtility.ToHtmlStringRGB(r.color)}>{r.name}</color></size>\n\n{r.power}\n\n<i>{r.lore}</i>", 28, UISkin.Parchment);
-            UISkin.Button(panel, "Awesome!", new Vector2(0.5f, 0), new Vector2(0, 70), new Vector2(320, 80), () => { CloseModal(panel); ShowHUD(hero); });
+            var panel = Modal("New Power!", 960, 620);
+            var c = r.color;
+            var box = UISkin.Rect("simge", panel, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -96), new Vector2(170, 170));
+            var rays = UISkin.Stretch("isinlar", box, -110);
+            for (int i = 0; i < 8; i++)
+            {
+                var ray = UISkin.Rect("isin", rays, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(26, 380));
+                ray.localRotation = Quaternion.Euler(0, 0, i * 22.5f);
+                UISkin.Img(ray, UISkin.Radial, new Color(c.r, c.g, c.b, 0.35f)).raycastTarget = false;
+            }
+            rays.gameObject.AddComponent<SpinUI>();
+            UISkin.Img(UISkin.Stretch("hale", box, -50), UISkin.Radial, new Color(c.r, c.g, c.b, 0.9f)).raycastTarget = false;
+            UISkin.Img(box, UISkin.GoldSlot, Color.white).type = Image.Type.Sliced;
+            var ri = UISkin.Stretch("i", box, 9).gameObject.AddComponent<RawImage>(); ri.texture = ItemIcons.Relic(r); ri.raycastTarget = false;
+            box.gameObject.AddComponent<UIPulse>();
+            string hex = ColorUtility.ToHtmlStringRGB(c);
+            var t = UISkin.Label(UISkin.Rect("m", panel, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -90), new Vector2(860, 230)),
+                $"<size=44><color=#{hex}>{Loc.T(r.name)}</color></size>\n<size=22><color=#ff9a2e>{Loc.T("Legendary Relic")}</color></size>\n{Loc.T(r.power)}\n<size=20><i><color=#d8c890>\"{Loc.T(r.lore)}\"</color></i></size>", 27, UISkin.Parchment);
+            t.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.8f);
+            AudioFX.Play("levelup", 0.8f, 0);
+            UISkin.WowButton(panel, "Awesome!", new Vector2(0.5f, 0), new Vector2(0, 62), new Vector2(320, 80), () => { CloseModal(panel); ShowHUD(hero); }, 32);
         }
 
         RectTransform Modal(string title, float w, float h)
@@ -1293,6 +1314,9 @@ namespace KediSovalye
             if (t >= 1f) { rt.anchoredPosition = home; rt.localScale = Vector3.one; Destroy(this); }
         }
     }
+
+    /// <summary>Yavaş dönen UI (efsanevi ışın halesi).</summary>
+    public class SpinUI : MonoBehaviour { void Update() => transform.Rotate(0, 0, 25f * Time.unscaledDeltaTime); }
 
     /// <summary>Görev değişince takipçi kısa bir altın parlama ile belirir.</summary>
     public class QuestFlash : MonoBehaviour

@@ -27,6 +27,17 @@ namespace KediSovalye
             return t;
         }
 
+        /// <summary>Kalıntı (bölüm ödülü) simgesi: Ay Pelerini → pelerin, Mühür → mühür yüzüğü, Yemin Bağı → hilal; kalıntının renginde, efsanevi parlaklıkta.</summary>
+        public static Texture2D Relic(RelicDef r)
+        {
+            string key = "relic_" + r.id;
+            if (cache.TryGetValue(key, out var t) && t) return t;
+            string shape = r.id == Relics.MoonCloak ? "Cloak" : r.id == Relics.OathSigil ? "Amulet" : "Relic";
+            t = Draw(shape, r.color, true, r.id.GetHashCode());
+            cache[key] = t;
+            return t;
+        }
+
         /// <summary>Boş yuva için soluk siluet (WoW'daki gri yuva simgeleri gibi).</summary>
         public static Texture2D EmptySlot(string slotName)
         {
@@ -122,6 +133,16 @@ namespace KediSovalye
                     float toe = Circle(u, v, 0.74f, 0.27f, 0.09f);
                     float cuff = Box(u, v, 0.31f, 0.72f, 0.59f, 0.8f);
                     return Mathf.Max(Mathf.Max(shaft, foot), Mathf.Max(toe, cuff));
+                }
+                case "Cloak":
+                {
+                    // Pelerin: omuzda yaka + aşağı doğru genişleyen dalgalı etek, ortada hilal toka
+                    float y = v; float half = Mathf.Lerp(0.12f, 0.34f, Mathf.Clamp01((0.8f - y) / 0.62f));
+                    float wave = Mathf.Sin(u * 28f) * 0.015f;
+                    float body = (y > 0.16f + wave && y < 0.8f && Mathf.Abs(u - 0.5f) < half) ? 1f : 0f;
+                    float collar = Box(u, v, 0.32f, 0.74f, 0.68f, 0.84f);
+                    float clasp = Mathf.Clamp01(Circle(u, v, 0.5f, 0.72f, 0.06f) - Circle(u, v, 0.53f, 0.74f, 0.05f));
+                    return Mathf.Clamp01(Mathf.Max(body * 0.85f, collar) + clasp * 0.6f);
                 }
                 case "Relic":
                     return Mathf.Clamp01(Circle(u, v, 0.5f, 0.5f, 0.28f) - Circle(u, v, 0.6f, 0.58f, 0.24f));   // hilal
