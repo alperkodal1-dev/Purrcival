@@ -189,7 +189,7 @@ namespace KediSovalye
             busy = false;
         }
 
-        IEnumerator Vanish()
+        public IEnumerator Vanish()
         {
             FloatingText.Show(unit.Pos + Vector3.up * 4f, "Your quest is not over, little knight...", new Color(0.6f, 0.95f, 1f), 1f);
             if (aura) aura.Stop();

@@ -103,7 +103,8 @@ namespace KediSovalye
             // Zehirli dere köyü boydan boya keser: ana yolda büyük köprü, batıda kuyunun yanında eski yaya köprüsü
             var creek = PoisonCreek.Create(transform, new Vector3(-38, 0, -1), new Vector3(38, 0, -1), 3.2f, 3.4f, 1.5f, -28f);
             var bridge = CreekBridge.Create(transform, creek, new Vector3(1.5f, 0, -1), 6f, 3f);
-            CreekBridge.Create(transform, creek, new Vector3(-28f, 0, -1), 5f, 1.8f, true);
+            var footBridge = CreekBridge.Create(transform, creek, new Vector3(-28f, 0, -1), 5f, 1.8f, true);
+            footBridge.AddBarricade();
             // King Gnawrath sahnede: alay eder, kaçar, dumanla kaybolur
             GameManager.I.Cutscene(true);
             var king = FleeingKing.Spawn(transform, new Vector3(3, 0, -16), 180);
@@ -142,7 +143,20 @@ namespace KediSovalye
 
             // Batı sokağından dolaşma: işaretli adımlar
             Objective("Take the west lane around the poison");
-            yield return WaitReachPath(new[] { new Vector3(-18, 0, -8), new Vector3(-28, 0, -1), new Vector3(-20, 0, 8) }, 3.5f);
+            yield return WaitReachPath(new[] { new Vector3(-18, 0, -8), new Vector3(-27, 0, -4.5f) }, 3.5f);
+            // Fareler yaya köprüsünü de barikatla kapatmış: mühürdeki Aldric çağrılır, sinematik bir darbeyle kırar
+            yield return Say(new Line("hero", "A barricade! The rats blocked this bridge too..."),
+                             new Line("hero", "The seal on my sword... it's glowing. Is someone... answering?"));
+            bool called = false;
+            var callIt = Interactable.Add(KS.Node("AldricCagir", transform, new Vector3(-28, 0, -3.6f)).gameObject, "Call Aldric", 3.5f, () => called = true);
+            Objective("Call Aldric to break the barricade");
+            guideTarget = new Vector3(-28, 0, -3.6f);
+            while (!called) yield return null;
+            guideTarget = null;
+            callIt.available = false; Destroy(callIt.gameObject);
+            yield return AldricBreaksBarricade(footBridge);
+            Objective("Cross the footbridge");
+            yield return WaitReachPath(new[] { new Vector3(-28, 0, 2), new Vector3(-20, 0, 8) }, 3.5f);
             UI.I.Toast("You made it past the poison!");
             Objective("Clear the rats from the village");
             yield return Fight(all, "Clear the rats from the village");   // görev oku en yakın kalan fareyi gösterir
@@ -220,6 +234,44 @@ namespace KediSovalye
                 new Line("hero", "What... is that thing? It's blocking the road to the temple!"),
                 new Line("king", "Hehehe! My new pet will be waiting for you, kitty! Enjoy the temple!"));
             Complete();
+        }
+
+        /// <summary>
+        /// Sinematik: Aldric'in ruhu mavi ışıkla belirir, kılıcını kaldırır, Aslan Darbesi ile barikatı paramparça eder,
+        /// küçük şövalyeye seslenir ve kaybolur. Oyuncu Aldric'i ilk kez burada görür.
+        /// </summary>
+        IEnumerator AldricBreaksBarricade(CreekBridge br)
+        {
+            GameManager.I.Cutscene(true);
+            var bp = br.transform.position;
+            CameraRig.I.Orbit(bp + new Vector3(0, 1.2f, -2f), 9f);
+            var spot = World.Resolve(hero.unit.Pos + Vector3.left * 1.6f + Vector3.forward * 0.5f, 0.7f);
+            Fx.Pillar(spot, new Color(0.4f, 0.85f, 1f), 12f, 1f, 1.6f);
+            AudioFX.Play("summon", 0.9f, 0);
+            var al = ArslanAI.Spawn(spot, 0, hero);
+            al.enabled = false;
+            al.unit.FaceInstant(bp - spot);
+            yield return new WaitForSeconds(1.2f);
+            yield return Say(new Line("aldric", "Stand back, little knight. Let an old lion clear the way!"));
+            // Hücum + Aslan Darbesi
+            var hitPos = bp + Vector3.back * 1.6f;
+            for (float k = 0; k < 1f; k += Time.deltaTime / 0.45f) { al.transform.position = Vector3.Lerp(spot, hitPos, k * k); yield return null; }
+            al.unit.rig?.Play("slam", 0.9f);
+            yield return new WaitForSeconds(0.35f);
+            Fx.Shockwave(bp, new Color(0.45f, 0.85f, 1f), 7f, 0.6f);
+            Fx.Burst(bp + Vector3.up * 0.8f, new Color(0.5f, 0.9f, 1f), 50, 7f, 0.35f, 1f, 2f, true, 0.5f);
+            Fx.Pillar(bp, new Color(1f, 0.85f, 0.4f), 8f, 0.8f, 0.8f);
+            PostFX.I?.Flash(0.5f);
+            CameraRig.I.Shake(0.6f, 0.6f);
+            AudioFX.Play("slam", 1f, 0);
+            br.BreakBarricade();
+            yield return new WaitForSeconds(1.2f);
+            al.unit.FaceInstant(hero.unit.Pos - al.unit.Pos);
+            yield return Say(new Line("aldric", "Go on, Purrcival. When you need me, call on the seal. My oath still stands."),
+                             new Line("hero", "Aldric... the Undying. So the legends are true!"));
+            yield return al.Vanish();
+            CameraRig.I.EndOrbit();
+            GameManager.I.Cutscene(false);
         }
     }
 }

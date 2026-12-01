@@ -100,8 +100,9 @@ namespace KediSovalye
                 cuts.Add((Mathf.Min(t0, t1), Mathf.Max(t0, t1)));
             }
             cuts.Sort((x, y) => x.Item1.CompareTo(y.Item1));
-            foreach (var cu in cuts) { if (cu.Item1 > cur) World.AddLine(a + dir * cur, a + dir * cu.Item1, width / 2f + 0.3f, this); cur = cu.Item2; }
-            if (cur < len) World.AddLine(a + dir * cur, b, width / 2f + 0.3f, this);
+            float rr = width / 2f + 0.3f;
+            foreach (var cu in cuts) { if (cu.Item1 - rr > cur) World.AddLine(a + dir * cur, a + dir * (cu.Item1 - rr), rr, this); cur = cu.Item2 + rr; }
+            if (cur < len) World.AddLine(a + dir * cur, b, rr, this);
 
             // Sis + kabarcıklar + ışıklar
             for (float t = 2f; t < len; t += 4f)
@@ -233,6 +234,33 @@ namespace KediSovalye
             return br;
         }
 
+        GameObject barricade; World.Obstacle barObs;
+        /// <summary>Fareler köprüyü kazıklı kütük ve sandıklarla kapatmış: geçilmez.</summary>
+        public void AddBarricade()
+        {
+            barricade = new GameObject("FareBarikati");
+            barricade.transform.SetParent(transform, false);
+            var wood = Mat.Lit(KS.Hex("5a3a22"), 0f, 0.2f); var crate = Mat.Lit(KS.Hex("8a6436"), 0f, 0.25f);
+            var cloth = Mat.Lit(KS.Hex("5b2a7a"), 0f, 0.3f);
+            for (int i = 0; i < 3; i++)
+                KS.Part(barricade.transform, KS.Cylinder, wood, new Vector3(0, 0.45f + i * 0.35f, -0.3f + i * 0.1f), new Vector3(0.28f, 1.3f, 0.28f), new Vector3(0, 0, 90 + Random.Range(-8, 8)));
+            for (int i = -2; i <= 2; i++)
+                KS.Part(barricade.transform, KS.Cylinder, wood, new Vector3(i * 0.45f, 0.9f, 0.15f), new Vector3(0.1f, 0.6f, 0.1f), new Vector3(35, 0, Random.Range(-10, 10)));   // sivri kazıklar
+            KS.Part(barricade.transform, KS.Cube, crate, new Vector3(-0.8f, 0.45f, 0.6f), Vector3.one * 0.7f, new Vector3(0, 20, 0));
+            KS.Part(barricade.transform, KS.Cube, crate, new Vector3(0.7f, 0.4f, 0.7f), Vector3.one * 0.6f, new Vector3(0, -15, 0));
+            KS.Part(barricade.transform, KS.Cube, cloth, new Vector3(0, 1.5f, 0.1f), new Vector3(0.9f, 0.6f, 0.03f));   // mor fare sancağı
+            barObs = World.Add(transform.position, 1.4f, this);
+        }
+
+        /// <summary>Barikat parçalanır: parçalar savrulur, engel kalkar.</summary>
+        public void BreakBarricade()
+        {
+            if (barObs != null) World.Obstacles.Remove(barObs);
+            if (barricade == null) return;
+            foreach (Transform c in barricade.transform) c.gameObject.AddComponent<FlyAway>();
+            Destroy(barricade, 2.5f);
+        }
+
         /// <summary>Kırık tahtalar dere boyunca yüzer, ağır ağır akar ve sallanır.</summary>
         void Debris(Vector3 c)
         {
@@ -321,6 +349,13 @@ namespace KediSovalye
 
 namespace KediSovalye
 {
+    public class FlyAway : UnityEngine.MonoBehaviour
+    {
+        UnityEngine.Vector3 v, spin;
+        void Start() { v = new UnityEngine.Vector3(UnityEngine.Random.Range(-4f, 4f), UnityEngine.Random.Range(4f, 8f), UnityEngine.Random.Range(2f, 7f)); spin = UnityEngine.Random.insideUnitSphere * 600f; }
+        void Update() { v += UnityEngine.Vector3.down * 14f * UnityEngine.Time.deltaTime; transform.position += v * UnityEngine.Time.deltaTime; transform.Rotate(spin * UnityEngine.Time.deltaTime); }
+    }
+
     public class FloatingPlank : UnityEngine.MonoBehaviour
     {
         float t, speed; UnityEngine.Vector3 home;
