@@ -41,7 +41,7 @@ namespace KediSovalye
             unit.attackCooldown *= 0.7f;
             unit.damage *= 1.25f;
             FloatingText.Show(unit.Pos + Vector3.up * (unit.hpBarHeight + 0.5f), "ENRAGED!", new Color(1f, 0.2f, 0.15f), 1.8f);
-            UI.I.Toast(unit.displayName + " is enraged! Its attacks are faster.");
+            UI.I.Toast(string.Format(Loc.T("{0} is enraged! Its attacks are faster."), Loc.T(unit.displayName)));
             AudioFX.Play("roar", 1f, 0);
             CameraRig.I.Shake(0.3f, 0.8f);
             Fx.Loop(transform, new Vector3(0, 1f, 0), new Color(1f, 0.15f, 0.1f), 25, 1f, 0.5f, 1f, -0.4f, unit.radius);

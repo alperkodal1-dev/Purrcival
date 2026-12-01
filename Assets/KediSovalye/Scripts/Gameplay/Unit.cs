@@ -103,7 +103,7 @@ namespace KediSovalye
         public void TakeDamage(float amount, Unit src, bool crit = false, bool showNumber = true, bool isBurn = false)
         {
             if (Dead || amount <= 0) return;
-            if (invulnerable > 0) { if (showNumber && !isBurn) FloatingText.Show(Pos + Vector3.up * hpBarHeight, "Dodged!", new Color(0.6f, 0.75f, 1f), 0.8f); return; }
+            if (invulnerable > 0) { if (showNumber && !isBurn) FloatingText.Show(Pos + Vector3.up * hpBarHeight, team == Team.Player ? "Dodged!" : "Immune!", new Color(0.6f, 0.75f, 1f), 0.8f); return; }
             float reduced = amount * 100f / (100f + armor * 6f);
             if (shieldTime > 0) reduced *= 0.5f;
             reduced = Mathf.Max(1f, Mathf.Round(reduced));

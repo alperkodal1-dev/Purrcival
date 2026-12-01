@@ -266,7 +266,7 @@ namespace KediSovalye
             if (!TiledGround(root, th, size, null, 0f, seed, 0f, center + Vector3.up * 0.04f)) { lastTerrain = keep; return; }
             var t = lastTerrain;
             lastTerrain = keep;
-            AddGrass(t, th, size, null, 0f, seed + 3, 0.6f);
+            if (center.y > -0.01f) AddGrass(t, th, size, null, 0f, seed + 3, 0.6f);   // model tabanının altındaysa çim tabandan fışkırmasın
         }
 
         static bool TiledGround(Transform root, Theme th, float size, List<Vector2[]> paths, float pathWidth, int seed, float margin = GroundMargin, Vector3? center = null)

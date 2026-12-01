@@ -111,10 +111,11 @@ namespace KediSovalye
             {
                 float H = Mathf.Max(0.3f, headBone.position.y - slot.position.y) * 1.3f;   // karakter boyu tahmini
                 var face = headBone.position + Vector3.up * H * 0.08f;                     // kafanın ortası (kulaklar dahil)
-                // Yüz yönü kalça kemiklerinden (bazı modellerde kök ters dönük: kamera pelerine bakıyordu)
+                // Yüz yönü ayaktan (bazı modellerde kök ters dönük: kamera pelerine bakıyordu)
                 var fwd = model.forward.Flat().normalized;
-                var lL = Models.FindDeep(model, "mixamorig:LeftUpLeg"); var rL = Models.FindDeep(model, "mixamorig:RightUpLeg");
-                if (lL != null && rL != null) { var f2 = Vector3.Cross(rL.position - lL.position, Vector3.up).Flat(); if (f2.sqrMagnitude > 1e-6f) fwd = f2.normalized; }
+                // Ayak → parmak yönü (sol/sağ adlandırması modelden modele ters olabiliyor, ayak yönü değişmez)
+                var ft = Models.FindDeep(model, "mixamorig:LeftFoot"); var toe = Models.FindDeep(model, "mixamorig:LeftToeBase");
+                if (ft != null && toe != null) { var f2 = (toe.position - ft.position).Flat(); if (f2.sqrMagnitude > 1e-6f) fwd = f2.normalized; }
                 if (fwd.sqrMagnitude < 0.01f) fwd = Vector3.forward;
                 cam.position = face + fwd * H * 0.95f + Vector3.up * H * 0.04f;
                 cam.LookAt(face);
@@ -142,7 +143,12 @@ namespace KediSovalye
         void Clear(Transform slot)
         {
             for (int i = slot.childCount - 1; i >= 0; i--)
-                if (slot.GetChild(i).name != "kamera" && slot.GetChild(i).name != "tamBoyKamera") Destroy(slot.GetChild(i).gameObject);
+            {
+                var c = slot.GetChild(i);
+                if (c.name == "kamera" || c.name == "tamBoyKamera") continue;
+                c.SetParent(null, false);   // Destroy kare sonunda: yeni model kadrajlanırken Find("model") eskisini bulmasın
+                Destroy(c.gameObject);
+            }
         }
 
         void BuildHero()

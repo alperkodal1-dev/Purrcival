@@ -959,7 +959,7 @@ namespace KediSovalye
             GameManager.Paused = false; Time.timeScale = 1f;
             var d = SaveSystem.Data;
             UISkin.Label(UISkin.Rect("m", panel, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 30), new Vector2(820, 260)),
-                $"{title}\n\nTime: {Mathf.FloorToInt(seconds / 60)} min {Mathf.FloorToInt(seconds % 60)} s\nChests opened: {chests}\nLevel: {d.level}   ·   Gold: {d.gold}", 30, UISkin.Parchment);
+                $"{Loc.T(title)}\n\n{Loc.T("Time")}: {Mathf.FloorToInt(seconds / 60)} {Loc.T("min")} {Mathf.FloorToInt(seconds % 60)} {Loc.T("s")}\n{Loc.T("Chests opened")}: {chests}\n{Loc.T("Level")}: {d.level}   ·   {Loc.T("Gold")}: {d.gold}", 30, UISkin.Parchment);
             UISkin.Button(panel, last ? "The End" : "Continue", new Vector2(0.5f, 0), new Vector2(0, 70), new Vector2(320, 84), () => { CloseModal(panel); onContinue?.Invoke(); });
         }
 

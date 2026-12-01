@@ -240,8 +240,9 @@ namespace KediSovalye
             if (hs.Count > 0) { hs.Sort(); go.transform.position += Vector3.down * hs[hs.Count / 2]; }
             // Zemin: arena modellerinin çoğunda taban yok (sadece çit/kule). Dokulu zemin + çim çite kadar, ötesi ufka uzanan düz zemin
             var th = LevelBuilder.Current;
-            if (hs.Count < 3) LevelBuilder.ArenaGround(transform, origin, scale * 1.05f, 515);   // tabansız arena (ör. çit halkası)
-            if (th != null) KS.Part(transform, MeshGen.Ground(scale * 6f, scale * 6f, 2), Mat.Lit(Color.Lerp(th.grassA, th.fog, 0.45f), 0, 0.05f), origin + new Vector3(0, -0.03f, 0), Vector3.one, shadows: false, name: "ArenaDisZemin");
+            // Tabansız arenada (ör. çit halkası) asıl zemin; tabanlıda modelin biraz altında: kabartma arası boşluklardan düz renk değil doku görünür
+            LevelBuilder.ArenaGround(transform, origin + (hs.Count < 3 ? Vector3.zero : Vector3.down * 0.35f), scale * 1.05f, 515);
+            if (th != null) KS.Part(transform, MeshGen.Ground(scale * 6f, scale * 6f, 2), Mat.Lit(Color.Lerp(th.grassA, Color.black, 0.35f), 0, 0.05f), origin + new Vector3(0, -0.6f, 0), Vector3.one, shadows: false, name: "ArenaDisZemin");   // dokulu zeminin altında kalsın
             // Sınır halkası, ışıklar, arka plan
             for (int i = 0; i < 48; i++) { float a = i / 48f * Mathf.PI * 2; World.Add(origin + new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * ringR, 1.2f); }
             foreach (var p in new[] { new Vector3(-12, 0, 0), new Vector3(12, 0, 0), new Vector3(0, 0, 14), new Vector3(0, 0, -12) })

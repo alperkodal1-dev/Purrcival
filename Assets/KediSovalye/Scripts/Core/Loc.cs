@@ -62,11 +62,14 @@ namespace KediSovalye
             Load();
             if (table.Count == 0) return en;
             if (table.TryGetValue(en, out var tr)) return tr;
+            // Sayılı kalıplar: "LEVEL 14!", "+90 GOLD"
+            if (en.StartsWith("LEVEL ") && table.TryGetValue("LEVEL {0}!", out var lv)) return string.Format(lv, en.Substring(6).TrimEnd('!'));
+            if (en.StartsWith("+") && en.EndsWith(" gold") && table.TryGetValue("+{0} gold", out var gd)) return string.Format(gd, en.Substring(1, en.Length - 6));
             // "Clear the rats (3/10)" → kökü çevir
             int p = en.LastIndexOf(" (");
             if (p > 0 && en.EndsWith(")") && table.TryGetValue(en.Substring(0, p), out var b)) return b + en.Substring(p);
             // "Sound: On", "Elite Brute Rat", "Locked: Chapter II", "Continue · Chapter I"
-            foreach (var sep in new[] { ": ", " · ", " - " })
+            foreach (var sep in new[] { ": ", " · ", " - ", " — " })
             {
                 int k = en.IndexOf(sep);
                 if (k > 0) { var head = en.Substring(0, k + sep.Length); var tail = en.Substring(k + sep.Length); if (table.ContainsKey(head) || table.ContainsKey(tail)) return T1(head) + T(tail); }
