@@ -119,6 +119,25 @@ namespace KediSovalye
             }
         }
 
+        /// <summary>Köprü aralığını köprünün kendi genişliğine daraltır (yanından suya girilmesin).</summary>
+        public void NarrowGap(float x, float w)
+        {
+            var dir = (b - a).Flat().normalized;
+            float r = width / 2f + 0.2f;
+            for (int i = 0; i < gaps.Count; i++)
+            {
+                if (x < gaps[i].from || x > gaps[i].to) continue;
+                foreach (var s in new[] { -1f, 1f })
+                {
+                    var edge = new Vector3(x + s * (w / 2f + r), 0, a.z);
+                    var outer = new Vector3(x + s * (w / 2f + r + 2.5f), 0, a.z);
+                    World.AddLine(edge, outer, r, this);
+                }
+                gaps[i] = (x - w / 2f, x + w / 2f);
+                return;
+            }
+        }
+
         bool InGap(Vector3 p, float pad) { foreach (var g in gaps) if (p.x > g.from - pad && p.x < g.to + pad) return true; return false; }
 
         /// <summary>Köprü yıkılınca o aralık da kapanır.</summary>
@@ -186,8 +205,26 @@ namespace KediSovalye
     /// </summary>
     public class CreekBridge : MonoBehaviour
     {
+        public static readonly List<CreekBridge> All = new List<CreekBridge>();
         PoisonCreek creek;
-        float length; bool isModel;
+        float length; bool isModel; bool broken;
+        void OnDestroy() { All.Remove(this); }
+
+        /// <summary>Köprü üstündeyse güverte yüksekliği (yukarıdan ışınla, en alçak yüzey = güverte; korkuluk değil).</summary>
+        public static bool DeckHeight(Vector3 p, out float h)
+        {
+            h = 0;
+            foreach (var br in All)
+            {
+                if (br == null || br.broken) continue;
+                if (Mathf.Abs(p.x - br.transform.position.x) > 2.2f || Mathf.Abs(p.z - br.transform.position.z) > br.length / 2f + 0.3f) continue;
+                float best = float.MaxValue;
+                foreach (var hit in Physics.RaycastAll(new Vector3(p.x, 6f, p.z), Vector3.down, 8f))
+                    if (hit.collider.GetComponentInParent<CreekBridge>() == br && hit.point.y > -0.3f) best = Mathf.Min(best, hit.point.y);
+                if (best < float.MaxValue) { h = best; return true; }
+            }
+            return false;
+        }
         readonly List<Transform> pieces = new List<Transform>();
 
         public static CreekBridge Create(Transform parent, PoisonCreek creek, Vector3 center, float length, float width, bool small = false)
@@ -210,6 +247,9 @@ namespace KediSovalye
                 if (narrowed) { var ls = model.transform.localScale; model.transform.localScale = new Vector3(ls.x * 0.6f, ls.y * 0.8f, ls.z); }   // dar, alçak yaya köprüsü
                 br.pieces.Add(model.transform);
                 br.isModel = true;
+                foreach (var mf in model.GetComponentsInChildren<MeshFilter>())
+                    if (mf.sharedMesh != null) { var mc = mf.gameObject.AddComponent<MeshCollider>(); mc.sharedMesh = mf.sharedMesh; }
+                All.Add(br);
                 return br;
             }
             var wood = Mat.Lit(KS.Hex("7a5434"), 0f, 0.25f);
@@ -317,6 +357,7 @@ namespace KediSovalye
         /// <summary>Köprü çöker: parçalar savrulup dereye düşer ve batar, aralık engellenir.</summary>
         public IEnumerator Collapse()
         {
+            this.broken = true;
             creek?.CloseGapAt(transform.position.x);
             var green = new Color(0.5f, 1f, 0.3f);
             Fx.Burst(transform.position + Vector3.up * 0.6f, KS.Hex("8a6a40"), 40, 6f, 0.25f, 1f, 3f, false, 0.6f);
@@ -424,6 +465,23 @@ namespace KediSovalye
             float drift = UnityEngine.Mathf.PingPong(t * speed, 3f) - 1.5f;   // akıntıda gidip gelir (dere boyunca, x)
             transform.position = home + new UnityEngine.Vector3(drift, UnityEngine.Mathf.Sin(t * 2f) * 0.04f, 0);
             transform.Rotate(0, speed * 20f * UnityEngine.Time.deltaTime, 0, UnityEngine.Space.World);
+        }
+    }
+}
+
+
+namespace KediSovalye
+{
+    /// <summary>Köprüdeki karakter güverte yüksekliğinde yürür (suyun içinden geçiyormuş gibi görünmesin); inince yere döner.</summary>
+    public class BridgeWalker : UnityEngine.MonoBehaviour
+    {
+        float y;
+        void LateUpdate()
+        {
+            var p = transform.position;
+            float target = CreekBridge.DeckHeight(p, out var h) ? h : 0f;
+            y = UnityEngine.Mathf.MoveTowards(y, target, UnityEngine.Time.deltaTime * 4f);
+            transform.position = new UnityEngine.Vector3(p.x, y, p.z);
         }
     }
 }

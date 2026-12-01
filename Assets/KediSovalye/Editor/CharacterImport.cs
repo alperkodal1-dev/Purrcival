@@ -167,10 +167,10 @@ namespace KediSovalye.EditorTools
             var idle = sm.AddState("Idle"); idle.motion = idleClip;
             sm.defaultState = idle;
             // Ana menü pozları (TitleStand, Kneel): geçişsiz durumlar; klip kontrolcüde bulunsun diye (mağaza derlemesinde de)
-            foreach (var key in new[] { "titlestand", "kneel" })
+            foreach (var key in new[] { "titlestand", "kneel", "titleraise" })
             {
                 var c = Find(clips, key);
-                if (c != null) sm.AddState(key == "kneel" ? "Kneel" : "TitleStand").motion = c;
+                if (c != null) sm.AddState(key == "kneel" ? "Kneel" : key == "titleraise" ? "TitleRaise" : "TitleStand").motion = c;
             }
             if (runClip != null)
             {

@@ -11,7 +11,7 @@ namespace KediSovalye
     /// </summary>
     public static class TitleClip
     {
-        public static bool Play(Component owner, Animator anim, string key, string fbxPath, out PlayableGraph graph)
+        public static bool Play(Component owner, Animator anim, string key, string fbxPath, out PlayableGraph graph, bool loop = true)
         {
             graph = default;
             if (anim == null) return false;
@@ -27,8 +27,18 @@ namespace KediSovalye
             if (clip == null) return false;
             var p = AnimationPlayableUtilities.PlayClip(anim, clip, out graph);
             p.SetDuration(double.MaxValue);
-            if (owner is MonoBehaviour mb) mb.StartCoroutine(Loop(p, clip.length));
+            if (owner is MonoBehaviour mb) mb.StartCoroutine(loop ? Loop(p, clip.length) : Hold(p, clip.length));
             return true;
+        }
+
+        /// <summary>Döngüsüz: son karede durur (poz tutulur).</summary>
+        static IEnumerator Hold(AnimationClipPlayable p, float len)
+        {
+            while (p.IsValid())
+            {
+                if (len > 0.01f && p.GetTime() >= len - 0.02f) { p.SetTime(len - 0.02f); p.SetSpeed(0); }
+                yield return null;
+            }
         }
 
         static IEnumerator Loop(AnimationClipPlayable p, float len)
@@ -94,28 +104,41 @@ namespace KediSovalye
             Fx.Loop(planted, Vector3.zero, new Color(0.4f, 0.85f, 1f, 0.45f), 3, 0.12f, 0.05f, 1.4f, -0.1f, 0.12f, true);
         }
 
-        /// <summary>Story Mode'a basınca: kılıcı yerden alır (toprak + mavi parıltı), gözler parlar, iki elle savuruş.</summary>
+        bool raising; Transform hL, hR;
+
+        /// <summary>
+        /// Story Mode'a basınca: animatör kontrolcüsüne dönülmez (geçiş kolları bozuyordu). Blender'da hazırlanan
+        /// "TitleRaise" klibi oynar: iki el kabzada, kılıç yerden kalkıp dik doğrulur; kılıç her karede iki elin ortasına oturur.
+        /// </summary>
         public IEnumerator Action()
         {
             if (planted != null)
-            {
                 Fx.Burst(new Vector3(planted.position.x, transform.position.y + 0.05f, planted.position.z), new Color(0.55f, 0.45f, 0.35f, 0.8f), 24, 1.8f, 0.22f, 0.7f, -0.6f, false, 0.3f);
-                Fx.Burst(planted.position, new Color(0.45f, 0.85f, 1f), 40, 3f, 0.18f, 0.6f, 0f, true, 0.25f);
-                Destroy(planted.gameObject);
-            }
-            if (graph.IsValid()) graph.Destroy();   // poz biter, animatör kontrolcüsü sürer
-            if (rig != null)
-            {
-                if (rig.weapon != null) rig.weapon.gameObject.SetActive(true);
-                if (rig.animator != null) rig.animator.speed = 1f;
-                rig.Play("attack", 0.9f);
-            }
-            AudioFX.Play("swing", 0.55f, 0);
+            var anim = rig != null ? rig.animator : GetComponentInChildren<Animator>();
+            if (graph.IsValid()) graph.Destroy();
+            bool ok = TitleClip.Play(this, anim, "titleraise", "Assets/KediSovalye/Resources/Models/Aldric.fbx", out graph, false);
+            if (!ok) TitleClip.Play(this, anim, "titlestand", "Assets/KediSovalye/Resources/Models/Aldric.fbx", out graph);   // klip yoksa duruş sürsün (bozulmasın)
+            hL = Models.FindDeep(transform, "mixamorig:LeftHand"); hR = Models.FindDeep(transform, "mixamorig:RightHand");
+            raising = ok && planted != null && hL != null && hR != null;
+            AudioFX.Play("swing", 0.45f, 0);
             foreach (var l in GetComponentsInChildren<Light>()) if (l.name == "GozIsigi") { l.intensity *= 3f; l.range *= 1.8f; }
-            yield return new WaitForSecondsRealtime(0.45f);
-            if (rig != null && rig.weapon != null) Fx.Burst(rig.weapon.position, new Color(0.45f, 0.85f, 1f), 55, 4f, 0.2f, 0.7f, 0f, true, 0.3f);
+            yield return new WaitForSecondsRealtime(0.6f);
+            if (planted != null) Fx.Burst(planted.position + Vector3.up * 0.8f, new Color(0.45f, 0.85f, 1f), 55, 4f, 0.2f, 0.7f, 0f, true, 0.3f);
             AudioFX.Play("summon", 0.55f, 0);
             CameraRig.I?.Shake(0.12f, 0.35f);
+        }
+
+        void LateUpdate()
+        {
+            if (!raising || planted == null) return;
+            // Kabza iki elin ortasında; bıçak önkollar boyunca yukarı (klibin yönüne göre)
+            var grip = (hL.position + hR.position) * 0.5f;
+            var fL = hL.parent != null ? hL.parent.position : grip - Vector3.up;
+            var fR = hR.parent != null ? hR.parent.position : grip - Vector3.up;
+            var up = (grip - (fL + fR) * 0.5f).normalized;
+            if (Vector3.Dot(up, Vector3.up) < 0.2f) up = Vector3.Slerp(up, Vector3.up, 0.6f).normalized;
+            var rot = Quaternion.LookRotation(Vector3.Cross(transform.right, up), up);   // yerel yukarı = bıçak yönü (dikilen kılıçta aşağıydı)
+            planted.SetPositionAndRotation(Vector3.Lerp(planted.position, grip, 0.5f), Quaternion.Slerp(planted.rotation, rot, 0.35f));
         }
 
         void OnDestroy() { if (graph.IsValid()) graph.Destroy(); }

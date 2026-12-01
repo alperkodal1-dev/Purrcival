@@ -105,6 +105,8 @@ namespace KediSovalye
             var bridge = CreekBridge.Create(transform, creek, new Vector3(1.5f, 0, -1), 6f, 3f);
             var footBridge = CreekBridge.Create(transform, creek, new Vector3(-28f, 0, -1), 5f, 1.8f, true);
             footBridge.AddBarricade();
+            creek.NarrowGap(-28f, 1.5f);
+            if (hero.GetComponent<BridgeWalker>() == null) hero.gameObject.AddComponent<BridgeWalker>();
             // King Gnawrath sahnede: alay eder, kaçar, dumanla kaybolur
             GameManager.I.Cutscene(true);
             var king = FleeingKing.Spawn(transform, new Vector3(3, 0, -16), 180);
@@ -269,10 +271,20 @@ IEnumerator AldricBreaksBarricade(CreekBridge br)
             Fx.Burst(bp + Vector3.up * 0.8f, gold, 70, 4f, 0.25f, 1.6f, -1f, true, 0.8f);
             AudioFX.Play("heal", 0.9f, 0);
             br.DissolveBarricade();
-            yield return new WaitForSeconds(1.8f);
-            yield return Say(new Line("aldric", "The way is open. When you need me, call on the seal, little knight. My oath still stands."),
-                             new Line("hero", "Aldric... the Undying. So the legends are true!"));
+            yield return new WaitForSeconds(1.6f);
+            // Dua biter: ayağa kalkar, kılıcını iki eliyle önüne yere saplar, Purrcival'a döner (giriş ekranı duruşu)
             Destroy(kneel);
+            yield return null;
+            al.unit.FaceInstant(hero.unit.Pos - al.unit.Pos);
+            al.gameObject.AddComponent<TitleKnight>();
+            CameraRig.I.Showcase((al.unit.Pos + hero.unit.Pos) / 2f + Vector3.up * 1.2f, 8f, 30f);
+            yield return new WaitForSeconds(0.8f);
+            yield return Say(new Line("aldric", "The way is open, Purrcival. I have watched over this village for three hundred years."),
+                             new Line("hero", "Aldric... the Undying. So the legends are true!"),
+                             new Line("aldric", "Legends are only knights who refused to give up. Be one of them, little knight."),
+                             new Line("aldric", "When the darkness grows too strong, call on the seal. My oath still stands."));
+            yield return new WaitForSeconds(0.5f);
+            foreach (var tk in al.GetComponents<TitleKnight>()) Destroy(tk);
             yield return al.Vanish();
             CameraRig.I.EndOrbit();
             GameManager.I.Cutscene(false);
