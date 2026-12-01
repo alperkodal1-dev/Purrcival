@@ -21,6 +21,7 @@ namespace KediSovalye
         public static void Rat(Unit u, float chance = 0.25f)
         {
             if (u == null || Time.time < nextRat || Random.value > chance) return;
+            var nm = u.displayName ?? ""; if (nm.Contains("Whelp") || nm.Contains("Hatchling") || nm.Contains("Dragon")) return;   // ejderha yavruları fare gibi konuşmasın
             nextRat = Time.time + Random.Range(2.5f, 4.5f);
             AudioFX.PlayVariant("rat_laugh", 5, 0.55f);
             FloatingText.Show(u.Pos + Vector3.up * (u.hpBarHeight + 0.5f), RatLines[Random.Range(0, RatLines.Length)], KS.Hex("cfa6ff"), 0.85f);
