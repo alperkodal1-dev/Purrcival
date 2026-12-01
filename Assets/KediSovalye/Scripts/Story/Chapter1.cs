@@ -132,7 +132,7 @@ namespace KediSovalye
                 new Line("elder", "Purrcival! At last you're here. The Gnawlings grabbed the Moonstone, and now they're tearing our village apart!"),
                 new Line("hero", "My sword is ready, Elder Moonwhisker. Not a single rat will leave with its tail intact."),
                 new Line("elder", "Listen well: tap the ground to walk there, tap an enemy to attack it. You can also move with the stick at the bottom left."),
-                new Line("elder", "Your abilities are at the bottom right. Sword Sweep, Storm Spin, Holy Light... And most important of all..."),
+                new Line("elder", "Your abilities are on the bar at the bottom. Sword Sweep first; Storm Spin and Holy Light will awaken as you grow stronger... And most important of all..."),
                 new Line("elder", "The ancient seal on your sword. It sleeps for now, but one day it may summon the spirit of Aldric the Undying."),
                 new Line("hero", "Aldric... the deathless knight of legend? I thought he was just a fairy tale."),
                 new Line("elder", "Every tale is born somewhere, child. Now go! And keep your eyes open, old treasures are hidden in the village.")
