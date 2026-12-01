@@ -171,3 +171,24 @@ Oyunun tamamı bu repodadır (Unity 6000.0.32f1, URP). Hikaye: `HIKAYE.md`, Unit
 - Objeler kaybolmaz (kamera gizleme kapalı); `World/Solidify.cs` katı objelere otomatik engel, kamera içine girmez.
 - Bilinen: bot B1 başında çitler yüzünden 25 sn takılıyor (oyuncu için sorun değil), B2 bulmacaları botla atlanıyor. Kutlamadaki köylüler şövalye modeli (ayrı köylü modeli yok). Ay Taşı kristali basit.
 - Build notu: yeni .cs dosyası eklenince batchmode build ilk seferde yeni dosyayı görmeyebilir → ikinci kez build.
+
+## 1.12 akşam — SON DURUM (yeni oturum buradan devam etsin)
+**Warcraft 3 mekanikleri (yeni, botla tam doğrulanmadı):**
+- Yetenek puanı: her seviye 1 puan (`Hero.SkillPoints`), yetenekler 3 derece (Sv 1/3/5), ulti tek derece Sv 6 (`Ability.ult`). Kayıt `SaveData.skillRanks` ("id:derece"). Derece: hasar/iyileştirme +%35 (`Hero.PowerWindow`), bekleme −%10. Yetenek düğmesinde altın "+" (öğren) ve derece noktaları; `L` tuşu / bot `AutoLearn`. Eski kayıtta ilk açılışta Q (cleave:1) verilir.
+- Saldırmadan önce hedefe döner (35°). Kampına dönen düşman hızla iyileşir (WC3 creep). Mana iksiri (`SaveData.manaPotions`, `J`, sandıklardan %60).
+- Kalan WC3 maddeleri: sabit WC3 kamera açısı (şimdilik pitch 48), 6 yuvalı tam eşya çubuğu (şimdilik can + mana iksiri), saldırı geri savuruşu iptali.
+
+**Bugün eklenenler (özet):**
+- Arenalar: Gnasher → `GnasherArena` (30), Muhafız → `TempleArena` (30, ring 10; kapıdan avluya yürür), Aldric/Nyxmaw → `MountainArena` (30, 180° döndürülmüş; mühür ortadaki Ay Taşı'na), Kral → `ThroneArena` (30). `VolcanoArena` KULLANILMIYOR (krater, zemin/kamera bozuk). Final ve kutlama Bölüm IV sahnesinde; kutlama `EnterArena(..., at: (-600,0,0))`.
+- Boss: büyü çubuğu + evre etiketi (`BossAI.Announce`, `SkillName`), Ara Bölüm Nyxmaw %50 uçuş + 14 yumurta + 100 yavru (`AldricChapter.FlightPhase`), Nyxmaw Kanat Fırtınası, final ölüm sinematiği + Pawhaven kutlaması, mühürleme sinematiği (ışık zincirleri).
+- B1: zehirli dere + Tripo köprüler, Kral köprüyü yıkar, Aldric diz çökmüş + kutsal ışıkla belirir, barikatı kutsal büyüyle açar ve köprüde nöbet tutar (`GroundSnap`, `HolyAura`), sersemleme → bayılma → meydanda uyanma.
+- Oynanış: ganimet sadece bosstan, bölüm başı 1 efsanevi, boss sandığı (`BossChest`); seviye yavaş (XP 150 + 110/seviye), bölüm başı en düşük seviye (1/5/5/9/13); oturaklı hareket (ivme, dönüş yavaşlama), Aldric ağır şövalye (`HeavyKnight`), iki elle tutuş IK kapalı; gerçek kaçınma (%6+), gereksiz yüzen yazılar kaldırıldı.
+- Arayüz: WoW HUD, çanta + ipucu, boss çerçevesi, bildirim, görev takipçisi, mini harita, diyalog (Alegreya), efsanevi kalıntı penceresi.
+- Kamera: objeler gizlenmez (`Solidify` katı obje engeli + kamera öne alma), sinematik `CameraRig.Shot`.
+
+**Bilinen / sırada:**
+- Bot B1 başında çitlerde ~25 sn takılıyor (oyuncu için sorun değil); B2 bulmacaları bot atlıyor.
+- Tripo bekleyen modeller: `CatStatue`, `Pillar`, `PillarBroken`, `Tablet`, `Altar` (promptlar `TRIPO_PROMPTLAR.md` ve sohbette).
+- Para kazanma planı konuşuldu, ertelendi (Bölüm I ücretsiz + Tam Oyun önerisi).
+- Build: yeni .cs eklenince batchmode build ikinci kez gerekebilir; Unity editörü açıkken batchmode build alınamaz.
+- Test: `Builds/Auto/Purrcival.exe -autoplay -autoplayOut Builds/runN [-autoplayFrom N]`.
