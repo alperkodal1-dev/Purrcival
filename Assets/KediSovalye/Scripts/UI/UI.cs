@@ -179,7 +179,7 @@ namespace KediSovalye
         void BuildTopLeft()
         {
             // WoW görev takipçisi: sağda mini haritanın altında, yarı saydam şerit, altın başlık + beyaz metin
-            var box = UISkin.Rect("Hedef", hud, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-20, -330), new Vector2(440, 110));
+            var box = UISkin.Rect("Hedef", hud, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-20, -338), new Vector2(440, 110));
             box.sizeDelta = new Vector2(440, 130);
             var qbg = UISkin.Img(box, UISkin.Radial, new Color(0, 0, 0, 0.55f)); qbg.raycastTarget = false; qbg.rectTransform.localScale = new Vector3(1.15f, 1.3f, 1);
             var hdr = UISkin.Rect("baslik", box, new Vector2(0, 1), new Vector2(0, 1), new Vector2(8, -4), new Vector2(424, 34));
@@ -209,9 +209,31 @@ namespace KediSovalye
             minimap = UISkin.Stretch("rt", inner).gameObject.AddComponent<RawImage>();
             minimap.texture = CameraRig.I.minimapRT;
             minimap.raycastTarget = false;
-            UISkin.Img(UISkin.Stretch("halka", mm, 2), UISkin.Ring, UISkin.GoldDark);
+            // WoW mini harita çerçevesi: içe gölge, kalın bronz halka + parlak altın iç kenar, 12 perçin, kuzey işareti, bölge adı şeridi
+            UISkin.Img(UISkin.Stretch("icGolge", inner, 0), UISkin.Ring, new Color(0, 0, 0, 0.55f)).raycastTarget = false;
+            UISkin.Img(UISkin.Stretch("bronz", mm, -6), UISkin.Ring, KS.Hex("6b4a1e")).raycastTarget = false;
+            UISkin.Img(UISkin.Stretch("halka", mm, -2), UISkin.Ring, UISkin.Gold).raycastTarget = false;
+            UISkin.Img(UISkin.Stretch("icKenar", mm, 6), UISkin.Ring, new Color(0.25f, 0.15f, 0.05f, 0.9f)).raycastTarget = false;
+            for (int i = 0; i < 12; i++)
+            {
+                float ang = i * 30f * Mathf.Deg2Rad;
+                var rv = UISkin.Rect("percin", mm, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(Mathf.Sin(ang), Mathf.Cos(ang)) * 124f, new Vector2(i % 3 == 0 ? 14 : 9, i % 3 == 0 ? 14 : 9));
+                rv.localRotation = Quaternion.Euler(0, 0, 45);
+                UISkin.Img(rv, UISkin.Square, i % 3 == 0 ? KS.Hex("ffe08a") : KS.Hex("c9a24a")).raycastTarget = false;
+            }
+            var north = UISkin.Rect("kuzey", mm, new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(0, 4), new Vector2(34, 34));
+            UISkin.Img(north, UISkin.Round, KS.Hex("8a1a12")).raycastTarget = false;
+            UISkin.Img(UISkin.Stretch("k", north, -2), UISkin.Ring, UISkin.Gold).raycastTarget = false;
+            UISkin.Label(north, "N", 20, KS.Hex("ffe08a"), TextAnchor.MiddleCenter, true);
+            // Bölge adı (kırmızı WoW şeridi, haritanın altında)
+            var zone = UISkin.Rect("bolge", mm, new Vector2(0.5f, 0), new Vector2(0.5f, 0.5f), new Vector2(0, -2), new Vector2(230, 34));
+            var zi = UISkin.Img(zone, UISkin.WowRed, Color.white); zi.type = Image.Type.Sliced; zi.raycastTarget = false;
+            string zn = GameManager.I != null && GameManager.I.current != null ? GameManager.I.current.Subtitle : "";
+            var zt = UISkin.Label(UISkin.Stretch("ad", zone, 4), Loc.T(zn), 17, KS.Hex("ffd870"), TextAnchor.MiddleCenter, true);
+            zt.resizeTextForBestFit = true; zt.resizeTextMaxSize = 17; zt.resizeTextMinSize = 10;
+            zt.gameObject.AddComponent<Outline>().effectColor = new Color(0.15f, 0.02f, 0, 1f);
             // Altın / iksir: mini haritanın altında tek satır, panelsiz
-            var res = UISkin.Rect("Kaynaklar", hud, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-20, -264), new Vector2(300, 40));
+            var res = UISkin.Rect("Kaynaklar", hud, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-20, -280), new Vector2(300, 40));
             var coinI = UISkin.Rect("altinSimge", res, new Vector2(0, 0.5f), new Vector2(0, 0.5f), Vector2.zero, new Vector2(30, 30));
             UISkin.Img(coinI, UISkin.Coin, Color.white).raycastTarget = false;
             goldText = UISkin.Label(UISkin.Rect("altin", res, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(36, 0), new Vector2(120, 40)), "", 22, UISkin.Gold, TextAnchor.MiddleLeft, true);
