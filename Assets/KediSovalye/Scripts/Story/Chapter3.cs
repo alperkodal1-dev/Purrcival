@@ -90,6 +90,7 @@ namespace KediSovalye
                 var guards = Group((Models.RatKind.Asker, hp + new Vector3(-3, 0, -3)), (Models.RatKind.Asker, hp + new Vector3(3, 0, -3)),
                                    (i == 2 ? Models.RatKind.Iri : Models.RatKind.Sapanci, hp + new Vector3(0, 0, 3)));
                 foreach (var g in guards) g.alerted = false;
+                guideTarget = hp; guideEnemies = null;   // görev oku kralın saklandığı yeri gösterir
                 // Yaklaşırken tuzaklar
                 float trapT = 0;
                 while (hero != null && KS.FlatDist(hero.unit.Pos, hp) > 6f)
@@ -102,6 +103,7 @@ namespace KediSovalye
                     }
                     yield return null;
                 }
+                guideTarget = null;
                 GameManager.I.Cutscene(true);
                 var next = i + 1 < HidePoints.Length ? HidePoints[i + 1] : new Vector3(0, 0, 24);
                 yield return king.Escape(new[] { hp + (next - hp).normalized * 4f }, 9f, i == 2 ? "Come to my throne room, I have a surprise for you!" : null);
@@ -153,7 +155,9 @@ namespace KediSovalye
                 new Line("aldric", "The seal is broken! But look: a sword was born from its heart. The Moonstone Oathblade."),
                 new Line("aldric", "Take it, Purrcival. Nyxmaw is waking..."));
             Objective("Take the Moonstone Oathblade");
+            guideTarget = swordPickup.position;
             while (!swordTaken) yield return null;
+            guideTarget = null;
             while (GameManager.Paused) yield return null;
             yield return Say(new Line("hero", "Blue flame... it burns in my hands, yet it doesn't hurt."),
                              new Line("aldric", "Look at the sky. The eclipse has begun. The final battle is coming."));

@@ -16,10 +16,21 @@ namespace KediSovalye
             var art = Resources.Load<Texture2D>("Backdrops/TitleSky");
             if (art != null)
             {
-                float hgt = 150f, wdt = hgt * art.width / art.height;
-                var q = KS.Part(root, MeshGen.Ground(1, 1, 1), Mat.FxAlpha(Color.white, art), new Vector3(0, hgt * 0.5f - 14f, 150f),
-                    new Vector3(wdt, 1f, hgt), new Vector3(-90, 0, 0), shadows: false, name: "CizimGokyuzu");
-                var mr = q.GetComponent<MeshRenderer>(); if (mr) mr.sharedMaterial.renderQueue = 1000;   // her şeyin arkasında
+                // Görselin üst kısmı (gök, ay, ağaç tepeleri): alttaki harabeler 3D dioramayla çakışmasın
+                const float v0 = 0.55f;
+                float wdt = 330f, hgt = wdt * (art.height * (1f - v0)) / art.width;
+                var m = new Mesh { name = "CizimGokyuzu" };
+                m.vertices = new[] { new Vector3(-wdt / 2, 0, 0), new Vector3(wdt / 2, 0, 0), new Vector3(-wdt / 2, hgt, 0), new Vector3(wdt / 2, hgt, 0) };
+                m.uv = new[] { new Vector2(0, v0), new Vector2(1, v0), new Vector2(0, 1), new Vector2(1, 1) };
+                m.triangles = new[] { 0, 2, 1, 1, 2, 3 };   // kameraya (-Z) bakan yüz
+                m.RecalculateBounds();
+                var q = new GameObject("CizimGokyuzu");
+                q.transform.SetParent(root, false);
+                q.transform.localPosition = new Vector3(0, -6f, 150f);
+                q.AddComponent<MeshFilter>().sharedMesh = m;
+                var mr = q.AddComponent<MeshRenderer>();
+                mr.sharedMaterial = new Material(Mat.FxAlpha(Color.white, art)) { renderQueue = 2501 };   // skybox'tan sonra (önce çizilirse skybox üstüne boyar), derinlik testiyle sahnenin arkasında kalır
+                mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 Ridge(root, new Vector3(-6f, 0, 46f), 180f, 4.5f, 0.045f, 39, KS.Hex("26314f"), KS.Hex("8e9ec2"), 0.86f);   // yakın tepe: zeminle görsel arasında geçiş
                 return;
             }

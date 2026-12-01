@@ -21,6 +21,7 @@ namespace KediSovalye
         // HUD parçaları
         Image hpFill, mpFill, xpFill, bossFill;
         Text hpText, mpText, levelText, nameText, objectiveText, goldText, potionText, bossName, toastText, interactText;
+        public string ObjectiveText => objectiveText ? objectiveText.text : "";
         RectTransform bossBar, interactBtn, toastBox;
         RawImage portrait, minimap;
         readonly List<AbilityButton> abilityButtons = new List<AbilityButton>();
@@ -214,7 +215,7 @@ namespace KediSovalye
             // Büyük saldırı düğmesi
             var atk = new AbilityButton(area, -1, "attack", KS.Hex("e2bd6a"), new Vector2(-130, 130), 220, "Attack", hero);
             abilityButtons.Add(atk);
-            Vector2[] slots = { new Vector2(-330, 90), new Vector2(-310, 250), new Vector2(-190, 360), new Vector2(-40, 390), new Vector2(-420, 230), new Vector2(-460, 380) };
+            Vector2[] slots = { new Vector2(-330, 90), new Vector2(-310, 250), new Vector2(-200, 360), new Vector2(-75, 395), new Vector2(-420, 230), new Vector2(-460, 380) };
             for (int i = 0; i < hero.abilities.Length && i < slots.Length; i++)
             {
                 var a = hero.abilities[i];
@@ -471,7 +472,10 @@ namespace KediSovalye
             onDone?.Invoke();
         }
 
+        public static bool AutoAdvance;   // Otomatik test botu: diyalogları kendiliğinden geçer
+        static float autoNext;
         static bool Advance() =>
+            (AutoAdvance && Time.unscaledTime > autoNext && (autoNext = Time.unscaledTime + 0.6f) > 0) ||
             Input.GetMouseButtonDown(0) || Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return) ||
             (Input.touchCount > 0 && Input.GetTouch(0).phase == TouchPhase.Began);
 

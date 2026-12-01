@@ -131,12 +131,9 @@ namespace KediSovalye
                 new Line("hero", "So... what Gnawrath is really after is the dragon itself! If he breaks the seal, Nyxmaw returns!"),
                 new Line("aldric", "That is why we must stop him, little knight. To his castle!"));
             yield return UI.I.FadeTo(0f, 0.6f);
-            yield return PlaceItemExit(AP(new Vector3(0, 0, 3), new Vector3(0, 0, 24)), ExitStyle.Crumble, "Oath Ember", "Place the Ember in the old brazier", KS.Hex("ff8a3a"),
-                "The ember remembers your oath, Aldric. The mountain makes way for us.");
-            yield return BossTeaser(p => FleeingKing.Spawn(transform, p, 0), 8f, new Color(0.7f, 0.3f, 1f), "cast",
-                new Line("king", "Hehehe! So you saw the past, did you? Then you know what's coming!"),
-                new Line("king", "Come to my castle, kitty... if you dare! My traps are hungry!"),
-                new Line("hero", "This time you won't escape, Gnawrath!"));
+            // Geçmiş sahnesi burada biter: genç Aldric öldü (yerde yatıyor), oynanacak bir adım kalmadı.
+            // Eskiden burada Yemin Közü bulmacası vardı; ölü kahramanla oynatılıyor ve takılıyordu.
+            yield return new WaitForSeconds(0.8f);
             Complete();
         }
     }

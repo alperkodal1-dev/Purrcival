@@ -127,6 +127,9 @@ namespace KediSovalye
         // Kahramanın etrafında, görevin hedefine dönen altın ok. Hedef: gidilecek nokta / alınacak eşya / en yakın kalan düşman.
         protected Vector3? guideTarget;
         protected List<EnemyAI> guideEnemies;
+        public Vector3? GuideTarget => guideTarget;   // Otomatik test botu için
+        /// <summary>Geliştirici/test botu: bölümün o anki bulmacasını çözülmüş say.</summary>
+        public virtual void DevSkipPuzzle() { }
         Transform guideArrow;
         Material guideMat;
 
@@ -210,6 +213,7 @@ namespace KediSovalye
         // ------------------------------------------------------------------ Boss arenası
         /// <summary>Arena yüklendiyse merkezi (dünya); yoksa null ve bölüm eski düzenle devam eder.</summary>
         protected Vector3? arena;
+        Rect? savedBounds;
 
         /// <summary>
         /// Tripo arena modelini ana haritadan uzakta kurar, zemin yüksekliğini ışın atarak bulur,
@@ -234,7 +238,10 @@ namespace KediSovalye
             }
             foreach (var c in cols) Destroy(c);
             if (hs.Count > 0) { hs.Sort(); go.transform.position += Vector3.down * hs[hs.Count / 2]; }
-            LevelBuilder.ArenaGround(transform, origin, ringR * 2f + 2f, 515);   // bulanık büyütülmüş taban yerine dokulu zemin + çim
+            // Zemin: arena modellerinin çoğunda taban yok (sadece çit/kule). Dokulu zemin + çim çite kadar, ötesi ufka uzanan düz zemin
+            var th = LevelBuilder.Current;
+            if (hs.Count < 3) LevelBuilder.ArenaGround(transform, origin, scale * 1.05f, 515);   // tabansız arena (ör. çit halkası)
+            if (th != null) KS.Part(transform, MeshGen.Ground(scale * 6f, scale * 6f, 2), Mat.Lit(Color.Lerp(th.grassA, th.fog, 0.45f), 0, 0.05f), origin + new Vector3(0, -0.03f, 0), Vector3.one, shadows: false, name: "ArenaDisZemin");
             // Sınır halkası, ışıklar, arka plan
             for (int i = 0; i < 48; i++) { float a = i / 48f * Mathf.PI * 2; World.Add(origin + new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * ringR, 1.2f); }
             foreach (var p in new[] { new Vector3(-12, 0, 0), new Vector3(12, 0, 0), new Vector3(0, 0, 14), new Vector3(0, 0, -12) })
@@ -246,6 +253,9 @@ namespace KediSovalye
             LevelBuilder.Backdrop(bd, backdrop, 70f, 45f);
             // Kahraman ve yakındaki dostlar arenanın güneyine
             var start = origin + new Vector3(0, 0, -ringR * 0.6f);
+            // Hareket sınırı arenaya taşınır (yoksa kahraman yürüyünce köy haritasının sınırına geri kıstırılıyordu)
+            savedBounds = World.Bounds;
+            World.Bounds = new Rect(origin.x - ringR - 2f, origin.z - ringR - 2f, (ringR + 2f) * 2f, (ringR + 2f) * 2f);
             var from = hero.unit.Pos;
             foreach (var u in Unit.InRadius(from, 25f, Team.Player))
                 u.transform.position = start + (u.Pos - from).normalized * (u == hero.unit ? 0 : 2f);
@@ -263,6 +273,7 @@ namespace KediSovalye
         {
             if (!arena.HasValue) yield break;
             yield return UI.I.FadeTo(1f, 0.45f, Color.black);
+            if (savedBounds.HasValue) { World.Bounds = savedBounds.Value; savedBounds = null; }
             foreach (var u in Unit.InRadius(hero.unit.Pos, 30f, Team.Player))
                 u.transform.position = back + (u == hero.unit ? Vector3.zero : new Vector3(1.5f, 0, -1.5f));
             CameraRig.I.SnapTo(hero.transform.position);

@@ -1,0 +1,44 @@
+using UnityEditor;
+using UnityEditor.Build;
+using UnityEditor.Build.Reporting;
+using UnityEngine;
+
+namespace KediSovalye.EditorTools
+{
+    /// <summary>
+    /// Otomatik test için Windows geliştirme build'i (komut satırı):
+    /// Unity.exe -batchmode -quit -projectPath . -executeMethod KediSovalye.EditorTools.AutoBuild.Windows -logFile build.log
+    /// Çıktı: Builds/Auto/Purrcival.exe  →  çalıştır: Purrcival.exe -autoplay -autoplayOut &lt;klasör&gt;
+    /// </summary>
+    public static class AutoBuild
+    {
+        [MenuItem("Kedi Şövalye/Test Build (Windows)")]
+        public static void Windows()
+        {
+            // İçe aktarma ayarı değişen dokular (ör. çim Read/Write) build'e yeni ayarla girsin
+            foreach (var g in AssetDatabase.FindAssets("Grass t:Texture2D", new[] { "Assets/KediSovalye/Resources/Ground" }))
+                AssetDatabase.ImportAsset(AssetDatabase.GUIDToAssetPath(g), ImportAssetOptions.ForceUpdate);
+            // Test için değişen ayarlar build sonrası geri alınır (projenin asıl ayarları değişmesin)
+            var oldBackend = PlayerSettings.GetScriptingBackend(NamedBuildTarget.Standalone);
+            var oldMode = PlayerSettings.fullScreenMode; int oldW = PlayerSettings.defaultScreenWidth, oldH = PlayerSettings.defaultScreenHeight; bool oldRes = PlayerSettings.resizableWindow;
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
+            PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
+            PlayerSettings.defaultScreenWidth = 1600;
+            PlayerSettings.defaultScreenHeight = 900;
+            PlayerSettings.resizableWindow = true;
+            var opts = new BuildPlayerOptions
+            {
+                scenes = new[] { "Assets/KediSovalye/Scenes/Main.unity" },
+                locationPathName = "Builds/Auto/Purrcival.exe",
+                target = BuildTarget.StandaloneWindows64,
+                options = BuildOptions.Development
+            };
+            var rep = BuildPipeline.BuildPlayer(opts);
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, oldBackend);
+            PlayerSettings.fullScreenMode = oldMode; PlayerSettings.defaultScreenWidth = oldW; PlayerSettings.defaultScreenHeight = oldH; PlayerSettings.resizableWindow = oldRes;
+            AssetDatabase.SaveAssets();
+            Debug.Log("[AutoBuild] " + rep.summary.result + " errors=" + rep.summary.totalErrors);
+            if (Application.isBatchMode) EditorApplication.Exit(rep.summary.result == BuildResult.Succeeded ? 0 : 1);
+        }
+    }
+}

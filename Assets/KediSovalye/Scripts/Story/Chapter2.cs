@@ -129,10 +129,15 @@ namespace KediSovalye
             tabletGo.transform.position = new Vector3(-3.6f, 0, -20);
             Interactable.Add(tabletGo, "Read the Tablet", 2.4f, () => StartCoroutine(ReadTablet()));
             Objective("Read the stone tablet");
+            var tb = Beacon(tabletGo.transform.position);
+            guideTarget = tabletGo.transform.position;
             while (!tabletRead) yield return null;
+            if (tb) Destroy(tb);
 
             Objective("Step on the rune plates in the right order (0/4)");
+            guideTarget = new Vector3(0, 0, -12);   // rün plakalarının ortası (sırayı ele vermez)
             while (!runesSolved) yield return null;
+            guideTarget = null;
             yield return new WaitForSeconds(0.4f);
             gate1.Open();
             UI.I.Toast("The door is open!");
@@ -159,7 +164,9 @@ namespace KediSovalye
             );
             foreach (var b in braziers) b.GetComponent<Interactable>().available = true;
             Objective("Light all four torches");
+            guideTarget = new Vector3(0, 0, 11);
             while (!firesSolved) yield return null;
+            guideTarget = null;
             foreach (var b in braziers) b.GetComponent<Interactable>().available = false;
             yield return new WaitForSeconds(0.5f);
             gate2.Open();
@@ -168,7 +175,7 @@ namespace KediSovalye
             // ---- BOSS: Bozulmuş Muhafız (Gnawrath'ın büyüsüyle canlanan taş kedi)
             Objective("Approach the altar");
             yield return WaitReach(new Vector3(0, 0, 23), 3f, false);
-            yield return EnterArena("TempleArena", "Temple", new Color(0.6f, 0.75f, 1f));
+            yield return EnterArena("TempleArena", "Temple", new Color(0.6f, 0.75f, 1f), 45f, 16f);   // büyük ölçekte zemin kabartmaları devleşiyordu
             var guard = GuardianAI.SpawnGuardian(AP(new Vector3(0, 0, 8), new Vector3(0, 0, 27)), transform);
             Story.Entrance(guard.unit, new Color(0.6f, 0.2f, 1f));
             yield return Say(
@@ -182,7 +189,11 @@ namespace KediSovalye
             {
                 altarUse.available = true;
                 Objective("Reach the sword on the altar");
+                guideTarget = altarSword.position;
+                var sb = Beacon(altarSword.position);
                 while (!swordTaken) yield return null;
+                guideTarget = null;
+                if (sb) Destroy(sb);
                 yield return Say(
                     new Line("aldric", "The Moonlight Blade... I carried it in my youth. Now it is yours."),
                     new Line("hero", "Thank you for this honour, Sir Aldric."),
@@ -206,6 +217,13 @@ namespace KediSovalye
                 new Line("", "A shadow sweeps across the moon... wings of darkness, screeching through the centuries."),
                 new Line("aldric", "Shadewing... Nyxmaw's sentinel. I faced it once before. You will see."));
             Complete();
+        }
+
+        public override void DevSkipPuzzle()
+        {
+            if (!tabletRead) { tabletRead = true; return; }
+            if (!runesSolved) { runesSolved = true; return; }
+            if (!firesSolved) { foreach (var b in braziers) b.SetLit(true, true); firesSolved = true; }
         }
 
         IEnumerator ReadTablet()

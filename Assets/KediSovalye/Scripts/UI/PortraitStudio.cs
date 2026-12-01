@@ -111,7 +111,11 @@ namespace KediSovalye
             {
                 float H = Mathf.Max(0.3f, headBone.position.y - slot.position.y) * 1.3f;   // karakter boyu tahmini
                 var face = headBone.position + Vector3.up * H * 0.08f;                     // kafanın ortası (kulaklar dahil)
-                var fwd = model.forward.Flat().normalized; if (fwd.sqrMagnitude < 0.01f) fwd = Vector3.forward;
+                // Yüz yönü kalça kemiklerinden (bazı modellerde kök ters dönük: kamera pelerine bakıyordu)
+                var fwd = model.forward.Flat().normalized;
+                var lL = Models.FindDeep(model, "mixamorig:LeftUpLeg"); var rL = Models.FindDeep(model, "mixamorig:RightUpLeg");
+                if (lL != null && rL != null) { var f2 = Vector3.Cross(rL.position - lL.position, Vector3.up).Flat(); if (f2.sqrMagnitude > 1e-6f) fwd = f2.normalized; }
+                if (fwd.sqrMagnitude < 0.01f) fwd = Vector3.forward;
                 cam.position = face + fwd * H * 0.95f + Vector3.up * H * 0.04f;
                 cam.LookAt(face);
                 return;

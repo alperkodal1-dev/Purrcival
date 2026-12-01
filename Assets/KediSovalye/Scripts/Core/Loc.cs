@@ -72,6 +72,8 @@ namespace KediSovalye
                 if (k > 0) { var head = en.Substring(0, k + sep.Length); var tail = en.Substring(k + sep.Length); if (table.ContainsKey(head) || table.ContainsKey(tail)) return T1(head) + T(tail); }
             }
             if (en.StartsWith("Elite ") && table.TryGetValue(en.Substring(6), out var e)) return T1("Elite ") + e;
+            // "Take the Pawhaven Seal" → "{eşya} al" (tabloda "Take the {0}" kalıbı varsa)
+            if (en.StartsWith("Take the ") && table.TryGetValue("Take the {0}", out var tk)) return string.Format(tk, T(en.Substring(9)));
             return en;
         }
 

@@ -58,7 +58,7 @@ namespace KediSovalye.EditorTools
                 gi.maxTextureSize = 1024;
                 gi.isReadable = false;
                 // Çim yaprakları (Terrain detayı): saydam, kenarda tekrar etmez
-                if (Path.GetFileName(assetPath).StartsWith("Grass")) { gi.wrapMode = TextureWrapMode.Clamp; gi.alphaIsTransparency = true; gi.maxTextureSize = 256; }
+                if (Path.GetFileName(assetPath).StartsWith("Grass")) { gi.wrapMode = TextureWrapMode.Clamp; gi.alphaIsTransparency = true; gi.maxTextureSize = 256; gi.isReadable = true; }   // Terrain çim detayı build'de dokuyu okur (yoksa cihazda çim çıkmaz)
                 return;
             }
             if (assetPath.StartsWith("Assets/KediSovalye/Resources/UI/"))

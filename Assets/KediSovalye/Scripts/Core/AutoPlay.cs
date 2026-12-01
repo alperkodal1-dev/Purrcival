@@ -1,0 +1,235 @@
+using System.Collections;
+using System.IO;
+using UnityEngine;
+
+namespace KediSovalye
+{
+    /// <summary>
+    /// Otomatik test botu (geliştirici aracı). Oyun "-autoplay" argümanıyla başlatılırsa:
+    /// giriş ekranından başlar, bütün bölümleri sırayla oynar (diyalogları geçer, görev hedefine yürür,
+    /// düşmanlarla dövüşür, etkileşimleri kullanır), düzenli ekran görüntüsü alır ve tüm hataları kaydeder.
+    /// Çıktı: -autoplayOut klasörü (yoksa Application.persistentDataPath/autoplay).
+    /// İsteğe bağlı: -autoplayFrom N (bölüm N'den başla), -autoplayChapterTime S (bölüm başına süre sınırı).
+    /// </summary>
+    public class AutoPlay : MonoBehaviour
+    {
+        public static bool Active;
+        string outDir;
+        StreamWriter log;
+        int shot;
+        float chapterLimit = 420f;
+        int startFrom;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void Boot()
+        {
+            var args = System.Environment.GetCommandLineArgs();
+            if (System.Array.IndexOf(args, "-autoplay") < 0) return;
+            Active = true;
+            // Argümanlar bileşen eklenmeden önce okunur (Awake hemen çalışır ve çıktı klasörünü kurar)
+            for (int i = 0; i < args.Length - 1; i++)
+            {
+                if (args[i] == "-autoplayOut") argOut = args[i + 1];
+                if (args[i] == "-autoplayFrom") int.TryParse(args[i + 1], out argFrom);
+                if (args[i] == "-autoplayChapterTime") float.TryParse(args[i + 1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out argLimit);
+            }
+            var go = new GameObject("AutoPlay");
+            DontDestroyOnLoad(go);
+            go.AddComponent<AutoPlay>();
+        }
+        static string argOut; static int argFrom; static float argLimit = 420f;
+
+        void Awake()
+        {
+            outDir = argOut; startFrom = argFrom; chapterLimit = argLimit;
+            if (string.IsNullOrEmpty(outDir)) outDir = Path.Combine(Application.persistentDataPath, "autoplay");
+            Directory.CreateDirectory(outDir);
+            log = new StreamWriter(Path.Combine(outDir, "log.txt"), false) { AutoFlush = true };
+            Application.logMessageReceived += OnLog;
+            UI.AutoAdvance = true;
+        }
+
+        void OnDestroy() { Application.logMessageReceived -= OnLog; log?.Dispose(); }
+
+        void OnLog(string msg, string stack, LogType type)
+        {
+            if (type == LogType.Log && !msg.StartsWith("[")) return;
+            string ch = GameManager.I != null && GameManager.I.current != null ? GameManager.I.current.GetType().Name : "Title";
+            log?.WriteLine($"[{Time.time:0.0}s][{ch}][{type}] {msg}");
+            if (type == LogType.Exception || type == LogType.Error) log?.WriteLine("   " + stack.Replace("\n", "\n   "));
+        }
+
+        void Note(string s) => log?.WriteLine($"[{Time.time:0.0}s] >>> {s}");
+
+        void Shot(string tag)
+        {
+            shot++;
+            var f = Path.Combine(outDir, $"{shot:000}_{tag}.png");
+            StartCoroutine(Capture(f));
+            Note("shot " + Path.GetFileName(f));
+        }
+
+        // ScreenCapture modülü projede kapalı: kare sonunda ekranı okuyup küçültülmüş JPG yazar
+        IEnumerator Capture(string f)
+        {
+            yield return new WaitForEndOfFrame();
+            int w = Screen.width, h = Screen.height;
+            var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+            tex.Apply();
+            var px = tex.GetPixels32();
+            Destroy(tex);
+            File.WriteAllBytes(f, Png(px, w, h));
+        }
+
+        // Basit PNG yazıcı (ImageConversion modülü glTFast ile çakıştığı için kapalı): RGB, filtre yok, Deflate
+        static byte[] Png(Color32[] px, int w, int h)
+        {
+            var raw = new MemoryStream();
+            for (int y = h - 1; y >= 0; y--)
+            {
+                raw.WriteByte(0);
+                for (int x = 0; x < w; x++) { var c = px[y * w + x]; raw.WriteByte(c.r); raw.WriteByte(c.g); raw.WriteByte(c.b); }
+            }
+            byte[] data = raw.ToArray();
+            var z = new MemoryStream();
+            z.WriteByte(0x78); z.WriteByte(0x01);
+            using (var d = new System.IO.Compression.DeflateStream(z, System.IO.Compression.CompressionLevel.Fastest, true)) d.Write(data, 0, data.Length);
+            uint a = 1, b = 0;
+            foreach (var v in data) { a = (a + v) % 65521; b = (b + a) % 65521; }
+            uint adler = (b << 16) | a;
+            z.WriteByte((byte)(adler >> 24)); z.WriteByte((byte)(adler >> 16)); z.WriteByte((byte)(adler >> 8)); z.WriteByte((byte)adler);
+            var o = new MemoryStream();
+            o.Write(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }, 0, 8);
+            var ihdr = new byte[13];
+            Be(ihdr, 0, (uint)w); Be(ihdr, 4, (uint)h); ihdr[8] = 8; ihdr[9] = 2;
+            Chunk(o, "IHDR", ihdr); Chunk(o, "IDAT", z.ToArray()); Chunk(o, "IEND", new byte[0]);
+            return o.ToArray();
+        }
+
+        static void Be(byte[] b, int i, uint v) { b[i] = (byte)(v >> 24); b[i + 1] = (byte)(v >> 16); b[i + 2] = (byte)(v >> 8); b[i + 3] = (byte)v; }
+
+        static uint[] crcT;
+        static void Chunk(Stream o, string type, byte[] data)
+        {
+            if (crcT == null)
+            {
+                crcT = new uint[256];
+                for (uint n = 0; n < 256; n++) { uint c = n; for (int k = 0; k < 8; k++) c = (c & 1) != 0 ? 0xEDB88320u ^ (c >> 1) : c >> 1; crcT[n] = c; }
+            }
+            var len = new byte[4]; Be(len, 0, (uint)data.Length); o.Write(len, 0, 4);
+            var t = System.Text.Encoding.ASCII.GetBytes(type); o.Write(t, 0, 4); o.Write(data, 0, data.Length);
+            uint crc = 0xFFFFFFFFu;
+            foreach (var x in t) crc = crcT[(crc ^ x) & 0xFF] ^ (crc >> 8);
+            foreach (var x in data) crc = crcT[(crc ^ x) & 0xFF] ^ (crc >> 8);
+            crc ^= 0xFFFFFFFFu;
+            var cb = new byte[4]; Be(cb, 0, crc); o.Write(cb, 0, 4);
+        }
+
+        IEnumerator Start()
+        {
+            yield return new WaitForSeconds(4f);
+            Shot("title");
+            yield return new WaitForSeconds(2f);
+            Shot("title2");
+            int n = GameManager.ChapterNames.Length;
+            for (int c = startFrom; c < n; c++)
+            {
+                Note("=== CHAPTER " + c + " " + GameManager.ChapterNames[c]);
+                GameManager.I.StartChapter(c, true);
+                yield return PlayChapter(c);
+            }
+            Note("ALL DONE");
+            yield return new WaitForSeconds(2f);
+            Application.Quit();
+        }
+
+        IEnumerator PlayChapter(int c)
+        {
+            float t0 = Time.time, nextShot = Time.time + 3f, lastMove = Time.time;
+            Vector3 lastPos = Vector3.zero;
+            int stuckShots = 0;
+            while (true)
+            {
+                var gm = GameManager.I;
+                var h = Hero.I;
+                // Açılır pencere (ödül, ganimet): oyun durur; bir sn sonra son düğmeye bas
+                if (GameManager.Paused)
+                {
+                    float w0 = Time.realtimeSinceStartup;
+                    while (Time.realtimeSinceStartup - w0 < 1.2f) yield return null;
+                    var dim = GameObject.Find("modalKarartma");
+                    if (dim != null)
+                    {
+                        Shot($"c{c}_popup");
+                        var bs = dim.GetComponentsInChildren<UnityEngine.UI.Button>();
+                        if (bs.Length > 0) { Note("popup → " + bs[bs.Length - 1].name); bs[bs.Length - 1].onClick.Invoke(); }
+                    }
+                    else gm.Pause(false);
+                    yield return null;
+                    continue;
+                }
+                if (gm.Chapter != c && gm.current != null) { Note("chapter auto-advanced"); yield break; }
+                if (gm.state == GameManager.State.Results)
+                {
+                    Note($"CHAPTER {c} COMPLETE in {Time.time - t0:0}s");
+                    yield return new WaitForSeconds(1.5f);
+                    Shot($"c{c}_results");
+                    yield break;
+                }
+                if (gm.state == GameManager.State.GameOver) { Note("HERO DIED"); Shot($"c{c}_died"); yield break; }
+                if (Time.time - t0 > chapterLimit) { Note($"TIMEOUT chapter {c} (objective: {Objective()})"); Shot($"c{c}_timeout"); yield break; }
+                if (Time.time > nextShot) { nextShot = Time.time + 9f; Shot($"c{c}_{(int)(Time.time - t0):000}s"); }
+
+                if (h != null && h.unit != null && !h.unit.Dead)
+                {
+                    h.unit.invulnerable = Mathf.Max(h.unit.invulnerable, 1f);
+                    h.mana = h.maxMana;
+                    if (GameManager.CanControl) Drive(h, gm.current);
+                    // Takılma tespiti
+                    if (KS.FlatDist(h.unit.Pos, lastPos) > 1f) { lastPos = h.unit.Pos; lastMove = Time.time; }
+                    else if (Time.time - lastMove > 25f && GameManager.CanControl)
+                    {
+                        lastMove = Time.time;
+                        Note($"STUCK? pos={h.unit.Pos} objective='{Objective()}'");
+                        if (stuckShots++ < 3) Shot($"c{c}_stuck");
+                        // Hedefe ışınla (bulmaca/engel nedeniyle ilerleyemiyorsa)
+                        var gt = gm.current != null ? gm.current.GuideTarget : null;
+                        if (gt.HasValue && KS.FlatDist(h.unit.Pos, gt.Value) > 4f) h.transform.position = gt.Value;
+                        else if (gm.current != null) { Note("DevSkipPuzzle"); gm.current.DevSkipPuzzle(); }   // bulmaca: bot çözemez
+                    }
+                }
+                yield return null;
+            }
+        }
+
+        string Objective()
+        {
+            var t = UI.I != null ? UI.I.ObjectiveText : null;
+            return t ?? "";
+        }
+
+        float actT, castT;
+
+        void Drive(Hero h, ChapterBase ch)
+        {
+            actT -= Time.deltaTime; castT -= Time.deltaTime;
+            // 1) Etkileşim (sandık, eşya, kaide, kapı...)
+            if (h.nearInteract != null && h.nearInteract.available && actT <= 0) { actT = 1f; h.Interact(); return; }
+            // 2) Yakında uyanık düşman varsa dövüş
+            var enemy = Unit.Nearest(h.unit.Pos, Team.Enemy, 14f);
+            if (enemy != null && enemy.invulnerable <= 0f)
+            {
+                if (actT <= 0) { actT = 0.5f; h.CommandAttack(enemy); }
+                if (castT <= 0) { castT = 2.5f; h.Cast(Random.Range(0, 3)); }
+                return;
+            }
+            // 3) Görev hedefi
+            var gt = ch != null ? ch.GuideTarget : null;
+            if (gt.HasValue) { if (actT <= 0) { actT = 0.4f; h.CommandMove(gt.Value); } return; }
+            // 4) Uzaktaki düşmanlar
+            var far = Unit.Nearest(h.unit.Pos, Team.Enemy, 80f);
+            if (far != null && actT <= 0) { actT = 0.5f; h.CommandAttack(far); }
+        }
+    }
+}

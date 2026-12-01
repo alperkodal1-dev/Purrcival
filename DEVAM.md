@@ -110,3 +110,12 @@ Oyunun tamamı bu repodadır (Unity 6000.0.32f1, URP). Hikaye: `HIKAYE.md`, Unit
 ## Boss arenaları (eklendi)
 `ChapterBase.EnterArena(prop, backdrop, ışık)` arenayı (600,0,0)'da kurar, zemini ışınla ölçer, kahramanı kararmayla taşır; `AP()` arena içi konum, `LeaveArena()` geri döndürür.
 - Bölüm 1 Gnasher → `VillageGate`, Bölüm 2 Muhafız → `TempleArena`, Aldric/Nyxmaw → `MountainArena`, Bölüm 3 Gnawrath → `ThroneArena`, Bölüm 4 → `VolcanoArena` kullanılmıyor (Bölüm 4 kendi sahnesinde).
+
+## Gece QA (1.12, bilgisayardaki oturum)
+- **Otomatik test:** `Editor/AutoBuild.cs` (menü Kedi Şövalye → Test Build (Windows) ya da `Unity.exe -batchmode -quit -projectPath . -executeMethod KediSovalye.EditorTools.AutoBuild.Windows -logFile Builds/build.log`) → `Builds/Auto/Purrcival.exe`. `Purrcival.exe -autoplay -autoplayOut <klasör> [-autoplayFrom N] [-autoplayChapterTime S]`: `Core/AutoPlay.cs` botu bütün bölümleri oynar, ekran görüntüsü (kendi PNG yazıcısı; ScreenCapture/ImageConversion modülleri kapalı — imageconversion açılınca glTFast derlenmiyor) ve hata kaydı (`log.txt`) bırakır.
+- **Geliştirici kısayolları** (editör/dev build): F2 ana menüde bölüm seçimi, F9 30 m içindeki düşmanları öldürür, Esc diyaloğu atlar. Unity tercihi: Asset Pipeline → Auto Refresh = Enabled Outside Playmode (oyun sırasında kod derlenip oyunu bozmasın).
+- **Skip** artık peş peşe gelen konuşma bloklarını da atlar (6 sn pencere). Boş görev kutusu gizli.
+- **Kamera:** kahramanı kapatan ağaç/çatı/kaya gizlenir, gölgesi kalır (`CameraRig.UpdateOccluders`, döndürülmüş yerel kutu testi).
+- **Harita kenarı:** Terrain oynanış alanından 26 m taşar (`LevelBuilder.GroundMargin`, çim de); `TreeBorder` dışına iki sıra orman. Düz sarı boşluk görünmez.
+- **Arena hatası düzeltildi:** arenaya girince `World.Bounds` köy haritasında kalıyordu → kahraman yürüyünce köye geri ışınlanıyor, boss görünmüyordu. Artık sınır arenaya taşınır, `LeaveArena` geri alır. Tabanı olmayan arena (VillageGate sadece çit halkası) için dokulu zemin + çim (`LevelBuilder.ArenaGround`) ve ufka uzanan düz zemin.
+- B1 batı yolu `WaitReachPath` (ileri noktaya kestirme yapılırsa öncekiler sayılır). Zehir birikintileri daha parlak. Bölüm sonu kaideye varınca eşya kendiliğinden yerleşir. Boss bitince bölüm müziğine dönülür.
