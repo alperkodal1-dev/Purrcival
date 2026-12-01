@@ -434,31 +434,89 @@ namespace KediSovalye
             var gm = GameManager.I;
             var prev = gm.state;
             gm.SetState(GameManager.State.Dialogue);
-            var panel = UISkin.Rect("Diyalog", overlayLayer, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 30), new Vector2(1500, 300));
-            UISkin.Img(panel, UISkin.Panel, Color.white).raycastTarget = true;
-            var prt = UISkin.Rect("portre", panel, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(24, 0), new Vector2(250, 250));
-            UISkin.Img(prt, UISkin.Round, UISkin.GoldDark);
+            // ---- RPG ara sahne diyaloğu: ekranın altında kararan şerit, konuşanın büyük portresi (dostlar solda,
+            // düşmanlar sağda) renkli hale ile, süslü isim şeridi, daktilo metin, zıplayan devam oku.
+            var panel = UISkin.Rect("Diyalog", overlayLayer, new Vector2(0.5f, 0), new Vector2(0.5f, 0), Vector2.zero, new Vector2(4000, 330));
+            panel.SetAsLastSibling();
+            var cg = panel.gameObject.AddComponent<CanvasGroup>(); cg.alpha = 0;
+            // Alttan yukarı kararan zemin (birkaç katman → yumuşak geçiş)
+            for (int i = 0; i < 6; i++)
+            {
+                var band = UISkin.Rect("zemin" + i, panel, new Vector2(0.5f, 0), new Vector2(0.5f, 0), Vector2.zero, new Vector2(4000, 330 - i * 40));
+                UISkin.Img(band, UISkin.Square, new Color(0.02f, 0.015f, 0.03f, 0.2f)).raycastTarget = i == 0;
+            }
+            // Üstte ince altın çizgi + ortada küçük elmas süs
+            var line1 = UISkin.Rect("altinCizgi", panel, new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(0, -22), new Vector2(1500, 3));
+            UISkin.Img(line1, UISkin.Square, new Color(UISkin.Gold.r, UISkin.Gold.g, UISkin.Gold.b, 0.75f)).raycastTarget = false;
+            var gem = UISkin.Rect("elmas", line1, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(18, 18));
+            gem.localRotation = Quaternion.Euler(0, 0, 45);
+            UISkin.Img(gem, UISkin.Square, UISkin.Gold).raycastTarget = false;
+
+            // Portre: renkli hale + altın halka + kahraman görüntüsü
+            var prt = UISkin.Rect("portre", panel, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-620, 175), new Vector2(270, 270));
+            var halo = UISkin.Img(UISkin.Stretch("hale", prt, -46), UISkin.Soft ?? UISkin.Round, Color.white); halo.raycastTarget = false;
+            UISkin.Img(prt, UISkin.Round, UISkin.GoldDark).raycastTarget = false;
             var pin = UISkin.Stretch("p", prt, 7);
             pin.gameObject.AddComponent<Image>().sprite = UISkin.Round;
             pin.gameObject.AddComponent<Mask>().showMaskGraphic = false;
+            UISkin.Img(pin, UISkin.Square, new Color(0.05f, 0.04f, 0.07f)).raycastTarget = false;
             var raw = UISkin.Stretch("rt", pin).gameObject.AddComponent<RawImage>();
             raw.raycastTarget = false;
-            var nameT = UISkin.Label(UISkin.Rect("ad", panel, new Vector2(0, 1), new Vector2(0, 1), new Vector2(300, -20), new Vector2(1100, 54)), "", 36, UISkin.Gold, TextAnchor.MiddleLeft, true);
-            var body = UISkin.Label(UISkin.Rect("metin", panel, new Vector2(0, 1), new Vector2(0, 1), new Vector2(300, -80), new Vector2(1160, 190)), "", 32, UISkin.Parchment, TextAnchor.UpperLeft);
-            var hint = UISkin.Label(UISkin.Rect("ipucu", panel, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-28, 14), new Vector2(400, 40)), "Continue ▸", 24, new Color(1, 1, 1, 0.5f), TextAnchor.LowerRight);
+            UISkin.Img(UISkin.Stretch("halka", prt, -3), UISkin.Ring, UISkin.Gold).raycastTarget = false;
+
+            // İsim şeridi: koyu kurdele, üst/alt altın çizgi, isim konuşanın renginde
+            var plate = UISkin.Rect("isimSeridi", panel, new Vector2(0.5f, 1), new Vector2(0, 0.5f), new Vector2(-460, -58), new Vector2(460, 54));
+            UISkin.Img(plate, UISkin.Square, new Color(0.08f, 0.06f, 0.1f, 0.92f)).raycastTarget = false;
+            foreach (var yy in new[] { 0f, 1f })
+            {
+                var l = UISkin.Rect("c", plate, new Vector2(0.5f, yy), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(460, 2));
+                UISkin.Img(l, UISkin.Square, UISkin.GoldDark).raycastTarget = false;
+            }
+            var nameT = UISkin.Label(UISkin.Stretch("ad", plate, 6), "", 32, UISkin.Gold, TextAnchor.MiddleCenter, true);
+            nameT.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.9f);
+            var body = UISkin.Label(UISkin.Rect("metin", panel, new Vector2(0.5f, 1), new Vector2(0, 1), new Vector2(-460, -100), new Vector2(1100, 200)), "", 31, UISkin.Parchment, TextAnchor.UpperLeft);
+            body.lineSpacing = 1.12f;
+            body.gameObject.AddComponent<Shadow>().effectColor = new Color(0, 0, 0, 0.9f);
+            var hint = UISkin.Label(UISkin.Rect("ipucu", panel, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(700, 30), new Vector2(60, 50)), "▼", 34, UISkin.Gold, TextAnchor.MiddleCenter, true);
+            hint.gameObject.AddComponent<UIBob>();
             bool skipAll = Time.unscaledTime < skipUntil;
-            UISkin.Button(panel, "Skip", new Vector2(1, 1), new Vector2(-90, -40), new Vector2(140, 56), () => skipAll = true, 24);
+            // Atla: sağ üst köşede küçük, şeffaf
+            var skipRt = UISkin.Rect("atla", panel, new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(820, -50), new Vector2(170, 46));
+            var skipBg = UISkin.Img(skipRt, UISkin.Square, new Color(0, 0, 0, 0.45f)); skipBg.raycastTarget = true;
+            UISkin.Label(skipRt, Loc.T("Skip") + "  ▸▸", 22, new Color(1, 1, 1, 0.8f), TextAnchor.MiddleCenter, true);
+            skipRt.gameObject.AddComponent<Button>().onClick.AddListener(() => skipAll = true);
+            // Yumuşak giriş
+            for (float k = 0; k < 1f; k += Time.unscaledDeltaTime / 0.25f) { cg.alpha = k; panel.anchoredPosition = new Vector2(0, -30 * (1 - k)); yield return null; }
+            cg.alpha = 1; panel.anchoredPosition = Vector2.zero;
+            string lastWho = null;
             foreach (var line in lines)
             {
                 if (skipAll) break;
                 bool narrator = string.IsNullOrEmpty(line.who);
+                bool foe = line.who == "gnasher" || line.who == "guardian" || line.who == "king" || line.who == "rat" || line.who == "shadewing" || line.who == "nyxmaw";
                 prt.gameObject.SetActive(!narrator);
+                plate.gameObject.SetActive(!narrator);
                 if (!narrator && PortraitStudio.I != null) raw.texture = PortraitStudio.I.Speaker(line.who);
+                var sc = Speakers.Color(line.who);
                 nameT.text = Loc.T(narrator ? "" : Speakers.Name(line.who));
-                nameT.color = Speakers.Color(line.who);
-                body.fontStyle = narrator ? FontStyle.Italic : FontStyle.Normal;
+                nameT.color = sc;
+                halo.color = new Color(sc.r, sc.g, sc.b, 0.45f);
+                // Dostlar solda, düşmanlar sağda; metin karşı tarafa yaslanır. Anlatıcı: ortada italik.
+                float side = foe ? 1f : -1f;
+                prt.anchoredPosition = new Vector2(620 * side, 175);
+                plate.pivot = new Vector2(foe ? 1 : 0, 0.5f);
+                plate.anchoredPosition = new Vector2(foe ? 460 : -460, -58);
                 var bodyRt = (RectTransform)body.transform.parent;
-                bodyRt.anchoredPosition = narrator ? new Vector2(60, -70) : new Vector2(300, -80);
+                bodyRt.pivot = new Vector2(foe ? 1 : 0, 1);
+                bodyRt.anchoredPosition = narrator ? new Vector2(-550, -80) : new Vector2(foe ? 460 : -460, -100);
+                bodyRt.sizeDelta = new Vector2(narrator ? 1100 : 940, 200);
+                body.alignment = narrator ? TextAnchor.UpperCenter : foe ? TextAnchor.UpperRight : TextAnchor.UpperLeft;
+                body.fontStyle = narrator ? FontStyle.Italic : FontStyle.Normal;
+                if (narrator) bodyRt.pivot = new Vector2(0, 1);
+                // Konuşan değişince portre kayarak gelir
+                if (!narrator && line.who != lastWho) prt.gameObject.AddComponent<PortraitSlide>().from = 60f * side;
+                lastWho = line.who;
+                hint.gameObject.SetActive(false);
                 // Daktilo efekti
                 string full = Loc.T(line.text);
                 float t = 0; int shown = 0;
@@ -472,6 +530,7 @@ namespace KediSovalye
                     if (Advance() || skipAll) { shown = full.Length; body.text = full; }
                     yield return null;
                 }
+                hint.gameObject.SetActive(true);
                 yield return null;
                 while (!Advance() && !skipAll) { if (Input.GetKeyDown(KeyCode.Escape)) skipAll = true; yield return null; }
                 AudioFX.Play("click", 0.3f, 0);
@@ -1043,6 +1102,23 @@ namespace KediSovalye
             cdFill.fillAmount = a.cd > 0 ? a.cd / a.cooldown : 0;
             cdText.text = (a.cd > 0 ? Mathf.CeilToInt(a.cd).ToString() : "");
             icon.color = unlocked && hero.mana < a.manaCost ? new Color(0.45f, 0.55f, 1f) : Color.white;
+        }
+    }
+
+    /// <summary>Diyalogda konuşan değişince portre yandan kayarak ve belirerek gelir.</summary>
+    public class PortraitSlide : MonoBehaviour
+    {
+        public float from;
+        float t; Vector2 home; bool init;
+        void Update()
+        {
+            var rt = (RectTransform)transform;
+            if (!init) { home = rt.anchoredPosition; init = true; }
+            t += Time.unscaledDeltaTime / 0.25f;
+            float k = KS.EaseOutBack(Mathf.Clamp01(t));
+            rt.anchoredPosition = home + new Vector2(from * (1 - k), 0);
+            rt.localScale = Vector3.one * Mathf.Lerp(0.85f, 1f, k);
+            if (t >= 1f) { rt.anchoredPosition = home; rt.localScale = Vector3.one; Destroy(this); }
         }
     }
 
