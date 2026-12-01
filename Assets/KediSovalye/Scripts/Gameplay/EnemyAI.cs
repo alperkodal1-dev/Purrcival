@@ -94,7 +94,7 @@ namespace KediSovalye
             {
                 hero.AddXp(unit.xpReward);
                 SaveSystem.Data.gold += unit.goldReward;
-                FloatingText.Show(unit.Pos + Vector3.up * 1.2f, "+" + unit.goldReward + " gold", Pal.UIGold, 0.8f);
+                // Altın yazısı gösterilmez (ekran sade kalsın; altın sayacı HUD'da artar)
                 AudioFX.Play("coin", 0.4f);
             }
             Fx.Burst(unit.Pos + Vector3.up * 0.5f, Pal.UIGold, 12, 2.5f, 0.18f, 0.7f, 1.5f, true);

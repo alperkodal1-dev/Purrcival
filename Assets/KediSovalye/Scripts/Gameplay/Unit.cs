@@ -100,10 +100,32 @@ namespace KediSovalye
             burnSource = src;
         }
 
+        public float dodgeChance;   // 0..1, sadece kahraman (Hero.RecalcStats)
+
+        /// <summary>Kaçış: saldırganın vuruş yönüne dik yana hızlı bir adım, arkada soluk iz, kısa "Kaçtı!" yazısı.</summary>
+        System.Collections.IEnumerator DodgeStep(Unit src)
+        {
+            var away = (Pos - src.Pos).Flat().normalized; if (away.sqrMagnitude < 0.01f) away = -transform.forward;
+            var side = Vector3.Cross(Vector3.up, away) * (Random.value < 0.5f ? 1f : -1f);
+            var dir = (side * 0.8f + away * 0.4f).normalized;
+            FloatingText.Show(Pos + Vector3.up * hpBarHeight, "Dodge!", new Color(0.7f, 0.9f, 1f), 0.7f);
+            Fx.Burst(Pos + Vector3.up * 0.6f, new Color(0.7f, 0.85f, 1f, 0.6f), 10, 2f, 0.25f, 0.35f, 0f, false);
+            AudioFX.Play("dash", 0.4f, 0.1f);
+            var from = Pos; var to = World.Resolve(from + dir * 1.1f, radius);
+            for (float k = 0; k < 1f; k += Time.deltaTime / 0.16f)
+            {
+                transform.position = Vector3.Lerp(from, to, 1f - (1f - k) * (1f - k));
+                yield return null;
+            }
+            transform.position = to;
+        }
+
         public void TakeDamage(float amount, Unit src, bool crit = false, bool showNumber = true, bool isBurn = false)
         {
             if (Dead || amount <= 0) return;
-            if (invulnerable > 0) { if (showNumber && !isBurn) FloatingText.Show(Pos + Vector3.up * hpBarHeight, team == Team.Player ? "Dodged!" : "Immune!", new Color(0.6f, 0.75f, 1f), 0.8f); return; }
+            if (invulnerable > 0) return;   // dokunulmazken (Ay Adımı, ara sahne) yazı yok
+            // Gerçek kaçınma: kahraman yakın dövüş vuruşlarının bir kısmından yana kayarak kaçar (görünür kaçış hareketi)
+            if (team == Team.Player && src != null && !isBurn && dodgeChance > 0 && Random.value < dodgeChance) { StartCoroutine(DodgeStep(src)); return; }
             float reduced = amount * 100f / (100f + armor * 6f);
             if (shieldTime > 0) reduced *= 0.5f;
             reduced = Mathf.Max(1f, Mathf.Round(reduced));
