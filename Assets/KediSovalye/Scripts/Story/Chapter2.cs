@@ -186,13 +186,26 @@ namespace KediSovalye
             var hp = hero.unit.Pos;
             hero.unit.FaceInstant(gatePos - hp);
             var toGate = (gatePos - hp).Flat().normalized; var side = Vector3.Cross(Vector3.up, toGate);
-            var look = gatePos + Vector3.up * 2.6f;
+            // Kapının arkasında kalmasın: Muhafız kapıda belirir, sonra ağır adımlarla avlunun içine yürür
+            var standPos = AP(new Vector3(0, 0, 5.5f), new Vector3(0, 0, 20));
+            var look = standPos + Vector3.up * 2.6f;
             CameraRig.I.Shot(hp - toGate * 4.2f + side * 1.5f + Vector3.up * 2.4f, hp - toGate * 2.6f + side * 1.2f + Vector3.up * 2.0f, look, 7f);
             yield return new WaitForSeconds(1.0f);
             var guard = GuardianAI.SpawnGuardian(gatePos, transform);
             guard.unit.FaceInstant(hp - gatePos);
             Story.Entrance(guard.unit, new Color(0.6f, 0.2f, 1f));
-            yield return new WaitForSeconds(1.6f);
+            yield return new WaitForSeconds(0.8f);
+            for (float k = 0; k < 1f; k += Time.deltaTime / 2.4f)
+            {
+                guard.transform.position = Vector3.Lerp(gatePos, standPos, k);
+                if (guard.unit.rig) guard.unit.rig.speed01 = 0.55f;
+                if (Random.value < 0.04f) CameraRig.I.Shake(0.15f, 0.2f);   // ağır taş adımlar
+                yield return null;
+            }
+            if (guard.unit.rig) guard.unit.rig.speed01 = 0f;
+            AudioFX.Play("slam", 0.6f, 0);
+            yield return new WaitForSeconds(0.5f);
+            gatePos = standPos;   // karşı çekim artık avludaki Muhafız'ın arkasından
             yield return Say(
                 new Line("guardian", "Who dares... walk into the Moon Temple... with a blade drawn?"),
                 new Line("hero", "A stone cat... but its eyes burn purple."),
