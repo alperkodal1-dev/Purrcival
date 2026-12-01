@@ -50,6 +50,7 @@ namespace KediSovalye
             PostFX.Create(I.cam);
         }
 
+        public void EndOrbit() { orbitMode = false; showcase = false; distance = DefaultDistance; }
         public void SnapTo(Vector3 p) { focus = p; orbitMode = false; Apply(0); }
 
         public void Orbit(Vector3 center, float dist) { orbitMode = true; showcase = false; orbitCenter = center; distance = dist; }

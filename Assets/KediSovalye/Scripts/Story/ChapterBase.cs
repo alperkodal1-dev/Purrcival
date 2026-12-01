@@ -63,6 +63,21 @@ namespace KediSovalye
         public void Init(int seed) { rng = new KS.Rng(seed); }
 
         // ---------------------------------------------------------------- Yardımcılar
+        /// <summary>
+        /// Sinematik konuşma: bantlar kayarak gelir, kamera konuşulan noktanın (ör. boss) etrafında yavaşça döner,
+        /// diyalog biter, kamera kahramana döner. Oyun içi ani diyalog yerine boss girişlerinde kullanılır.
+        /// </summary>
+        protected IEnumerator CinematicSay(Vector3 focus, float dist, params Line[] lines)
+        {
+            GameManager.I.Cutscene(true);
+            CameraRig.I.Orbit(focus + Vector3.up * 1.6f, dist);
+            yield return new WaitForSeconds(0.7f);
+            yield return Say(lines);
+            CameraRig.I.EndOrbit();
+            GameManager.I.Cutscene(false);
+            yield return new WaitForSeconds(0.3f);
+        }
+
         protected IEnumerator Say(params Line[] lines)
         {
             bool done = false;

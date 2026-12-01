@@ -263,7 +263,7 @@ namespace KediSovalye
             toastBox.gameObject.SetActive(false);
         }
 
-        RectTransform barTop, barBottom;
+        RectTransform barTop, barBottom; Coroutine barsCo;
         /// <summary>Warcraft tarzı ara sahne: üstte ve altta siyah sinema bantları kayarak gelir.</summary>
         public void Letterbox(bool on)
         {
@@ -273,8 +273,8 @@ namespace KediSovalye
                 barBottom = UISkin.Rect("bantAlt", overlayLayer, new Vector2(0.5f, 0), new Vector2(0.5f, 0), Vector2.zero, new Vector2(4000, 0));
                 foreach (var b in new[] { barTop, barBottom }) { var im = b.gameObject.AddComponent<Image>(); im.color = Color.black; im.raycastTarget = false; b.SetAsFirstSibling(); }
             }
-            StopCoroutine("AnimBars");
-            StartCoroutine(AnimBars(on ? 120f : 0f));
+            if (barsCo != null) StopCoroutine(barsCo);
+            barsCo = StartCoroutine(AnimBars(on ? 120f : 0f));
             hud.gameObject.SetActive(!on);
         }
         IEnumerator AnimBars(float h)

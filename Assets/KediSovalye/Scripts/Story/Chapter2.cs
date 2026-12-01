@@ -179,9 +179,16 @@ namespace KediSovalye
             Objective("Approach the altar");
             yield return WaitReach(new Vector3(0, 0, 23), 3f, false);
             yield return EnterArena("MoonTemple", "Temple", new Color(0.6f, 0.75f, 1f), 60f, 15f);   // koddan Ay Tapınağı avlusu
-            var guard = GuardianAI.SpawnGuardian(AP(new Vector3(0, 0, 8), new Vector3(0, 0, 27)), transform);
+            // Muhafız avlunun kuzey kapısında belirir (kahraman güneyden girer), kamera ona döner, sonra konuşma
+            var gatePos = AP(new Vector3(0, 0, 12.5f), new Vector3(0, 0, 27));
+            GameManager.I.Cutscene(true);
+            CameraRig.I.Orbit(gatePos + Vector3.up * 2f, 13f);
+            yield return new WaitForSeconds(0.9f);
+            var guard = GuardianAI.SpawnGuardian(gatePos, transform);
+            guard.unit.FaceInstant(hero.unit.Pos - gatePos);
             Story.Entrance(guard.unit, new Color(0.6f, 0.2f, 1f));
-            yield return Say(
+            yield return new WaitForSeconds(1.6f);
+            yield return CinematicSay(gatePos, 13f,
                 new Line("aldric", "Beware! Gnawrath has awakened the temple guardian with dark magic!"),
                 new Line("hero", "A stone cat... but its eyes burn purple."),
                 new Line("aldric", "Stay out of the purple circles on the ground. And strike when it tires!"));

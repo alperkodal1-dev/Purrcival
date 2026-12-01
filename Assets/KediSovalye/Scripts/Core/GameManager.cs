@@ -409,6 +409,7 @@ namespace KediSovalye
         public void Cutscene(bool on)
         {
             PostFX.I?.SetCinematic(on);
+            UI.I?.Letterbox(on);   // her ara sahne sinema bantlarıyla yumuşakça girer/çıkar
             if (state == State.GameOver || state == State.Results) return;
             state = on ? State.Cutscene : State.Playing;
         }
