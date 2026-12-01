@@ -145,30 +145,25 @@ namespace KediSovalye
         {
             if (Hero.I == null || u.team != Team.Enemy) return;
             int tier = GameManager.I != null ? Mathf.Clamp(GameManager.I.Chapter, 0, 4) : 0;
-            // Bölüm başına üst sınır: başlarda az eşya (Bölüm I: sadece 2 silah), sonra biraz artar
-            if (GameManager.I != null && GameManager.I.Chapter != dropChapter) { dropChapter = GameManager.I.Chapter; dropsThisChapter = 0; }
-            int cap = tier == 0 ? 2 : tier == 1 ? 3 : 4;
-            if (dropsThisChapter >= cap) return;
-            float chance = u.isBoss ? 1f : u.isElite ? 0.18f : 0.012f;
-            if (Random.value > chance) return;
-            Rarity min = u.isBoss ? (tier >= 2 ? Rarity.Destansi : Rarity.Nadir) : Rarity.Siradan;
+            // Az ve anlamlı ganimet: sıradan düşman hiç düşürmez; elit bölümde en fazla 1 eşya (%30);
+            // boss her zaman 1 eşya: Bölüm I'de silah, sonraki bölümlerde bölüm başına 1 efsanevi (yoksa destansı).
+            if (GameManager.I != null && GameManager.I.Chapter != dropChapter) { dropChapter = GameManager.I.Chapter; dropsThisChapter = 0; legendThisChapter = false; }
+            if (!u.isBoss && !u.isElite) return;
+            if (!u.isBoss && (dropsThisChapter >= 1 || Random.value > 0.3f)) return;
+            Rarity min = u.isBoss ? (tier == 0 ? Rarity.Nadir : legendThisChapter ? Rarity.Destansi : Rarity.Efsanevi) : Rarity.Siradan;
             var id = Roll(tier, min, u.isBoss);
+            if (id == null && u.isBoss && min == Rarity.Efsanevi) id = Roll(tier, Rarity.Destansi, true);   // efsanevi kalmadıysa destansı
+            if (id != null && (Gear.Get(id)?.rarity == Rarity.Efsanevi || (Gear.Get(id) == null && Items.Get(id).rarity == Rarity.Efsanevi))) legendThisChapter = true;
             // Ganimet cesedin içine değil, ekranda sağ yana fırlayıp yere düşer (boss'ta daha uzağa)
             var cam = CameraRig.I != null ? CameraRig.I.cam.transform : null;
             var side = cam != null ? cam.right.Flat().normalized : Vector3.right;
             var back = cam != null ? -cam.forward.Flat().normalized : Vector3.back;
             float far = u.isBoss ? u.radius + 3.2f : u.radius + 1.6f;
             if (id != null) { dropsThisChapter++; LootDrop.Spawn(u.Pos, World.Resolve(u.Pos + side * far + back * 0.8f, 0.6f), id, u.isBoss); }
-            if (u.isBoss && tier >= 2 && dropsThisChapter < cap && Random.value < 0.4f)   // İleri bölüm bossları bazen ikinci eşya
-            {
-                var id2 = Roll(tier, Rarity.Nadir, false);
-                if (id2 != null && id2 != id) dropsThisChapter++;
-                if (id2 != null && id2 != id) LootDrop.Spawn(u.Pos, World.Resolve(u.Pos + side * (far + 2.2f) + back * 2.2f, 0.6f), id2, true);
-            }
         }
 
         /// <summary>Henüz sahip olunmayan, bölüme uygun bir eşya seçer (kılıç ya da ekipman). Hepsi varsa null.</summary>
-        static int dropChapter = -1, dropsThisChapter;
+        static int dropChapter = -1, dropsThisChapter; static bool legendThisChapter;
 
         static string Roll(int tier, Rarity min, bool boss)
         {
@@ -176,7 +171,7 @@ namespace KediSovalye
             var pool = new List<(string id, float w)>();
             // Efsanevi: sadece bosslardan ve sahip olunan efsanevi sayısı sınırlı (kalabalık olmasın)
             int legends = 0; foreach (var gid in d.gear) if (Gear.Get(gid)?.rarity == Rarity.Efsanevi) legends++;
-            bool allowLegend = boss && legends < 2 + Mathf.Max(0, tier - 3);
+            bool allowLegend = boss;
             foreach (var g in Gear.All.Values)
             {
                 if (tier == 0) break;   // Bölüm I: sadece silah düşer
