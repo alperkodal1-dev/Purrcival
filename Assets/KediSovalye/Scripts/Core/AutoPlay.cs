@@ -38,13 +38,14 @@ namespace KediSovalye
                 if (args[i] == "-autoplayOut") argOut = args[i + 1];
                 if (args[i] == "-chase") CameraRig.ForceChase = true;
                 if (args[i] == "-autoplayFrom") int.TryParse(args[i + 1], out argFrom);
+                if (args[i] == "-shotEvery") float.TryParse(args[i + 1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out argEvery);
                 if (args[i] == "-autoplayChapterTime") float.TryParse(args[i + 1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out argLimit);
             }
             var go = new GameObject("AutoPlay");
             DontDestroyOnLoad(go);
             go.AddComponent<AutoPlay>();
         }
-        static string argOut; static int argFrom; static float argLimit = 420f;
+        static string argOut; static int argFrom; static float argLimit = 420f; static float argEvery = 9f;
 
         void Awake()
         {
@@ -286,8 +287,11 @@ namespace KediSovalye
                     arenaShot = World.ArenaCenter;
                     yield return ArenaTour(h, World.ArenaCenter.Value, World.ArenaRadius, c);
                 }
+                // Performans: 5 sn'de bir ortalama FPS, 30'un altındaysa kaydet
+                fpsN++; fpsT += Time.unscaledDeltaTime;
+                if (fpsT > 5f) { float fps = fpsN / fpsT; if (fps < 30f) Note($"LOW FPS {fps:0} at {(h != null ? h.unit.Pos.ToString() : "-")}"); fpsN = 0; fpsT = 0; }
                 bool cine = CameraRig.I != null && CameraRig.I.InOrbit;   // ara sahne kamerası: kadrajı denetlemek için sık çekim
-                if (Time.time > nextShot) { nextShot = Time.time + (cine ? 2.5f : 9f); Shot($"c{c}_{(int)(Time.time - t0):000}s{(cine ? "_cine" : "")}"); }
+                if (Time.time > nextShot) { nextShot = Time.time + (cine ? Mathf.Min(2.5f, argEvery) : argEvery); Shot($"c{c}_{(int)(Time.time - t0):000}s{(cine ? "_cine" : "")}"); }
 
                 if (h != null && h.unit != null && !h.unit.Dead)
                 {
@@ -318,6 +322,7 @@ namespace KediSovalye
         }
 
         float actT, castT;
+        int fpsN; float fpsT;
 
         void Drive(Hero h, ChapterBase ch)
         {
