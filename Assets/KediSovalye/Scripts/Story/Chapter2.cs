@@ -179,19 +179,32 @@ namespace KediSovalye
             Objective("Approach the altar");
             yield return WaitReach(new Vector3(0, 0, 23), 3f, false);
             yield return EnterArena("MoonTemple", "Temple", new Color(0.6f, 0.75f, 1f), 60f, 15f);   // koddan Ay Tapınağı avlusu
-            // Muhafız avlunun kuzey kapısında belirir (kahraman güneyden girer), kamera ona döner, sonra konuşma
+            // Muhafız avlunun kuzey kapısında belirir. Kamera kedinin omzunun arkasından Muhafız'a bakar (önden görünür),
+            // yavaşça yaklaşır; nesneler gizlenmez.
             var gatePos = AP(new Vector3(0, 0, 12.5f), new Vector3(0, 0, 27));
             GameManager.I.Cutscene(true);
-            CameraRig.I.Orbit(gatePos + Vector3.up * 2f, 13f);
-            yield return new WaitForSeconds(0.9f);
+            var hp = hero.unit.Pos;
+            hero.unit.FaceInstant(gatePos - hp);
+            var toGate = (gatePos - hp).Flat().normalized; var side = Vector3.Cross(Vector3.up, toGate);
+            var look = gatePos + Vector3.up * 2.6f;
+            CameraRig.I.Shot(hp - toGate * 4.2f + side * 1.5f + Vector3.up * 2.4f, hp - toGate * 2.6f + side * 1.2f + Vector3.up * 2.0f, look, 7f);
+            yield return new WaitForSeconds(1.0f);
             var guard = GuardianAI.SpawnGuardian(gatePos, transform);
-            guard.unit.FaceInstant(hero.unit.Pos - gatePos);
+            guard.unit.FaceInstant(hp - gatePos);
             Story.Entrance(guard.unit, new Color(0.6f, 0.2f, 1f));
             yield return new WaitForSeconds(1.6f);
-            yield return CinematicSay(gatePos, 13f,
-                new Line("aldric", "Beware! Gnawrath has awakened the temple guardian with dark magic!"),
+            yield return Say(
+                new Line("guardian", "Who dares... walk into the Moon Temple... with a blade drawn?"),
                 new Line("hero", "A stone cat... but its eyes burn purple."),
+                new Line("aldric", "Beware! Gnawrath has awakened the temple guardian with dark magic!"),
+                new Line("guardian", "The seal... must not... be touched. Leave, or be crushed!"),
                 new Line("aldric", "Stay out of the purple circles on the ground. And strike when it tires!"));
+            // Karşı çekim: Muhafız'ın arkasından kediye, kısa bir an
+            CameraRig.I.Shot(gatePos + toGate * 3.5f - side * 2f + Vector3.up * 4.5f, gatePos + toGate * 4.5f - side * 1.5f + Vector3.up * 4f, hp + Vector3.up * 1f, 1.6f);
+            yield return Say(new Line("hero", "Then I'll wake you up properly, stone head!"));
+            CameraRig.I.EndOrbit();
+            CameraRig.I.SnapTo(hero.transform.position);
+            GameManager.I.Cutscene(false);
             yield return Story.BossFight(guard, "Defeat the Corrupted Guardian");
             yield return LeaveArena(new Vector3(0, 0, 21));
 

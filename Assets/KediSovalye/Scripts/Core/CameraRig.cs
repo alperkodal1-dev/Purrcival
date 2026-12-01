@@ -50,7 +50,12 @@ namespace KediSovalye
             PostFX.Create(I.cam);
         }
 
-        public void EndOrbit() { orbitMode = false; showcase = false; distance = DefaultDistance; }
+        public void EndOrbit() { orbitMode = false; showcase = false; shotMode = false; distance = DefaultDistance; }
+
+        bool shotMode; Vector3 shotFrom, shotTo, shotLook; float shotT, shotDur;
+        /// <summary>Sinematik sabit çekim: kamera 'from'dan 'to'ya yavaşça kayar (dolly), hep 'look'a bakar. Nesneler gizlenmez.</summary>
+        public void Shot(Vector3 from, Vector3 to, Vector3 look, float dur = 6f)
+        { orbitMode = true; showcase = false; shotMode = true; shotFrom = from; shotTo = to; shotLook = look; shotT = 0; shotDur = Mathf.Max(0.1f, dur); }
         public void SnapTo(Vector3 p) { focus = p; orbitMode = false; Apply(0); }
 
         public void Orbit(Vector3 center, float dist) { orbitMode = true; showcase = false; orbitCenter = center; distance = dist; }
@@ -121,6 +126,13 @@ namespace KediSovalye
                 center = focus + Vector3.up * 0.8f;
             }
             var pos = center - rot * Vector3.forward * distance;
+            if (shotMode)
+            {
+                shotT += dt;
+                float k = Mathf.Clamp01(shotT / shotDur); k = k * k * (3 - 2 * k);
+                pos = Vector3.Lerp(shotFrom, shotTo, k);
+                rot = Quaternion.LookRotation(shotLook - pos);
+            }
             if (shakeT > 0)
             {
                 shakeT -= dt;
@@ -128,7 +140,7 @@ namespace KediSovalye
                 if (shakeT <= 0) shakeAmt = 0;
             }
             transform.SetPositionAndRotation(pos, rot);
-            if (orbitMode && Hero.I != null) UpdateOccluders(pos, dt);   // sadece ara sahne kamerasında; oyunda ağaçlar kaybolmaz
+            if (orbitMode && !shotMode && Hero.I != null) UpdateOccluders(pos, dt);   // sadece ara sahne kamerasında; oyunda ağaçlar kaybolmaz
             else if (hidden.Count > 0) ShowAll();
             if (minimapCam)
             {
