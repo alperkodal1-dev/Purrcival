@@ -310,6 +310,7 @@ namespace KediSovalye
             }
             chapterTime = 0; chestsThisChapter = 0;
 
+            UI.I?.Letterbox(false); PostFX.I?.SetCinematic(false);   // önceki bölümden kalan bant/bulanıklık temizlensin
             levelRoot = new GameObject("Level_" + index);
             current = (ChapterBase)levelRoot.AddComponent(ChapterOrder[index]);
             current.Init(1000 + index * 77);

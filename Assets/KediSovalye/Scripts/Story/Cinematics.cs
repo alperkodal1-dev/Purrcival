@@ -108,6 +108,7 @@ namespace KediSovalye
         public static IEnumerator BossFight(BossAI boss, string objective)
         {
             boss.alerted = true;
+            if (GameManager.I.state != GameManager.State.Cutscene) { UI.I.Letterbox(false); PostFX.I?.SetCinematic(false); }   // dövüşte sinema bantları asla kalmasın
             UI.I.SetBoss(boss.unit);
             UI.I.SetObjective(objective);
             string prevMusic = AudioFX.BaseTheme;
