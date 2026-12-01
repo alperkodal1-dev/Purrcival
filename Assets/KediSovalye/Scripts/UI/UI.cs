@@ -248,22 +248,70 @@ namespace KediSovalye
             interactBtn.gameObject.SetActive(false);
         }
 
+        Image bossTrail; Text bossPct; RawImage bossPortrait; RectTransform bossPortraitBox;
+
+        /// <summary>
+        /// WoW boss çerçevesi: solda altın halkalı canlı boss portresi, kızıl hale; süslü koyu çerçeve, Cinzel isim,
+        /// kırmızı degrade can çubuğu (cam parlaması + açık renkli hasar izi gecikmeli iner), sağda yüzde, çubuk üstünde evre çentikleri.
+        /// </summary>
         void BuildBossBar()
         {
-            bossBar = UISkin.Rect("BossBar", hud, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -24), new Vector2(860, 92));
-            UISkin.Img(bossBar, UISkin.Panel, Color.white);
-            bossName = UISkin.Label(UISkin.Rect("ad", bossBar, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -6), new Vector2(820, 40)), "", 28, KS.Hex("ff8a7a"), TextAnchor.MiddleCenter, true);
-            var bg = UISkin.Rect("bar", bossBar, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 14), new Vector2(800, 28));
-            UISkin.Img(bg, UISkin.Bar, new Color(0, 0, 0, 0.8f));
+            bossBar = UISkin.Rect("BossBar", hud, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(40, -20), new Vector2(820, 96));
+            var bgI = UISkin.Img(bossBar, UISkin.Square, new Color(0.05f, 0.02f, 0.03f, 0.88f)); bgI.raycastTarget = false;
+            UISkin.Img(UISkin.Stretch("cerceve", bossBar, -3), UISkin.GoldSlot, Color.white).type = Image.Type.Sliced;
+            // Portre (sol, çerçeveden taşar)
+            bossPortraitBox = UISkin.Rect("portre", bossBar, new Vector2(0, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-30, -4), new Vector2(124, 124));
+            UISkin.Img(UISkin.Stretch("hale", bossPortraitBox, -26), UISkin.Radial, new Color(1f, 0.15f, 0.1f, 0.55f)).raycastTarget = false;
+            UISkin.Img(bossPortraitBox, UISkin.Round, KS.Hex("2a0a0a")).raycastTarget = false;
+            var pin = UISkin.Stretch("ic", bossPortraitBox, 6);
+            pin.gameObject.AddComponent<Image>().sprite = UISkin.Round;
+            pin.gameObject.AddComponent<Mask>().showMaskGraphic = false;
+            bossPortrait = UISkin.Stretch("rt", pin).gameObject.AddComponent<RawImage>(); bossPortrait.raycastTarget = false;
+            UISkin.Img(UISkin.Stretch("halka", bossPortraitBox, -2), UISkin.Ring, UISkin.Gold).raycastTarget = false;
+            // Kafatası süsü portrenin altında
+            var skull = UISkin.Label(UISkin.Rect("kafatasi", bossPortraitBox, new Vector2(0.5f, 0), new Vector2(0.5f, 0.5f), new Vector2(0, 0), new Vector2(40, 34)), "☠", 26, KS.Hex("ffd27a"), TextAnchor.MiddleCenter, true);
+            skull.gameObject.AddComponent<Outline>().effectColor = Color.black;
+            // İsim
+            bossName = UISkin.Label(UISkin.Rect("ad", bossBar, new Vector2(0, 1), new Vector2(0, 1), new Vector2(60, -8), new Vector2(740, 40)), "", 28, KS.Hex("ffb36a"), TextAnchor.MiddleLeft, true);
+            bossName.gameObject.AddComponent<Outline>().effectColor = new Color(0.25f, 0.02f, 0, 1f);
+            var ng = bossName.gameObject.AddComponent<Shadow>(); ng.effectColor = new Color(1f, 0.2f, 0.05f, 0.6f); ng.effectDistance = new Vector2(0, 0);
+            // Can çubuğu
+            var bg = UISkin.Rect("bar", bossBar, new Vector2(0, 0), new Vector2(0, 0), new Vector2(60, 14), new Vector2(740, 34));
+            UISkin.Img(bg, UISkin.Square, new Color(0.02f, 0, 0, 0.95f)).raycastTarget = false;
+            bossTrail = UISkin.Stretch("iz", bg, 3).gameObject.AddComponent<Image>();
+            bossTrail.sprite = UISkin.Square; bossTrail.type = Image.Type.Filled; bossTrail.fillMethod = Image.FillMethod.Horizontal; bossTrail.color = new Color(1f, 0.85f, 0.6f, 0.85f); bossTrail.raycastTarget = false;
             bossFill = UISkin.Stretch("d", bg, 3).gameObject.AddComponent<Image>();
-            bossFill.sprite = UISkin.Bar; bossFill.type = Image.Type.Filled; bossFill.fillMethod = Image.FillMethod.Horizontal; bossFill.color = KS.Hex("c0263a");
+            bossFill.sprite = UISkin.Square; bossFill.type = Image.Type.Filled; bossFill.fillMethod = Image.FillMethod.Horizontal; bossFill.color = KS.Hex("b3122a"); bossFill.raycastTarget = false;
+            var gloss = UISkin.Img(UISkin.Stretch("cam", bg, 3), UISkin.Square, new Color(1f, 0.6f, 0.5f, 0.18f)); gloss.rectTransform.anchorMin = new Vector2(0, 0.55f); gloss.raycastTarget = false;
+            var shade = UISkin.Img(UISkin.Stretch("golge", bg, 3), UISkin.Square, new Color(0, 0, 0, 0.25f)); shade.rectTransform.anchorMax = new Vector2(1, 0.3f); shade.raycastTarget = false;
+            // Evre çentikleri (%70, %40)
+            foreach (var at in new[] { 0.7f, 0.4f })
+            {
+                var n = UISkin.Rect("centik", bg, new Vector2(at, 0), new Vector2(0.5f, 0), Vector2.zero, new Vector2(3, 0));
+                n.anchorMax = new Vector2(at, 1); n.sizeDelta = new Vector2(3, 0);
+                UISkin.Img(n, UISkin.Square, new Color(1f, 0.85f, 0.45f, 0.85f)).raycastTarget = false;
+            }
+            UISkin.Img(UISkin.Stretch("kenar", bg, -2), UISkin.GoldSlot, new Color(1, 1, 1, 0.8f)).type = Image.Type.Sliced;
+            bossPct = UISkin.Label(UISkin.Stretch("yuzde", bg, 6), "", 20, Color.white, TextAnchor.MiddleRight, true);
+            bossPct.gameObject.AddComponent<Outline>().effectColor = Color.black;
             bossBar.gameObject.SetActive(boss != null);
+        }
+
+        static string BossSpeaker(Unit b)
+        {
+            var n = b.displayName.ToLowerInvariant();
+            if (n.Contains("gnasher")) return "gnasher";
+            if (n.Contains("guardian")) return "guardian";
+            if (n.Contains("shadewing")) return "shadewing";
+            if (n.Contains("nyxmaw")) return "nyxmaw";
+            if (n.Contains("gnawrath") || n.Contains("king")) return "king";
+            return "rat";
         }
 
         void BuildToast()
         {
             if (toastBox != null) Destroy(toastBox.gameObject);
-            toastBox = UISkin.Rect("Toast", overlayLayer, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -130), new Vector2(900, 56));
+            toastBox = UISkin.Rect("Toast", overlayLayer, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -150), new Vector2(900, 56));
             UISkin.Img(toastBox, UISkin.Panel, Color.white);
             toastText = UISkin.Label(toastBox, "", 23, UISkin.Parchment);
             toastBox.gameObject.SetActive(false);
@@ -317,6 +365,8 @@ namespace KediSovalye
             boss = b;
             if (bossBar) bossBar.gameObject.SetActive(b != null);
             if (b != null && bossName) bossName.text = Loc.T(b.displayName);
+            if (b != null && bossPortrait != null && PortraitStudio.I != null) bossPortrait.texture = PortraitStudio.I.Speaker(BossSpeaker(b));
+            if (b != null && bossFill != null) { bossFill.fillAmount = bossTrail.fillAmount = b.hp / b.maxHp; }
         }
 
         void Update()
@@ -344,7 +394,11 @@ namespace KediSovalye
             if (near) interactText.text = (Input.touchSupported ? "" : "<color=#e2bd6a>F</color>   ") + Loc.T(hero.nearInteract.label);
             if (boss != null)
             {
-                bossFill.fillAmount = Mathf.Lerp(bossFill.fillAmount, boss.hp / boss.maxHp, Time.unscaledDeltaTime * 6f);
+                float bp = boss.hp / boss.maxHp;
+                bossFill.fillAmount = Mathf.Lerp(bossFill.fillAmount, bp, Time.unscaledDeltaTime * 10f);
+                bossTrail.fillAmount = bossTrail.fillAmount > bp ? Mathf.MoveTowards(bossTrail.fillAmount, bp, Time.unscaledDeltaTime * 0.25f) : bp;   // hasar izi gecikmeli iner
+                bossPct.text = Mathf.CeilToInt(bp * 100f) + "%";
+                if (bp < 0.25f) bossPortraitBox.localScale = Vector3.one * (1f + 0.05f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 6f)));   // can azalınca portre nabız atar
                 if (boss.Dead) SetBoss(null);
             }
             UpdateEnemyBars();
