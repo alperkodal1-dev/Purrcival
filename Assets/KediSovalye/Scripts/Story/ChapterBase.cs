@@ -83,6 +83,8 @@ namespace KediSovalye
             bool done = false;
             UI.I.Dialogue(lines, () => done = true);
             while (!done) yield return null;
+            // Ara sahne dışında açılan sinematik kamera (CineSay) diyalog bitince oyuna döner
+            if (GameManager.I.state != GameManager.State.Cutscene && CameraRig.I.InOrbit && hero != null) { CameraRig.I.EndOrbit(); CameraRig.I.target = hero.transform; }
         }
 
         protected void Objective(string text)
@@ -560,7 +562,7 @@ namespace KediSovalye
         /// <summary>Warcraft tarzı sinematik replik: kamera konuşana yakın çekim yapar.</summary>
         protected IEnumerator CineSay(Transform focus, float height, float dist, params Line[] lines)
         {
-            if (focus != null) CameraRig.I.Showcase(focus.position + Vector3.up * height, dist, 10f);
+            if (focus != null) CameraRig.I.Showcase(focus.position + Vector3.up * height, dist, 24f);
             yield return Say(lines);
         }
 

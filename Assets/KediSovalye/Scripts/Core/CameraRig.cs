@@ -50,6 +50,7 @@ namespace KediSovalye
             PostFX.Create(I.cam);
         }
 
+        public bool InOrbit => orbitMode && GameManager.I != null && GameManager.I.state != GameManager.State.Title;
         public void EndOrbit() { orbitMode = false; showcase = false; shotMode = false; distance = DefaultDistance; }
 
         bool shotMode; Vector3 shotFrom, shotTo, shotLook; float shotT, shotDur;
@@ -115,7 +116,7 @@ namespace KediSovalye
                 else
                 {
                     orbitAngle += dt * 8f;
-                    rot = Quaternion.Euler(18f, orbitAngle, 0);
+                    rot = Quaternion.Euler(32f, orbitAngle, 0);   // yüksek açı: alçakta ağaç/ev içine giriyordu
                 }
                 center = orbitCenter;
             }

@@ -410,6 +410,8 @@ namespace KediSovalye
         {
             PostFX.I?.SetCinematic(on);
             UI.I?.Letterbox(on);   // her ara sahne sinema bantlarıyla yumuşakça girer/çıkar
+            // Ara sahne bitince kamera her zaman kahramana döner (yörüngede/sabit çekimde takılı kalmasın)
+            if (!on && CameraRig.I != null && Hero.I != null) { CameraRig.I.EndOrbit(); CameraRig.I.target = Hero.I.transform; }
             if (state == State.GameOver || state == State.Results) return;
             state = on ? State.Cutscene : State.Playing;
         }
