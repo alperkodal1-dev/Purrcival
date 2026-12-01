@@ -53,12 +53,37 @@ namespace KediSovalye
             var segProto = Resources.Load<GameObject>("Props/CreekSegment");
             if (segProto != null)
             {
+                // Kıyı parçaları köprü girişlerinde kesilir (kıyı duvarı köprünün önünü kapatmasın):
+                // köprüler arasındaki her aralık 8 m'lik parçalarla döşenir, son parça boyuna kısaltılır
                 const float segLen = 8f;
-                for (float t = segLen / 2f; t < len + segLen / 2f; t += segLen)
+                var spans = new List<(float s, float e)>();
+                float start = 0f;
+                var cutList = new List<(float, float)>();
+                foreach (var g in gaps)
                 {
-                    var p = a + dir * Mathf.Min(t, len - segLen / 2f);
-                    var seg = Props.Decor("CreekSegment", transform, p, yaw + ((int)(t / segLen) % 2 == 0 ? 0 : 180), segLen);
-                    if (seg != null) foreach (var c in seg.GetComponentsInChildren<Collider>()) Destroy(c);
+                    float t0 = Vector3.Dot(new Vector3(g.from, 0, a.z) - a, dir), t1 = Vector3.Dot(new Vector3(g.to, 0, a.z) - a, dir);
+                    cutList.Add((Mathf.Min(t0, t1) + 0.6f, Mathf.Max(t0, t1) - 0.6f));   // köprü genişliği kadar (kenarlar köprünün altında kalsın)
+                }
+                cutList.Sort((x, y) => x.Item1.CompareTo(y.Item1));
+                foreach (var cu in cutList) { if (cu.Item1 > start) spans.Add((start, cu.Item1)); start = Mathf.Max(start, cu.Item2); }
+                if (start < len) spans.Add((start, len));
+                int idx = 0;
+                foreach (var sp in spans)
+                {
+                    for (float t = sp.s; t < sp.e - 0.3f; t += segLen, idx++)
+                    {
+                        float piece = Mathf.Min(segLen, sp.e - t);
+                        var p = a + dir * (t + piece / 2f);
+                        var seg = Props.Decor("CreekSegment", transform, p, yaw + (idx % 2 == 0 ? 0 : 180), segLen);
+                        if (seg == null) continue;
+                        foreach (var c in seg.GetComponentsInChildren<Collider>()) Destroy(c);
+                        if (piece < segLen - 0.01f)
+                        {
+                            // Uzun ekseni (yerel z) kısalt; konumu parçanın ortasında kalır
+                            var ls = seg.transform.localScale; seg.transform.localScale = new Vector3(ls.x, ls.y, ls.z * piece / segLen);
+                            var bb = Props.BoundsOf(seg); seg.transform.position += new Vector3(p.x - bb.center.x, 0, p.z - bb.center.z);
+                        }
+                    }
                 }
             }
             // Kıyılar: koyu çamur şeritleri (suyun zemin altında kalan kenarını örter)
