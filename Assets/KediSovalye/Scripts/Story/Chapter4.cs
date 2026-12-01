@@ -229,7 +229,7 @@ namespace KediSovalye
 
             // Ay Taşı yükselir, tutulma biter: gökten ay ışığı iner
             var stone = KS.Node("AyTasi", transform, nyxPos + Vector3.up * 0.5f);
-            KS.Part(stone, KS.Sphere, Mat.Lit(KS.Hex("bfe8ff"), 0.3f, 0.95f, KS.Hex("9fdcff") * 3f), Vector3.zero, new Vector3(0.7f, 0.9f, 0.7f));
+            MoonCrystal(stone);
             var sl = stone.gameObject.AddComponent<Light>(); sl.type = LightType.Point; sl.color = KS.Hex("bfe8ff"); sl.range = 14f; sl.intensity = 3f;
             CameraRig.I.Shot(nyxPos - toNyx * 6f + Vector3.up * 1.5f, nyxPos - toNyx * 4.5f + Vector3.up * 1.2f, nyxPos + Vector3.up * 2.5f, 4f);
             for (float k = 0; k < 1f; k += Time.deltaTime / 2.5f) { stone.position = nyxPos + Vector3.up * Mathf.Lerp(0.5f, 2.6f, k * (2 - k)); stone.Rotate(0, 90 * Time.deltaTime, 0); yield return null; }
@@ -271,15 +271,22 @@ namespace KediSovalye
         IEnumerator Celebration(Transform stone)
         {
             AudioFX.PlayMusic("ending");
-            yield return EnterArena("VillageSquare", "Pawhaven", new Color(1f, 0.85f, 0.6f), 60f, 15f, true);
+            // Tutulma bölgesinin lav zemini/kızıl ışığı değil: Pawhaven'ın gündüz teması
+            LevelBuilder.ApplyTheme(LevelBuilder.Village);
+            if (hero.GetComponentInChildren<Light>() is Light hl && hl.name.Contains("Kahraman")) hl.enabled = false;
+            yield return EnterArena("VillageSquare", "Pawhaven", new Color(1f, 0.9f, 0.7f), 60f, 15f, true);
             var c = arena ?? Vector3.zero;
             PostFX.I?.SetEclipse(false);
             if (LevelBuilder.Sun) { LevelBuilder.Sun.intensity = 1.35f; LevelBuilder.Sun.color = KS.Hex("ffe2b8"); }
             RenderSettings.ambientLight = KS.Hex("8a8070");
             // Ay Taşı meydanın ortasında, kaide üstünde
             var altarPos = c + new Vector3(0, 0, 4f);
-            KS.Part(transform, KS.Cylinder, Mat.Lit(KS.Hex("bdb3a3"), 0f, 0.2f), altarPos + Vector3.up * 0.6f, new Vector3(1.2f, 0.6f, 1.2f));
-            if (stone != null) stone.position = altarPos + Vector3.up * 1.9f; else stone = KS.Node("AyTasi", transform, altarPos + Vector3.up * 1.9f);
+            var stoneM = Mat.Lit(KS.Hex("bdb3a3"), 0f, 0.2f); var goldM = Mat.Lit(Pal.Gold, 0.9f, 0.7f, KS.Hex("2a1800"));
+            KS.Part(transform, KS.Cylinder, stoneM, altarPos + Vector3.up * 0.15f, new Vector3(1.8f, 0.15f, 1.8f));
+            KS.Part(transform, KS.Cylinder, stoneM, altarPos + Vector3.up * 0.65f, new Vector3(1.0f, 0.5f, 1.0f));
+            KS.Part(transform, KS.Cylinder, goldM, altarPos + Vector3.up * 1.12f, new Vector3(1.25f, 0.06f, 1.25f));
+            KS.Part(transform, KS.Cylinder, goldM, altarPos + Vector3.up * 0.32f, new Vector3(1.9f, 0.04f, 1.9f));
+            if (stone != null) stone.position = altarPos + Vector3.up * 1.5f; else { stone = KS.Node("AyTasi", transform, altarPos + Vector3.up * 1.5f); MoonCrystal(stone); }
             stone.gameObject.AddComponent<StoneFloat>();
             // Kahraman meydanın ortasında
             hero.transform.position = c + new Vector3(0, 0, 0.5f);
@@ -328,8 +335,24 @@ namespace KediSovalye
 
         IEnumerator BigTitle(string text, float dur)
         {
-            UI.I.Toast(text);
-            yield return new WaitForSeconds(dur);
+            yield return UI.I.BigText(Loc.T(text), dur);
+        }
+
+        /// <summary>Ay Taşı: iki uçlu, içten parlayan mavi kristal + yumuşak hale + çevresinde dönen küçük parçalar.</summary>
+        static void MoonCrystal(Transform t)
+        {
+            var glass = Mat.Lit(KS.Hex("7fc8ff"), 0.4f, 0.97f, KS.Hex("5fb8ff") * 4f);
+            KS.Part(t, KS.Cylinder, glass, new Vector3(0, 0.28f, 0), new Vector3(0.36f, 0.28f, 0.36f), new Vector3(0, 45, 0));
+            var top = KS.Part(t, KS.Sphere, glass, new Vector3(0, 0.62f, 0), new Vector3(0.36f, 0.5f, 0.36f));
+            var bot = KS.Part(t, KS.Sphere, glass, new Vector3(0, -0.02f, 0), new Vector3(0.3f, 0.42f, 0.3f));
+            KS.Part(t, KS.Quad, Mat.FxAdd(new Color(0.55f, 0.85f, 1f, 0.7f), Tex.SoftDot()), new Vector3(0, 0.3f, 0), Vector3.one * 2.6f, shadows: false).AddComponent<Billboard>();
+            for (int i = 0; i < 3; i++)
+            {
+                var sh = KS.Part(t, KS.Sphere, glass, new Vector3(Mathf.Cos(i * 2.1f) * 0.6f, 0.3f + i * 0.12f, Mathf.Sin(i * 2.1f) * 0.6f), new Vector3(0.08f, 0.14f, 0.08f));
+            }
+            var l = t.GetComponent<Light>() ?? t.gameObject.AddComponent<Light>();
+            l.type = LightType.Point; l.color = KS.Hex("9fdcff"); l.range = 12f; l.intensity = 3.2f; l.shadows = LightShadows.None;
+            Fx.Loop(t, new Vector3(0, 0.3f, 0), KS.Hex("bfe8ff"), 10, 0.5f, 0.08f, 1.4f, -0.4f, 0.6f, true);
         }
 
         IEnumerator ReviveAldric()
@@ -403,5 +426,11 @@ namespace KediSovalye
             Fx.Burst(top, Color.white, 15, 3f, 0.15f, 0.5f, 0f, true);
             AudioFX.Play("crit", 0.25f, 0.2f);
         }
+    }
+
+    /// <summary>Hep kameraya dönük düzlem (hale, parıltı).</summary>
+    public class Billboard : MonoBehaviour
+    {
+        void LateUpdate() { if (CameraRig.I) transform.rotation = CameraRig.I.transform.rotation; }
     }
 }
