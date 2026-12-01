@@ -249,9 +249,11 @@ namespace KediSovalye
             // "VillageSquare": koddan kurulan köy meydanı (Tripo VillageGate sadece tabansız çit halkasıydı)
             // "MoonTemple": koddan Ay Tapınağı avlusu (Tripo TempleArena büyütülünce zemin kabartmaları devleşiyordu)
             bool temple = prop == "MoonTemple";
-            bool square = prop == "VillageSquare" || temple;
+            bool summit = prop == "MountainSummit";
+            bool square = prop == "VillageSquare" || temple || summit;
             var go = prop == "VillageSquare" ? LevelBuilder.VillageSquareArena(transform, origin, ringR, 311)
                    : temple ? LevelBuilder.MoonTempleArena(transform, origin, ringR, 412)
+                   : summit ? LevelBuilder.MountainSummitArena(transform, origin, ringR, 518)
                    : Props.Decor(prop, transform, origin, 0, scale);
             if (go == null) { arena = null; yield break; }
             yield return UI.I.FadeTo(1f, 0.45f, Color.black);

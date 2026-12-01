@@ -83,7 +83,7 @@ namespace KediSovalye
             // ---- Zirve: Nyxmaw
             Objective("Climb to the summit");
             yield return WaitReach(new Vector3(0, 0, 22), 4f);
-            yield return EnterArena("MountainArena", "Mountain", new Color(0.75f, 0.85f, 1f));
+            yield return EnterArena("MountainSummit", "Mountain", new Color(0.75f, 0.85f, 1f), 60f, 15f);   // koddan dağ zirvesi (Tripo MountainArena büyütülünce bulanık/köşeliydi)
             var nyx = WyrmAI.SpawnWyrm(AP(new Vector3(0, 0, 9), new Vector3(0, 0, 30)), transform);
             nyx.unit.maxHp = 3600; nyx.unit.hp = 3600; nyx.skipTier = true;   // geçmiş sahnesi: final zorluğu değil
             Story.Entrance(nyx.unit, new Color(0.6f, 0.2f, 1f));
