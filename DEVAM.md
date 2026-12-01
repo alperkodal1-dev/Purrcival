@@ -124,3 +124,15 @@ Oyunun tamamı bu repodadır (Unity 6000.0.32f1, URP). Hikaye: `HIKAYE.md`, Unit
 - 6000.6'dan kalan `Assets/UniversalRenderPipelineGlobalSettings.asset` + `DefaultVolumeProfile.asset` build'i durduruyordu; silindi (Unity yeniden üretir). Yedek: yoktu repoda.
 - Kale (B3) sakin müziği artık sentezlenmiş karanlık ambient (`Tools/audio/dark_ambient.py`), eski orkestral parça `AudioArchive/`.
 - Kalan: Android testi, ses/müzik ince ayarı, mağaza görselleri; B2 tablet tekrar okunabiliyor (bilerek).
+
+## 1.12 sabah (son oturum sonu)
+- **Gnasher arenası** artık koddan köy meydanı (`LevelBuilder.VillageSquareArena`, `EnterArena("VillageSquare", ..., 60, 15)`): taş döşeli yuvarlak meydan (`ArenaGround(plazaR)`), evler, kuzey kapı kuleleri, meşaleler, mor fare sancakları, fıçı/sandık, kuyu, kedi heykeli, arkada orman. VillageGate kullanılmıyor.
+- **Gnasher yetenekleri sabit sıra:** evre 1 Hücum→Yer Sarsma→Hücum→Üçlü Darbe, evre 2 (asker çağırınca) Hücum→Üçlü→Sarsma.
+- **Boss zorluk basamağı** (`BossAI.Tier`): Gnasher 0, Muhafız 1, Shadewing 2, Gnawrath 3, Nyxmaw 4 → can +%12, hasar +%10 / basamak, yetenek aralığı −%7, öfke eşiği +%3. Ara bölüm Nyxmaw'ı `skipTier`.
+- **Boss diyalogları** (`BossAI.PhaseLines/EnrageLines/DefeatLines`, `PhaseTalk`); yeni konuşmacılar `gnasher`, `guardian`, `shadewing` (portreli).
+- **Fare Kral** yarı canda `PoisonFlee`: zehir şişesi (yeşil uyarı) → sersemletme 2.2 sn + zehir 4 sn, duman bombasıyla kaçış + 2 muhafız. Kahraman artık `stunTime`'a uyuyor.
+- **Bölüm sonu ara sahnesi** (`ChapterBase.Outro`, `OutroLines`): B1, B2, Ara Bölüm, B3. Kamera kahraman etrafında döner, anlatım, sonra sonuç paneli.
+- **Ganimet:** yerde sadece eşya simgesi (PackLinks ikonu, yoksa küçük model); simgeye dokununca alınır + kuşanılır, üstünden yürününce çantaya girer (`LootDrop.Pick(equip)`).
+- **Kamera gizleme** sadece ağaçlar (`Props.Foliage`); evler artık kaybolmaz.
+- **Corrupted Guardian:** Tripo promptu `TRIPO_PROMPTLAR.md` sonunda; `Resources/Models/Guardian.fbx` gelince `Models.Guardian` otomatik kullanır.
+- **Doğrulanmadı:** bu son grup Unity/bot ile test edilmedi (Unity açıktı). Yeni oturumda: Unity kapalıyken `AutoBuild` + `Purrcival.exe -autoplay` ile tüm oyunu koştur, ekran görüntülerine bak (B1 meydan, boss diyalogları, Fare Kral zehri, ara sahneler, ganimet simgeleri).
