@@ -180,9 +180,18 @@ namespace KediSovalye
         {
             // WoW görev takipçisi: sağda mini haritanın altında, yarı saydam şerit, altın başlık + beyaz metin
             var box = UISkin.Rect("Hedef", hud, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-20, -330), new Vector2(440, 110));
-            UISkin.Img(box, UISkin.Square, new Color(0, 0, 0, 0.38f)).raycastTarget = false;
-            objectiveText = UISkin.Label(UISkin.Stretch("t", box, 14), "", 23, Color.white, TextAnchor.UpperLeft);
-            objectiveText.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.8f);
+            box.sizeDelta = new Vector2(440, 130);
+            var qbg = UISkin.Img(box, UISkin.Radial, new Color(0, 0, 0, 0.55f)); qbg.raycastTarget = false; qbg.rectTransform.localScale = new Vector3(1.15f, 1.3f, 1);
+            var hdr = UISkin.Rect("baslik", box, new Vector2(0, 1), new Vector2(0, 1), new Vector2(8, -4), new Vector2(424, 34));
+            var bang = UISkin.Rect("unlem", hdr, new Vector2(0, 0.5f), new Vector2(0, 0.5f), Vector2.zero, new Vector2(30, 30));
+            UISkin.Img(bang, UISkin.Round, new Color(1f, 0.8f, 0.2f)).raycastTarget = false;
+            UISkin.Label(bang, "!", 24, new Color(0.25f, 0.12f, 0), TextAnchor.MiddleCenter, true);
+            var ht = UISkin.Label(UISkin.Rect("yazi", hdr, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(40, 0), new Vector2(380, 34)), Loc.T("Quest:").TrimEnd(':').ToUpperInvariant(), 22, new Color(1f, 0.82f, 0.25f), TextAnchor.MiddleLeft, true);
+            ht.gameObject.AddComponent<Outline>().effectColor = new Color(0.2f, 0.08f, 0, 1f);
+            var hl2 = UISkin.Rect("cizgi", box, new Vector2(0, 1), new Vector2(0, 0.5f), new Vector2(8, -42), new Vector2(380, 2));
+            UISkin.Img(hl2, UISkin.Square, new Color(1f, 0.8f, 0.3f, 0.7f)).raycastTarget = false;
+            objectiveText = UISkin.Label(UISkin.Rect("t", box, new Vector2(0, 1), new Vector2(0, 1), new Vector2(14, -50), new Vector2(416, 76)), "", 22, Color.white, TextAnchor.UpperLeft);
+            objectiveText.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.9f);
             objectiveBox = box.gameObject; objectiveBox.SetActive(false);
             // Çanta ve menü: kahraman çerçevesinin altında küçük düğmeler
             var bag = UISkin.Button(hud, "Bag", new Vector2(0, 1), new Vector2(86, -232), new Vector2(140, 56), ShowInventory, 24);
@@ -312,8 +321,18 @@ namespace KediSovalye
         {
             if (toastBox != null) Destroy(toastBox.gameObject);
             toastBox = UISkin.Rect("Toast", overlayLayer, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -150), new Vector2(900, 56));
-            UISkin.Img(toastBox, UISkin.Panel, Color.white);
-            toastText = UISkin.Label(toastBox, "", 23, UISkin.Parchment);
+            toastBox.sizeDelta = new Vector2(1000, 60);
+            toastBox.gameObject.AddComponent<CanvasGroup>();
+            var band = UISkin.Img(toastBox, UISkin.Radial, new Color(0, 0, 0, 0.75f)); band.raycastTarget = false;
+            band.rectTransform.localScale = new Vector3(1f, 1.6f, 1f);
+            foreach (var y in new[] { 0f, 1f })
+            {
+                var ln = UISkin.Rect("cizgi", toastBox, new Vector2(0.5f, y), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(700, 2));
+                UISkin.Img(ln, UISkin.Radial, new Color(1f, 0.82f, 0.4f, 0.9f)).raycastTarget = false;
+            }
+            toastText = UISkin.Label(toastBox, "", 27, new Color(1f, 0.86f, 0.38f), TextAnchor.MiddleCenter, true);
+            toastText.gameObject.AddComponent<Outline>().effectColor = new Color(0.15f, 0.06f, 0, 1f);
+            toastText.gameObject.AddComponent<Shadow>().effectColor = new Color(0, 0, 0, 0.8f);
             toastBox.gameObject.SetActive(false);
         }
 
@@ -349,7 +368,12 @@ namespace KediSovalye
             if (!objectiveText) return;
             bool on = !string.IsNullOrEmpty(text);
             if (objectiveBox) objectiveBox.SetActive(on);
-            objectiveText.text = on ? "<size=19><color=#e2bd6a>" + Loc.T("Quest:").TrimEnd(':').ToUpperInvariant() + "</color></size>\n" + Loc.T(text) : "";
+            string nt = on ? "<color=#ffd24a>•</color> " + Loc.T(text) : "";
+
+            if (on && objectiveText.text != nt && objectiveBox != null) objectiveBox.AddComponent<QuestFlash>();   // yeni görev: altın parlama
+
+            objectiveText.text = nt;
+
         }
 
         public void Toast(string text)
@@ -371,7 +395,12 @@ namespace KediSovalye
 
         void Update()
         {
-            if (toastT > 0) { toastT -= Time.unscaledDeltaTime; if (toastT <= 0 && toastBox) toastBox.gameObject.SetActive(false); }
+            if (toastT > 0)
+            {
+                toastT -= Time.unscaledDeltaTime;
+                if (toastBox && toastBox.TryGetComponent<CanvasGroup>(out var tcg)) tcg.alpha = Mathf.Clamp01(toastT / 0.6f) * Mathf.Clamp01((3.5f - toastT) / 0.2f);
+                if (toastT <= 0 && toastBox) toastBox.gameObject.SetActive(false);
+            }
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             // Geliştirici: ana menüde F2 = bölüm seçimi (sürüm yazısına 5 dokunuşun klavye karşılığı)
             if (Input.GetKeyDown(KeyCode.F2) && GameManager.I != null && GameManager.I.state == GameManager.State.Title) ShowChapterSelect();
@@ -1211,6 +1240,19 @@ namespace KediSovalye
             rt.anchoredPosition = home + new Vector2(from * (1 - k), 0);
             rt.localScale = Vector3.one * Mathf.Lerp(0.85f, 1f, k);
             if (t >= 1f) { rt.anchoredPosition = home; rt.localScale = Vector3.one; Destroy(this); }
+        }
+    }
+
+    /// <summary>Görev değişince takipçi kısa bir altın parlama ile belirir.</summary>
+    public class QuestFlash : MonoBehaviour
+    {
+        float t; Image glow;
+        void Start() { glow = UISkin.Img(UISkin.Stretch("parlama", (RectTransform)transform, -10), UISkin.Radial, new Color(1f, 0.8f, 0.3f, 0f)); glow.raycastTarget = false; }
+        void Update()
+        {
+            t += Time.unscaledDeltaTime;
+            if (glow) glow.color = new Color(1f, 0.8f, 0.3f, 0.6f * Mathf.Sin(Mathf.Clamp01(t / 1.2f) * Mathf.PI));
+            if (t > 1.2f) { if (glow) Destroy(glow.gameObject); Destroy(this); }
         }
     }
 
