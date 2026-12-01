@@ -162,3 +162,12 @@ Oyunun tamamı bu repodadır (Unity 6000.0.32f1, URP). Hikaye: `HIKAYE.md`, Unit
 - WoW tarzı HUD: sol üst birim çerçevesi + Çanta/menü, sağda mini harita + altın/iksir + görev takipçisi, altta ortada eylem çubuğu, sağ altta saldırı, etkileşim şeridi çubuğun üstünde.
 - Gnasher arenası: kullanıcının Tripo GLB'si `Resources/Props/GnasherArena.glb` (ölçek 48, halka 15 — tahmini, ekranda kontrol edilmeli).
 - "Free Epic Fantasy Music Pack" aslında Free Music 01 ile aynı içerik çıktı.
+
+## 1.12 öğleden sonra (kullanıcı işteyken, bot doğrulamalı)
+- Son tam bot koşusu (`Builds/run14`): I → II → Ara → III → IV + final kutlaması hatasız bitti (~13 dk).
+- Eklenenler: Nyxmaw ölüm sinematiği + Pawhaven kutlaması (`Chapter4.Celebration`), Muhafız omuz üstü çekim (`CameraRig.Shot`), Aldric kutsal büyüyle barikatı açar ve köprüde nöbet tutar, zehirli dere + Tripo köprüleri (`World/PoisonCreek.cs`), sersemleme → bayılma → meydanda uyanma.
+- Arayüz: WoW boss çerçevesi, bildirim şeridi, görev takipçisi, mini harita çerçevesi, altın/iksir simgeleri, çanta WoW ipucu, efsanevi kalıntı penceresi, diyalog (Alegreya yazı tipi).
+- Oynanış: ganimet sadece bosstan, bölüm başına 1 efsanevi (boss sandığı `Gameplay/BossChest.cs`); yetenekler seviyeyle (E3, C5, R9, T13), bölüm başı en düşük seviye, XP x1.6; Aldric ağır şövalye (`HeavyKnight`).
+- Objeler kaybolmaz (kamera gizleme kapalı); `World/Solidify.cs` katı objelere otomatik engel, kamera içine girmez.
+- Bilinen: bot B1 başında çitler yüzünden 25 sn takılıyor (oyuncu için sorun değil), B2 bulmacaları botla atlanıyor. Kutlamadaki köylüler şövalye modeli (ayrı köylü modeli yok). Ay Taşı kristali basit.
+- Build notu: yeni .cs dosyası eklenince batchmode build ilk seferde yeni dosyayı görmeyebilir → ikinci kez build.
