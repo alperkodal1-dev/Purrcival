@@ -290,12 +290,53 @@ namespace KediSovalye
             new Line("guardian", "The light... returns... Guard it well... knight..."),
             new Line("aldric", "Rest now, old friend. Your watch is over.") };
 
+        int skillCount;
+
         protected override IEnumerator UseSkill()
         {
+            // Her dördüncü yetenek: ölümcül Yer Sarsıntısı (ikinci evrede her üçüncü)
+            skillCount++;
+            if (skillCount % (phase >= 1 ? 3 : 4) == 0) return Earthquake();
             float r = Random.value;
             if (r < 0.35f) return RockThrow();
             if (r < 0.75f) return SpikeField();
             return Stomp();
+        }
+
+        /// <summary>
+        /// Yer Sarsıntısı: Muhafız yumruklarını yere gömer, çevresinde büyük bir alan 5 saniye boyunca çatırdar.
+        /// Süre bitince alanın içinde kalan herkes ölür (Ay Adımı'nın dokunulmazlığıyla son anda kurtulmak mümkün).
+        /// </summary>
+        IEnumerator Earthquake()
+        {
+            busy = true;
+            const float R = 7.5f, Dur = 5f;
+            var center = unit.Pos;
+            var col = new Color(0.85f, 0.2f, 0.35f);
+            unit.rig.Play("slam", 1.6f);
+            AudioFX.Play("roar", 1f, 0);
+            UI.I?.Toast(Loc.T("EARTHQUAKE! Get away from the Guardian before the ground shatters!"));
+            Fx.Telegraph(center, R, Dur, new Color(col.r, col.g, col.b, 0.8f));
+            Fx.Shockwave(center, col, R, 0.6f);
+            for (int s = 5; s >= 1; s--)
+            {
+                FloatingText.Show(center + Vector3.up * (unit.hpBarHeight + 0.8f), s.ToString(), col, 1.6f);
+                CameraRig.I.Shake(0.08f + (5 - s) * 0.04f, 0.9f);
+                Fx.Burst(center + Random.insideUnitSphere.Flat() * R * 0.8f, new Color(0.55f, 0.45f, 0.4f), 18, 3f, 0.4f, 0.7f, 1.5f, false, 0.6f);   // kırılan taş tozu
+                AudioFX.Play("slam", 0.35f + (5 - s) * 0.1f);
+                yield return new WaitForSeconds(Dur / 5f);
+            }
+            // Zemin parçalanır: alanın içinde kalan ölür
+            unit.rig.Play("slam", 1.4f);
+            Fx.Shockwave(center, col, R * 1.15f, 0.8f);
+            Fx.Burst(center + Vector3.up * 0.5f, col, 80, 9f, 0.5f, 1.1f, 2f, true, R * 0.5f);
+            Fx.Pillar(center, col, 10f, 1.5f, 1.5f);
+            CameraRig.I.Shake(0.6f, 0.8f);
+            AudioFX.Play("slam", 1f, 0);
+            foreach (var u in Unit.InRadius(center, R, Team.Player))
+                u.TakeDamage(u.maxHp * 10f, unit);
+            yield return new WaitForSeconds(1.6f);   // ağır hareketin ardından yorulur: saldırı fırsatı
+            busy = false;
         }
 
         IEnumerator RockThrow()
