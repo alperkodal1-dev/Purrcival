@@ -211,7 +211,8 @@ namespace KediSovalye
             CameraRig.I.EndOrbit();
 
             // Gnasher arenası
-            if (false && Resources.Load<GameObject>("Props/GnasherArena") != null) yield return EnterArena("GnasherArena", "Pawhaven", new Color(0.7f, 1f, 0.55f), 48f, 15f, true);
+            // Tripo zehir arenası (~25 m çapında; 48 m'de zemin taşları dev ve bulanık görünüyordu)
+            if (Resources.Load<GameObject>("Props/GnasherArena") != null) yield return EnterArena("GnasherArena", "Pawhaven", new Color(0.7f, 1f, 0.55f), 30f, 10f, true);
             else yield return EnterArena("VillageSquare", "Pawhaven", new Color(1f, 0.8f, 0.55f), 60f, 15f, true);
             // Meydanda uyanış: kedi yerde, başında yıldızlar; Gnasher tepesinde dikilir, sonra kedi doğrulur
             hero.unit.rig?.Die();
