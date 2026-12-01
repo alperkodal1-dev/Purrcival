@@ -474,10 +474,12 @@ namespace KediSovalye
                 var l = UISkin.Rect("c", plate, new Vector2(0.5f, yy), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(460, 2));
                 UISkin.Img(l, UISkin.Square, UISkin.GoldDark).raycastTarget = false;
             }
-            var nameT = UISkin.Label(UISkin.Stretch("ad", plate, 6), "", 32, UISkin.Gold, TextAnchor.MiddleCenter, true);
+            var nameT = UISkin.Label(UISkin.Stretch("ad", plate, 6), "", 30, UISkin.Gold, TextAnchor.MiddleCenter, true);
             nameT.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.9f);
-            var body = UISkin.Label(UISkin.Rect("metin", panel, new Vector2(0.5f, 1), new Vector2(0, 1), new Vector2(-460, -100), new Vector2(1100, 200)), "", 31, UISkin.Parchment, TextAnchor.UpperLeft);
-            body.lineSpacing = 1.12f;
+            var nameGlow = nameT.gameObject.AddComponent<Shadow>(); nameGlow.effectDistance = new Vector2(0, 0);
+            var body = UISkin.Label(UISkin.Rect("metin", panel, new Vector2(0.5f, 1), new Vector2(0, 1), new Vector2(-460, -100), new Vector2(1100, 200)), "", 34, new Color(0.98f, 0.94f, 0.85f), TextAnchor.UpperLeft);
+            if (UISkin.Story != null) body.font = UISkin.Story;
+            body.lineSpacing = 1.05f;
             body.gameObject.AddComponent<Shadow>().effectColor = new Color(0, 0, 0, 0.9f);
             var hint = UISkin.Label(UISkin.Rect("ipucu", panel, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(700, 30), new Vector2(60, 50)), "▼", 34, UISkin.Gold, TextAnchor.MiddleCenter, true);
             hint.gameObject.AddComponent<UIBob>();
@@ -513,7 +515,13 @@ namespace KediSovalye
                 bodyRt.anchoredPosition = narrator ? new Vector2(-550, -80) : new Vector2(foe ? 460 : -460, -100);
                 bodyRt.sizeDelta = new Vector2(narrator ? 1100 : 940, 200);
                 body.alignment = narrator ? TextAnchor.UpperCenter : foe ? TextAnchor.UpperRight : TextAnchor.UpperLeft;
-                body.fontStyle = narrator ? FontStyle.Italic : FontStyle.Normal;
+                // Anlatıcı: gerçek italik yazı tipi, soluk altın; konuşma: düz, krem
+                body.font = narrator && UISkin.StoryItalic != null ? UISkin.StoryItalic : (UISkin.Story ?? UISkin.Body);
+                body.fontStyle = narrator && UISkin.StoryItalic == null ? FontStyle.Italic : FontStyle.Normal;
+                body.color = narrator ? new Color(0.95f, 0.86f, 0.62f) : new Color(0.98f, 0.94f, 0.85f);
+                // İsim: harfler arası boşluk (Cinzel büyük harf, daha asil durur)
+                if (!narrator) nameT.text = Loc.T(Speakers.Name(line.who)).ToUpper();
+                nameGlow.effectColor = new Color(sc.r, sc.g, sc.b, 0.5f);
                 if (narrator) bodyRt.pivot = new Vector2(0, 1);
                 // Konuşan değişince portre kayarak gelir
                 if (!narrator && line.who != lastWho) prt.gameObject.AddComponent<PortraitSlide>().from = 60f * side;

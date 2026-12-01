@@ -9,7 +9,7 @@ namespace KediSovalye
     /// </summary>
     public static class UISkin
     {
-        public static Font Title, Body;
+        public static Font Title, Body, Story, StoryItalic;   // Story: diyalog metni (Alegreya)
         public static Sprite Panel, PanelLight, Round, Ring, Bar, Soft, Square;
         public static Sprite Slot;   // Çanta yuvası (paket varsa), yoksa Panel
         public static readonly Color Gold = KS.Hex("e2bd6a");
@@ -23,6 +23,8 @@ namespace KediSovalye
             if (Panel != null) return;
             Title = Resources.Load<Font>("Fonts/Cinzel");
             Body = Resources.Load<Font>("Fonts/Nunito");
+            Story = Resources.Load<Font>("Fonts/Alegreya");
+            StoryItalic = Resources.Load<Font>("Fonts/AlegreyaItalic");
             var fallback = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             if (Title == null) Title = fallback;
             if (Body == null) Body = fallback;
