@@ -226,11 +226,11 @@ namespace KediSovalye
             UISkin.Img(UISkin.Stretch("k", north, -2), UISkin.Ring, UISkin.Gold).raycastTarget = false;
             UISkin.Label(north, "N", 20, KS.Hex("ffe08a"), TextAnchor.MiddleCenter, true);
             // Bölge adı (kırmızı WoW şeridi, haritanın altında)
-            var zone = UISkin.Rect("bolge", mm, new Vector2(0.5f, 0), new Vector2(0.5f, 0.5f), new Vector2(0, -2), new Vector2(230, 34));
+            var zone = UISkin.Rect("bolge", mm, new Vector2(0.5f, 0), new Vector2(0.5f, 0.5f), new Vector2(0, -2), new Vector2(270, 34));
             var zi = UISkin.Img(zone, UISkin.WowRed, Color.white); zi.type = Image.Type.Sliced; zi.raycastTarget = false;
             string zn = GameManager.I != null && GameManager.I.current != null ? GameManager.I.current.Subtitle : "";
             var zt = UISkin.Label(UISkin.Stretch("ad", zone, 4), Loc.T(zn), 17, KS.Hex("ffd870"), TextAnchor.MiddleCenter, true);
-            zt.resizeTextForBestFit = true; zt.resizeTextMaxSize = 17; zt.resizeTextMinSize = 10;
+            zt.resizeTextForBestFit = true; zt.resizeTextMaxSize = 17; zt.resizeTextMinSize = 8;
             zt.gameObject.AddComponent<Outline>().effectColor = new Color(0.15f, 0.02f, 0, 1f);
             // Altın / iksir: mini haritanın altında tek satır, panelsiz
             var res = UISkin.Rect("Kaynaklar", hud, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-20, -280), new Vector2(300, 40));
@@ -345,14 +345,14 @@ namespace KediSovalye
             toastBox = UISkin.Rect("Toast", overlayLayer, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -150), new Vector2(900, 56));
             toastBox.sizeDelta = new Vector2(1000, 60);
             toastBox.gameObject.AddComponent<CanvasGroup>();
-            var band = UISkin.Img(toastBox, UISkin.Radial, new Color(0, 0, 0, 0.75f)); band.raycastTarget = false;
+            var band = UISkin.Img(toastBox, UISkin.Radial, new Color(0, 0, 0, 0.92f)); band.raycastTarget = false;
             band.rectTransform.localScale = new Vector3(1f, 1.6f, 1f);
             foreach (var y in new[] { 0f, 1f })
             {
                 var ln = UISkin.Rect("cizgi", toastBox, new Vector2(0.5f, y), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(700, 2));
                 UISkin.Img(ln, UISkin.Radial, new Color(1f, 0.82f, 0.4f, 0.9f)).raycastTarget = false;
             }
-            toastText = UISkin.Label(toastBox, "", 27, new Color(1f, 0.86f, 0.38f), TextAnchor.MiddleCenter, true);
+            toastText = UISkin.Label(toastBox, "", 27, new Color(1f, 0.9f, 0.45f), TextAnchor.MiddleCenter, true);
             toastText.gameObject.AddComponent<Outline>().effectColor = new Color(0.15f, 0.06f, 0, 1f);
             toastText.gameObject.AddComponent<Shadow>().effectColor = new Color(0, 0, 0, 0.8f);
             toastBox.gameObject.SetActive(false);
