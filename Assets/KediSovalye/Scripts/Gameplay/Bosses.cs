@@ -45,10 +45,33 @@ namespace KediSovalye
             CheckPhases();
             if (busy) return;
             skillT -= Time.deltaTime * (enraged ? 1.5f : 1f);
-            if (skillT <= 0) { skillT = SkillInterval() * Pace; StartCoroutine(UseSkill()); }
+            if (skillT <= 0) { skillT = SkillInterval() * Pace; var sk = UseSkill(); Announce(SkillName(sk)); StartCoroutine(sk); }
         }
 
         protected virtual float SkillInterval() => 4f;
+
+        // ---------------------------------------------------------------- Yetenek duyurusu (WoW büyü çubuğu)
+        public string castName; public float castStart;
+        public int Phase => phase;
+        public bool Enraged => enraged;
+        static readonly System.Collections.Generic.Dictionary<string, string> SkillNames = new System.Collections.Generic.Dictionary<string, string>
+        {
+            { "Charge", "Charge" }, { "Slam", "Ground Slam" }, { "TripleSlam", "Triple Strike" }, { "PoisonBarrage", "Poison Flask Rain" },
+            { "Earthquake", "Earthquake" }, { "RockThrow", "Boulder Throw" }, { "SpikeField", "Stone Spikes" }, { "Stomp", "Stomp" },
+            { "DiveClaw", "Dive Claw" }, { "WingGust", "Wing Gust" }, { "Fireballs", "Fireballs" }, { "SkyFire", "Sky Fire" },
+            { "Breath", "Flame Breath" }, { "InfernoSpin", "Inferno Vortex" }, { "TailSweep", "Tail Sweep" }, { "Meteors", "Meteor Rain" },
+            { "Bolts", "Shadow Bolts" }, { "WingGale", "Wing Storm" }, { "Eclipse", "Eclipse" }, { "MoonRain", "Moon Rain" },
+        };
+        /// <summary>Yetenek coroutine'inin adı (derleyicinin ürettiği "&lt;Breath&gt;d__12" sınıf adından).</summary>
+        static string SkillName(IEnumerator e)
+        {
+            if (e == null) return null;
+            var n = e.GetType().Name; int a = n.IndexOf('<'), b = n.IndexOf('>');
+            if (a < 0 || b <= a) return null;
+            var key = n.Substring(a + 1, b - a - 1);
+            return SkillNames.TryGetValue(key, out var v) ? v : key;
+        }
+        public void Announce(string name) { if (string.IsNullOrEmpty(name)) return; castName = name; castStart = Time.time; }
 
         // ---------------------------------------------------------------- Dövüş içi diyaloglar
         // Evre geçişinde, öfkede ve yenilince kısa konuşma (dövüş o sırada durur). null = konuşma yok.

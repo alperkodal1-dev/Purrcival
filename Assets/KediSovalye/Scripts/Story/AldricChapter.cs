@@ -92,6 +92,12 @@ namespace KediSovalye
             nyx.alerted = true;
             UI.I.SetBoss(nyx.unit);
             UI.I.SetObjective("Weaken Nyxmaw");
+            // ---- Evre 1 (100% → 50%): yerde; yetenek sırası WyrmAI'de, her yetenek boss çerçevesinde duyurulur
+            while (nyx != null && !nyx.unit.Dead && nyx.unit.hp / nyx.unit.maxHp > 0.5f) yield return null;
+            // ---- Evre 2 (%50): Nyxmaw havalanır, arenaya yumurtalar bırakır; yumurtalar dalga dalga çatlar, 100 yavru Aldric'e saldırır.
+            // Bu sırada gökten ateş topları atar. Bütün yavrular ölünce yere iner (öfkeli Evre 3).
+            yield return FlightPhase(nyx);
+            // ---- Evre 3 (%50 → %35): öfkeli, daha sık yetenek
             while (nyx != null && !nyx.unit.Dead && nyx.unit.hp / nyx.unit.maxHp > 0.35f) yield return null;
             nyx.unit.invulnerable = 999f;
             UI.I.SetBoss(null);
@@ -138,5 +144,110 @@ namespace KediSovalye
             yield return new WaitForSeconds(0.8f);
             Complete();
         }
-    }
+    
+        /// <summary>Nyxmaw'ın uçuş evresi: havalanma, yumurtalar, 5 dalga x 20 yavru (toplam 100), gökten ateş topları, iniş.</summary>
+        IEnumerator FlightPhase(WyrmAI nyx)
+        {
+            if (nyx == null) yield break;
+            var u = nyx.unit;
+            nyx.enabled = false; u.invulnerable = 9999f;
+            nyx.Announce("Takes Flight");
+            UI.I.Toast("Nyxmaw takes to the sky! Its eggs are hatching!");
+            AudioFX.Play("roar", 1f, 0);
+            CameraRig.I.Shake(0.5f, 1f);
+            var c = arena ?? u.Pos;
+            // Havalanma: kanat çırparak yükselir, arenanın kuzeyinde süzülür
+            var from = nyx.transform.position; var sky = c + new Vector3(0, 9f, 6f);
+            u.rig?.Play("cast", 2f);
+            for (float k = 0; k < 1f; k += Time.deltaTime / 1.8f)
+            {
+                nyx.transform.position = Vector3.Lerp(from, sky, k * k * (3 - 2 * k));
+                if (Random.value < 0.3f) Fx.Burst(from, new Color(0.6f, 0.55f, 0.5f, 0.6f), 8, 4f, 0.5f, 0.8f, -0.2f, false);
+                yield return null;
+            }
+            // Yumurtalar: arenaya dağılmış 14 kara yumurta (mor çatlaklarla parlayan)
+            var eggs = new List<Transform>();
+            for (int i = 0; i < 14; i++)
+            {
+                float ang = i * (360f / 14f) + Random.Range(-10f, 10f);
+                var ep = World.Resolve(c + Quaternion.Euler(0, ang, 0) * Vector3.forward * Random.Range(5f, 12f), 0.5f);
+                var egg = KS.Node("Yumurta", transform, ep);
+                KS.Part(egg, KS.Sphere, Mat.Lit(KS.Hex("2a1f33"), 0.2f, 0.7f, KS.Hex("8a3cff") * 0.4f), new Vector3(0, 0.45f, 0), new Vector3(0.6f, 0.85f, 0.6f));
+                KS.Part(egg, KS.Sphere, Mat.FxAdd(new Color(0.6f, 0.25f, 1f, 0.5f), Tex.SoftDot()), new Vector3(0, 0.45f, 0), Vector3.one * 1.1f, shadows: false);
+                Fx.Burst(ep + Vector3.up, new Color(0.6f, 0.3f, 1f), 10, 3f, 0.3f, 0.5f, 0, true);
+                eggs.Add(egg);
+                yield return new WaitForSeconds(0.08f);
+            }
+            // 5 dalga x 20 yavru = 100. Aynı anda en fazla ~25 yavru: önceki dalga azalınca yenisi çatlar.
+            var alive = new List<EnemyAI>();
+            int spawned = 0, total = 100;
+            float fireT = 2.5f, waveT = 1f;
+            while (spawned < total || alive.Exists(e => e != null && !e.unit.Dead))
+            {
+                alive.RemoveAll(e => e == null || e.unit.Dead);
+                waveT -= Time.deltaTime; fireT -= Time.deltaTime;
+                if (spawned < total && waveT <= 0 && alive.Count < 25)
+                {
+                    waveT = 5f;
+                    int n = Mathf.Min(20, total - spawned);
+                    UI.I.Toast(string.Format(Loc.T("The eggs are cracking! ({0}/{1})"), spawned + n, total));
+                    AudioFX.Play("roar", 0.5f, 0.3f);
+                    for (int i = 0; i < n; i++)
+                    {
+                        var egg = eggs[Random.Range(0, eggs.Count)];
+                        var ep = egg.position;
+                        Fx.Burst(ep + Vector3.up * 0.5f, new Color(0.55f, 0.25f, 0.9f), 8, 3f, 0.2f, 0.5f, 0.3f, true);
+                        var w = EnemyAI.SpawnCustom("Nyxmaw Hatchling", World.Resolve(ep + new Vector3(Random.Range(-0.8f, 0.8f), 0, Random.Range(-0.8f, 0.8f)), 0.3f), transform, Models.Whelp, 26f, 3.5f, 4.6f, 1.1f, 0.35f, 6, 1.0f);
+                        w.transform.localScale = Vector3.one * 0.55f;   // küçük yavru
+                        w.alerted = true;
+                        alive.Add(w); spawned++;
+                        egg.localScale = Vector3.one * Mathf.Max(0.3f, egg.localScale.x * 0.95f);   // yumurta çatladıkça küçülür
+                    }
+                }
+                // Gökten ateş topu: Aldric'in olduğu yere uyarı + patlama
+                if (fireT <= 0 && hero != null && !hero.unit.Dead)
+                {
+                    fireT = 3.2f;
+                    nyx.Announce("Fireballs");
+                    var tp = hero.unit.Pos + new Vector3(Random.Range(-1.5f, 1.5f), 0, Random.Range(-1.5f, 1.5f));
+                    StartCoroutine(SkyFireball(nyx.transform.position + Vector3.down * 1f, tp));
+                }
+                // Havada süzülme
+                nyx.transform.position = sky + new Vector3(Mathf.Sin(Time.time * 0.6f) * 5f, Mathf.Sin(Time.time * 1.3f) * 0.6f, 0);
+                nyx.transform.rotation = Quaternion.Slerp(nyx.transform.rotation, Quaternion.LookRotation((hero.unit.Pos - nyx.transform.position).Flat()), Time.deltaTime * 2f);
+                yield return null;
+            }
+            foreach (var e in eggs) if (e) { Fx.Burst(e.position + Vector3.up * 0.4f, new Color(0.4f, 0.3f, 0.5f), 10, 2f, 0.2f, 0.5f, 0.3f, false); Destroy(e.gameObject); }
+            // İniş: öfkeli
+            UI.I.Toast("Nyxmaw lands, furious!");
+            var land = c + new Vector3(0, 0, 6f);
+            from = nyx.transform.position;
+            for (float k = 0; k < 1f; k += Time.deltaTime / 1.4f) { nyx.transform.position = Vector3.Lerp(from, land, k * k); yield return null; }
+            nyx.transform.position = land;
+            CameraRig.I.Shake(0.6f, 0.8f);
+            Fx.Shockwave(land, new Color(0.6f, 0.2f, 1f), 10f, 0.7f);
+            foreach (var pl in Unit.InRadius(land, 4f, Team.Player)) pl.TakeDamage(40, u);
+            AudioFX.Play("slam", 1f, 0);
+            u.invulnerable = 0; nyx.enabled = true;
+            u.damage *= 1.2f; u.attackCooldown *= 0.8f;
+        }
+
+        IEnumerator SkyFireball(Vector3 from, Vector3 to)
+        {
+            var c = new Color(1f, 0.45f, 0.15f);
+            Fx.Telegraph(to, 2.2f, 1.1f, new Color(c.r, c.g, c.b, 0.7f));
+            var ball = KS.Node("AtesTopu", transform, from);
+            KS.Part(ball, KS.Sphere, Mat.Lit(c, 0, 0.8f, c * 3f), Vector3.zero, Vector3.one * 0.7f, shadows: false);
+            for (float k = 0; k < 1f; k += Time.deltaTime / 1.1f)
+            {
+                ball.position = Vector3.Lerp(from, to, k);
+                if (Random.value < 0.5f) Fx.Burst(ball.position, c, 3, 1f, 0.2f, 0.3f, 0f, true);
+                yield return null;
+            }
+            Destroy(ball.gameObject);
+            Fx.Burst(to + Vector3.up * 0.3f, c, 30, 4f, 0.3f, 0.6f, 1f, true, 0.4f);
+            AudioFX.Play("slam", 0.6f, 0.1f);
+            foreach (var pl in Unit.InRadius(to, 2.2f, Team.Player)) pl.TakeDamage(28, null);
+        }
+}
 }

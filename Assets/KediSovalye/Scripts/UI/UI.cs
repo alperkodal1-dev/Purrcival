@@ -280,6 +280,7 @@ namespace KediSovalye
         }
 
         Image bossTrail; Text bossPct; RawImage bossPortrait; RectTransform bossPortraitBox;
+        RectTransform castBar; Image castFill; Text castText, bossPhase; BossAI bossAI;
 
         /// <summary>
         /// WoW boss çerçevesi: solda altın halkalı canlı boss portresi, kızıl hale; süslü koyu çerçeve, Cinzel isim,
@@ -325,6 +326,18 @@ namespace KediSovalye
             UISkin.Img(UISkin.Stretch("kenar", bg, -2), UISkin.GoldSlot, new Color(1, 1, 1, 0.8f)).type = Image.Type.Sliced;
             bossPct = UISkin.Label(UISkin.Stretch("yuzde", bg, 6), "", 20, Color.white, TextAnchor.MiddleRight, true);
             bossPct.gameObject.AddComponent<Outline>().effectColor = Color.black;
+            // Evre etiketi (isim satırının sağında)
+            bossPhase = UISkin.Label(UISkin.Rect("evre", bossBar, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-16, -8), new Vector2(220, 40)), "", 20, KS.Hex("ffd27a"), TextAnchor.MiddleRight, true);
+            bossPhase.gameObject.AddComponent<Outline>().effectColor = Color.black;
+            // Büyü çubuğu (WoW): boss bir yetenek başlatınca altında adı ve dolum
+            castBar = UISkin.Rect("buyuCubugu", bossBar, new Vector2(0.5f, 0), new Vector2(0.5f, 1), new Vector2(30, -6), new Vector2(460, 30));
+            UISkin.Img(castBar, UISkin.Square, new Color(0.02f, 0.01f, 0.03f, 0.92f)).raycastTarget = false;
+            castFill = UISkin.Stretch("dolum", castBar, 3).gameObject.AddComponent<Image>();
+            castFill.sprite = UISkin.Square; castFill.type = Image.Type.Filled; castFill.fillMethod = Image.FillMethod.Horizontal; castFill.color = KS.Hex("e0a02a"); castFill.raycastTarget = false;
+            UISkin.Img(UISkin.Stretch("kenar", castBar, -2), UISkin.GoldSlot, Color.white).type = Image.Type.Sliced;
+            castText = UISkin.Label(UISkin.Stretch("ad", castBar, 4), "", 18, Color.white, TextAnchor.MiddleCenter, true);
+            castText.gameObject.AddComponent<Outline>().effectColor = Color.black;
+            castBar.gameObject.SetActive(false);
             bossBar.gameObject.SetActive(boss != null);
         }
 
@@ -342,7 +355,7 @@ namespace KediSovalye
         void BuildToast()
         {
             if (toastBox != null) Destroy(toastBox.gameObject);
-            toastBox = UISkin.Rect("Toast", overlayLayer, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -150), new Vector2(900, 56));
+            toastBox = UISkin.Rect("Toast", overlayLayer, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -178), new Vector2(900, 56));
             toastBox.sizeDelta = new Vector2(1000, 60);
             toastBox.gameObject.AddComponent<CanvasGroup>();
             var band = UISkin.Img(toastBox, UISkin.Radial, new Color(0, 0, 0, 0.92f)); band.raycastTarget = false;
@@ -411,6 +424,7 @@ namespace KediSovalye
             boss = b;
             if (bossBar) bossBar.gameObject.SetActive(b != null);
             if (b != null && bossName) bossName.text = Loc.T(b.displayName);
+            bossAI = b != null ? b.GetComponent<BossAI>() : null;
             if (b != null && bossPortrait != null && PortraitStudio.I != null) bossPortrait.texture = PortraitStudio.I.Speaker(BossSpeaker(b));
             if (b != null && bossFill != null) { bossFill.fillAmount = bossTrail.fillAmount = b.hp / b.maxHp; }
         }
@@ -449,6 +463,15 @@ namespace KediSovalye
                 bossFill.fillAmount = Mathf.Lerp(bossFill.fillAmount, bp, Time.unscaledDeltaTime * 10f);
                 bossTrail.fillAmount = bossTrail.fillAmount > bp ? Mathf.MoveTowards(bossTrail.fillAmount, bp, Time.unscaledDeltaTime * 0.25f) : bp;   // hasar izi gecikmeli iner
                 bossPct.text = Mathf.CeilToInt(bp * 100f) + "%";
+                if (bossAI != null && bossPhase != null)
+                    bossPhase.text = bossAI.Enraged ? "<color=#ff5a3a>" + Loc.T("ENRAGED") + "</color>" : Loc.T("Phase") + " " + (bossAI.Phase + 1);
+                if (castBar != null)
+                {
+                    float ct = bossAI != null && !string.IsNullOrEmpty(bossAI.castName) ? Time.time - bossAI.castStart : 99f;
+                    bool show = ct < 2.2f;
+                    castBar.gameObject.SetActive(show);
+                    if (show) { castFill.fillAmount = Mathf.Clamp01(ct / 1.6f); castText.text = Loc.T(bossAI.castName); castFill.color = ct < 1.6f ? KS.Hex("e0a02a") : KS.Hex("ff5a3a"); }
+                }
                 if (bp < 0.25f) bossPortraitBox.localScale = Vector3.one * (1f + 0.05f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 6f)));   // can azalınca portre nabız atar
                 if (boss.Dead) SetBoss(null);
             }
