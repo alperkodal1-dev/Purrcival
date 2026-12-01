@@ -106,7 +106,7 @@ namespace KediSovalye
         System.Collections.IEnumerator DodgeStep(Unit src)
         {
             var away = (Pos - src.Pos).Flat().normalized; if (away.sqrMagnitude < 0.01f) away = -transform.forward;
-            var side = Vector3.Cross(Vector3.up, away) * (Random.value < 0.5f ? 1f : -1f);
+            var side = Vector3.Cross(Vector3.up, away) * (UnityEngine.Random.value < 0.5f ? 1f : -1f);
             var dir = (side * 0.8f + away * 0.4f).normalized;
             FloatingText.Show(Pos + Vector3.up * hpBarHeight, "Dodge!", new Color(0.7f, 0.9f, 1f), 0.7f);
             Fx.Burst(Pos + Vector3.up * 0.6f, new Color(0.7f, 0.85f, 1f, 0.6f), 10, 2f, 0.25f, 0.35f, 0f, false);
@@ -125,7 +125,7 @@ namespace KediSovalye
             if (Dead || amount <= 0) return;
             if (invulnerable > 0) return;   // dokunulmazken (Ay Adımı, ara sahne) yazı yok
             // Gerçek kaçınma: kahraman yakın dövüş vuruşlarının bir kısmından yana kayarak kaçar (görünür kaçış hareketi)
-            if (team == Team.Player && src != null && !isBurn && dodgeChance > 0 && Random.value < dodgeChance) { StartCoroutine(DodgeStep(src)); return; }
+            if (team == Team.Player && src != null && !isBurn && dodgeChance > 0 && UnityEngine.Random.value < dodgeChance) { StartCoroutine(DodgeStep(src)); return; }
             float reduced = amount * 100f / (100f + armor * 6f);
             if (shieldTime > 0) reduced *= 0.5f;
             reduced = Mathf.Max(1f, Mathf.Round(reduced));
