@@ -304,6 +304,16 @@ namespace KediSovalye
             else if (items.Count == 0)
                 UISkin.Label(At(right, "bos", 40, gy + 150, 700, 120), Loc.T("Your bag is empty. Defeat enemies to find gear."), 22, new Color(1, 1, 1, 0.55f));
 
+            // Para (WoW çantası gibi ızgaranın altında sağda): altın simgesi + miktar, iksir sayısı
+            {
+                var money = At(right, "para", 530, 572, 220, 40);
+                UISkin.Img(UISkin.Rect("altinSimge", money, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-4, 0), new Vector2(30, 30)), UISkin.Coin, Color.white).raycastTarget = false;
+                var mt = UISkin.Label(UISkin.Rect("miktar", money, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-40, 0), new Vector2(150, 40)), d.gold.ToString(), 24, UISkin.Gold, TextAnchor.MiddleRight, true);
+                mt.gameObject.AddComponent<Outline>().effectColor = Color.black;
+                UISkin.Img(UISkin.Rect("iksirSimge", money, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0), new Vector2(30, 30)), UISkin.AbilityIcon("potion", KS.Hex("e2405a")), Color.white).raycastTarget = false;
+                var pt = UISkin.Label(UISkin.Rect("iksir", money, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(36, 0), new Vector2(60, 40)), "x" + d.potions, 22, KS.Hex("ff8a9a"), TextAnchor.MiddleLeft, true);
+                pt.gameObject.AddComponent<Outline>().effectColor = Color.black;
+            }
             // Bilgi kartı (sağ altta)
             var card = At(right, "bilgi", 30, 620, 720, 214);
             UISkin.Img(card, UISkin.PanelLight, new Color(1, 1, 1, 0.9f));

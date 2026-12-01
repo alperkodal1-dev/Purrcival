@@ -203,10 +203,14 @@ namespace KediSovalye
             UISkin.Img(UISkin.Stretch("halka", mm, 2), UISkin.Ring, UISkin.GoldDark);
             // Altın / iksir: mini haritanın altında tek satır, panelsiz
             var res = UISkin.Rect("Kaynaklar", hud, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-20, -264), new Vector2(300, 40));
-            goldText = UISkin.Label(UISkin.Rect("altin", res, new Vector2(0, 0.5f), new Vector2(0, 0.5f), Vector2.zero, new Vector2(150, 40)), "", 22, UISkin.Gold, TextAnchor.MiddleLeft, true);
+            var coinI = UISkin.Rect("altinSimge", res, new Vector2(0, 0.5f), new Vector2(0, 0.5f), Vector2.zero, new Vector2(30, 30));
+            UISkin.Img(coinI, UISkin.Coin, Color.white).raycastTarget = false;
+            goldText = UISkin.Label(UISkin.Rect("altin", res, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(36, 0), new Vector2(120, 40)), "", 22, UISkin.Gold, TextAnchor.MiddleLeft, true);
             goldText.horizontalOverflow = HorizontalWrapMode.Overflow;
             goldText.gameObject.AddComponent<Outline>().effectColor = Color.black;
-            potionText = UISkin.Label(UISkin.Rect("iksir", res, new Vector2(1, 0.5f), new Vector2(1, 0.5f), Vector2.zero, new Vector2(150, 40)), "", 22, KS.Hex("ff8a9a"), TextAnchor.MiddleRight, true);
+            potionText = UISkin.Label(UISkin.Rect("iksir", res, new Vector2(1, 0.5f), new Vector2(1, 0.5f), Vector2.zero, new Vector2(110, 40)), "", 22, KS.Hex("ff8a9a"), TextAnchor.MiddleRight, true);
+            var potI = UISkin.Rect("iksirSimge", res, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-114, 0), new Vector2(32, 32));
+            UISkin.Img(potI, UISkin.AbilityIcon("potion", KS.Hex("e2405a")), Color.white).raycastTarget = false;
             potionText.horizontalOverflow = HorizontalWrapMode.Overflow;
             potionText.gameObject.AddComponent<Outline>().effectColor = Color.black;
         }
@@ -332,8 +336,8 @@ namespace KediSovalye
             mpText.text = $"{Mathf.FloorToInt(hero.mana)} / {Mathf.FloorToInt(hero.maxMana)}";
             levelText.text = d.level.ToString();
             nameText.text = Loc.T(u.displayName);
-            goldText.text = d.gold + " " + Loc.T("gold");
-            potionText.text = d.potions + " " + Loc.T("potions");
+            goldText.text = d.gold.ToString();
+            potionText.text = "x" + d.potions;
             foreach (var b in abilityButtons) b.Refresh();
             bool near = hero.nearInteract != null && GameManager.CanControl;
             interactBtn.gameObject.SetActive(near);

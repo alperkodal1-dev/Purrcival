@@ -259,6 +259,33 @@ namespace KediSovalye
             return b;
         }
 
+        static Sprite coin, potion;
+        /// <summary>Altın para simgesi (koddan): parlak altın disk, koyu kenar, iç halka ve parıltı.</summary>
+        public static Sprite Coin
+        {
+            get
+            {
+                if (coin) return coin;
+                const int N = 64; var t = new Texture2D(N, N, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+                for (int y = 0; y < N; y++) for (int x = 0; x < N; x++)
+                {
+                    float d = Vector2.Distance(new Vector2(x, y), new Vector2(N / 2f - 0.5f, N / 2f - 0.5f)) / (N / 2f);
+                    Color c = Color.clear;
+                    if (d < 1f)
+                    {
+                        float l = Mathf.Clamp01(0.55f + (y - x) / (float)N * 0.6f);
+                        c = Color.Lerp(new Color(0.72f, 0.45f, 0.08f), new Color(1f, 0.9f, 0.45f), l);
+                        if (d > 0.86f) c = new Color(0.45f, 0.27f, 0.03f);
+                        else if (d > 0.62f && d < 0.7f) c *= 0.78f;
+                        if (Vector2.Distance(new Vector2(x, y), new Vector2(N * 0.36f, N * 0.66f)) < N * 0.08f) c = Color.Lerp(c, Color.white, 0.7f);
+                        c.a = Mathf.Clamp01((1f - d) * N * 0.5f);
+                    }
+                    t.SetPixel(x, y, c);
+                }
+                t.Apply(); return coin = Sprite.Create(t, new Rect(0, 0, N, N), new Vector2(0.5f, 0.5f));
+            }
+        }
+
         static Sprite goldSlot, radial;
         /// <summary>WoW çanta yuvası: koyu iç, içe gömük gölge, ince parlak altın kenar + koyu dış hat. 9-dilimli.</summary>
         public static Sprite GoldSlot
