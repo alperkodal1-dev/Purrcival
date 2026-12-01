@@ -243,9 +243,9 @@ namespace KediSovalye
         /// Tripo arena modelini ana haritadan uzakta kurar, zemin yüksekliğini ışın atarak bulur,
         /// ekranı karartıp kahramanı (ve yakındaki dostları) arenaya taşır.
         /// </summary>
-        protected IEnumerator EnterArena(string prop, string backdrop, Color lightColor, float scale = 60f, float ringR = 21f, bool stayDark = false)
+        protected IEnumerator EnterArena(string prop, string backdrop, Color lightColor, float scale = 60f, float ringR = 21f, bool stayDark = false, Vector3? at = null)
         {
-            var origin = new Vector3(600f, 0, 0);
+            var origin = at ?? new Vector3(600f, 0, 0);
             // "VillageSquare": koddan kurulan köy meydanı (Tripo VillageGate sadece tabansız çit halkasıydı)
             // "MoonTemple": koddan Ay Tapınağı avlusu (Tripo TempleArena büyütülünce zemin kabartmaları devleşiyordu)
             bool temple = prop == "MoonTemple";

@@ -112,7 +112,9 @@ namespace KediSovalye
             UI.I.Toast("New COMBO: Moon & Oath Strike (T)! R is now Aldric's Fury.");
 
             // ---- Shadewing
-            var sw = ShadewingAI.SpawnShadewing(new Vector3(0, 0, 10), transform);
+            // Final dövüşleri volkan kraterinde (Tripo VolcanoArena, ~30 m); Aldric kahramanla birlikte gelir
+            yield return EnterArena("VolcanoArena", "Volcano", new Color(1f, 0.55f, 0.25f), 30f, 11f);
+            var sw = ShadewingAI.SpawnShadewing(AP(new Vector3(0, 0, 6), new Vector3(0, 0, 10)), transform);
             Story.Entrance(sw.unit, new Color(0.6f, 0.3f, 1f));
             yield return Say(new Line("aldric", "Shadewing! Its master sent its sentinel before waking."),
                              new Line("hero", "The knight who beat you 300 years ago is not alone anymore!"));
@@ -122,7 +124,8 @@ namespace KediSovalye
             yield return new WaitForSeconds(0.6f);
             CameraRig.I.Shake(0.6f, 2.5f);
             AudioFX.Play("roar", 1f, 0);
-            var nyx = WyrmAI.SpawnWyrm(new Vector3(0, 0, 8), transform);
+            var nyx = WyrmAI.SpawnWyrm(AP(new Vector3(0, 0, 5), new Vector3(0, 0, 8)), transform);
+            nyx.home = arena ?? nyx.home;   // Cehennem Girdabı krater ortasında
             Story.Entrance(nyx.unit, new Color(0.6f, 0.2f, 1f));
             yield return Say(
                 new Line("", "NYXMAW, the Eclipse Wyrm, freed from its 300-year seal."),
@@ -273,7 +276,7 @@ namespace KediSovalye
             // Tutulma bölgesinin lav zemini/kızıl ışığı değil: Pawhaven'ın gündüz teması
             LevelBuilder.ApplyTheme(LevelBuilder.Village);
             if (hero.GetComponentInChildren<Light>() is Light hl && hl.name.Contains("Kahraman")) hl.enabled = false;
-            yield return EnterArena("VillageSquare", "Pawhaven", new Color(1f, 0.9f, 0.7f), 60f, 15f, true);
+            yield return EnterArena("VillageSquare", "Pawhaven", new Color(1f, 0.9f, 0.7f), 60f, 15f, true, new Vector3(-600f, 0, 0));   // kraterden ayrı yerde
             var c = arena ?? Vector3.zero;
             PostFX.I?.SetEclipse(false);
             if (LevelBuilder.Sun) { LevelBuilder.Sun.intensity = 1.35f; LevelBuilder.Sun.color = KS.Hex("ffe2b8"); }
