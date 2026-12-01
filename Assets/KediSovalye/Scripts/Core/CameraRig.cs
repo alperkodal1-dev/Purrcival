@@ -140,9 +140,14 @@ namespace KediSovalye
                 pos += Random.insideUnitSphere * shakeAmt * Mathf.Clamp01(shakeT * 4f);
                 if (shakeT <= 0) shakeAmt = 0;
             }
+            // Objeler asla gizlenmez; kamera katı bir objenin içine düşerse bakış noktasına doğru öne alınır
+            if (Hero.I != null)
+            {
+                var look = pos + rot * Vector3.forward * (shotMode ? Vector3.Distance(pos, shotLook) : distance);
+                for (int i = 0; i < 14 && Solidify.Inside(pos, out _); i++) pos = Vector3.MoveTowards(pos, look, 0.6f);
+            }
             transform.SetPositionAndRotation(pos, rot);
-            if (orbitMode && !shotMode && Hero.I != null) UpdateOccluders(pos, dt);   // sadece ara sahne kamerasında; oyunda ağaçlar kaybolmaz
-            else if (hidden.Count > 0) ShowAll();
+            if (hidden.Count > 0) ShowAll();
             if (minimapCam)
             {
                 minimapCam.transform.position = (orbitMode ? orbitCenter : focus) + Vector3.up * 40f;

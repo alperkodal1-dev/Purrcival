@@ -315,6 +315,8 @@ namespace KediSovalye
             current.Init(1000 + index * 77);
             current.Build();
             LevelBuilder.DecorateLast(current.heroSpawn);
+            Solidify.Clear();
+            Solidify.Run(levelRoot.transform, current.heroSpawn);   // katı objeler: karakter içinden geçmez, kamera içine girmez
             bool asAldric = current is AldricChapter;
             var hero = Hero.Spawn(current.heroSpawn, current.heroYaw, asAldric);
             // Karanlık bölgeler: kahramanı her zaman görünür kılan, onu takip eden yumuşak ışık

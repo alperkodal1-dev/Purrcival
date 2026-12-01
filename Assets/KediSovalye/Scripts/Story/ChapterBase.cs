@@ -284,6 +284,7 @@ namespace KediSovalye
             LevelBuilder.Backdrop(bd, backdrop, 70f, 45f);
             // Kahraman ve yakındaki dostlar arenanın güneyine
             var start = origin + new Vector3(0, 0, -ringR * 0.6f);
+            Solidify.Run(go.transform, start);
             // Hareket sınırı arenaya taşınır (yoksa kahraman yürüyünce köy haritasının sınırına geri kıstırılıyordu)
             savedBounds = World.Bounds;
             World.Bounds = new Rect(origin.x - ringR - 2f, origin.z - ringR - 2f, (ringR + 2f) * 2f, (ringR + 2f) * 2f);
