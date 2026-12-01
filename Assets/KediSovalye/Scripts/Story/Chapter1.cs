@@ -175,7 +175,9 @@ namespace KediSovalye
             Fx.Pillar(kp, new Color(0.7f, 0.3f, 1f), 10f, 0.8f, 1.2f);
             FleeingKing.SmokeBomb(kp);
             // Kamera ikisini yandan kadrajlar
-            CameraRig.I.Orbit((hp + kp) / 2f + Vector3.up * 1.2f, 8.5f);
+            var mid = (hp + kp) / 2f; var across = Vector3.Cross(Vector3.up, (kp - hp).Flat().normalized);
+            var camSide = World.Blocked(mid + across * 6f, 1f) ? -across : across;   // engelsiz taraftan çek
+            CameraRig.I.Shot(mid + camSide * 7f + Vector3.up * 3.5f, mid + camSide * 6f + Vector3.up * 3f, mid + Vector3.up * 0.9f, 10f);
             yield return new WaitForSeconds(0.8f);
             yield return Say(
                 new Line("king", "Hehehe! You got past my poison, kitty? Impressive... but not impressive enough!"),
@@ -203,7 +205,7 @@ namespace KediSovalye
             CameraRig.I.EndOrbit();
 
             // Gnasher arenası
-            if (Resources.Load<GameObject>("Props/GnasherArena") != null) yield return EnterArena("GnasherArena", "Pawhaven", new Color(0.7f, 1f, 0.55f), 48f, 15f, true);
+            if (false && Resources.Load<GameObject>("Props/GnasherArena") != null) yield return EnterArena("GnasherArena", "Pawhaven", new Color(0.7f, 1f, 0.55f), 48f, 15f, true);
             else yield return EnterArena("VillageSquare", "Pawhaven", new Color(1f, 0.8f, 0.55f), 60f, 15f, true);
             // Meydanda uyanış: kedi yerde, başında yıldızlar; Gnasher tepesinde dikilir, sonra kedi doğrulur
             hero.unit.rig?.Die();

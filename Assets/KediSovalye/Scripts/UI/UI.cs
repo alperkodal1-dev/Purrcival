@@ -301,7 +301,7 @@ namespace KediSovalye
             if (!objectiveText) return;
             bool on = !string.IsNullOrEmpty(text);
             if (objectiveBox) objectiveBox.SetActive(on);
-            objectiveText.text = on ? "<size=19><color=#e2bd6a>" + Loc.T("Quest:").TrimEnd(':').ToUpper() + "</color></size>\n" + Loc.T(text) : "";
+            objectiveText.text = on ? "<size=19><color=#e2bd6a>" + Loc.T("Quest:").TrimEnd(':').ToUpperInvariant() + "</color></size>\n" + Loc.T(text) : "";
         }
 
         public void Toast(string text)
@@ -524,7 +524,7 @@ namespace KediSovalye
                 body.fontStyle = narrator && UISkin.StoryItalic == null ? FontStyle.Italic : FontStyle.Normal;
                 body.color = narrator ? new Color(0.95f, 0.86f, 0.62f) : new Color(0.98f, 0.94f, 0.85f);
                 // İsim: harfler arası boşluk (Cinzel büyük harf, daha asil durur)
-                if (!narrator) nameT.text = Loc.T(Speakers.Name(line.who)).ToUpper();
+                if (!narrator) nameT.text = Loc.T(Speakers.Name(line.who)).ToUpperInvariant();
                 nameGlow.effectColor = new Color(sc.r, sc.g, sc.b, 0.5f);
                 if (narrator) bodyRt.pivot = new Vector2(0, 1);
                 // Konuşan değişince portre kayarak gelir
