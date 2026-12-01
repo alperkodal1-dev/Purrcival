@@ -845,7 +845,7 @@ namespace KediSovalye
 
             // Hikâye Modu: ilerleme varsa kaldığı bölümden devam eder
             var d = SaveSystem.Data;
-            var story = UISkin.Button(t, "Story Mode", new Vector2(0.2f, 0), new Vector2(0, 330), new Vector2(500, 110), () => GameManager.I.PlayStory(), 44);
+            var story = UISkin.WowButton(t, "Story Mode", new Vector2(0.2f, 0), new Vector2(0, 330), new Vector2(500, 110), () => GameManager.I.PlayStory(), 44);
             anim.items.Add((RectTransform)story.transform);
             if (SaveSystem.HasProgress)
             {
@@ -854,11 +854,11 @@ namespace KediSovalye
                 UISkin.Label(cap, "Continue · " + GameManager.ChapterNames[ch], 24, new Color(UISkin.Parchment.r, UISkin.Parchment.g, UISkin.Parchment.b, 0.85f), TextAnchor.MiddleCenter);
                 anim.items.Add(cap);
                 // Baştan başlamak için (onay ister): bölüm seçimi değil, sadece yeni oyun
-                var ng = UISkin.Button(t, "New Game", new Vector2(0.2f, 0), new Vector2(0, 182), new Vector2(500, 78), () => ConfirmRestart(true), 30);
+                var ng = UISkin.WowButton(t, "New Game", new Vector2(0.2f, 0), new Vector2(0, 182), new Vector2(500, 78), () => ConfirmRestart(true), 30);
                 anim.items.Add((RectTransform)ng.transform);
             }
             bool prog = SaveSystem.HasProgress;
-            var settings = UISkin.Button(t, "Settings", new Vector2(0.2f, 0), new Vector2(0, prog ? 96 : 170), new Vector2(500, prog ? 78 : 96), () => ShowSettings(true), prog ? 30 : 36);
+            var settings = UISkin.WowButton(t, "Settings", new Vector2(0.2f, 0), new Vector2(0, prog ? 96 : 170), new Vector2(500, prog ? 78 : 96), () => ShowSettings(true), prog ? 30 : 36);
             anim.items.Add((RectTransform)settings.transform);
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD

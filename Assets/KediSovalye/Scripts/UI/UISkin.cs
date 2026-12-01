@@ -256,6 +256,68 @@ namespace KediSovalye
             rt.gameObject.AddComponent<ButtonPop>();
             return b;
         }
+
+        static Sprite wowRed;
+        /// <summary>
+        /// WoW giriş ekranı tarzı kırmızı düğme dokusu (koddan): koyu kızıldan parlak kırmızıya dikey degrade,
+        /// üstte parlak cam yansıması, içte koyu gölge, iki katlı altın çerçeve (koyu dış + parlak iç kenar). 9-dilimli.
+        /// </summary>
+        public static Sprite WowRed
+        {
+            get
+            {
+                if (wowRed) return wowRed;
+                const int W = 128, H = 64, B = 10;
+                var t = new Texture2D(W, H, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+                var px = new Color[W * H];
+                Color goldHi = new Color(1f, 0.86f, 0.45f), goldLo = new Color(0.55f, 0.36f, 0.1f);
+                for (int y = 0; y < H; y++)
+                    for (int x = 0; x < W; x++)
+                    {
+                        float v = y / (float)(H - 1);
+                        int e = Mathf.Min(Mathf.Min(x, W - 1 - x), Mathf.Min(y, H - 1 - y));
+                        // Köşe yuvarlatma
+                        float cx = Mathf.Max(0, Mathf.Max(6 - x, x - (W - 7))), cy = Mathf.Max(0, Mathf.Max(6 - y, y - (H - 7)));
+                        float corner = Mathf.Sqrt(cx * cx + cy * cy);
+                        Color c;
+                        if (corner > 6.5f) c = Color.clear;
+                        else if (e < 2) c = new Color(0.12f, 0.05f, 0.02f, 1);                      // koyu dış hat
+                        else if (e < 5) c = Color.Lerp(goldLo, goldHi, v * 0.8f + (e == 3 ? 0.2f : 0));   // altın çerçeve
+                        else if (e < 6) c = new Color(0.25f, 0.03f, 0.02f, 1);                      // çerçeve içi koyu çizgi
+                        else
+                        {
+                            // Kırmızı gövde: alttan koyu, üstte parlak; ortada hafif yatay parlama
+                            Color red = Color.Lerp(new Color(0.36f, 0.03f, 0.02f), new Color(0.85f, 0.12f, 0.06f), Mathf.SmoothStep(0, 1, v));
+                            float mid = 1f - Mathf.Abs(x / (float)W - 0.5f) * 1.2f;
+                            red *= 0.85f + 0.25f * mid;
+                            if (v > 0.55f) red = Color.Lerp(red, new Color(1f, 0.55f, 0.45f), (v - 0.55f) * 0.55f);   // cam yansıması
+                            float inner = Mathf.Clamp01((e - 6) / (float)B);
+                            red = Color.Lerp(red * 0.55f, red, inner);                                // içe doğru gölge
+                            red.a = 1; c = red;
+                        }
+                        px[y * W + x] = c;
+                    }
+                t.SetPixels(px); t.Apply();
+                wowRed = Sprite.Create(t, new Rect(0, 0, W, H), new Vector2(0.5f, 0.5f), 100, 0, SpriteMeshType.FullRect, new Vector4(16, 16, 16, 16));
+                return wowRed;
+            }
+        }
+
+        /// <summary>WoW giriş ekranı düğmesi: kırmızı-altın, altın yazı, gölgeli, üstüne gelince parlar.</summary>
+        public static Button WowButton(Transform parent, string label, Vector2 anchor, Vector2 pos, Vector2 size, System.Action onClick, int fontSize = 34)
+        {
+            var b = Button(parent, label, anchor, pos, size, onClick, fontSize);
+            var img = b.GetComponent<Image>(); img.sprite = WowRed; img.type = Image.Type.Sliced;
+            var cols = b.colors; cols.highlightedColor = new Color(1.25f, 1.15f, 1.05f); cols.pressedColor = new Color(0.75f, 0.6f, 0.6f); b.colors = cols;
+            var txt = b.GetComponentInChildren<Text>();
+            txt.color = new Color(1f, 0.84f, 0.32f);
+            var o = txt.gameObject.AddComponent<Outline>(); o.effectColor = new Color(0.15f, 0.02f, 0, 0.95f); o.effectDistance = new Vector2(2, -2);
+            txt.gameObject.AddComponent<Shadow>().effectColor = new Color(0, 0, 0, 0.7f);
+            // Dış parıltı: düğmenin arkasında yumuşak kırmızı hale
+            var glow = Stretch("hale", b.transform, -18); glow.SetAsFirstSibling();
+            var gi = glow.gameObject.AddComponent<Image>(); gi.sprite = Soft ?? Round; gi.color = new Color(1f, 0.2f, 0.1f, 0.22f); gi.raycastTarget = false;
+            return b;
+        }
     }
 
     /// <summary>Düğmeye basınca hafif "zıplama" hissi.</summary>
