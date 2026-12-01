@@ -101,3 +101,13 @@ Her model `Assets/KediSovalye/Resources/Props/{Dosya}.glb` olarak kaydedilir.
 1. `House`, `Tree`, `Pine`, `Rock`: kod hazır, hemen etki eder.
 2. `Barrel`, `Crate`, `Well`, `Torch`, `CatStatue`: köyü en çok değiştiren objeler.
 3. Tapınak seti, ardından kale seti.
+
+## Boss karakteri: Corrupted Guardian (Bölüm II)
+Şu an yedek olarak taşa çevrilmiş Purrcival modeli kullanılıyor. Model gelince kod hazır: `Resources/Models/Guardian.fbx` (boy 5.2 m, `Models.Guardian`).
+
+**Prompt (Text to 3D, karakter):**
+`Corrupted temple guardian boss: a colossal ancient stone cat knight statue awakened by dark magic. Hulking heavy body of weathered blue-grey temple stone, deep cracks glowing violet, jagged purple crystal clusters bursting from both shoulders and the back, glowing violet eyes, a crescent moon emblem on the chest plate chipped and corrupted, moss and hanging vines on the arms, oversized stone fists, a cracked stone greatsword strapped on the back. Stylized hand-painted fantasy game style, Warcraft-like proportions, standing in T-pose, arms straight out, full body, clean silhouette, single character, no base, no background.`
+
+Ayarlar: Quad/Low-poly (hedef ~20–30k üçgen), doku 2K, **T-pose** şart (otomatik iskelet için). Negatif: `no pedestal, no ground, no floating parts, no extra characters`.
+
+İşleme: indirilen GLB → `blender -b --python Tools/blender/auto_rig.py -- <glb> <Guardian.fbx>` → `retarget_char.py` (UAL animasyonları: idle, walk, attack, slam, cast, die) → `Assets/KediSovalye/Resources/Models/Guardian.fbx`.

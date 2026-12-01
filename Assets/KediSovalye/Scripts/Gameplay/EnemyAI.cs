@@ -204,6 +204,7 @@ namespace KediSovalye
     /// <summary>King Gnawrath: 3 evre. Alan darbesi, büyü mermileri, asker çağırma; son evrede öfkelenir.</summary>
     public class RatKingAI : BossAI
     {
+        protected override int Tier => 3;
         protected override float SkillInterval() => phase >= 2 ? 3f : 4.2f;
 
         protected override void CheckPhases()

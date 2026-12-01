@@ -144,7 +144,7 @@ namespace KediSovalye
 
             // ---- BOSS: Captain Gnasher kuzey kapısını tutuyor
             yield return new WaitForSeconds(0.8f);
-            yield return EnterArena("VillageGate", "Pawhaven", new Color(1f, 0.8f, 0.55f));
+            yield return EnterArena("VillageSquare", "Pawhaven", new Color(1f, 0.8f, 0.55f), 60f, 15f);   // koddan köy meydanı
             var cap = (BossAI)EnemyAI.Spawn(Models.RatKind.Kaptan, AP(new Vector3(0, 0, 8), new Vector3(0, 0, 24)), 180, transform);
             Story.Entrance(cap.unit, new Color(1f, 0.4f, 0.2f));
             yield return Say(

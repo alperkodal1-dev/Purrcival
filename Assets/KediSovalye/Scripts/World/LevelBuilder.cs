@@ -229,7 +229,7 @@ namespace KediSovalye
                 {
                     float wx = ((x + 0.5f) / R - 0.5f) * size, wz = ((y + 0.5f) / R - 0.5f) * size;
                     var p = new Vector3(wx, 0, wz) + c0;
-                    if (NearPath(p, paths, pathWidth + 0.7f)) continue;
+                    if (NearPath(new Vector3(wx, 0, wz), paths, pathWidth + 0.7f)) continue;   // yollar terrain merkezine göre
                     if (World.Blocked(p, 0.25f)) continue;
                     float n = Tex.Fbm(wx * 0.18f, wz * 0.18f, seed, 3);
                     float k = Mathf.Clamp01((n - 0.32f) * 2.2f);   // öbekler ve arada açık çim
@@ -258,15 +258,71 @@ namespace KediSovalye
         /// Boss arenası zemini: büyütülmüş arena modelinin bulanık tabanının üstüne bölgenin dokulu zemini ve rüzgârda çim.
         /// Arena merkezinde, kenar payı olmadan; arenanın duvarları/yapıları üstünde kalır.
         /// </summary>
-        public static void ArenaGround(Transform root, Vector3 center, float size, int seed)
+        public static void ArenaGround(Transform root, Vector3 center, float size, int seed, float plazaR = 0f)
         {
             var th = Current;
             if (th == null) return;
             var keep = lastTerrain;
-            if (!TiledGround(root, th, size, null, 0f, seed, 0f, center + Vector3.up * 0.04f)) { lastTerrain = keep; return; }
+            // plazaR > 0: ortada yuvarlak taş döşeli meydan (yol dokusu; tek noktalı "yol" + genişlik = yarıçap)
+            List<Vector2[]> plaza = plazaR > 0 ? new List<Vector2[]> { new[] { Vector2.zero, new Vector2(0.01f, 0) } } : null;
+            if (!TiledGround(root, th, size, plaza, plazaR, seed, 0f, center + Vector3.up * 0.04f)) { lastTerrain = keep; return; }
             var t = lastTerrain;
             lastTerrain = keep;
-            if (center.y > -0.01f) AddGrass(t, th, size, null, 0f, seed + 3, 0.6f);   // model tabanının altındaysa çim tabandan fışkırmasın
+            if (center.y > -0.01f) AddGrass(t, th, size, plaza, plazaR, seed + 3, 0.6f);   // model tabanının altındaysa çim tabandan fışkırmasın
+        }
+
+        /// <summary>
+        /// Bölüm I boss arenası (koddan): Pawhaven'ın taş döşeli köy meydanı. Ortada savaş alanı boş; çevrede evler,
+        /// fıçı-sandık yığınları, meşaleler, fare çetesinin mor sancakları, arkada orman. Kuzeyde kapı kemeri.
+        /// </summary>
+        public static GameObject VillageSquareArena(Transform root, Vector3 c, float ringR, int seed)
+        {
+            var go = new GameObject("KoyMeydaniArena");
+            go.transform.SetParent(root, false);
+            go.transform.position = c;
+            var t = go.transform;
+            var r = new KS.Rng(seed);
+            Color[] roofs = { KS.Hex("a3402f"), KS.Hex("7a4a2e"), KS.Hex("8f5a2a"), KS.Hex("5d6b8a") };
+            Vector3 P(float ang, float rad) => c + new Vector3(Mathf.Sin(ang * Mathf.Deg2Rad), 0, Mathf.Cos(ang * Mathf.Deg2Rad)) * rad;
+            float Face(float ang) => ang + 180f;   // merkeze dönük
+            // Evler: halkanın dışında, kuzey (kapı) ve güney (giriş) açık
+            int hi = 0;
+            foreach (var a in new[] { 40f, 75f, 110f, 145f, 215f, 250f, 285f, 320f })
+                Props.House(t, P(a + r.Range(-6f, 6f), ringR + 6.5f + r.Range(0f, 1.5f)), Face(a) + r.Range(-12f, 12f), r, roofs[hi++ % roofs.Length]);
+            // Kuzey kapısı: iki taş kule + kemer (Gnasher'ın tuttuğu geçit)
+            var stone = Mat.Lit(Color.white, 0, 0.2f, default, Tex.Stone(5, KS.Hex("6e6b67"), KS.Hex("a09a90"), 4));
+            foreach (var sx in new[] { -1f, 1f })
+            {
+                var tp = c + new Vector3(sx * 4.2f, 0, ringR + 3f);
+                KS.Part(t, KS.Cylinder, stone, tp + Vector3.up * 3f, new Vector3(2.4f, 3f, 2.4f));
+                KS.Part(t, MeshGen.Cone(8, 1.7f, 2f), Mat.Lit(KS.Hex("7a3a2a"), 0, 0.3f), tp + Vector3.up * 7f, Vector3.one);
+                World.Add(tp, 1.4f);
+                Props.Torch(t, c + new Vector3(sx * 2.6f, 0, ringR + 1.2f), true);
+            }
+            KS.Part(t, KS.Cube, stone, c + new Vector3(0, 5.4f, ringR + 3f), new Vector3(8.4f, 1.2f, 1.6f));
+            // Meşaleler: savaş halkası boyunca (savaşı aydınlatır, yer karanlık kalmasın)
+            for (int i = 0; i < 8; i++) { float a = 22.5f + i * 45f; Props.Torch(t, P(a, ringR + 0.8f), i % 2 == 0); }
+            // Fare çetesinin işgali: mor sancaklar, devrilmiş fıçı/sandık yığınları
+            Color rat = KS.Hex("4b1d6b");
+            foreach (var a in new[] { 60f, 130f, 230f, 300f }) Props.Banner(t, P(a, ringR + 2.2f), Face(a), rat);
+            foreach (var a in new[] { 95f, 180f + 30f, 265f, 160f })
+            {
+                var p = P(a, ringR + 3.2f);
+                Props.Barrel(t, p, r); Props.Barrel(t, p + new Vector3(0.9f, 0, 0.3f), r); Props.Crate(t, p + new Vector3(-0.8f, 0, 0.6f), r, 0.9f);
+            }
+            // Güneydeki giriş: kuyu ve kedi heykeli (Pawhaven'ın simgesi)
+            Props.Well(t, P(200f, ringR + 4f));
+            Props.CatStatue(t, P(160f, ringR + 4.5f), Face(160f), 1.4f);
+            // Arka plan: iki sıra ağaç ve kaya
+            for (int i = 0; i < 26; i++)
+            {
+                float a = i * (360f / 26) + r.Range(-5f, 5f);
+                if (Mathf.Abs(Mathf.DeltaAngle(a, 0f)) < 16f) continue;   // kapının arkası açık (yol)
+                Props.Tree(t, P(a, ringR + 13f + r.Range(0f, 4f)), r, r.Next() < 0.4f);
+                if (i % 3 == 0) Props.Tree(t, P(a + 7f, ringR + 19f + r.Range(0f, 4f)), r, true);
+                if (i % 4 == 1) Props.Rock(t, P(a + 4f, ringR + 10f), r, 0.8f, false);
+            }
+            return go;
         }
 
         static bool TiledGround(Transform root, Theme th, float size, List<Vector2[]> paths, float pathWidth, int seed, float margin = GroundMargin, Vector3? center = null)

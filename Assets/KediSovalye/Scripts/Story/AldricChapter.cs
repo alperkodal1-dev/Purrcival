@@ -83,7 +83,7 @@ namespace KediSovalye
             yield return WaitReach(new Vector3(0, 0, 22), 4f);
             yield return EnterArena("MountainArena", "Mountain", new Color(0.75f, 0.85f, 1f));
             var nyx = WyrmAI.SpawnWyrm(AP(new Vector3(0, 0, 9), new Vector3(0, 0, 30)), transform);
-            nyx.unit.maxHp = 3600; nyx.unit.hp = 3600;
+            nyx.unit.maxHp = 3600; nyx.unit.hp = 3600; nyx.skipTier = true;   // geçmiş sahnesi: final zorluğu değil
             Story.Entrance(nyx.unit, new Color(0.6f, 0.2f, 1f));
             yield return Say(new Line("", "NYXMAW, the dragon of darkness."),
                              new Line("aldric", "You will not touch the Moonstone, beast. This is my oath!"));

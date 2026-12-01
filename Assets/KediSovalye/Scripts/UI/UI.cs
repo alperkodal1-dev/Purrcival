@@ -392,6 +392,15 @@ namespace KediSovalye
             if (!tap) return;
             if (EventSystem.current != null && (id >= 0 ? EventSystem.current.IsPointerOverGameObject(id) : EventSystem.current.IsPointerOverGameObject())) return;
             var cam = CameraRig.I.cam;
+            // Yerdeki ganimet simgesine dokunma: al ve hemen kuşan (uzaktan da olur)
+            float lr = 80f * Screen.height / 1080f; LootDrop lb = null;
+            foreach (var ld in LootDrop.All)
+            {
+                var sp = cam.WorldToScreenPoint(ld.IconPos);
+                float dd = Vector2.Distance(sp, pos);
+                if (sp.z > 0 && dd < lr) { lr = dd; lb = ld; }
+            }
+            if (lb != null) { lb.Pick(true); return; }
             // Önce yakındaki düşmanı ara (ekran mesafesine göre)
             Unit best = null; float bd = 90f * Screen.height / 1080f;
             foreach (var e in Unit.All)

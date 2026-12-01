@@ -607,6 +607,9 @@ namespace KediSovalye
             return DragonPlaceholder(parent, 3.2f, KS.Hex("2a1840"), KS.Hex("b35cff"));
         }
 
+        /// <summary>Bozulmuş Muhafız (Bölüm II boss'u). Model yoksa null: taş kedi heykeli yedeği kullanılır.</summary>
+        public static Rig Guardian(Transform parent) => TryCustom(parent, "Guardian", 5.2f);
+
         /// <summary>Shadewing: Nyxmaw'ın iki ayaklı ejderha muhafızı.</summary>
         public static Rig Shadewing(Transform parent)
         {

@@ -222,12 +222,14 @@ namespace KediSovalye
         protected IEnumerator EnterArena(string prop, string backdrop, Color lightColor, float scale = 60f, float ringR = 21f)
         {
             var origin = new Vector3(600f, 0, 0);
-            var go = Props.Decor(prop, transform, origin, 0, scale);
+            // "VillageSquare": koddan kurulan köy meydanı (Tripo VillageGate sadece tabansız çit halkasıydı)
+            bool square = prop == "VillageSquare";
+            var go = square ? LevelBuilder.VillageSquareArena(transform, origin, ringR, 311) : Props.Decor(prop, transform, origin, 0, scale);
             if (go == null) { arena = null; yield break; }
             yield return UI.I.FadeTo(1f, 0.45f, Color.black);
             // Zemin yüksekliği: merkezin etrafına yukarıdan ışın at, ortanca değeri al
             var cols = new List<MeshCollider>();
-            foreach (var mf in go.GetComponentsInChildren<MeshFilter>())
+            if (!square) foreach (var mf in go.GetComponentsInChildren<MeshFilter>())   // koddan meydan zaten y=0'da
                 if (mf.sharedMesh != null) { var mc = mf.gameObject.AddComponent<MeshCollider>(); mc.sharedMesh = mf.sharedMesh; cols.Add(mc); }
             Physics.SyncTransforms();
             var hs = new List<float>();
@@ -241,7 +243,8 @@ namespace KediSovalye
             // Zemin: arena modellerinin çoğunda taban yok (sadece çit/kule). Dokulu zemin + çim çite kadar, ötesi ufka uzanan düz zemin
             var th = LevelBuilder.Current;
             // Tabansız arenada (ör. çit halkası) asıl zemin; tabanlıda modelin biraz altında: kabartma arası boşluklardan düz renk değil doku görünür
-            LevelBuilder.ArenaGround(transform, origin + (hs.Count < 3 ? Vector3.zero : Vector3.down * 0.35f), scale * 1.05f, 515);
+            if (square) LevelBuilder.ArenaGround(transform, origin, (ringR + 30f) * 2f, 515, ringR + 1.5f);
+            else LevelBuilder.ArenaGround(transform, origin + (hs.Count < 3 ? Vector3.zero : Vector3.down * 0.35f), scale * 1.05f, 515);
             if (th != null) KS.Part(transform, MeshGen.Ground(scale * 6f, scale * 6f, 2), Mat.Lit(Color.Lerp(th.grassA, Color.black, 0.35f), 0, 0.05f), origin + new Vector3(0, -0.6f, 0), Vector3.one, shadows: false, name: "ArenaDisZemin");   // dokulu zeminin altında kalsın
             // Sınır halkası, ışıklar, arka plan
             for (int i = 0; i < 48; i++) { float a = i / 48f * Mathf.PI * 2; World.Add(origin + new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * ringR, 1.2f); }

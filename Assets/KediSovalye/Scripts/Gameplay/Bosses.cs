@@ -16,18 +16,36 @@ namespace KediSovalye
         public System.Action<int> onPhase;
 
         protected float HpPct => unit.hp / unit.maxHp;
+
+        // ---------------------------------------------------------------- Zorluk basamağı
+        // Boss'lar hikâye sırasıyla zorlaşır: 0 Gnasher, 1 Muhafız, 2 Shadewing, 3 Gnawrath, 4 Nyxmaw.
+        // Basamak arttıkça can/hasar artar, yetenekler daha sık gelir, öfke daha erken başlar.
+        protected virtual int Tier => 0;
+        float Pace => skipTier ? 1f : 1f - 0.07f * Tier;                 // yetenek aralığı çarpanı (4 → %72)
+        float EnrageAt => skipTier ? 0.25f : 0.25f + 0.03f * Tier;          // öfke eşiği (%25 → %37)
+        bool tierApplied;
+        /// <summary>Basamak ölçeği uygulanmasın (ör. ara bölümde genç Aldric'in Nyxmaw'ı sadece zayıflattığı dövüş).</summary>
+        public bool skipTier;
+        void ApplyTier()
+        {
+            tierApplied = true;
+            if (skipTier) return;
+            float hpMul = 1f + 0.12f * Tier, dmgMul = 1f + 0.10f * Tier;
+            unit.maxHp *= hpMul; unit.hp *= hpMul; unit.damage *= dmgMul;
+        }
         protected Unit Target => Unit.Nearest(unit.Pos, Team.Player, 60f);
 
         protected override void Update()
         {
             if (unit.Dead) return;
             base.Update();
+            if (!tierApplied) ApplyTier();
             if (!alerted || busy || !GameManager.CanControl || unit.stunTime > 0) return;
-            if (!enraged && HpPct < 0.25f) { enraged = true; StartCoroutine(Enrage()); return; }
+            if (!enraged && HpPct < EnrageAt) { enraged = true; StartCoroutine(Enrage()); return; }
             CheckPhases();
             if (busy) return;
             skillT -= Time.deltaTime * (enraged ? 1.5f : 1f);
-            if (skillT <= 0) { skillT = SkillInterval(); StartCoroutine(UseSkill()); }
+            if (skillT <= 0) { skillT = SkillInterval() * Pace; StartCoroutine(UseSkill()); }
         }
 
         protected virtual float SkillInterval() => 4f;
@@ -101,18 +119,23 @@ namespace KediSovalye
         {
             if (phase == 0 && HpPct < 0.5f)
             {
-                phase = 1;
+                phase = 1; step = 0;
                 onPhase?.Invoke(1);
                 StartCoroutine(SummonAdds(Models.RatKind.Asker, Models.RatKind.Asker, Models.RatKind.Sapanci));
             }
         }
 
+        // Sabit sıra (oyuncu öğrenip karşılık verebilsin): Hücum → Yer Sarsma → Hücum → Üçlü Darbe ...
+        // İkinci evrede (asker çağırdıktan sonra) sıra sıklaşır: Hücum → Üçlü Darbe → Yer Sarsma.
+        static readonly int[] Rotation1 = { 0, 1, 0, 2 };
+        static readonly int[] Rotation2 = { 0, 2, 1 };
+        int step;
+
         protected override IEnumerator UseSkill()
         {
-            float r = Random.value;
-            if (r < 0.45f) return Charge();
-            if (r < 0.85f) return Slam();
-            return TripleSlam();
+            var rot = phase >= 1 ? Rotation2 : Rotation1;
+            int s = rot[step++ % rot.Length];
+            return s == 0 ? Charge() : s == 1 ? Slam() : TripleSlam();
         }
 
         IEnumerator Charge()
@@ -174,6 +197,7 @@ namespace KediSovalye
     /// <summary>Bölüm II boss'u: Bozulmuş Muhafız. Gnawrath'ın büyüsüyle canlanan dev taş kedi heykeli.</summary>
     public class GuardianAI : BossAI
     {
+        protected override int Tier => 1;
         public static GuardianAI SpawnGuardian(Vector3 pos, Transform parent)
         {
             var go = new GameObject("Bozulmus_Muhafiz");
@@ -187,6 +211,15 @@ namespace KediSovalye
             u.radius = 1.1f; u.isBoss = true; u.showHpBar = false; u.hpBarHeight = 4.5f; u.aggroRange = 14f; u.xpReward = 400; u.goldReward = 90;
             var ai = go.AddComponent<GuardianAI>();
             ai.unit = u; ai.home = pos; ai.kind = Models.RatKind.Iri;
+            // Özel model (Tripo → Tools/blender/auto_rig.py → Resources/Models/Guardian.fbx) varsa onu kullan
+            var customRig = Models.Guardian(go.transform);
+            if (customRig != null)
+            {
+                Fx.Loop(go.transform, new Vector3(0, 2.5f, 0), new Color(0.6f, 0.2f, 1f), 14, 0.7f, 0.45f, 1.3f, -0.3f, 1.4f);
+                u.Init(customRig, new Color(1f, 0.25f, 0.25f), 2.2f);
+                u.Died += ai.OnDied;
+                return ai;
+            }
             var holder = KS.Node("dev", go.transform, Vector3.zero);
             holder.localScale = Vector3.one * 2.6f;
             var stone = Mat.Lit(Color.white, 0.05f, 0.25f, default, Tex.Stone(12, KS.Hex("6f6a7a"), KS.Hex("a49eb0")));
@@ -269,6 +302,7 @@ namespace KediSovalye
     /// <summary>Shadewing: Nyxmaw'ın muhafızı. Pençe dalışı, kanat fırtınası, ateş topları; yarı canda havalanıp ateş yağdırır.</summary>
     public class ShadewingAI : BossAI
     {
+        protected override int Tier => 2;
         bool flew;
 
         public static ShadewingAI SpawnShadewing(Vector3 pos, Transform parent, Team hostileTo = Team.Player)
@@ -382,6 +416,7 @@ namespace KediSovalye
     /// <summary>Final boss: Nyxmaw, the Eclipse Wyrm. Ay Taşı'nın karartılmış gücünden doğan gölge yılan-ejder.</summary>
     public class WyrmAI : BossAI
     {
+        protected override int Tier => 4;
         public static WyrmAI SpawnWyrm(Vector3 pos, Transform parent)
         {
             var go = new GameObject("Nyxmaw_Eclipse_Wyrm");
