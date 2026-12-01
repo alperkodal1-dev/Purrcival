@@ -254,7 +254,7 @@ namespace KediSovalye
             var go = prop == "VillageSquare" ? LevelBuilder.VillageSquareArena(transform, origin, ringR, 311)
                    : temple ? LevelBuilder.MoonTempleArena(transform, origin, ringR, 412)
                    : summit ? LevelBuilder.MountainSummitArena(transform, origin, ringR, 518)
-                   : Props.Decor(prop, transform, origin, 0, scale);
+                   : Props.Decor(prop, transform, origin, prop == "MountainArena" ? 180f : 0f, scale);   // dağ: yüksek kayalar kuzeyde kalsın (kamerayı kapatmasın)
             if (go == null) { arena = null; yield break; }
             yield return UI.I.FadeTo(1f, 0.45f, Color.black);
             // Zemin yüksekliği: merkezin etrafına yukarıdan ışın at, ortanca değeri al

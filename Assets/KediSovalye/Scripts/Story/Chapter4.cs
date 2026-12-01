@@ -113,7 +113,8 @@ namespace KediSovalye
 
             // ---- Shadewing
             // Final dövüşleri volkan kraterinde (Tripo VolcanoArena, ~30 m); Aldric kahramanla birlikte gelir
-            yield return EnterArena("VolcanoArena", "Volcano", new Color(1f, 0.55f, 0.25f), 30f, 11f);
+            // Not: Tripo VolcanoArena derin bir krater; zemini yanlış seviyeye oturuyor ve kamera duvarın içinde kalıyor.
+            // Final dövüşleri bölümün kendi lav sahnesinde kalır.
             var sw = ShadewingAI.SpawnShadewing(AP(new Vector3(0, 0, 6), new Vector3(0, 0, 10)), transform);
             Story.Entrance(sw.unit, new Color(0.6f, 0.3f, 1f));
             yield return Say(new Line("aldric", "Shadewing! Its master sent its sentinel before waking."),
