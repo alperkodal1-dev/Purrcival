@@ -148,16 +148,34 @@ namespace KediSovalye
 
         /// <summary>Engellerden kayarak yönlü hareket.</summary>
         float stepT;
+        // Oturaklı hareket: hız anında değil kısa bir ivmeyle artar/azalır; keskin dönüşte önce yavaşlar (yerinde döner).
+        float curSpeed; Vector3 lastDir;
+        public float CurrentSpeed => curSpeed;
+        const float AccelTime = 0.22f, DecelTime = 0.14f;
+
         public void Move(Vector3 dir, float dt, float speedMul = 1f)
         {
             dir.y = 0;
-            if (dir.sqrMagnitude < 0.0001f) { if (rig) rig.speed01 = Mathf.Lerp(rig.speed01, 0, dt * 10f); return; }
+            float full = moveSpeed * speedMul;
+            if (dir.sqrMagnitude < 0.0001f)
+            {
+                // Durma: kısa bir yavaşlama (hemen kesilmez), sonra bekleme pozuna yumuşak geçiş
+                curSpeed = Mathf.MoveTowards(curSpeed, 0f, Mathf.Max(0.01f, moveSpeed) / DecelTime * dt);
+                if (curSpeed > 0.05f && lastDir.sqrMagnitude > 0.5f) transform.position = World.Resolve(Pos + lastDir * curSpeed * dt, radius);
+                if (rig) rig.speed01 = Mathf.Lerp(rig.speed01, moveSpeed > 0 ? curSpeed / moveSpeed : 0, dt * 12f);
+                return;
+            }
             dir.Normalize();
             var before = Pos;
-            var target = Pos + dir * moveSpeed * speedMul * dt;
+            // Keskin dönüşte yavaşla: arkaya dönerken neredeyse yerinde döner
+            float turn = Vector3.Angle(transform.forward.Flat(), dir);
+            float want = full * (turn > 110f ? 0.3f : turn > 50f ? 0.7f : 1f);
+            curSpeed = Mathf.MoveTowards(curSpeed, want, (curSpeed < want ? full / AccelTime : full / DecelTime) * dt);
+            lastDir = Vector3.Slerp(lastDir.sqrMagnitude > 0.5f ? lastDir : dir, dir, Mathf.Clamp01(dt * 14f)).normalized;
+            var target = Pos + lastDir * curSpeed * dt;
             transform.position = World.Resolve(target, radius);
             Face(dir, dt);
-            float moved = KS.FlatDist(before, Pos) / Mathf.Max(0.0001f, moveSpeed * speedMul * dt);
+            float moved = KS.FlatDist(before, Pos) / Mathf.Max(0.0001f, full * dt);
             if (rig) rig.speed01 = Mathf.Lerp(rig.speed01, Mathf.Clamp01(moved), dt * 10f);
             if (team == Team.Player && Hero.I != null && Hero.I.unit == this && moved > 0.3f)
             {
@@ -179,13 +197,13 @@ namespace KediSovalye
                 dir = (dir + Vector3.Cross(Vector3.up, dir) * 1.4f).normalized;
             }
             Move(dir, dt, speedMul);
-            if (KS.FlatDist(before, Pos) < moveSpeed * speedMul * dt * 0.25f && stuckT <= 0) stuckT = 0.6f;
+            if (curSpeed > moveSpeed * speedMul * 0.6f && KS.FlatDist(before, Pos) < curSpeed * dt * 0.25f && stuckT <= 0) stuckT = 0.6f;   // ivmelenirken takılma sanılmasın
             return false;
         }
 
         public float turnMul = 1f;   // <1: ağır dönüş (zırhlı şövalye)
 
-        public void Face(Vector3 dir, float dt, float speed = 14f)
+        public void Face(Vector3 dir, float dt, float speed = 10f)
         {
             speed *= turnMul;
             dir.y = 0;

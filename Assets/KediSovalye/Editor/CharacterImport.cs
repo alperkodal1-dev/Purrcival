@@ -175,9 +175,9 @@ namespace KediSovalye.EditorTools
             if (runClip != null)
             {
                 var run = sm.AddState("Run"); run.motion = runClip;
-                var toRun = idle.AddTransition(run); toRun.hasExitTime = false; toRun.duration = 0.12f;
+                var toRun = idle.AddTransition(run); toRun.hasExitTime = false; toRun.duration = 0.22f;   // yumuşak geçiş (oturaklı)
                 toRun.AddCondition(AnimatorConditionMode.Greater, 0.3f, "Speed");
-                var toIdle = run.AddTransition(idle); toIdle.hasExitTime = false; toIdle.duration = 0.15f;
+                var toIdle = run.AddTransition(idle); toIdle.hasExitTime = false; toIdle.duration = 0.28f;
                 toIdle.AddCondition(AnimatorConditionMode.Less, 0.25f, "Speed");
             }
             void OneShot(string state, string trigger, AnimationClip clip, bool returns = true)
@@ -185,11 +185,11 @@ namespace KediSovalye.EditorTools
                 if (clip == null) return;
                 var st = sm.AddState(state); st.motion = clip;
                 var t = sm.AddAnyStateTransition(st);
-                t.hasExitTime = false; t.duration = 0.06f; t.canTransitionToSelf = true;
+                t.hasExitTime = false; t.duration = 0.1f; t.canTransitionToSelf = true;
                 t.AddCondition(AnimatorConditionMode.If, 0, trigger);
                 if (returns)
                 {
-                    var back = st.AddTransition(idle); back.hasExitTime = true; back.exitTime = 0.92f; back.duration = 0.1f;
+                    var back = st.AddTransition(idle); back.hasExitTime = true; back.exitTime = 0.85f; back.duration = 0.2f;
                 }
             }
             OneShot("Attack", "Attack", atkClip);

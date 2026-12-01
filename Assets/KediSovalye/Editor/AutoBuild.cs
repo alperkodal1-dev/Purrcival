@@ -15,6 +15,8 @@ namespace KediSovalye.EditorTools
         [MenuItem("Kedi Şövalye/Test Build (Windows)")]
         public static void Windows()
         {
+            CharacterImport.RebuildAll();   // animatör geçişleri (yumuşak/oturaklı) build'e güncel girsin
+            AssetDatabase.SaveAssets();
             // İçe aktarma ayarı değişen dokular (ör. çim Read/Write) build'e yeni ayarla girsin
             foreach (var g in AssetDatabase.FindAssets("Grass t:Texture2D", new[] { "Assets/KediSovalye/Resources/Ground" }))
                 AssetDatabase.ImportAsset(AssetDatabase.GUIDToAssetPath(g), ImportAssetOptions.ForceUpdate);
