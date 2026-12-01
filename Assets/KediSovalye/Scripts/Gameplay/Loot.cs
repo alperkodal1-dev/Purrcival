@@ -237,8 +237,7 @@ namespace KediSovalye
             KS.Part(ld.icon, KS.Quad, Mat.FxAlpha(Color.white, tex), Vector3.zero, Vector3.one * 0.95f, shadows: false);
             if (big)
             {
-                FloatingText.Show(go.transform.position + Vector3.up * 3f, Loc.T(Loot.NameOf(id)), c, 1.2f);
-                UI.I?.Toast(Loc.T("Loot dropped!") + " " + Loc.T(Loot.NameOf(id)) + " · " + Loc.T("tap it to equip"));
+                // Ad yazısı yok: yerdeki parlayan simge yeterli (WoW)
             }
             Fx.Burst(go.transform.position + Vector3.up * 0.6f, c, 16, 3f, 0.2f, 0.8f, 1.2f, true);
             AudioFX.Play("chest", 0.6f);
@@ -283,12 +282,10 @@ namespace KediSovalye
             {
                 if (Gear.Get(id) != null) Gear.Equip(id);
                 else Hero.I?.Equip(id);
-                UI.I?.Toast(Loc.T("Equipped:") + " " + Loc.T(Loot.NameOf(id)));
                 if (!SaveSystem.Data.lootTutorialDone) { SaveSystem.Data.lootTutorialDone = true; SaveSystem.Save(); }
             }
             else if (!SaveSystem.Data.lootTutorialDone) UI.I?.LootTutorialHint();
-            else UI.I?.Toast(Loc.T("New item!") + " " + Loc.T(Loot.NameOf(id)) + " · " + Loc.T("open the Bag to equip it"));
-            FloatingText.Show(transform.position + Vector3.up * 2f, Loot.NameOf(id), c, 1.1f);
+            UI.I?.ItemToast(id);   // WoW: üstte parlayan simge, Çanta'ya uçar (ad yazısı yok)
             Destroy(gameObject);
         }
     }

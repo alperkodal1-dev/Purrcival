@@ -99,7 +99,6 @@ namespace KediSovalye
             SaveSystem.Save();
             AudioFX.Play("levelup", 0.6f, 0);
             Fx.Burst(unit.Pos + Vector3.up, a.color, 30, 3f, 0.3f, 0.8f, -0.5f, true);
-            FloatingText.Show(unit.Pos + Vector3.up * 2.6f, Loc.T(a.name) + " " + r, a.color, 1.2f);
             if (r == 1) UI.I?.AbilityUnlocked(a);
             return true;
         }
@@ -264,7 +263,8 @@ namespace KediSovalye
                 FloatingText.Show(unit.Pos + Vector3.up * 2.6f, "LEVEL " + d.level + "!", new Color(1f, 0.85f, 0.3f), 1.6f);
                 AudioFX.Play("levelup", 0.8f, 0);
                 UI.I?.Toast(Loc.T("Level") + " " + d.level + "!  +48 " + Loc.T("health") + ", +4 " + Loc.T("damage"));
-                if (!isAldric) UI.I?.Toast(Loc.T("Skill point gained! Tap + on an ability to learn or upgrade it."));
+                // Yetenek puanı ipucu sadece ilk seferde (her seviyede uzun yazı amatör duruyordu; "+" düğmeleri zaten parlıyor)
+                if (!isAldric && PlayerPrefs.GetInt("ks_hint_skillpoint", 0) == 0) { PlayerPrefs.SetInt("ks_hint_skillpoint", 1); UI.I?.Toast(Loc.T("Skill point gained! Tap + on an ability to learn or upgrade it.")); }
                 PackFx.Spawn("levelup", unit.Pos, 1f, 2.5f, transform);
                 PackFx.Spawn("levelup_stars", unit.Pos + Vector3.up * 3f, 1f, 3f);
             }
@@ -484,7 +484,13 @@ namespace KediSovalye
         {
             if (!GameManager.CanControl || unit.Dead || i < 0 || i >= abilities.Length) return false;
             var a = abilities[i];
-            if (!a.Unlocked) { FloatingText.Show(unit.Pos + Vector3.up * 2.3f, "Locked: " + (Relics.Get(a.requiresRelic)?.name ?? ""), new Color(0.7f, 0.7f, 0.8f), 0.9f); AudioFX.Play("wrong", 0.25f); return false; }
+            if (!a.Unlocked)
+            {
+                // Kalıntı eksikse adını göster; sadece öğrenilmemişse yazı yok ("+" düğmesi zaten parlıyor)
+                var rel = a.RelicOk ? null : Relics.Get(a.requiresRelic);
+                if (rel != null) FloatingText.Show(unit.Pos + Vector3.up * 2.3f, Loc.T("Locked: ") + Loc.T(rel.name), new Color(0.7f, 0.7f, 0.8f), 0.9f);
+                AudioFX.Play("wrong", 0.25f); return false;
+            }
             if (a.cd > 0) { AudioFX.Play("wrong", 0.25f); return false; }
             if (mana < a.manaCost) { FloatingText.Show(unit.Pos + Vector3.up * 2.3f, "Not enough mana", new Color(0.5f, 0.7f, 1f), 0.9f); AudioFX.Play("wrong", 0.25f); return false; }
             bool aldricHere = summon != null && !summon.unit.Dead;
@@ -661,7 +667,6 @@ namespace KediSovalye
                 e.Stun(2.5f);
                 if (!e.isBoss) e.transform.position = World.Resolve(e.Pos + (e.Pos - center).Flat().normalized * 3f, e.radius);
             }
-            FloatingText.Show(center + Vector3.up * 4f, "MOON & OATH!", KS.Hex("bfe8ff"), 1.8f);
         }
 
         /// <summary>Kazanılan eşyaları karakterin üstünde göster: lacivert ay pelerini, parlayan mühür.</summary>

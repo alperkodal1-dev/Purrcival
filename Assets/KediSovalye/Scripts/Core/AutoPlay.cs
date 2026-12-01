@@ -175,9 +175,32 @@ namespace KediSovalye
             GroundFire.Spawn(p - r * 4f, 0.9f, 20f, 0f, h.unit, new Color(0.65f, 0.25f, 1f));
             yield return new WaitForSeconds(1.5f); Shot("fx_ground_fire");
             yield return new WaitForSeconds(1.5f); Shot("fx_ground_fire2");
+            // WoW tarzı simge bildirimleri: yeni yetenek (eylem çubuğuna uçar) + efsanevi eşya (Çanta'ya uçar)
+            UI.I.AbilityUnlocked(h.abilities[1]);
+            UI.I.ItemToast("h_lion");
+            yield return new WaitForSecondsRealtime(1.0f); Shot("fx_toast_ability");
+            yield return new WaitForSecondsRealtime(1.75f); Shot("fx_toast_fly");
+            yield return new WaitForSecondsRealtime(1.3f); Shot("fx_toast_item");
             Note("FX TEST DONE");
             yield return new WaitForSeconds(1f);
             Application.Quit();
+        }
+
+        Vector3? arenaShot;
+        IEnumerator ArenaTour(Hero h, Vector3 center, float r, int c)
+        {
+            var cam = CameraRig.I; float d0 = cam.distance;
+            cam.distance = cam.maxDist;
+            var back = h.transform.position;
+            foreach (var dir in new[] { Vector3.forward, Vector3.back })
+            {
+                h.transform.position = center + dir * (r - 1.5f);
+                cam.SnapTo(h.transform.position);
+                yield return new WaitForSeconds(0.6f);
+                Shot($"c{c}_arena_{(dir.z > 0 ? "N" : "S")}");
+                yield return new WaitForSeconds(0.2f);
+            }
+            h.transform.position = back; cam.SnapTo(back); cam.distance = d0;
         }
 
         IEnumerator PlayChapter(int c)
@@ -215,6 +238,12 @@ namespace KediSovalye
                 }
                 if (gm.state == GameManager.State.GameOver) { Note("HERO DIED"); Shot($"c{c}_died"); yield break; }
                 if (Time.time - t0 > chapterLimit) { Note($"TIMEOUT chapter {c} (objective: {Objective()})"); Shot($"c{c}_timeout"); yield break; }
+                // Arena turu: her arenaya girişte uzak kamerayla kuzey/güney kenardan birer kare (dış zemin denetimi)
+                if (World.ArenaCenter.HasValue && arenaShot != World.ArenaCenter && GameManager.CanControl && h != null)
+                {
+                    arenaShot = World.ArenaCenter;
+                    yield return ArenaTour(h, World.ArenaCenter.Value, World.ArenaRadius, c);
+                }
                 bool cine = CameraRig.I != null && CameraRig.I.InOrbit;   // ara sahne kamerası: kadrajı denetlemek için sık çekim
                 if (Time.time > nextShot) { nextShot = Time.time + (cine ? 2.5f : 9f); Shot($"c{c}_{(int)(Time.time - t0):000}s{(cine ? "_cine" : "")}"); }
 

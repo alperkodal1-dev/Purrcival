@@ -761,23 +761,123 @@ namespace KediSovalye
 
         IEnumerator AbilityUnlockedCo(Ability a)
         {
-            yield return new WaitForSeconds(0.8f);
-            var root = UISkin.Rect("YeniYetenek", overlayLayer, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 140), new Vector2(760, 190));
-            var cg = root.gameObject.AddComponent<CanvasGroup>(); cg.blocksRaycasts = false;
-            var band = UISkin.Img(root, UISkin.Radial, new Color(0, 0, 0, 0.75f)); band.rectTransform.localScale = new Vector3(1.2f, 1.4f, 1);
-            var ic = UISkin.Rect("simge", root, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(30, 0), new Vector2(130, 130));
-            UISkin.Img(UISkin.Stretch("hale", ic, -30), UISkin.Radial, new Color(a.color.r, a.color.g, a.color.b, 0.8f));
-            UISkin.Img(ic, UISkin.AbilityIcon(a.id, a.color), Color.white);
-            var t = UISkin.Label(UISkin.Rect("yazi", root, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(185, 0), new Vector2(560, 170)),
-                $"<size=22><color=#ffd24a>{Loc.T("NEW ABILITY")}</color></size>\n<size=36>{Loc.T(a.name)}  <color=#ffffff>({a.key})</color></size>\n<size=19>{Loc.T(a.desc)}</size>", 30, new Color(1f, 0.92f, 0.7f), TextAnchor.MiddleLeft, true);
-            t.horizontalOverflow = HorizontalWrapMode.Wrap;
-            t.gameObject.AddComponent<Outline>().effectColor = Color.black;
-            AudioFX.Play("magic", 0.7f, 0);
-            for (float k = 0; k < 1f; k += Time.unscaledDeltaTime / 0.35f) { cg.alpha = k; root.localScale = Vector3.one * Mathf.Lerp(0.8f, 1f, KS.EaseOutBack(k)); yield return null; }
-            cg.alpha = 1; root.localScale = Vector3.one;
-            yield return new WaitForSecondsRealtime(3.2f);
-            for (float k = 1; k > 0f; k -= Time.unscaledDeltaTime / 0.5f) { cg.alpha = k; yield return null; }
+            yield return new WaitForSecondsRealtime(0.3f);
+            // WoW: yeni büyü simgesi ekranın üstünde parlar, sonra eylem çubuğundaki yerine uçar (ad/açıklama yazısı yok)
+            RectTransform slot = null;
+            foreach (var b in abilityButtons) if (b.Index >= 0 && hero != null && b.Index < hero.abilities.Length && hero.abilities[b.Index] == a) slot = b.Rt;
+            IconToast(UISkin.AbilityIcon(a.id, a.color), null, a.color, "NEW ABILITY", slot);
+        }
+
+        // ---------------------------------------------------------------- WoW tarzı simge bildirimi
+        // Yeni yetenek / yeni eşya: üstte ortada dönen ışınlar + renkli hale içinde simge kartı belirir, küçük başlık,
+        // kısa süre sonra hedefine (eylem çubuğu yuvası / Çanta) uçarak kaybolur. Birden fazlası sırayla gelir.
+        readonly Queue<IEnumerator> iconToasts = new Queue<IEnumerator>();
+        bool iconToastBusy;
+
+        public void IconToast(Sprite sprite, Texture tex, Color glow, string header, RectTransform flyTo)
+        {
+            iconToasts.Enqueue(IconToastCo(sprite, tex, glow, header, flyTo));
+            if (!iconToastBusy) StartCoroutine(RunIconToasts());
+        }
+
+        /// <summary>Yeni eşya: nadirlik renginde parlayan simge, Çanta düğmesine uçar.</summary>
+        public void ItemToast(string id)
+        {
+            var c = Loot.ColorOf(id);
+            IconToast(null, ItemIcons.Get(id), c, "NEW ITEM", bagButton);
+        }
+
+        IEnumerator RunIconToasts()
+        {
+            iconToastBusy = true;
+            while (iconToasts.Count > 0) { yield return StartCoroutine(iconToasts.Dequeue()); yield return new WaitForSecondsRealtime(0.15f); }
+            iconToastBusy = false;
+        }
+
+        IEnumerator IconToastCo(Sprite sprite, Texture tex, Color glow, string header, RectTransform flyTo)
+        {
+            const float S = 132f;
+            var root = UISkin.Rect("SimgeBildirim", overlayLayer, new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(0, -300), new Vector2(S, S));
+            var cg = root.gameObject.AddComponent<CanvasGroup>(); cg.blocksRaycasts = false; cg.interactable = false;
+            // Koyu yumuşak zemin: renkli hale her arka planda (ör. turuncu lavda turuncu efsanevi) seçilsin
+            UISkin.Img(UISkin.Stretch("golge", root, -120), UISkin.Radial, new Color(0, 0, 0, 0.7f)).raycastTarget = false;
+            var gl = Color.Lerp(glow, Color.white, 0.25f);
+            // Arkada yavaş dönen ışınlar + yumuşak hale
+            var rays = UISkin.Stretch("isinlar", root, -95);
+            for (int i = 0; i < 6; i++)
+            {
+                var ray = UISkin.Rect("isin", rays, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(30, 330));
+                ray.localRotation = Quaternion.Euler(0, 0, i * 30f);
+                UISkin.Img(ray, UISkin.Radial, new Color(gl.r, gl.g, gl.b, 0.45f)).raycastTarget = false;
+            }
+            rays.gameObject.AddComponent<SpinUI>();
+            var halo = UISkin.Img(UISkin.Stretch("hale", root, -48), UISkin.Radial, new Color(gl.r, gl.g, gl.b, 0.9f)); halo.raycastTarget = false;
+            // Çerçeve: altın kenar + koyu iç, içinde simge
+            UISkin.Img(UISkin.Stretch("kenar", root, -5), UISkin.Square, Color.Lerp(UISkin.Gold, glow, 0.35f)).raycastTarget = false;
+            UISkin.Img(UISkin.Stretch("ic", root, 0), UISkin.Square, new Color(0.04f, 0.03f, 0.05f, 1f)).raycastTarget = false;
+            var iconRt = UISkin.Stretch("simge", root, 6);
+            if (sprite != null) UISkin.Img(iconRt, sprite, Color.white).raycastTarget = false;
+            else { var ri = iconRt.gameObject.AddComponent<RawImage>(); ri.texture = tex; ri.raycastTarget = false; }
+            var flash = UISkin.Img(UISkin.Stretch("parilti", root, 0), UISkin.Square, new Color(1, 1, 1, 0.9f)); flash.raycastTarget = false;
+            // Küçük başlık (WoW "New Spell" gibi); adı/açıklaması yok
+            var hdrRt = UISkin.Rect("baslik", root, new Vector2(0.5f, 1), new Vector2(0.5f, 0), new Vector2(0, 30), new Vector2(460, 44));
+            var hdr = UISkin.Label(hdrRt, Loc.T(header), 26, Color.Lerp(glow, Color.white, 0.3f), TextAnchor.MiddleCenter, true);
+            hdr.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.9f);
+            var hcg = hdrRt.gameObject.AddComponent<CanvasGroup>();
+            AudioFX.Play("magic", 0.6f, 0);
+            // Belir: aşağı kayarak büyür, beyaz parıltı söner
+            var basePos = root.anchoredPosition;
+            for (float k = 0; k < 1f; k += Time.unscaledDeltaTime / 0.4f)
+            {
+                cg.alpha = Mathf.Clamp01(k * 2f);
+                root.localScale = Vector3.one * Mathf.LerpUnclamped(0.35f, 1f, KS.EaseOutBack(k));
+                root.anchoredPosition = basePos + new Vector2(0, 40f * (1f - k));
+                flash.color = new Color(1, 1, 1, 0.9f * (1f - k));
+                yield return null;
+            }
+            cg.alpha = 1; root.localScale = Vector3.one; root.anchoredPosition = basePos; flash.color = Color.clear;
+            // Bekle: hale nefes alır
+            for (float t = 0; t < 1.9f; t += Time.unscaledDeltaTime)
+            {
+                halo.color = new Color(gl.r, gl.g, gl.b, 0.7f + 0.25f * Mathf.Sin(t * 5f));
+                yield return null;
+            }
+            if (flyTo != null && flyTo.gameObject.activeInHierarchy)
+            {
+                // Hedefe uç: başlık söner, kart küçülerek yay çizerek yuvaya iner
+                Vector3 from = root.position, to = flyTo.position;
+                float endScale = Mathf.Clamp(flyTo.rect.width * flyTo.lossyScale.x / Mathf.Max(1f, S * root.lossyScale.x), 0.3f, 1f);
+                for (float k = 0; k < 1f; k += Time.unscaledDeltaTime / 0.6f)
+                {
+                    float e = k * k * (3f - 2f * k);
+                    hcg.alpha = 1f - Mathf.Clamp01(k * 3f);
+                    rays.localScale = Vector3.one * (1f - e);
+                    root.position = Vector3.Lerp(from, to, e) + Vector3.up * Mathf.Sin(e * Mathf.PI) * 60f * root.lossyScale.y;
+                    root.localScale = Vector3.one * Mathf.Lerp(1f, endScale, e);
+                    yield return null;
+                }
+                StartCoroutine(PulseRect(flyTo, glow));
+                AudioFX.Play("equip", 0.5f, 0);
+            }
+            else for (float k = 1; k > 0f; k -= Time.unscaledDeltaTime / 0.45f) { cg.alpha = k; yield return null; }
             Destroy(root.gameObject);
+        }
+
+        /// <summary>Yuvaya inen simge: hedef düğme kısa bir an büyüyüp parlar.</summary>
+        IEnumerator PulseRect(RectTransform rt, Color glow)
+        {
+            if (rt == null) yield break;
+            var ring = UISkin.Img(UISkin.Stretch("inis", rt, -22), UISkin.Radial, new Color(glow.r, glow.g, glow.b, 0.9f)); ring.raycastTarget = false;
+            var s0 = rt.localScale;
+            for (float k = 0; k < 1f; k += Time.unscaledDeltaTime / 0.45f)
+            {
+                if (rt == null) yield break;
+                rt.localScale = s0 * (1f + 0.18f * Mathf.Sin(k * Mathf.PI));
+                ring.color = new Color(glow.r, glow.g, glow.b, 0.9f * (1f - k));
+                yield return null;
+            }
+            if (rt != null) rt.localScale = s0;
+            if (ring != null) Destroy(ring.gameObject);
         }
 
         /// <summary>
@@ -1308,6 +1408,9 @@ namespace KediSovalye
         readonly Image cdFill, lockImg, icon;
         readonly Text cdText; Text lockText; RectTransform learnBtn; Image[] pips;
         readonly GameObject go;
+
+        public int Index => index;
+        public RectTransform Rt => go != null ? (RectTransform)go.transform : null;
 
         public AbilityButton(RectTransform parent, int index, string id, Color c, Vector2 pos, float size, string key, Hero hero)
         {

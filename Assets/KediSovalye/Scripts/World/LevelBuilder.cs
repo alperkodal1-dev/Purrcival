@@ -258,6 +258,37 @@ namespace KediSovalye
         /// Boss arenası zemini: büyütülmüş arena modelinin bulanık tabanının üstüne bölgenin dokulu zemini ve rüzgârda çim.
         /// Arena merkezinde, kenar payı olmadan; arenanın duvarları/yapıları üstünde kalır.
         /// </summary>
+        /// <summary>
+        /// Tripo arenasının dışında kalan zemin: arenanın kendi malzemesiyle (tapınak → mermer döşeme, taht → kale taşı,
+        /// dağ → kaya, volkan → parlayan lav, köy → çim). Eskiden düz koyu renkti; kamera arenanın kenarına gelince kara boşluk gibi görünüyordu.
+        /// Döndürür: arenanın içini de kaplıyorsa true (Terrain zemine gerek yok).
+        /// </summary>
+        public static bool ArenaOuter(Transform root, Vector3 center, string prop, float size)
+        {
+            Texture tex = null; float tile = 8f; Color tint = Color.white, emi = default; float smooth = 0.2f; bool coversInside = true;
+            switch (prop)
+            {
+                case "TempleArena":
+                    tex = Tex.Marble(41, KS.Hex("d9dde3"), KS.Hex("7f8aa6"), KS.Hex("5d6270")); tile = 7f; smooth = 0.55f; emi = KS.Hex("1a2233") * 0.5f; break;
+                case "ThroneArena":
+                    tex = Resources.Load<Texture2D>("Ground/Castle_Floor"); tile = 6f; tint = KS.Hex("c9c2d6"); emi = KS.Hex("1a1026") * 0.5f; break;
+                case "MountainArena":
+                    tex = Resources.Load<Texture2D>("Ground/Mountain_Rock"); tile = 9f; emi = KS.Hex("151a22") * 0.5f; break;
+                case "VolcanoArena":
+                    tex = Resources.Load<Texture2D>("Ground/Volcano_Ground"); tile = 8f; emi = KS.Hex("ff4a0a") * 0.35f; break;   // lav közü
+                case "GnasherArena":
+                    tex = Resources.Load<Texture2D>("Ground/Village_Grass"); tile = 9f; emi = KS.Hex("0d1a08") * 0.5f; coversInside = false; break;   // köy: içte çimli Terrain kalır
+                default:
+                    var th = Current; if (th == null) return false;
+                    foreach (var suf in new[] { "_Grass", "_Floor", "_Rock", "_Ground" }) { tex = Resources.Load<Texture2D>("Ground/" + th.name + suf); if (tex != null) break; }
+                    coversInside = false; break;
+            }
+            if (tex == null) return false;
+            var mat = Mat.Lit(tint, 0f, smooth, emi, tex, new Vector2(size / tile, size / tile));
+            KS.Part(root, MeshGen.Ground(size, size, 1), mat, center, Vector3.one, shadows: false, name: "ArenaDisZemin").GetComponent<MeshRenderer>().receiveShadows = true;
+            return coversInside;
+        }
+
         public static void ArenaGround(Transform root, Vector3 center, float size, int seed, float plazaR = 0f)
         {
             var th = Current;

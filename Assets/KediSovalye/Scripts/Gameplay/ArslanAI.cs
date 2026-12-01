@@ -124,7 +124,6 @@ namespace KediSovalye
             if (furyT <= 0) unit.damage *= 2f;
             furyT = dur;
             Fx.Pillar(unit.Pos, new Color(1f, 0.5f, 0.2f), 12f, 1f, 2f);
-            FloatingText.Show(unit.Pos + Vector3.up * 4f, "FURY!", new Color(1f, 0.5f, 0.2f), 1.5f);
             AudioFX.Play("roar", 0.8f, 0);
             StartCoroutine(FuryEnd());
         }

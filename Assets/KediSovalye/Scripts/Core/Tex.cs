@@ -109,6 +109,45 @@ namespace KediSovalye
             return t;
         }
 
+        /// <summary>
+        /// Dikişsiz mermer döşeme: 2x2 levha, ince derz, kıvrımlı damarlar (periyodik sinüs türbülansı → kenarlar birleşir).
+        /// Arena dışındaki zemin (Ay Tapınağı) için.
+        /// </summary>
+        public static Texture2D Marble(int seed, Color baseCol, Color vein, Color grout)
+        {
+            string key = $"marble{seed}{baseCol}{vein}{grout}";
+            if (cache.TryGetValue(key, out var c)) return c;
+            const int S = 512;
+            var t = New(S, S);
+            var px = new Color[S * S];
+            var r = new System.Random(seed);
+            // Periyodik türbülans: tam sayı frekanslı sinüsler (doku kenarında kesintisiz)
+            const int N = 6;
+            var fx = new int[N]; var fy = new int[N]; var ph = new float[N]; var amp = new float[N];
+            for (int i = 0; i < N; i++) { fx[i] = r.Next(1, 4 + i); fy[i] = r.Next(1, 4 + i); ph[i] = (float)r.NextDouble() * 6.283f; amp[i] = 1f / (1 + i); }
+            for (int y = 0; y < S; y++)
+                for (int x = 0; x < S; x++)
+                {
+                    float u = x / (float)S, v = y / (float)S, turb = 0;
+                    for (int i = 0; i < N; i++) turb += amp[i] * Mathf.Sin(6.283f * (fx[i] * u + fy[i] * v) + ph[i]);
+                    // Damar: ince keskin çizgiler (|sin| küçükken koyu)
+                    float s = Mathf.Abs(Mathf.Sin(6.283f * (2f * u + 1f * v) + turb * 2.2f));
+                    float veinK = Mathf.Pow(1f - s, 12f) * 0.85f + Mathf.Pow(1f - Mathf.Abs(Mathf.Sin(6.283f * (3f * v - u) + turb * 3f)), 18f) * 0.4f;
+                    var col = Color.Lerp(baseCol, baseCol * 0.92f, 0.5f + 0.5f * Mathf.Sin(turb * 1.3f));
+                    col = Color.Lerp(col, vein, Mathf.Clamp01(veinK));
+                    // Levha derzleri (2x2)
+                    float gu = Mathf.Abs((u * 2f) - Mathf.Round(u * 2f)), gv = Mathf.Abs((v * 2f) - Mathf.Round(v * 2f));
+                    float g = Mathf.Min(gu, gv);
+                    if (g < 0.006f) col = grout; else if (g < 0.012f) col = Color.Lerp(grout, col, (g - 0.006f) / 0.006f);
+                    col.a = 1;
+                    px[y * S + x] = col;
+                }
+            t.SetPixels(px); t.Apply();
+            t.anisoLevel = 4;
+            cache[key] = t;
+            return t;
+        }
+
         public static Texture2D Stone(int seed, Color a, Color b, float bricks = 0)
         {
             string key = $"stone{seed}{a}{b}{bricks}";

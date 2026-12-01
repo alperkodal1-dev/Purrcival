@@ -84,7 +84,12 @@ namespace KediSovalye
                 yield return null;
             }
             Loot.Give(itemId);
-            UI.I.ShowItemLoot(itemId, () => { taken = true; if (icon) Destroy(icon.gameObject); });
+            // WoW: pencere yok; efsanevi eşya üstte simge olarak parlar ve Çanta'ya uçar
+            UI.I.ItemToast(itemId);
+            yield return new WaitForSeconds(0.4f);
+            if (icon) Destroy(icon.gameObject);
+            if (!SaveSystem.Data.lootTutorialDone) UI.I.LootTutorialHint();
+            taken = true;
             while (!taken) { if (icon && CameraRig.I) icon.rotation = CameraRig.I.transform.rotation; yield return null; }
         }
     }

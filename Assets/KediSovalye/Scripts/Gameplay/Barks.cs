@@ -53,7 +53,7 @@ namespace KediSovalye
             if (!big && Random.value > 0.6f) return;
             nextHero = Time.time + (big ? 1.5f : 3.5f);
             var line = lines[Random.Range(0, lines.Length)];
-            FloatingText.Show(u.Pos + Vector3.up * 3.0f, line, new Color(1f, 0.93f, 0.75f), big ? 1.35f : 1.1f);
+            // Yetenek repliği ekrana yazılmaz (amatör duruyordu); seslendirme varsa çalar
             var vo = Resources.Load<AudioClip>("Audio/vo_" + ability);
             if (vo != null) AudioFX.PlayClip(vo, 0.9f);
         }

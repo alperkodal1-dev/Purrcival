@@ -112,7 +112,10 @@ namespace KediSovalye
             if (newSword) d.swords.Add(swordId);
             SaveSystem.Save();
             GameManager.I.OnChestOpened(this);
-            UI.I.ShowLoot(swordId, gold, potions, newSword);
+            // WoW: pencere yok; yeni kılıç üstte simge olarak parlayıp Çanta'ya uçar, altın/iksir sandığın üstünde kısa yazı
+            if (newSword) UI.I.ItemToast(swordId);
+            if (gold > 0) FloatingText.Show(transform.position + Vector3.up * 2.2f, "+" + gold + " gold", Pal.UIGold, 1.1f);
+            if (potions > 0) FloatingText.Show(transform.position + Vector3.up * 2.8f, "+" + potions, new Color(1f, 0.4f, 0.45f), 1f);
         }
     }
 
