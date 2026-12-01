@@ -132,6 +132,11 @@ namespace KediSovalye
             Shot("title");
             yield return new WaitForSeconds(2f);
             Shot("title2");
+            // Mağaza görseli için arayüzsüz kare
+            var canvases = FindObjectsByType<Canvas>(FindObjectsSortMode.None);
+            foreach (var cv in canvases) cv.enabled = false;
+            yield return null; Shot("title_clean"); yield return new WaitForSeconds(0.3f);
+            foreach (var cv in canvases) if (cv != null) cv.enabled = true;
             int n = GameManager.ChapterNames.Length;
             for (int c = startFrom; c < n; c++)
             {
