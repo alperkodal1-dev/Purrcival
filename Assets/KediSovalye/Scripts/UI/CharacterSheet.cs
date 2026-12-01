@@ -218,8 +218,8 @@ namespace KediSovalye
                 var rs = At(left, "yuva_Relic", 518, 334, S, S);
                 RelicDef last = null; string powers = "";
                 foreach (var r in Relics.All) if (Relics.Has(r.id)) { last = r; powers += $"<color=#{ColorUtility.ToHtmlStringRGB(r.color)}>{Loc.T(r.name)}</color>: {Loc.T(r.power)}\n"; }
-                var ri = rs.gameObject.AddComponent<RawImage>(); ri.texture = ItemIcons.EmptySlot("Relic");
-                if (last != null) { ri.color = Color.Lerp(last.color, Color.white, 0.5f); UISkin.Img(UISkin.Stretch("kenar", rs, -2), UISkin.Ring, last.color).raycastTarget = false; }
+                var ri = rs.gameObject.AddComponent<RawImage>(); ri.texture = last != null ? ItemIcons.Relic(last) : ItemIcons.EmptySlot("Relic");
+                if (last != null) { UISkin.Img(UISkin.Stretch("kenar", rs, -2), UISkin.Ring, last.color).raycastTarget = false; }
                 rs.gameObject.AddComponent<Button>().onClick.AddListener(() =>
                 {
                     Glow(null);
