@@ -27,7 +27,7 @@ namespace KediSovalye
         // up/fwd: karakter boyuna oranla kemikten kaydırma, yaw: modelin yön düzeltmesi (derece)
         static readonly Piece[] Pieces =
         {
-            new Piece { item = "h_horned",     model = "Gear_Helm",  bone = "Head",      size = 0.50f, up = 0.14f, fwd = 0.00f, yaw = 180f, glow = true },
+            new Piece { item = "h_horned",     model = "Gear_Helm",  bone = "Head",      size = 0.42f, up = 0.16f, fwd = 0.02f, yaw = 0f,   glow = true },   // berserker kurt miğferi: ağzı +Z (öne), boynuzlarla başı sarar
             new Piece { item = "a_oath",       model = "Gear_Armor", bone = "Spine2",    size = 0.42f, up = -0.02f, fwd = 0.02f, yaw = 180f, glow = true },
             new Piece { item = "b_moonstride", model = "Gear_BootL", bone = "LeftFoot",  size = 0.16f, up = -0.03f, fwd = 0.02f, yaw = 180f, glow = true },
             new Piece { item = "b_moonstride", model = "Gear_BootR", bone = "RightFoot", size = 0.16f, up = -0.03f, fwd = 0.02f, yaw = 180f, glow = true },
@@ -49,8 +49,12 @@ namespace KediSovalye
             spawned.Clear();
             if (charHeight <= 0f)
             {
-                var b = Props.BoundsOf(gameObject);
-                charHeight = b.size.y > 0.1f ? b.size.y : 1.4f;
+                // Sadece karakterin kendi gövdesi (ışık sütunu, parçacık, iz, kılıç efekti boyu büyütmesin: zırh devleşiyordu)
+                Bounds b = default; bool any = false;
+                foreach (var r in GetComponentsInChildren<SkinnedMeshRenderer>())
+                { if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds); }
+                if (!any) { b = Props.BoundsOf(gameObject); }
+                charHeight = Mathf.Clamp(b.size.y > 0.1f ? b.size.y / Mathf.Max(0.01f, transform.lossyScale.y) : 1.4f, 1.0f, 2.6f);
             }
             foreach (var p in Pieces)
             {
@@ -72,7 +76,10 @@ namespace KediSovalye
                 holder.SetParent(bone, false);
                 holder.position = bone.position + transform.up * charHeight * p.up + transform.forward * charHeight * p.fwd;
                 holder.rotation = transform.rotation * Quaternion.Euler(0, p.yaw, 0);
+                var worldScale = go.transform.localScale;   // hedef dünya ölçeği (yukarıda karakter boyuna göre hesaplandı)
                 go.transform.SetParent(holder, false);
+                // Kemiğin kendi ölçeği (FBX birim çevirisi) eşyayı büyütmesin: dünya boyutu korunur
+                go.transform.localScale = worldScale / Mathf.Max(0.0001f, holder.lossyScale.x);
                 go.transform.localPosition = Vector3.zero;
                 go.transform.localRotation = Quaternion.identity;
                 // Modeli tutucunun merkezine ortala

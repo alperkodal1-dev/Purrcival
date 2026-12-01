@@ -215,9 +215,20 @@ namespace KediSovalye
         }
 
         /// <summary>Yol kenarlarına aralıklı taş kümeleri (PathEdgeStones): çim/yol geçişini doğal gösterir.</summary>
+        /// <summary>
+        /// Yol boyu yeşillik: yolun iki kenarına sık aralıklarla çiçek tarhları, çimen öbekleri, biraz dışına çalılar
+        /// (Meshy modelleri: FlowerPatch, GrassClump, Bush) ve ara ara kenar taşları. Engellere girmez.
+        /// </summary>
         static void PathEdges(Transform parent, System.Collections.Generic.List<Vector2[]> paths, float pathWidth, int seed)
         {
-            if (paths == null || Resources.Load<GameObject>("Props/PathEdgeStones") == null) return;
+            if (paths == null) return;
+            bool stones = Resources.Load<GameObject>("Props/PathEdgeStones") != null;
+            bool flowers = Resources.Load<GameObject>("Props/FlowerPatch") != null;
+            bool grass = Resources.Load<GameObject>("Props/GrassClump") != null;
+            bool bush = Resources.Load<GameObject>("Props/Bush") != null;
+            if (!stones && !flowers && !grass && !bush) return;
+            string region = LevelBuilder.Current != null ? LevelBuilder.Current.name : "";
+            if (region == "Castle" || region == "Volcano") return;   // kale/volkan: çiçek olmaz
             var r = new KS.Rng(seed + 5);
             foreach (var path in paths)
                 for (int i = 0; i < path.Length - 1; i++)
@@ -225,14 +236,25 @@ namespace KediSovalye
                     Vector2 a = path[i], b = path[i + 1];
                     float len = Vector2.Distance(a, b);
                     var d = (b - a).normalized; var n = new Vector2(-d.y, d.x);
-                    for (float s = 1.5f; s < len - 1f; s += r.Range(2.6f, 4.2f))
-                    {
-                        float side = r.Next() < 0.5f ? -1 : 1;
-                        var q = a + d * s + n * side * (pathWidth + r.Range(0.4f, 0.9f));
-                        var p = new Vector3(q.x, 0, q.y);
-                        if (Mathf.Abs(p.x) > World.Bounds.xMax - 2 || Mathf.Abs(p.z) > World.Bounds.yMax - 2) continue;
-                        Fit("PathEdgeStones", parent, p, r.Range(0, 360), r.Range(0.28f, 0.42f));
-                    }
+                    for (float s = 1.2f; s < len - 0.8f; s += r.Range(1.3f, 2.2f))
+                        foreach (var side in new[] { -1f, 1f })
+                        {
+                            if (r.Next() < 0.25f) continue;
+                            float pick = r.Next();
+                            string m; float h, off;
+                            if (pick < 0.42f && flowers) { m = "FlowerPatch"; h = r.Range(0.35f, 0.55f); off = r.Range(0.2f, 0.8f); }
+                            else if (pick < 0.75f && grass) { m = "GrassClump"; h = r.Range(0.4f, 0.65f); off = r.Range(0.1f, 0.9f); }
+                            else if (pick < 0.92f && bush) { m = "Bush"; h = r.Range(0.8f, 1.3f); off = r.Range(1.4f, 2.6f); }
+                            else if (stones) { m = "PathEdgeStones"; h = r.Range(0.28f, 0.42f); off = r.Range(0.2f, 0.6f); }
+                            else continue;
+                            var q = a + d * s + n * side * (pathWidth + off);
+                            var p = new Vector3(q.x, 0, q.y);
+                            if (Mathf.Abs(p.x) > World.Bounds.xMax - 2 || Mathf.Abs(p.z) > World.Bounds.yMax - 2) continue;
+                            if (World.Blocked(p, 0.6f)) continue;
+                            if (PathDist(p, paths) < pathWidth * 0.9f) continue;   // kesişen başka yolun üstüne düşmesin
+                            Fit(m, parent, p, r.Range(0, 360), h);
+                            if (m == "Bush") World.Add(p, 0.45f);
+                        }
                 }
         }
 
@@ -463,7 +485,10 @@ namespace KediSovalye
         public static void Wall(Transform parent, Vector3 a, Vector3 b, float h, Material m, bool crenel = false)
         {
             World.AddLine(a, b, 0.7f);
-            if (Segmented("WallSegment", parent, a, b, h + (crenel ? 0.7f : 0f))) return;
+            // Bölüm I (Pawhaven): köy duvarı modeli; diğer bölgeler kale/tapınak duvarı
+            int ch = GameManager.I != null ? GameManager.I.Chapter : -1;
+            string model = crenel ? "WallSegment" : ch == 0 ? "VillageWall" : ch == 1 ? "TempleWall" : "WallSegment";
+            if (Segmented(model, parent, a, b, h + (crenel ? 0.7f : 0f))) return;
             float len = KS.FlatDist(a, b);
             var dir = (b - a).Flat().normalized;
             float yaw = Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg;

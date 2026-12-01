@@ -51,7 +51,9 @@ namespace KediSovalye
             go.transform.position = pos;
             go.transform.rotation = Quaternion.Euler(0, yaw, 0);
             var c = go.AddComponent<Chest>();
-            c.chestId = id; c.swordId = swordId; c.gold = gold; c.potions = potions;
+            // Oyunda kral efsanevileri ve iki yüzük dışında eşya yok: sandıklardan sadece altın ve iksir çıkar
+            c.chestId = id; c.swordId = null; c.gold = gold + (swordId != null ? 40 : 0); c.potions = Mathf.Max(potions, swordId != null ? 1 : 0);
+            All.Add(c);
 
             var wood = Mat.Lit(Color.white, 0f, 0.3f, default, Tex.Wood(), new Vector2(1, 1));
             var gold1 = Mat.Lit(Pal.Gold, 0.95f, 0.7f, KS.Hex("2a1800"));
@@ -78,7 +80,26 @@ namespace KediSovalye
                 c.glint = Fx.Loop(t, new Vector3(0, 0.8f, 0), hidden ? new Color(1f, 0.85f, 0.4f, 0.6f) : Pal.UIGold, hidden ? 3 : 6, 0.4f, 0.22f, 1.2f, -0.2f, 0.5f, true);
                 Interactable.Add(go, "Open Chest", 2.1f, c.Open);
             }
+            // Boss ölene dek görünmez (savaş sırasında dikkat dağıtmasın); boss ölünce ışık sütunuyla belirir
+            if (!already) { World.SetActive(go, false); go.SetActive(false); }
             return c;
+        }
+
+        public static readonly System.Collections.Generic.List<Chest> All = new System.Collections.Generic.List<Chest>();
+
+        /// <summary>Bölüm bossu ölünce gizli sandıklar belirir.</summary>
+        public static void RevealAll()
+        {
+            bool any = false;
+            All.RemoveAll(x => x == null);
+            foreach (var c in All)
+            {
+                if (c.gameObject.activeSelf) continue;
+                c.gameObject.SetActive(true); World.SetActive(c.gameObject, true);
+                Fx.Pillar(c.transform.position, Pal.UIGold, 10f, 0.7f, 2f);
+                any = true;
+            }
+            if (any) UI.I?.Toast("Hidden treasures have appeared!");
         }
 
         void Open()
@@ -134,12 +155,16 @@ namespace KediSovalye
             var g = go.AddComponent<Gate>();
             var stone = Mat.Lit(Color.white, 0, 0.2f, default, Tex.Stone(5, KS.Hex("6c6f73"), KS.Hex("9a9da1"), 6), new Vector2(1, 1));
             var t = go.transform;
-            foreach (var sx in new[] { -1f, 1f })
+            // Tapınak kemeri (Meshy: ay oymalı sütunlar + mavi taşlı kemer); yoksa koddan sütun + lento
+            if (Props.Fit("TempleArch", t, pos, 0, 6.2f) == null)
             {
-                KS.Part(t, KS.Cube, stone, new Vector3(sx * (width / 2 + 0.6f), 2f, 0), new Vector3(1.2f, 4f, 1.4f));
-                KS.Part(t, MeshGen.Cone(4, 0.9f, 0.8f), stone, new Vector3(sx * (width / 2 + 0.6f), 4f, 0), Vector3.one, new Vector3(0, 45, 0));
+                foreach (var sx in new[] { -1f, 1f })
+                {
+                    KS.Part(t, KS.Cube, stone, new Vector3(sx * (width / 2 + 0.6f), 2f, 0), new Vector3(1.2f, 4f, 1.4f));
+                    KS.Part(t, MeshGen.Cone(4, 0.9f, 0.8f), stone, new Vector3(sx * (width / 2 + 0.6f), 4f, 0), Vector3.one, new Vector3(0, 45, 0));
+                }
+                KS.Part(t, KS.Cube, stone, new Vector3(0, 4.1f, 0), new Vector3(width + 2.4f, 0.8f, 1.2f));
             }
-            KS.Part(t, KS.Cube, stone, new Vector3(0, 4.1f, 0), new Vector3(width + 2.4f, 0.8f, 1.2f));
             g.doors = KS.Node("kanatlar", t, Vector3.zero);
             KS.Part(g.doors, KS.Cube, Mat.Lit(Color.white, 0.2f, 0.3f, default, Tex.Wood()), new Vector3(0, 1.85f, 0), new Vector3(width, 3.7f, 0.4f));
             KS.Part(g.doors, KS.Cube, Mat.Lit(KS.Hex("3b3f45"), 0.85f, 0.5f), new Vector3(0, 1.2f, 0.22f), new Vector3(width, 0.15f, 0.05f));

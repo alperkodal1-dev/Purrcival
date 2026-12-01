@@ -42,6 +42,7 @@ namespace KediSovalye
             {
                 float a = i / 26f * Mathf.PI * 2;
                 if (Mathf.Abs(Mathf.DeltaAngle(a * Mathf.Rad2Deg, 270f)) < 16f) continue;   // giriş (güney)
+                if (Mathf.Abs(Mathf.DeltaAngle(a * Mathf.Rad2Deg, 90f)) < 24f) continue;    // kuzey: mağara girişi görünsün
                 float r = 21f + rng.Range(-1.2f, 1.5f);
                 Props.Rock(transform, c + new Vector3(Mathf.Cos(a) * r, 0, Mathf.Sin(a) * r), rng, rng.Range(2.4f, 3.8f));
             }
@@ -85,9 +86,105 @@ namespace KediSovalye
             sl.transform.SetParent(seal, false); sl.transform.localPosition = new Vector3(0, 2f, 0);
             sl.type = LightType.Point; sl.color = new Color(0.7f, 0.45f, 1f); sl.range = 10f; sl.intensity = 1.4f; sl.shadows = LightShadows.None;
 
+            // ---- Shadewing'in yuvası: kuzeyde Nyxmaw'ın inine açılan dev mağara ağzı, önünde kemik yığınları ve mor kristaller
+            var cave = new Vector3(0, 0, 27.5f);
+            if (Props.Fit("CaveEntrance", transform, cave, 180f, 15f) != null) World.AddLine(cave + new Vector3(-8, 0, 0), cave + new Vector3(8, 0, 0), 2f);
+            // Mağara ağzının iki yanında kapüşonlu dev taş heykeller: kararmış taş, kapüşonun içinde mor yanan gözler, dipte mor sis
+            foreach (var sx in new[] { -1f, 1f })
+            {
+                var sp = cave + new Vector3(sx * 9.5f, 0, -3.5f);
+                var statue = Props.Fit("HoodedStatue", transform, sp, 180f - sx * 18f, 7.5f);
+                if (statue == null) continue;
+                World.Add(sp, 1.6f);
+                foreach (var r in statue.GetComponentsInChildren<Renderer>())
+                    foreach (var m in r.materials) if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(0.42f, 0.38f, 0.48f));
+                var fwd = Quaternion.Euler(0, 180f - sx * 18f, 0) * Vector3.forward;
+                var eye = sp + Vector3.up * 6.55f + fwd * 0.55f;
+                var eyeM = Mat.Lit(new Color(0.75f, 0.35f, 1f), 0, 0.9f, new Color(0.75f, 0.35f, 1f) * 4f);
+                var right = Vector3.Cross(Vector3.up, fwd);
+                foreach (var ex in new[] { -0.17f, 0.17f })
+                    KS.Part(transform, KS.Sphere, eyeM, eye + right * ex, new Vector3(0.12f, 0.06f, 0.06f), shadows: false);
+                var el = new GameObject("heykelGoz").AddComponent<Light>();
+                el.transform.SetParent(transform, false); el.transform.position = eye + fwd * 0.6f;
+                el.type = LightType.Point; el.color = new Color(0.7f, 0.3f, 1f); el.range = 5f; el.intensity = 1.8f; el.shadows = LightShadows.None;
+                el.gameObject.AddComponent<Flicker>();
+                Fx.Loop(transform, sp + Vector3.up * 0.3f, new Color(0.5f, 0.25f, 0.8f, 0.45f), 10, 0.3f, 1.2f, 3f, -0.05f, 1.8f, false);
+            }
+            var boneM = Mat.Lit(KS.Hex("d8d0bc"), 0, 0.3f);
+            var crystalM = Mat.Lit(new Color(0.62f, 0.3f, 1f), 0.2f, 0.9f, new Color(0.62f, 0.3f, 1f) * 2.2f);
+            for (int i = 0; i < 9; i++)
+            {
+                float a = -60f + i * 15f + rng.Range(-5f, 5f);
+                var bp = c + Quaternion.Euler(0, a, 0) * Vector3.forward * rng.Range(12f, 16f);
+                for (int k = 0; k < 5; k++)
+                    KS.Part(transform, KS.Cylinder, boneM, bp + new Vector3(rng.Range(-0.8f, 0.8f), 0.12f, rng.Range(-0.8f, 0.8f)), new Vector3(0.1f, rng.Range(0.3f, 0.6f), 0.1f), new Vector3(85, rng.Range(0f, 360f), 0));
+                if (i % 2 == 0)
+                    for (int k = 0; k < 3; k++)
+                        KS.Part(transform, MeshGen.Cone(5, rng.Range(0.2f, 0.4f), rng.Range(1.2f, 2.6f)), crystalM, bp + new Vector3(rng.Range(-1f, 1f), 0, rng.Range(-1f, 1f)), Vector3.one, new Vector3(rng.Range(-20f, 20f), rng.Range(0f, 360f), rng.Range(-20f, 20f)), shadows: false);
+            }
             LevelBuilder.Scatter(transform, th, size, rng, 70, paths, 2.2f);   // küçük kayalar (dokulu zeminde çim külahı çizilmez)
             LevelBuilder.Ambient(transform, new Color(1f, 0.5f, 0.15f, 0.8f), size);   // uçuşan közler
             LevelBuilder.Backdrop(transform, "Volcano", 60f, 40f);
+        }
+
+        IEnumerator Collapse()
+        {
+            GameManager.I.Cutscene(true);
+            var hp = hero.unit.Pos;
+            var purple = new Color(0.6f, 0.3f, 1f);
+            yield return Say(new Line("aldric", "Its death shook the mountain... The ground! It's giving way!"));
+            AudioFX.Play("roar", 0.8f, 0); AudioFX.Play("slam", 1f, 0);
+            // Zeminde kahramanın etrafından yayılan mor çatlaklar
+            var crackM = Mat.FxAdd(new Color(purple.r, purple.g, purple.b, 0.9f));
+            for (int i = 0; i < 14; i++)
+            {
+                float a = i / 14f * 360f;
+                var dir = Quaternion.Euler(0, a, 0) * Vector3.forward;
+                StartCoroutine(GrowCrack(hp, dir, Random.Range(4f, 9f), crackM));
+            }
+            // Gökten kayalar düşer, sarsıntı artar
+            for (float t = 0; t < 2.4f; t += 0.15f)
+            {
+                CameraRig.I.Shake(0.25f + t * 0.2f, 0.3f);
+                var rp = hp + new Vector3(Random.Range(-9f, 9f), 0, Random.Range(-9f, 9f));
+                StartCoroutine(FallingRock(rp));
+                yield return new WaitForSeconds(0.15f);
+            }
+            Fx.Burst(hp + Vector3.up * 0.5f, new Color(0.35f, 0.3f, 0.35f, 0.9f), 80, 6f, 1.2f, 1.6f, -0.3f, false, 3f);
+            hero.unit.rig?.Play("hit", 1f);
+            // Düşüş: ekran kararır, aşağıda dev mağara
+            yield return UI.I.FadeTo(1f, 0.5f, Color.black);
+            yield return EnterArena("DragonCave", "", new Color(0.55f, 0.45f, 0.85f), 30f, 17f);   // aşağıdaki dev mağara
+            var land = hero.unit.Pos;
+            Fx.Burst(land + Vector3.up * 0.3f, new Color(0.45f, 0.4f, 0.45f, 0.9f), 50, 5f, 0.8f, 1.2f, -0.2f, false, 2f);
+            Fx.Shockwave(land, purple, 6f, 0.5f);
+            AudioFX.Play("slam", 0.9f, 0);
+            CameraRig.I.Shake(0.5f, 0.6f);
+            yield return Say(new Line("", "They fall into the heart of the mountain: Nyxmaw's true lair."),
+                             new Line("hero", "Ugh... Aldric? Are you alright?"),
+                             new Line("aldric", "An undying knight does not break so easily. Look, little knight... it is awake."));
+            GameManager.I.Cutscene(false);
+        }
+
+        IEnumerator GrowCrack(Vector3 from, Vector3 dir, float len, Material m)
+        {
+            var t = KS.Part(transform, KS.Cube, m, from + Vector3.up * 0.04f, new Vector3(0.12f, 0.02f, 0.01f), new Vector3(0, Quaternion.LookRotation(dir).eulerAngles.y, 0), shadows: false).transform;
+            for (float k = 0; k < 1f; k += Time.deltaTime / 1.6f)
+            {
+                float l = len * k;
+                t.position = from + dir * (l / 2f) + Vector3.up * 0.04f;
+                t.localScale = new Vector3(0.12f + k * 0.18f, 0.02f, l);
+                yield return null;
+            }
+        }
+
+        IEnumerator FallingRock(Vector3 at)
+        {
+            var rock = KS.Part(transform, KS.Sphere, Mat.Lit(KS.Hex("3a333f"), 0, 0.2f), at + Vector3.up * 16f, Vector3.one * Random.Range(0.5f, 1.2f)).transform;
+            Fx.Telegraph(at, 1.2f, 0.9f, new Color(1f, 0.4f, 0.3f, 0.8f));
+            for (float k = 0; k < 1f; k += Time.deltaTime / 0.9f) { rock.position = Vector3.Lerp(at + Vector3.up * 16f, at, k * k); yield return null; }
+            Fx.Burst(at + Vector3.up * 0.3f, new Color(0.4f, 0.35f, 0.4f, 0.9f), 14, 3f, 0.4f, 0.8f, -0.2f, false, 0.6f);
+            Destroy(rock.gameObject, 0.1f);
         }
 
         static Vector2[] Ring(Vector2 c, float r, int n)
@@ -120,6 +217,9 @@ namespace KediSovalye
             yield return Say(new Line("aldric", "Shadewing! Its master sent its sentinel before waking."),
                              new Line("hero", "The knight who beat you 300 years ago is not alone anymore!"));
             yield return Story.BossFight(sw, "Defeat Shadewing");
+
+            // ---- Çöküş: Shadewing'in ölümüyle yuvanın zemini yarılır, aşağıdaki dev mağaraya (Nyxmaw'ın asıl ini) düşülür
+            yield return Collapse();
 
             // ---- Nyxmaw
             yield return new WaitForSeconds(0.6f);
@@ -231,6 +331,9 @@ namespace KediSovalye
             }
             if (nyx != null) Destroy(nyx.gameObject);
 
+            // ---- Devamı için küçük ipucu: kraterin üstündeki kayadan ejder zırhlı bir figür izliyor, sonra kanatlanıp kayboluyor
+            yield return WatcherTease(nyxPos, toNyx, side);
+
             // Ay Taşı yükselir, tutulma biter: gökten ay ışığı iner
             var stone = KS.Node("AyTasi", transform, nyxPos + Vector3.up * 0.5f);
             MoonCrystal(stone);
@@ -271,6 +374,48 @@ namespace KediSovalye
         /// Final: sabah güneşinde Pawhaven meydanı. Ay Taşı kedi heykelinin üstündeki yerine konur, köylü kediler zıplayarak sevinir,
         /// havai fişekler ve konfeti, kahraman kılıcını kaldırır, kamera meydanın etrafında süzülür; Yaşlı Moonwhisker ve köylüler konuşur.
         /// </summary>
+        /// <summary>
+        /// Nyxmaw'ın ölümünü yukarıdaki sivri kayadan izleyen ejder zırhlı figür (Resources/Props/Watcher).
+        /// Kim olduğu söylenmez: devam oyununa küçük bir ipucu.
+        /// </summary>
+        IEnumerator WatcherTease(Vector3 nyxPos, Vector3 toNyx, Vector3 side)
+        {
+            var rockPos = nyxPos + toNyx * 15f - side * 7f;
+            var root = KS.Node("Izleyici", transform, rockPos);
+            var rockM = Mat.Lit(Color.white, 0.05f, 0.15f, default, Tex.Stone(41, KS.Hex("1f1b22"), KS.Hex("3a333f"), 0));
+            KS.Part(root, MeshGen.Cone(7, 2.6f, 11f), rockM, Vector3.zero, Vector3.one, new Vector3(0, 20, 0));
+            KS.Part(root, KS.Cylinder, rockM, new Vector3(0, 9.6f, 0), new Vector3(1.6f, 0.3f, 1.6f));
+            var top = rockPos + Vector3.up * 9.9f;
+            var fig = Props.Fit("Watcher", root, top, 0f, 3.2f);
+            if (fig == null) yield break;
+            fig.transform.rotation = Quaternion.LookRotation((nyxPos - top).Flat());
+            var blue = new Color(0.35f, 0.65f, 1f);
+            var l = new GameObject("izleyiciIsik").AddComponent<Light>();
+            l.transform.SetParent(root, false); l.transform.position = top + Vector3.up * 2f - (nyxPos - top).Flat().normalized * 1.5f;
+            l.type = LightType.Point; l.color = blue; l.range = 6f; l.intensity = 2f; l.shadows = LightShadows.None;
+            // Kamera aşağıdan yukarıya, kayanın tepesindeki siluete
+            var look = top + Vector3.up * 1.8f;
+            var from = Vector3.Lerp(nyxPos, top, 0.45f) - side * 4f + Vector3.up * 1f;
+            CameraRig.I.Shot(from, from + Vector3.up * 2.5f, look, 5f);
+            yield return new WaitForSeconds(1.2f);
+            yield return Say(
+                new Line("", "High above the crater, unseen by all, a figure in dragon-forged armor watches the wyrm turn to ash."),
+                new Line("", "\"So the little moon-knight has claws... The Dragonlord will want to hear of this.\""));
+            // Kanat açar, mavi parıltıyla göğe süzülür ve kaybolur
+            AudioFX.Play("roar", 0.5f, 0.2f);
+            Fx.Burst(top + Vector3.up * 1.5f, blue, 40, 4f, 0.25f, 0.8f, -1f, true, 0.6f);
+            var p0 = fig.transform.position;
+            for (float k = 0; k < 1f; k += Time.deltaTime / 1.6f)
+            {
+                fig.transform.position = p0 + Vector3.up * k * k * 14f - (nyxPos - top).Flat().normalized * k * 6f;
+                if (Random.value < 0.4f) Fx.Burst(fig.transform.position + Vector3.up * 1.5f, blue, 6, 2f, 0.2f, 0.5f, 0.5f, true);
+                yield return null;
+            }
+            Fx.Burst(fig.transform.position + Vector3.up * 1.5f, blue, 30, 5f, 0.3f, 0.6f, 0f, true, 0.6f);
+            Destroy(fig);
+            yield return new WaitForSeconds(0.6f);
+        }
+
         IEnumerator Celebration(Transform stone)
         {
             AudioFX.PlayMusic("ending");
@@ -302,12 +447,21 @@ namespace KediSovalye
                 float ang = Mathf.Lerp(-150f, -30f, i / 8f) * Mathf.Deg2Rad;
                 var p = c + new Vector3(Mathf.Cos(ang) * 4.5f, 0, Mathf.Sin(ang) * 4.5f + 0.5f);
                 var go = new GameObject(i == 4 ? "Yasli" : "Koylu" + i); go.transform.SetParent(transform, false); go.transform.position = p;
-                var rig = Models.CatKnight(go.transform, new Models.CatOpts { elder = i == 4, fur = i == 4 ? KS.Hex("c9c4bd") : furs[i % furs.Length] });
-                if (rig != null && rig.weapon != null && i != 4) rig.weapon.gameObject.SetActive(false);   // köylüler silahsız
-                if (i != 4) go.transform.localScale = Vector3.one * Random.Range(0.8f, 0.95f);
+                // Yaşlı Moonwhisker ortada; uçlarda Pawhaven muhafızları, arada köylü kediler (fırıncı, balıkçı, demirci, çocuk)
+                if (i == 4) Models.CatKnight(go.transform, new Models.CatOpts { elder = true, fur = KS.Hex("c9c4bd") });
+                else Folk.Model(go.transform, i == 0 || i == 8 ? "CatGuard" : Folk.VillagerKinds[i % Folk.VillagerKinds.Length]);
                 go.transform.rotation = Quaternion.LookRotation((hero.transform.position - p).Flat());
                 go.AddComponent<Cheer>().delay = Random.Range(0f, 0.6f);
                 villagers.Add(go.transform);
+            }
+            // Porsuk Klanı da kutlamada: Kral Bromgar ve iki savaşçı kalabalığın arkasında
+            for (int i = 0; i < 3; i++)
+            {
+                var p = c + new Vector3(-2.2f + i * 2.2f, 0, -7.5f);
+                var go = new GameObject("Porsuk" + i); go.transform.SetParent(transform, false); go.transform.position = p;
+                Folk.Model(go.transform, i == 1 ? "Badger_King" : "Badger_Warrior");
+                go.transform.rotation = Quaternion.LookRotation((hero.transform.position - p).Flat());
+                go.AddComponent<Cheer>().delay = Random.Range(0.2f, 0.8f);
             }
             // Sabah: kamera önce Ay Taşı'na, sonra kalabalığa
             CameraRig.I.Shot(altarPos + new Vector3(3f, 2.5f, 5f), altarPos + new Vector3(2f, 2.2f, 3.5f), stone.position, 5f);

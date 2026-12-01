@@ -16,6 +16,9 @@ namespace KediSovalye
 
         public static void Clear() { Obstacles.Clear(); ArenaCenter = null; }   // yeni bölüm: arena sınırı kalmasın
 
+        /// <summary>Bir objeye bağlı engelleri aç/kapat (gizli sandık belirene dek üstünden geçilebilsin).</summary>
+        public static void SetActive(object tag, bool on) { foreach (var o in Obstacles) if (o.tag == tag) o.active = on; }
+
         public static Obstacle Add(Vector3 p, float r, object tag = null)
         {
             var o = new Obstacle { p = p.Flat(), r = r, tag = tag };

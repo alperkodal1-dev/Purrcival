@@ -43,6 +43,45 @@ namespace KediSovalye
                 var p = new Vector3(rng.Range(-9, 9), 0, rng.Range(-30, 30));
                 if (!LevelBuilder.NearPath(p, paths, 3.5f)) Props.Rock(transform, p, rng, rng.Range(0.6f, 1.2f));
             }
+            // ---- Aldric'in tarikatının geçidi: yol boyu yıkık sütun çiftleri, mavi sancaklar, yanan meşaleler,
+            // kar öbekleri, savaş kalıntıları (kırık araba, kalkan, ok), dışarıda sık çam ormanı
+            var snow = Mat.Lit(KS.Hex("eef4ff"), 0f, 0.35f);
+            for (float z = -28; z <= 26; z += 9f)
+            {
+                float px = Mathf.Lerp(-4f, 3f, Mathf.InverseLerp(-18, 0, z)) * (z < 0 ? 1 : 0) + (z >= 0 ? Mathf.Lerp(3f, 0f, Mathf.InverseLerp(0, 18, z)) : 0);
+                foreach (var sx in new[] { -1f, 1f })
+                {
+                    var pp = new Vector3(px + sx * 5.2f, 0, z);
+                    if (World.Blocked(pp, 0.8f)) continue;
+                    Props.Pillar(transform, pp, rng, rng.Range(3.8f, 5.2f), rng.Next() < 0.45f);
+                    if (rng.Next() < 0.6f) Props.Torch(transform, pp + new Vector3(-sx * 1.2f, 0, 1.2f));
+                    else Props.Banner(transform, pp + new Vector3(-sx * 1.1f, 0, -1.2f), sx > 0 ? -90f : 90f, KS.Hex("2c5aa0"));
+                }
+            }
+            for (int i = 0; i < 40; i++)
+            {
+                var p = new Vector3(rng.Range(-30f, 30f), 0, rng.Range(-38f, 38f));
+                if (LevelBuilder.NearPath(p, paths, 3f)) continue;
+                KS.Part(transform, KS.Sphere, snow, p + Vector3.up * 0.02f, new Vector3(rng.Range(1.2f, 3.4f), 0.14f, rng.Range(1f, 2.6f)), new Vector3(0, rng.Range(0f, 360f), 0), shadows: false);
+            }
+            // Savaş kalıntıları: kırık araba, saplı oklar, düşmüş kalkanlar (geçidi kral şövalyeleri tutmaya çalışmış)
+            foreach (var bz in new[] { -10f, 8f })
+            {
+                var bp = new Vector3(rng.Range(-6f, 6f), 0, bz);
+                if (World.Blocked(bp, 1.2f) || LevelBuilder.NearPath(bp, paths, 2.2f)) bp.x += 6f;
+                var cart = Props.Fit("Cart", transform, bp, rng.Range(0f, 360f), 1.4f);
+                if (cart != null) { cart.transform.rotation *= Quaternion.Euler(0, 0, 18f); World.Add(bp, 1f); }
+                for (int k = 0; k < 5; k++)
+                    KS.Part(transform, KS.Cylinder, Mat.Lit(KS.Hex("5a3a22"), 0, 0.3f), bp + new Vector3(rng.Range(-2f, 2f), 0.3f, rng.Range(-2f, 2f)), new Vector3(0.025f, 0.35f, 0.025f), new Vector3(rng.Range(-25f, 25f), 0, rng.Range(-25f, 25f)));
+                KS.Part(transform, KS.Cylinder, Mat.Lit(KS.Hex("2c5aa0"), 0.3f, 0.5f), bp + new Vector3(1.4f, 0.05f, -0.8f), new Vector3(0.6f, 0.04f, 0.6f), new Vector3(8, 0, 0));
+            }
+            for (int i = 0; i < 60; i++)
+            {
+                float side = rng.Next() < 0.5f ? -1f : 1f;
+                var p = new Vector3(side * rng.Range(19f, 34f), 0, rng.Range(-38f, 38f));
+                if (!World.Blocked(p, 1.5f)) Props.Tree(transform, p, rng, true, KS.Hex("2f4f45"));
+            }
+
             // Zirve: yıkık sunak ve Ay Taşı
             Props.Altar(transform, new Vector3(0, 0, 34));
             foreach (var p in new[] { new Vector3(-7, 0, 30), new Vector3(7, 0, 30), new Vector3(-6, 0, 38), new Vector3(6, 0, 38) })
@@ -81,11 +120,13 @@ namespace KediSovalye
             yield return Story.BossFight(sw, "Defeat Shadewing");
 
             // ---- Zirve: Nyxmaw
-            Objective("Climb to the summit");
+            Objective("Enter Nyxmaw's lair");
             yield return WaitReach(new Vector3(0, 0, 22), 4f);
-            yield return EnterArena("MountainArena", "Mountain", new Color(0.75f, 0.85f, 1f), 30f, 11f);   // Tripo dağ zirvesi (~29 m), ortada Ay Taşı   // koddan dağ zirvesi (Tripo MountainArena büyütülünce bulanık/köşeliydi)
+            yield return EnterArena("DragonCave", "", new Color(0.55f, 0.45f, 0.85f), 30f, 12f);   // Nyxmaw'in yuvasi: dagin icindeki ejder magarasi (koddan)   // Tripo dağ zirvesi (~29 m), ortada Ay Taşı   // koddan dağ zirvesi (Tripo MountainArena büyütülünce bulanık/köşeliydi)
             var nyx = WyrmAI.SpawnWyrm(AP(new Vector3(0, 0, 6), new Vector3(0, 0, 30)), transform);
-            nyx.unit.maxHp = 3600; nyx.unit.hp = 3600; nyx.skipTier = true;   // geçmiş sahnesi: final zorluğu değil
+            nyx.unit.maxHp = 3600; nyx.unit.hp = 3600; nyx.skipTier = true;
+            nyx.unit.displayName = "Nyxmaw, the Young Wyrm";   // 300 yıl önce: henüz Tutulma Ejderi değil
+            nyx.transform.localScale = Vector3.one * 0.8f;   // geçmiş sahnesi: final zorluğu değil
             Story.Entrance(nyx.unit, new Color(0.6f, 0.2f, 1f));
             yield return Say(new Line("", "NYXMAW, the dragon of darkness."),
                              new Line("aldric", "You will not touch the Moonstone, beast. This is my oath!"));
@@ -212,17 +253,22 @@ namespace KediSovalye
             AudioFX.Play("roar", 1f, 0);
             CameraRig.I.Shake(0.5f, 1f);
             var c = arena ?? u.Pos;
-            // Havalanma: kanat çırparak yükselir, arenanın kuzeyinde süzülür
+            // Havalanma: kanat çırparak yavaşça yükselir (WingSpread 1 m üstünde kendiliğinden çırpar), tavandaki ay yarığına doğru
             var from = nyx.transform.position; var sky = c + new Vector3(0, 9f, 5f);
             u.rig?.Play("cast", 2f);
-            for (float k = 0; k < 1f; k += Time.deltaTime / 1.8f)
+            for (float k = 0; k < 1f; k += Time.deltaTime / 3.2f)
             {
-                nyx.transform.position = Vector3.Lerp(from, sky, k * k * (3 - 2 * k));
-                if (Random.value < 0.3f) Fx.Burst(from, new Color(0.6f, 0.55f, 0.5f, 0.6f), 8, 4f, 0.5f, 0.8f, -0.2f, false);
+                float e = k * k * (3 - 2 * k);
+                // Her çırpışta biraz yükselip hafif düşer (çırpış ritmi)
+                nyx.transform.position = Vector3.Lerp(from, sky, e) + Vector3.up * (Mathf.Sin(k * Mathf.PI * 8f) * 0.35f * (1 - k));
+                if (Random.value < 0.35f) Fx.Burst(from, new Color(0.6f, 0.55f, 0.5f, 0.6f), 8, 4f, 0.5f, 0.8f, -0.2f, false);
+                if (Random.value < 0.04f) CameraRig.I.Shake(0.15f, 0.2f);
                 yield return null;
             }
-            // Yumurtalar: arenaya dağılmış 14 kara yumurta (mor çatlaklarla parlayan)
+            // Yumurtalar: mağaranın kenarındaki yuvalarda bekleyenler; mağara yoksa arenaya bırakılır
             var eggs = new List<Transform>();
+            foreach (var ce in CaveArena.Eggs) if (ce) eggs.Add(ce);
+            if (eggs.Count == 0)
             for (int i = 0; i < 14; i++)
             {
                 float ang = i * (360f / 14f) + Random.Range(-10f, 10f);
@@ -248,16 +294,18 @@ namespace KediSovalye
                     int n = Mathf.Min(20, total - spawned);
                     UI.I.Toast(string.Format(Loc.T("The eggs are cracking! ({0}/{1})"), spawned + n, total));
                     AudioFX.Play("roar", 0.5f, 0.3f);
+                    eggs.RemoveAll(x => x == null);
                     for (int i = 0; i < n; i++)
                     {
+                        if (eggs.Count == 0) break;
                         var egg = eggs[Random.Range(0, eggs.Count)];
+                        if (i % 5 == 0) StartCoroutine(CrackEgg(egg));
                         var ep = egg.position;
                         Fx.Burst(ep + Vector3.up * 0.5f, new Color(0.55f, 0.25f, 0.9f), 8, 3f, 0.2f, 0.5f, 0.3f, true);
                         var w = EnemyAI.SpawnCustom("Nyxmaw Hatchling", World.Resolve(ep + new Vector3(Random.Range(-0.8f, 0.8f), 0, Random.Range(-0.8f, 0.8f)), 0.3f), transform, Models.Whelp, 26f, 3.5f, 4.6f, 1.1f, 0.35f, 6, 1.0f);
                         w.transform.localScale = Vector3.one * 0.55f;   // küçük yavru
                         w.alerted = true;
                         alive.Add(w); spawned++;
-                        egg.localScale = Vector3.one * Mathf.Max(0.3f, egg.localScale.x * 0.95f);   // yumurta çatladıkça küçülür
                     }
                 }
                 // Gökten ateş topu: Aldric'in olduğu yere uyarı + patlama
@@ -266,7 +314,8 @@ namespace KediSovalye
                     fireT = 3.2f;
                     nyx.Announce("Fireballs");
                     var tp = hero.unit.Pos + new Vector3(Random.Range(-1.5f, 1.5f), 0, Random.Range(-1.5f, 1.5f));
-                    StartCoroutine(SkyFireball(nyx.transform.position + Vector3.down * 1f, tp));
+                    if (Random.value < 0.5f) StartCoroutine(SkyFireball(nyx.transform.position + Vector3.down * 1f, tp));
+                    else { fireT = 4.5f; nyx.Announce("Flame Breath"); StartCoroutine(SkyBreath(nyx, hero.unit.Pos)); }
                 }
                 // Havada süzülme
                 nyx.transform.position = sky + new Vector3(Mathf.Sin(Time.time * 0.6f) * 5f, Mathf.Sin(Time.time * 1.3f) * 0.6f, 0);
@@ -286,6 +335,51 @@ namespace KediSovalye
             AudioFX.Play("slam", 1f, 0);
             u.invulnerable = 0; nyx.enabled = true;
             u.damage *= 1.2f; u.attackCooldown *= 0.8f;
+        }
+
+        /// <summary>Yumurta çatlar: sallanır, mor çatlak ışığı, kabuk parçaları; çoğu zaman tamamen kırılır.</summary>
+        IEnumerator CrackEgg(Transform egg)
+        {
+            if (egg == null) yield break;
+            var pulse = egg.GetComponent<EggPulse>(); if (pulse) pulse.enabled = false;
+            var p = egg.position; var rot = egg.rotation;
+            for (float k = 0; k < 0.6f && egg; k += Time.deltaTime)
+            {
+                egg.rotation = rot * Quaternion.Euler(Mathf.Sin(k * 45f) * 12f, 0, Mathf.Cos(k * 38f) * 12f);
+                yield return null;
+            }
+            Fx.Burst(p + Vector3.up * 0.5f, new Color(0.65f, 0.3f, 1f), 18, 3.5f, 0.2f, 0.6f, 0.5f, true, 0.3f);
+            Fx.Burst(p + Vector3.up * 0.5f, new Color(0.18f, 0.14f, 0.22f), 10, 3f, 0.25f, 0.8f, 2.5f, false, 0.2f);   // kabuk parçaları
+            if (egg && Random.value < 0.6f) { CaveArena.Eggs.Remove(egg); Destroy(egg.gameObject); }
+        }
+
+        /// <summary>
+        /// Yukarıdan alev nefesi: Nyxmaw havada süzülürken Aldric'in üzerinden geçen bir hat boyunca sırayla alev üfler.
+        /// Önce hattın her noktası belirgin hasar alanıyla işaretlenir, sonra ağzından yere uzanan alev sütunu noktaları tek tek yakar.
+        /// </summary>
+        IEnumerator SkyBreath(WyrmAI nyx, Vector3 target)
+        {
+            var c = new Color(0.75f, 0.3f, 1f);   // Nyxmaw'ın mor alevi
+            var dir = Quaternion.Euler(0, Random.Range(0f, 360f), 0) * Vector3.forward;
+            var pts = new List<Vector3>();
+            for (int i = -3; i <= 3; i++) pts.Add(World.Resolve(target + dir * (i * 2.2f), 0.1f));
+            for (int i = 0; i < pts.Count; i++) Fx.Telegraph(pts[i], 1.7f, 1.4f + i * 0.18f, new Color(c.r, c.g, c.b, 0.85f));
+            yield return new WaitForSeconds(1.4f);
+            AudioFX.Play("roar", 0.6f, 0.2f);
+            var beamM = Mat.FxAdd(new Color(c.r, c.g, c.b, 0.85f));
+            var beam = KS.Part(transform, KS.Cylinder, beamM, Vector3.zero, Vector3.one, shadows: false, name: "AlevNefesi").transform;
+            foreach (var p in pts)
+            {
+                if (nyx == null) break;
+                var mouth = nyx.transform.position + nyx.transform.forward * 2f + Vector3.up * 1.5f;
+                beam.position = (mouth + p) / 2f;
+                beam.rotation = Quaternion.FromToRotation(Vector3.up, mouth - p);
+                beam.localScale = new Vector3(0.6f, Vector3.Distance(mouth, p) / 2f, 0.6f);
+                Fx.Burst(p + Vector3.up * 0.3f, c, 24, 4f, 0.3f, 0.6f, 1.2f, true, 0.6f);
+                foreach (var pl in Unit.InRadius(p, 1.7f, Team.Player)) pl.TakeDamage(18, nyx.unit);
+                yield return new WaitForSeconds(0.18f);
+            }
+            Destroy(beam.gameObject);
         }
 
         IEnumerator SkyFireball(Vector3 from, Vector3 to)

@@ -132,14 +132,28 @@ namespace KediSovalye
         /// <summary>Yerde kırmızı uyarı dairesi (boss saldırıları için).</summary>
         public static GameObject Telegraph(Vector3 pos, float radius, float dur, Color c)
         {
+            // Belirgin hasar alanı (WoW tarzı): soluk dolgu + kalın parlak kenar + kenara doğru büyüyen iç dolgu (dolunca vurur)
             var go = new GameObject("telegraph");
             go.transform.position = pos + Vector3.up * 0.06f;
             go.transform.localScale = Vector3.one * radius;
-            go.AddComponent<MeshFilter>().sharedMesh = MeshGen.Ring(0.9f, 1f, 48, true);
+            go.AddComponent<MeshFilter>().sharedMesh = MeshGen.Ring(0.0f, 1f, 48, true);
             var mr = go.AddComponent<MeshRenderer>();
             mr.sharedMaterial = Mat.FxAlpha(c);
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            go.AddComponent<TelegraphFx>().Init(mr.sharedMaterial, c, dur, radius);
+            Material Child(string n, Mesh mesh, float y)
+            {
+                var ch = new GameObject(n);
+                ch.transform.SetParent(go.transform, false);
+                ch.transform.localPosition = new Vector3(0, y, 0);
+                ch.AddComponent<MeshFilter>().sharedMesh = mesh;
+                var r = ch.AddComponent<MeshRenderer>();
+                r.sharedMaterial = Mat.FxAlpha(c);
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                return r.sharedMaterial;
+            }
+            var edge = Child("kenar", MeshGen.Ring(0.86f, 1f, 64, false), 0.004f);
+            var fill = Child("dolgu", MeshGen.Ring(0.0f, 1f, 48, true), 0.002f);
+            go.AddComponent<TelegraphFx>().Init(mr.sharedMaterial, c, dur, radius, edge, fill);
             return go;
         }
     }
@@ -178,17 +192,29 @@ namespace KediSovalye
 
     public class TelegraphFx : MonoBehaviour
     {
-        Material m; Color c; float dur, t, r;
-        public void Init(Material mat, Color col, float d, float radius) { m = mat; c = col; dur = d; r = radius; }
+        Material m, edge, fill; Color c; float dur, t, r; Transform fillT;
+        public void Init(Material mat, Color col, float d, float radius, Material edgeMat = null, Material fillMat = null)
+        {
+            m = mat; c = col; dur = d; r = radius; edge = edgeMat; fill = fillMat;
+            if (fill != null) { fillT = transform.Find("dolgu"); if (fillT) fillT.localScale = Vector3.zero; }
+            Update();
+        }
         void Update()
         {
             t += Time.deltaTime;
             float k = Mathf.Clamp01(t / dur);
             float pulse = 0.55f + 0.45f * Mathf.Sin(t * (8f + k * 18f));
-            Mat.SetFxColor(m, new Color(c.r, c.g, c.b, c.a * pulse * Mathf.Lerp(0.5f, 1f, k)));
+            if (edge == null) { Mat.SetFxColor(m, new Color(c.r, c.g, c.b, c.a * pulse * Mathf.Lerp(0.5f, 1f, k))); }
+            else
+            {
+                Mat.SetFxColor(m, new Color(c.r, c.g, c.b, 0.22f));
+                Mat.SetFxColor(edge, new Color(Mathf.Min(1, c.r * 1.3f), Mathf.Min(1, c.g * 1.3f), Mathf.Min(1, c.b * 1.3f), Mathf.Lerp(0.75f, 1f, pulse)));
+                Mat.SetFxColor(fill, new Color(c.r, c.g, c.b, 0.42f));
+                if (fillT) fillT.localScale = Vector3.one * k;
+            }
             if (t >= dur) Destroy(gameObject);
         }
-        void OnDestroy() { if (m) Destroy(m); }
+        void OnDestroy() { if (m) Destroy(m); if (edge) Destroy(edge); if (fill) Destroy(fill); }
     }
 
     /// <summary>Kamera sarsıntısı vb. için küçük koroutin yardımcıları.</summary>

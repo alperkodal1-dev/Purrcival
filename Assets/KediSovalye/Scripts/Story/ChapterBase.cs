@@ -23,6 +23,7 @@ namespace KediSovalye
             "gnasher" => "Captain Gnasher",
             "guardian" => "Corrupted Guardian",
             "shadewing" => "Shadewing",
+            "bromgar" => "Bromgar, Badger King",
             _ => ""
         };
 
@@ -78,6 +79,25 @@ namespace KediSovalye
             yield return new WaitForSeconds(0.3f);
         }
 
+        /// <summary>
+        /// İki noktayı (iki karakter) birlikte yandan çeken sinematik açı: aralarındaki mesafeye göre geri çekilir,
+        /// engelsiz ve kameraya yakın taraftan bakar, yavaşça yaklaşır. Kadraj koruması (FrameSubjects) ayrıca devrede.
+        /// </summary>
+        protected void ShotTwo(Vector3 a, Vector3 b, float height = 1f, float dur = 6f, float lift = 0.35f)
+        {
+            var mid = (a + b) / 2f + Vector3.up * height;
+            var ab = (b - a).Flat(); float sep = ab.magnitude;
+            var dir = sep > 0.01f ? ab / sep : Vector3.forward;
+            var side = Vector3.Cross(Vector3.up, dir);
+            bool blockedA = World.Blocked(mid + side * 5f, 1f), blockedB = World.Blocked(mid - side * 5f, 1f);
+            if (blockedA && !blockedB) side = -side;
+            else if (!blockedB && Vector3.Dot(side, CameraRig.I.transform.position - mid) < 0) side = -side;   // kameranın bulunduğu taraf
+            float dist = Mathf.Max(4.5f, sep * 0.9f + 3.5f);
+            var from = mid + side * dist + Vector3.up * dist * lift;
+            var to = from + (mid - from).normalized * Mathf.Min(1.2f, dist * 0.15f);
+            CameraRig.I.Shot(from, to, mid, dur);
+        }
+
         protected IEnumerator Say(params Line[] lines)
         {
             bool done = false;
@@ -97,6 +117,40 @@ namespace KediSovalye
         {
             var g = new List<EnemyAI>();
             foreach (var e in list) g.Add(EnemyAI.Spawn(e.kind, e.pos, 180 + rng.Range(-40, 40), transform));
+            return g;
+        }
+
+        /// <summary>
+        /// WC3 tarzı fare kampı: yakın dövüşçüler (asker/iri) önde sıra, sapancı ve büyücüler arkada; hepsi aynı yöne
+        /// (faceTo, genelde oyuncunun geleceği yön) bakar. props: arkalarına kamp ateşi, çadırlar, sancak kurulur.
+        /// </summary>
+        protected List<EnemyAI> Camp(Vector3 center, Vector3 faceTo, bool props, params Models.RatKind[] kinds)
+        {
+            var fwd = (faceTo - center).Flat();
+            if (fwd.sqrMagnitude < 0.01f) fwd = Vector3.back;
+            fwd.Normalize();
+            var right = Vector3.Cross(Vector3.up, fwd);
+            float yaw = Quaternion.LookRotation(fwd).eulerAngles.y;
+            if (props) RatCamp.Build(transform, center - fwd * 2.6f, yaw);
+            var front = new List<Models.RatKind>(); var back = new List<Models.RatKind>();
+            foreach (var k in kinds)
+                if (k == Models.RatKind.Sapanci || k == Models.RatKind.Buyucu || k == Models.RatKind.Okcu) back.Add(k); else front.Add(k);
+            // İri fare ön sıranın ortasında
+            front.Sort((a, b) => (a == Models.RatKind.Iri || a == Models.RatKind.Kalkan ? 0 : 1).CompareTo(b == Models.RatKind.Iri || b == Models.RatKind.Kalkan ? 0 : 1));   // iri/kalkanlı ortada önde
+            var g = new List<EnemyAI>();
+            void Row(List<Models.RatKind> row, float depth, float spacing)
+            {
+                for (int i = 0; i < row.Count; i++)
+                {
+                    int slot = (i % 2 == 0 ? 1 : -1) * ((i + 1) / 2);   // 0, -1, 1, -2, 2: ortadan dışa
+                    float x = slot * spacing + (row.Count % 2 == 0 ? spacing * 0.5f : 0f);
+                    var p = World.Resolve(center + fwd * depth + right * x, 0.45f);
+                    g.Add(EnemyAI.Spawn(row[i], p, yaw + rng.Range(-6f, 6f), transform));
+                }
+            }
+            Row(front, 0.9f, 1.5f);
+            Row(back, -0.9f, 1.8f);
+            foreach (var e in g) e.home = e.unit.Pos;
             return g;
         }
 
@@ -250,10 +304,12 @@ namespace KediSovalye
             // "MoonTemple": koddan Ay Tapınağı avlusu (Tripo TempleArena büyütülünce zemin kabartmaları devleşiyordu)
             bool temple = prop == "MoonTemple";
             bool summit = prop == "MountainSummit";
-            bool square = prop == "VillageSquare" || temple || summit;
+            bool cave = prop == "DragonCave";
+            bool square = prop == "VillageSquare" || temple || summit || cave;
             var go = prop == "VillageSquare" ? LevelBuilder.VillageSquareArena(transform, origin, ringR, 311)
                    : temple ? LevelBuilder.MoonTempleArena(transform, origin, ringR, 412)
                    : summit ? LevelBuilder.MountainSummitArena(transform, origin, ringR, 518)
+                   : cave ? CaveArena.Build(transform, origin, ringR, 733)
                    : Props.Decor(prop, transform, origin, prop == "MountainArena" ? 180f : 0f, scale);   // dağ: yüksek kayalar kuzeyde kalsın (kamerayı kapatmasın)
             if (go == null) { arena = null; yield break; }
             yield return UI.I.FadeTo(1f, 0.45f, Color.black);
@@ -374,21 +430,11 @@ namespace KediSovalye
 
             // ---- Çıkış yapısı (kapalı hali)
             var parts = new List<Transform>();
+            PawhavenGate.Extra gateExtra = null;
             switch (style)
             {
                 case ExitStyle.Doors:
-                    KS.Part(root, KS.Cube, stone, new Vector3(-2.3f, 2f, 0), new Vector3(0.9f, 4f, 0.9f));
-                    KS.Part(root, KS.Cube, stone, new Vector3(2.3f, 2f, 0), new Vector3(0.9f, 4f, 0.9f));
-                    KS.Part(root, KS.Cube, stone, new Vector3(0, 4.2f, 0), new Vector3(5.6f, 0.7f, 1f));
-                    var wood = Mat.Lit(KS.Hex("6b4423"), 0, 0.3f);
-                    for (int i = 0; i < 2; i++)
-                    {
-                        var hinge = KS.Node("mentese" + i, root, root.position + root.right * (i == 0 ? -1.85f : 1.85f));
-                        hinge.rotation = root.rotation;
-                        KS.Part(hinge, KS.Cube, wood, new Vector3(i == 0 ? 0.92f : -0.92f, 1.9f, 0), new Vector3(1.8f, 3.6f, 0.25f));
-                        KS.Part(hinge, KS.Cube, Mat.Lit(KS.Hex("2b2b30"), 0.8f, 0.5f), new Vector3(i == 0 ? 0.92f : -0.92f, 2.6f, -0.14f), new Vector3(1.6f, 0.15f, 0.05f));
-                        parts.Add(hinge);
-                    }
+                    parts.AddRange(PawhavenGate.Build(root, out gateExtra));
                     break;
                 case ExitStyle.Portal:
                     KS.Part(root, KS.Cylinder, stone, new Vector3(0, 0.15f, 0), new Vector3(5f, 0.15f, 5f));
@@ -494,12 +540,7 @@ namespace KediSovalye
             switch (style)
             {
                 case ExitStyle.Doors:
-                    for (float t = 0; t < 1f; t += Time.deltaTime / 1.4f)
-                    {
-                        float a = Mathf.SmoothStep(0, 1, t) * 100f;
-                        parts[0].localRotation = Quaternion.Euler(0, -a, 0); parts[1].localRotation = Quaternion.Euler(0, a, 0);
-                        yield return null;
-                    }
+                    yield return PawhavenGate.Open(root, parts, gateExtra);
                     break;
                 case ExitStyle.Portal:
                     var ring = KS.Part(root, MeshGen.Torus(1.6f, 0.12f), glow, new Vector3(0, 1.9f, 0), Vector3.zero, new Vector3(90, 0, 0), shadows: false).transform;

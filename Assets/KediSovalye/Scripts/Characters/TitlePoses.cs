@@ -192,7 +192,7 @@ namespace KediSovalye
             rig = GetComponent<Rig>();
             TitleClip.Play(this, rig != null ? rig.animator : GetComponentInChildren<Animator>(), "titlestand", "Assets/KediSovalye/Resources/Models/CatKnight.fbx", out graph);
             yield return null;
-            if (rig != null) rig.SetSheathed(true);   // kılıç sırtta, eller serbest
+            if (rig != null) rig.SetSheathed(true, true);   // kılıç sırtta, eller serbest
             cape = GetComponent<CapeWind>();
             if (cape != null) cape.wind = 1.3f;       // menüde gece rüzgârı
         }

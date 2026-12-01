@@ -51,7 +51,7 @@ namespace KediSovalye
             fullCam.fieldOfView = 24f; fullCam.nearClipPlane = 0.1f; fullCam.farClipPlane = 30f;
             fullCam.targetTexture = heroFullRT; fullCam.depth = -10;
             BuildHero();
-            string[] ids = { "hero", "elder", "king", "aldric", "rat", "nyxmaw", "gnasher", "guardian", "shadewing" };
+            string[] ids = { "hero", "elder", "king", "aldric", "rat", "nyxmaw", "gnasher", "guardian", "shadewing", "bromgar" };
             for (int i = 0; i < ids.Length; i++)
             {
                 var rt = MakeRT();
@@ -117,8 +117,10 @@ namespace KediSovalye
                 var ft = Models.FindDeep(model, "mixamorig:LeftFoot"); var toe = Models.FindDeep(model, "mixamorig:LeftToeBase");
                 if (ft != null && toe != null) { var f2 = (toe.position - ft.position).Flat(); if (f2.sqrMagnitude > 1e-6f) fwd = f2.normalized; }
                 if (fwd.sqrMagnitude < 0.01f) fwd = Vector3.forward;
-                cam.position = face + fwd * H * 0.95f + Vector3.up * H * 0.04f;
-                cam.LookAt(face);
+                // Baş + omuzlar kadraja girsin (eskiden sadece göz görünüyordu)
+                var look = face - Vector3.up * H * 0.06f;
+                cam.position = look + fwd * H * 1.55f + Vector3.up * H * 0.06f;
+                cam.LookAt(look);
                 return;
             }
             cam.localPosition = new Vector3(0, headHeight, dist);
@@ -173,13 +175,17 @@ namespace KediSovalye
             holder.SetParent(slot, false);
             switch (id)
             {
-                case "hero": Models.CatKnight(holder, new Models.CatOpts { swordId = SaveSystem.Data.equipped }); Frame(slot, 1.45f, 1.6f); break;
+                case "hero":
+                    Models.CatKnight(holder, new Models.CatOpts { swordId = SaveSystem.Data.equipped });
+                    GearVisuals.Refresh(holder.gameObject);   // diyalog portresinde de kuşanılan miğfer görünsün
+                    Frame(slot, 1.45f, 1.6f); break;
                 case "elder": Models.CatKnight(holder, new Models.CatOpts { elder = true, fur = KS.Hex("c9c4bd") }); Frame(slot, 1.45f, 1.6f); break;
                 case "king": Models.Rat(holder, Models.RatKind.Kral); Frame(slot, 1.55f, 1.8f); break;
                 case "aldric": Models.Arslan(holder); Frame(slot, 2.55f, 1.9f); break;
                 case "nyxmaw": Models.Wyrm(holder); Frame(slot, 4f, 4.5f); break;
                 case "gnasher": Models.Rat(holder, Models.RatKind.Kaptan); Frame(slot, 2.2f, 2.2f); break;
                 case "shadewing": Models.Shadewing(holder); Frame(slot, 2.6f, 3f); break;
+                case "bromgar": Folk.Model(holder, "Badger_King"); Frame(slot, 1.45f, 1.6f); break;
                 case "guardian":
                     if (Models.Guardian(holder) == null)
                         Models.CatKnight(holder, new Models.CatOpts { overrideMat = Mat.Lit(Color.white, 0.05f, 0.25f, default, Tex.Stone(12, KS.Hex("6f6a7a"), KS.Hex("a49eb0"))), bow = false });

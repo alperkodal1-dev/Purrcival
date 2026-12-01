@@ -71,9 +71,9 @@ namespace KediSovalye
         {
             if (unit.rig == null || unit.rig.backSocket == null) return;
             if (Unit.Nearest(unit.Pos, Team.Enemy, 7f) != null) lastCombat = Time.time;
-            bool want = sword.backCarry && Time.time - lastCombat > 4f && !unit.rig.Busy;
-            if (want && !unit.rig.sheathed) unit.rig.SetSheathed(true);
-            else if (!sword.backCarry && unit.rig.sheathed) unit.rig.SetSheathed(false);
+            // Her kılıç savaş dışında omuzdan sırta takılır (kedi ve Aldric), düşman yaklaşınca çekilir
+            bool want = Time.time - lastCombat > 4f && !unit.rig.Busy;
+            if (want && !unit.rig.sheathed) { unit.rig.SetSheathed(true); AudioFX.Play("equip", 0.3f, 0.1f); }
         }
 
         public int Level => SaveSystem.Data.level;
@@ -180,7 +180,7 @@ namespace KediSovalye
             u.radius = 0.75f; u.moveSpeed = 4.8f; u.attackRange = 2.6f; u.attackCooldown = 0.9f; u.hpBarHeight = 3.6f; u.showHpBar = false;
             var h = go.AddComponent<Hero>();
             h.unit = u; h.isAldric = true;
-            h.sword = new SwordDef { id = "aldric", name = "Lionheart", bonusDamage = 0, bonusCrit = 0.12f, manaRegen = 4f, bladeColor = KS.Hex("e9fbff"), glow = KS.Hex("2fd5ff") * 2.2f, guardColor = Pal.Gold, bladeLength = 1.25f, backCarry = true };   // dövüş dışında sırtta
+            h.sword = new SwordDef { id = "aldric", name = "Lionheart", bonusDamage = 0, bonusCrit = 0.12f, manaRegen = 4f, bladeColor = KS.Hex("ffb070"), glow = KS.Hex("ff3a00") * 2.0f, guardColor = Pal.Gold, bladeLength = 1.35f, flame = KS.Hex("ff5a14"), backCarry = true };   // alevli iblis kılıcı (Models/Sword_aldric)   // dövüş dışında sırtta
             var rig = Models.Arslan(go.transform);
             u.Init(rig, new Color(0.3f, 1f, 0.4f), 1.6f);
             go.AddComponent<XRayLayer>();   // engel arkasında altın siluet
@@ -241,7 +241,8 @@ namespace KediSovalye
             if (unit.rig && unit.rig.weapon)
             {
                 unit.rig.SetSheathed(false);
-                Models.BuildSword(unit.rig.weapon, sword);
+                if (isAldric) Models.BuildSword(unit.rig.weapon, sword);
+                else Models.CatDaggers(unit.rig, transform, sword);   // kedi: iki hançer
             }
             RecalcStats();
             Fx.Burst(unit.Pos + Vector3.up, sword.RarityColor, 30, 3f, 0.3f, 0.8f, -0.5f, true);

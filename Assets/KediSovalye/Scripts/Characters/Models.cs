@@ -50,6 +50,62 @@ namespace KediSovalye
 
         // ---------------------------------------------------------------- Kılıç
         /// <summary>Kabza başlangıçta (0,0,0), ağız +Y yönünde.</summary>
+        /// <summary>Kedi iki elde birer hançer taşır: kılıç modeli hançer boyuna küçülür, sol ele aynası; savaş dışında iki kalçada.</summary>
+        public const float DaggerScale = 0.5f;
+        public static void CatDaggers(Rig rig, Transform parent, SwordDef equipped)
+        {
+            // Görünüm her zaman yeşil parlayan kavisli hançer (Models/Sword_dagger); hasar/özellik kuşanılan kılıçtan gelir
+            var d = Resources.Load<GameObject>("Models/Sword_dagger") != null
+                ? new SwordDef { id = "dagger", name = equipped.name, rarity = equipped.rarity, bladeColor = KS.Hex("b8ff7a"), glow = KS.Hex("5cff2a") * 2.2f,
+                                 guardColor = KS.Hex("2a2a22"), bladeLength = 1.05f, bladeWidth = 0.09f, flame = KS.Hex("6dff3a") }
+                : equipped;
+            BuildSword(rig.weapon, d, DaggerScale);
+            var inst = rig.model;
+            if (rig.offhand == null && inst != null)
+            {
+                var lh = FindDeep(inst, "mixamorig:LeftHand") ?? FindDeep(inst, "LeftHand");
+                var hips = FindDeep(inst, "mixamorig:Hips") ?? FindDeep(inst, "Hips");
+                if (lh != null && hips != null)
+                {
+                    float sc(Transform t) => 1f / Mathf.Max(0.0001f, t.lossyScale.y);
+                    var off = new GameObject("SolHancerSoketi").transform;
+                    off.position = lh.position;
+                    off.rotation = Quaternion.LookRotation(parent.forward, Vector3.up);
+                    off.SetParent(lh, true); off.localScale = Vector3.one * sc(lh);
+                    // Kalça yuvaları: kabza yukarıda, ağız aşağı-arkaya (kemerdeki hançerler)
+                    float h = 1.75f;
+                    Transform Hip(float side)
+                    {
+                        var t = new GameObject(side > 0 ? "SagKalca" : "SolKalca").transform;
+                        t.position = hips.position + parent.right * side * h * 0.12f - parent.forward * h * 0.02f;
+                        t.rotation = parent.rotation * Quaternion.Euler(-20f, 0, 180f);
+                        t.SetParent(hips, true); t.localScale = Vector3.one * sc(hips);
+                        return t;
+                    }
+                    rig.backSocket = Hip(1f);
+                    rig.SetOffhand(off, Hip(-1f));
+                }
+            }
+            if (rig.offhand != null) BuildSword(rig.offhand, d, DaggerScale);
+            // Savuruş izi: her hançerin ucunda, kılıç renginde; sadece saldırırken çizilir
+            var c = d.glow.maxColorComponent > 0.3f ? d.glow / d.glow.maxColorComponent : d.RarityColor;
+            foreach (var p in new[] { rig.weapon, rig.offhand })
+            {
+                if (p == null) continue;
+                var tip = new GameObject("iz").transform;
+                tip.SetParent(p, false);
+                tip.localPosition = Vector3.up * (d.bladeLength * 0.55f) * DaggerScale / Mathf.Max(0.0001f, p.lossyScale.y) * p.lossyScale.y;
+                var tr = tip.gameObject.AddComponent<TrailRenderer>();
+                tr.time = 0.16f; tr.minVertexDistance = 0.02f;
+                tr.widthCurve = new AnimationCurve(new Keyframe(0, 0.09f), new Keyframe(1, 0f));
+                tr.material = Mat.FxAdd(new Color(c.r, c.g, c.b, 0.7f));
+                tr.colorGradient = new Gradient { colorKeys = new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(c, 1) }, alphaKeys = new[] { new GradientAlphaKey(0.8f, 0), new GradientAlphaKey(0f, 1) } };
+                tr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                tr.emitting = false;
+                tip.gameObject.AddComponent<SwingTrail>().rig = rig;
+            }
+        }
+
         public static Transform BuildSword(Transform pivot, SwordDef d, float s = 1f, Material over = null)
         {
             for (int i = pivot.childCount - 1; i >= 0; i--) Object.Destroy(pivot.GetChild(i).gameObject);
@@ -197,7 +253,7 @@ namespace KediSovalye
                 var custom = TryCustom(parent, o.elder ? "Elder" : "CatKnight", 1.75f);
                 if (custom != null)
                 {
-                    if (custom.weapon != null && !o.elder) BuildSword(custom.weapon, Items.Get(o.swordId));
+                    if (custom.weapon != null && !o.elder) CatDaggers(custom, parent, Items.Get(o.swordId));
                     if (!o.elder) custom.gameObject.AddComponent<CapeWind>();   // pelerin kemikleri rüzgârda
                     return custom;
                 }
@@ -369,7 +425,9 @@ namespace KediSovalye
 
         // ---------------------------------------------------------------- Aldric the Undying
         /// <summary>Aldric'in kılıcı (elde, sırtta ve giriş ekranında yere saplı hali aynı).</summary>
-        public static SwordDef AldricSword => new SwordDef { id = "aldric", bladeColor = KS.Hex("e9fbff"), glow = KS.Hex("2fd5ff") * 2.2f, guardColor = Pal.Gold, bladeLength = 1.25f };
+        /// <summary>Aldric'in taşıdığı kılıç: çantadan verilen efsanevi kılıç, yoksa kendi alevli iblis kılıcı.</summary>
+        public static SwordDef AldricWeapon => !string.IsNullOrEmpty(SaveSystem.Data.aldricSword) && Items.Swords.ContainsKey(SaveSystem.Data.aldricSword) ? Items.Get(SaveSystem.Data.aldricSword) : AldricSword;
+        public static SwordDef AldricSword => new SwordDef { id = "aldric", bladeColor = KS.Hex("ffb070"), glow = KS.Hex("ff3a00") * 2.0f, guardColor = Pal.Gold, bladeLength = 1.35f, flame = KS.Hex("ff5a14") };
 
         public static Rig Arslan(Transform parent)
         {
@@ -378,7 +436,7 @@ namespace KediSovalye
             {
                 if (custom.weapon != null)
                 {
-                    BuildSword(custom.weapon, AldricSword, 1.55f);
+                    BuildSword(custom.weapon, AldricWeapon, 1.55f);
                     // İki elle tutuş IK kapalı: dövüş animasyonlarında sol kolu gövdeye gömüp kaybettiriyordu (doğal animasyon kalır)
                 }
                 return custom;
@@ -446,11 +504,12 @@ namespace KediSovalye
         }
 
         // ---------------------------------------------------------------- Fareler
-        public enum RatKind { Asker, Sapanci, Iri, Kral, Kaptan }
+        public enum RatKind { Asker, Sapanci, Iri, Kral, Kaptan, Buyucu, Okcu, Kalkan }
 
         public static Rig Rat(Transform parent, RatKind kind)
         {
-            var custom = TryCustom(parent, "Rat_" + kind, kind == RatKind.Kral ? 2.2f : kind == RatKind.Kaptan ? 2.6f : kind == RatKind.Iri ? 1.7f : 1.25f);
+            string mdl = kind == RatKind.Okcu ? "Rat_Archer" : kind == RatKind.Kalkan ? "Rat_Shield" : "Rat_" + (kind == RatKind.Buyucu ? RatKind.Sapanci : kind);
+            var custom = TryCustom(parent, mdl, kind == RatKind.Kral ? 2.2f : kind == RatKind.Kaptan ? 2.6f : kind == RatKind.Iri ? 1.7f : kind == RatKind.Kalkan ? 1.45f : kind == RatKind.Okcu ? 1.3f : 1.25f);
             if (custom != null)
             {
                 if (custom.weapon != null) RatWeapon(custom.weapon, kind);
@@ -533,6 +592,13 @@ namespace KediSovalye
                     KS.Part(w, KS.Cube, rust, new Vector3(0.06f, 0.55f, 0), new Vector3(0.26f, 0.8f, 0.03f));
                     KS.Part(w, KS.Cube, Mat.Lit(KS.Hex("c9c9c9"), 0.9f, 0.6f), new Vector3(0.19f, 0.55f, 0), new Vector3(0.02f, 0.8f, 0.035f));
                     break;
+                case RatKind.Buyucu:
+                    // Kemik asa + zehir yeşili parlayan kafatası küre
+                    KS.Part(w, KS.Cylinder, Mat.Lit(KS.Hex("5a3a22"), 0, 0.3f), new Vector3(0, 0.3f, 0), new Vector3(0.035f, 0.45f, 0.035f));
+                    KS.Part(w, KS.Sphere, Mat.Lit(KS.Hex("ddd6c4"), 0, 0.4f), new Vector3(0, 0.78f, 0), new Vector3(0.13f, 0.11f, 0.13f));
+                    KS.Part(w, KS.Sphere, Mat.Lit(KS.Hex("7dff4a"), 0, 0.9f, KS.Hex("4dff1a") * 3f), new Vector3(0, 0.9f, 0), Vector3.one * 0.1f, shadows: false);
+                    Fx.Loop(w, new Vector3(0, 0.9f, 0), new Color(0.45f, 1f, 0.3f), 10, 0.3f, 0.12f, 0.8f, -0.3f, 0.06f, true);
+                    break;
                 case RatKind.Kral:
                     KS.Part(w, KS.Cylinder, gold, new Vector3(0, 0.3f, 0), new Vector3(0.04f, 0.42f, 0.04f));
                     KS.Part(w, KS.Sphere, Mat.Lit(KS.Hex("c27bff"), 0.1f, 0.95f, KS.Hex("9b30ff") * 3f), new Vector3(0, 0.78f, 0), Vector3.one * 0.13f);
@@ -571,6 +637,11 @@ namespace KediSovalye
                 // Kırmızı bandana + göz bandı
                 KS.Part(head, KS.Sphere, Mat.Lit(KS.Hex("a3141e"), 0, 0.25f), new Vector3(0, 0.19f, -0.02f), new Vector3(0.35f, 0.2f, 0.35f));
                 KS.Part(head, KS.Cube, Mat.Lit(KS.Hex("111111"), 0, 0.3f), new Vector3(0.08f, 0.15f, 0.15f), new Vector3(0.08f, 0.07f, 0.02f));
+            }
+            else if (kind == RatKind.Buyucu)
+            {
+                // Sivri büyücü kukuletası
+                KS.Part(head, MeshGen.Cone(10, 0.2f, 0.42f), Mat.Lit(KS.Hex("3b2450"), 0, 0.2f), new Vector3(0, 0.22f, -0.04f), Vector3.one, new Vector3(-15, 0, 0));
             }
             else if (kind == RatKind.Sapanci)
             {
@@ -683,6 +754,13 @@ namespace KediSovalye
                     KS.Part(w, KS.Cube, rust, new Vector3(0.07f, 0.6f, 0), new Vector3(0.3f, 0.9f, 0.03f));
                     KS.Part(w, KS.Cube, Mat.Lit(KS.Hex("c9c9c9"), 0.9f, 0.6f), new Vector3(0.22f, 0.6f, 0), new Vector3(0.02f, 0.9f, 0.035f));
                     break;
+                case RatKind.Buyucu:
+                    // Kemik asa + zehir yeşili parlayan kafatası küre
+                    KS.Part(w, KS.Cylinder, wood, new Vector3(0, 0.3f, 0), new Vector3(0.035f, 0.45f, 0.035f));
+                    KS.Part(w, KS.Sphere, Mat.Lit(KS.Hex("ddd6c4"), 0, 0.4f), new Vector3(0, 0.78f, 0), new Vector3(0.13f, 0.11f, 0.13f));
+                    KS.Part(w, KS.Sphere, Mat.Lit(KS.Hex("7dff4a"), 0, 0.9f, KS.Hex("4dff1a") * 3f), new Vector3(0, 0.9f, 0), Vector3.one * 0.1f, shadows: false);
+                    Fx.Loop(w, new Vector3(0, 0.9f, 0), new Color(0.45f, 1f, 0.3f), 10, 0.3f, 0.12f, 0.8f, -0.3f, 0.06f, true);
+                    break;
                 case RatKind.Kral:
                     var gold = Mat.Lit(Pal.Gold, 0.95f, 0.75f, KS.Hex("402800"));
                     KS.Part(w, KS.Cylinder, gold, new Vector3(0, 0.3f, 0), new Vector3(0.04f, 0.42f, 0.04f));
@@ -696,6 +774,8 @@ namespace KediSovalye
         /// Resources/Models/{name} altında bir prefab varsa onu kullanır (Tripo/Meshy/Mixamo modeli).
         /// Prefabın içinde Animator varsa "Speed" (float), "Attack", "Cast", "Spin", "Hit", "Die" (trigger) parametreleri beklenir.
         /// </summary>
+        public static Rig TryCustomPublic(Transform parent, string name, float height) => TryCustom(parent, name, height);
+
         static Rig TryCustom(Transform parent, string name, float height = 1.75f)
         {
             var prefab = Resources.Load<GameObject>("Models/" + name);

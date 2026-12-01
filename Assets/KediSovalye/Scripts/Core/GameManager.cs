@@ -179,6 +179,7 @@ namespace KediSovalye
             aldGo.transform.rotation = Quaternion.Euler(0, YawTo(aldGo.transform.position), 0);
             Models.Arslan(aldGo.transform);
             titleAldric = aldGo.AddComponent<TitleKnight>();
+            TitleLive.Build(T, aldGo.transform);   // dönen Ay Taşı, Aldric ruh parıltısı, sis, gökte Nyxmaw silueti
 
             // Kenarlarda ağaçlar (merkezi açık bırak)
             var r = new KS.Rng(5);

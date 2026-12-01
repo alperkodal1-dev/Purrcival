@@ -38,6 +38,16 @@ namespace KediSovalye
                 new[] { new Vector2(0, -38), new Vector2(0, -8), new Vector2(-14, 6), new Vector2(0, 14), new Vector2(14, 10), new Vector2(0, 26) }
             };
             LevelBuilder.Ground(transform, th, size, paths, 2.4f, 33);
+
+            // ---- Porsuk Klanı kampı (kalenin güneyi, kahramanın başladığı yer): demirhane, maden ağzı, Kral Bromgar
+            Props.Fit("BadgerForge", transform, new Vector3(-9f, 0, -33f), 35f, 3.6f); World.Add(new Vector3(-9f, 0, -33f), 2.2f);
+            MineMouth(new Vector3(9.5f, 0, -34f));
+            var bk = new GameObject("Bromgar"); bk.transform.SetParent(transform, false);
+            bk.transform.position = new Vector3(3.2f, 0, -28.5f); bk.transform.rotation = Quaternion.Euler(0, 200f, 0);
+            Folk.Model(bk.transform, "Badger_King"); World.Add(bk.transform.position, 0.6f);
+            bromgar = bk.transform;
+            // Gnawrath'ın şatosu kuzeyde, surların ardında yükselir
+            Props.Fit("RatCastle", transform, new Vector3(0, 0, 50f), 180f, 26f);
             castleStone = Mat.Lit(Color.white, 0, 0.22f, default, Tex.Stone(41, KS.Hex("3e3a44"), KS.Hex("6a6472"), 6), new Vector2(4, 2));
             // Dış surlar ve kuleler
             float h = 30;
@@ -77,8 +87,49 @@ namespace KediSovalye
             LevelBuilder.Backdrop(transform, "Castle", 62f, 40f);
         }
 
+        Transform bromgar;
+
+        /// <summary>Porsuk madeninin ağzı: kaya yığını + ahşap kemer + raylar + maden arabası (koddan).</summary>
+        void MineMouth(Vector3 p)
+        {
+            var root = KS.Node("MadenAgzi", transform, p);
+            root.rotation = Quaternion.Euler(0, -20f, 0);
+            var rock = Mat.Lit(Color.white, 0.05f, 0.15f, default, Tex.Stone(61, KS.Hex("5a554f"), KS.Hex("8a837a"), 0));
+            var wood = Mat.Lit(Color.white, 0, 0.25f, default, Tex.Wood());
+            var iron = Mat.Lit(KS.Hex("3a3a40"), 0.8f, 0.45f);
+            for (int i = 0; i < 7; i++)
+            {
+                float a = i / 6f * Mathf.PI;
+                KS.Part(root, KS.Sphere, rock, new Vector3(Mathf.Cos(a) * 2.6f, Mathf.Sin(a) * 2.6f + 0.4f, 0.6f), Vector3.one * (1.6f + (i % 2) * 0.5f));
+            }
+            KS.Part(root, KS.Sphere, Mat.Lit(KS.Hex("0c0a0a"), 0, 0), new Vector3(0, 1.2f, 0.9f), new Vector3(2.8f, 2.6f, 0.6f), shadows: false);   // karanlık ağız
+            foreach (var sx in new[] { -1.4f, 1.4f }) KS.Part(root, KS.Cube, wood, new Vector3(sx, 1.25f, 0.2f), new Vector3(0.28f, 2.5f, 0.28f));
+            KS.Part(root, KS.Cube, wood, new Vector3(0, 2.55f, 0.2f), new Vector3(3.4f, 0.3f, 0.35f));
+            foreach (var sx in new[] { -0.45f, 0.45f }) KS.Part(root, KS.Cube, iron, new Vector3(sx, 0.05f, -2.5f), new Vector3(0.06f, 0.06f, 6f));
+            for (int i = 0; i < 9; i++) KS.Part(root, KS.Cube, wood, new Vector3(0, 0.02f, -5f + i * 0.65f), new Vector3(1.3f, 0.06f, 0.18f));
+            var cart = KS.Node("araba", root, root.position + root.rotation * new Vector3(0, 0, -3.2f)); cart.rotation = root.rotation;
+            KS.Part(cart, KS.Cube, wood, new Vector3(0, 0.55f, 0), new Vector3(1.1f, 0.6f, 1.4f));
+            KS.Part(cart, KS.Sphere, Mat.Lit(KS.Hex("caa24a"), 0.7f, 0.6f), new Vector3(0, 0.95f, 0), new Vector3(0.9f, 0.35f, 1.1f));   // altın cevher
+            var l = new GameObject("madenFeneri").AddComponent<Light>(); l.transform.SetParent(root, false); l.transform.localPosition = new Vector3(1.6f, 2.2f, -0.4f);
+            l.type = LightType.Point; l.color = new Color(1f, 0.7f, 0.35f); l.range = 7f; l.intensity = 1.8f; l.shadows = LightShadows.None; l.gameObject.AddComponent<Flicker>();
+            World.Add(p, 2.6f);
+        }
+
         public override IEnumerator Run()
         {
+            // ---- Porsuk Klanı: Kral Bromgar karşılar, iki savaşçısını katar
+            if (bromgar != null)
+            {
+                yield return CinematicSay(bromgar.position, 6f,
+                    new Line("bromgar", "Hold, little cat! You carry the Moonstone's light. Aldric's light."),
+                    new Line("bromgar", "I am Bromgar, King of the Badger Clan. Our forges made his blade, three hundred years ago."),
+                    new Line("hero", "Then you know what Gnawrath is about to do. He wants to wake the wyrm."),
+                    new Line("bromgar", "His rats took our mines and chained my kin to dig his tunnels. Today we take them back."),
+                    new Line("bromgar", "Two of my best hammers will march with you. Break his gate, and the clan follows!"));
+                for (int i = 0; i < 2; i++)
+                    Folk.SpawnAlly(transform, "Badger_Warrior", World.Resolve(bromgar.position + new Vector3(i == 0 ? -1.6f : 1.6f, 0, 1.2f), 0.5f), 0f);
+                UI.I.Toast("Two Badger Warriors join you!");
+            }
             yield return Say(
                 new Line("", "King Gnawrath's castle. Purple banners, rusty cages, and a rat's eye in every corner."),
                 new Line("hero", "No more running, Gnawrath. I will find you in this castle."),
@@ -90,8 +141,8 @@ namespace KediSovalye
                 var hp = HidePoints[i];
                 var king = FleeingKing.Spawn(transform, hp, 180);
                 Objective("Catch King Gnawrath!");
-                var guards = Group((Models.RatKind.Asker, hp + new Vector3(-3, 0, -3)), (Models.RatKind.Asker, hp + new Vector3(3, 0, -3)),
-                                   (i == 2 ? Models.RatKind.Iri : Models.RatKind.Sapanci, hp + new Vector3(0, 0, 3)));
+                var guards = Camp(hp + new Vector3(0, 0, -2.5f), hp + new Vector3(0, 0, -12), false,
+                                  i == 2 ? Models.RatKind.Iri : Models.RatKind.Asker, Models.RatKind.Asker, Models.RatKind.Asker, Models.RatKind.Sapanci, Models.RatKind.Buyucu);
                 foreach (var g in guards) g.alerted = false;
                 guideTarget = hp; guideEnemies = null;   // görev oku kralın saklandığı yeri gösterir
                 // Yaklaşırken tuzaklar

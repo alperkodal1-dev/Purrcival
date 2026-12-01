@@ -56,7 +56,7 @@ namespace KediSovalye
             Props.Wall(transform, new Vector3(3.3f, 0, 20), new Vector3(37, 0, 20), 2.6f, stoneM);
 
             // Rün meydanı
-            Props.Tablet(transform, new Vector3(-3.6f, 0, -21), 180f);   // yazılı yüz kameraya (bize) dönük
+            altar = RiddleAltar.Build(transform, new Vector3(-3.6f, 0, -20.5f), 180f);   // bilmece sunağı (simgeler sırayla yükselir)
             Props.CatStatue(transform, new Vector3(-9, 0, -12), 90, 1.6f);
             Props.CatStatue(transform, new Vector3(9, 0, -12), -90, 1.6f);
             var platePos = new[] { new Vector3(4.5f, 0, -15.5f), new Vector3(4.5f, 0, -8.5f), new Vector3(-4.5f, 0, -15.5f), new Vector3(-4.5f, 0, -8.5f) };
@@ -125,15 +125,15 @@ namespace KediSovalye
                 new Line("aldric", "...Young knight..."),
                 new Line("hero", "Who's there?!"),
                 new Line("aldric", "Do not be afraid. I am Aldric. The seal on your sword has bound me to you. This temple is where I swore my oath."),
-                new Line("aldric", "These doors open to wisdom, not brute force. Read the words on the stone tablet.")
+                new Line("aldric", "These doors open to wisdom, not brute force. The old moon altar holds the answer. Read it.")
             );
 
             // Tablet
             var tabletGo = new GameObject("tabletEtkilesim");
             tabletGo.transform.SetParent(transform, false);
-            tabletGo.transform.position = new Vector3(-3.6f, 0, -22.2f);   // tabletin önü (kameraya bakan yüz)
-            Interactable.Add(tabletGo, "Read the Tablet", 2.4f, () => StartCoroutine(ReadTablet()));
-            Objective("Read the stone tablet");
+            tabletGo.transform.position = new Vector3(-3.6f, 0, -22.6f);   // tabletin önü (kameraya bakan yüz)
+            Interactable.Add(tabletGo, "Read the Altar", 2.4f, () => StartCoroutine(ReadTablet()));
+            Objective("Read the moon altar");
             var tb = Beacon(tabletGo.transform.position);
             guideTarget = tabletGo.transform.position;
             while (!tabletRead) yield return null;
@@ -265,10 +265,21 @@ namespace KediSovalye
             if (!firesSolved) { foreach (var b in braziers) b.SetLit(true, true); firesSolved = true; }
         }
 
+        RiddleAltar altar;
+
         IEnumerator ReadTablet()
         {
+            if (altar != null)
+            {
+                GameManager.I.Cutscene(true);
+                var ap = altar.transform.position;
+                CameraRig.I.Shot(ap + new Vector3(2.2f, 2.4f, -4.6f), ap + new Vector3(1.4f, 2.6f, -3.8f), ap + Vector3.up * 2.1f, 5f, closeUp: true);
+                yield return altar.Reveal();
+                CameraRig.I.EndOrbit();
+                GameManager.I.Cutscene(false);
+            }
             yield return Say(
-                new Line("", "Glowing ancient letters are carved into the tablet:"),
+                new Line("", "The rune ring flares, and four glowing symbols rise from the altar. Ancient words are carved beneath them:"),
                 new Line("", "\"First the MOON climbs the sky of night,\""),
                 new Line("", "\"Then the STARS awaken in her light,\""),
                 new Line("", "\"The WIND then whispers as dawn draws near,\""),
@@ -300,7 +311,7 @@ namespace KediSovalye
             else
             {
                 AudioFX.Play("wrong", 0.6f, 0);
-                UI.I.Toast("Wrong order! The runes went dark. Remember the tablet.");
+                UI.I.Toast("Wrong order! The runes went dark. Remember the altar.");
                 foreach (var q in plates) if (q.lit) q.SetLit(false);
                 runeProgress = 0;
                 guideTarget = NextPlate();

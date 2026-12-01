@@ -104,6 +104,53 @@ namespace KediSovalye
 
         void LateUpdate() => Apply(Time.unscaledDeltaTime);
 
+        // ---------------------------------------------------------------- Arkadan takip (WoW) kamerası
+        /// <summary>Ayarlar: true = kamera kahramanın arkasında (WoW), false = klasik yukarıdan (WC3).</summary>
+        public static bool Chase
+        {
+            get => ForceChase || PlayerPrefs.GetInt("cam_chase", 0) == 1;
+            set { PlayerPrefs.SetInt("cam_chase", value ? 1 : 0); PlayerPrefs.Save(); if (I != null && !value) { I.yaw = 0f; I.distance = DefaultDistance; } }
+        }
+        public static bool ForceChase;   // bot testi (-chase): oyuncunun ayarını değiştirmeden
+        const float ChaseDist = 6.8f;
+        float chasePitch = 22f, manualT, dragStartX;
+        int camFinger = -1;
+
+        /// <summary>
+        /// Sağ fare tuşu basılıyken sürükleme ya da ekranın sağ yarısında (arayüz dışında) parmak kaydırma: kamerayı döndürür.
+        /// Elle döndürülmediyse kahraman ileri giderken kamera yavaşça arkasına geçer.
+        /// </summary>
+        void ChaseInput(float dt)
+        {
+            Vector2 d = Vector2.zero;
+            if (Input.GetMouseButton(1)) d = new Vector2(Input.GetAxis("Mouse X"), Input.GetAxis("Mouse Y")) * 3.2f;
+            for (int i = 0; i < Input.touchCount; i++)
+            {
+                var t = Input.GetTouch(i);
+                if (t.phase == TouchPhase.Began && camFinger < 0 && t.position.x > Screen.width * 0.45f &&
+                    (UnityEngine.EventSystems.EventSystem.current == null || !UnityEngine.EventSystems.EventSystem.current.IsPointerOverGameObject(t.fingerId)))
+                { camFinger = t.fingerId; dragStartX = t.position.x; }
+                if (t.fingerId == camFinger)
+                {
+                    if (t.phase == TouchPhase.Moved) d = t.deltaPosition * 0.18f;
+                    if (t.phase == TouchPhase.Ended || t.phase == TouchPhase.Canceled) camFinger = -1;
+                }
+            }
+            if (d.sqrMagnitude > 0.0001f)
+            {
+                yaw += d.x;
+                chasePitch = Mathf.Clamp(chasePitch - d.y * 0.6f, 6f, 50f);
+                manualT = 1.8f;
+                return;
+            }
+            manualT -= dt;
+            var h = Hero.I;
+            if (manualT > 0 || h == null || h.unit.rig == null || h.unit.rig.speed01 < 0.3f) return;
+            // Sadece ileri giderken arkasına geç (yana basınca kamera dönerek sonsuz daire çizdirmesin)
+            if (h.joystick.sqrMagnitude > 0.05f && (h.joystick.y < 0.55f || Mathf.Abs(h.joystick.x) > 0.6f)) return;
+            yaw = Mathf.LerpAngle(yaw, target.eulerAngles.y, 1f - Mathf.Exp(-dt * 2.2f));
+        }
+
         void Apply(float dt)
         {
             Vector3 center;
@@ -125,8 +172,18 @@ namespace KediSovalye
             else
             {
                 if (target) focus = Vector3.Lerp(focus, target.position, dt <= 0 ? 1 : 1 - Mathf.Exp(-dt * 7f));
-                rot = Quaternion.Euler(pitch, yaw, 0);
-                center = focus + Vector3.up * 0.8f;
+                if (Chase && target && GameManager.I != null && GameManager.I.state != GameManager.State.Title)
+                {
+                    ChaseInput(dt);
+                    distance = Mathf.Lerp(distance, ChaseDist, 1f - Mathf.Exp(-dt * 4f));
+                    rot = Quaternion.Euler(chasePitch, yaw, 0);
+                    center = focus + Vector3.up * 1.5f;   // omuz hizasının biraz üstü
+                }
+                else
+                {
+                    rot = Quaternion.Euler(pitch, yaw, 0);
+                    center = focus + Vector3.up * 0.8f;
+                }
             }
             var pos = center - rot * Vector3.forward * distance;
             if (shotMode)
@@ -142,7 +199,7 @@ namespace KediSovalye
                 var look = shotMode ? shotLook : center;
                 bool close = shotMode && shotCloseUp;
                 pos = FrameSubjects(pos, rot, look, dt, close);   // yakın çekim: sadece kahraman, en fazla 4 m geri
-                if (!(shotMode && shotCloseUp)) pos = KeepLineOfSight(pos, look, dt);
+                pos = KeepLineOfSight(pos, look, dt);   // yakın çekimde de: önüne çit/kaya/sütun girmesin
                 if (!shotMode) rot = Quaternion.LookRotation(look - pos);
                 else rot = Quaternion.LookRotation(shotLook - pos);
             }

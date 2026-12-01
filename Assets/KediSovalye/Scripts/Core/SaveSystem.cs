@@ -16,6 +16,7 @@ namespace KediSovalye
         public int gold = 0;
         public int potions = 2;
         public string equipped = "patikoy";
+        public string aldricSword;   // çantadan Aldric'e verilen efsanevi kılıç (yoksa kendi alevli kılıcı)
         public List<string> swords = new List<string> { "patikoy" };
         public List<string> openedChests = new List<string>();
         public List<string> gear = new List<string>();          // Sahip olunan ekipman (miğfer, zırh, kolye, yüzük)

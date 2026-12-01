@@ -133,8 +133,8 @@ namespace KediSovalye
             });
             Add(new SwordDef
             {
-                id = "volkan", name = "Emberheart", rarity = Rarity.Efsanevi, bonusDamage = 30, bonusCrit = 0.1f, burnDps = 14, droppable = true, dropTier = 3,
-                lore = "Cooled in the lava of the eclipse volcano. It never stops glowing.",
+                id = "volkan", name = "Emberheart", rarity = Rarity.Efsanevi, bonusDamage = 16, bonusCrit = 0.08f, burnDps = 8, droppable = false,
+                lore = "Captain Gnasher's prize, stolen from a forgotten dwarven forge. Lava still flows through its cracked blade, and it burns all it touches.",
                 bladeColor = KS.Hex("ffb070"), glow = KS.Hex("ff3a00") * 2.2f, guardColor = KS.Hex("2a1208"), bladeLength = 1.18f, flame = KS.Hex("ff5a14")
             });
             AddBossSword();

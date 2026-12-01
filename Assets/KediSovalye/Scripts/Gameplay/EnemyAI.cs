@@ -16,6 +16,7 @@ namespace KediSovalye
 
         Unit target;
         float attackTimer;
+        float healT = 3f;   // büyücü: yaralı arkadaşı iyileştirme beklemesi
         float thinkT;
         protected bool busy;
 
@@ -37,6 +38,16 @@ namespace KediSovalye
                 case Models.RatKind.Sapanci:
                     u.displayName = "Gnawling Slinger"; u.maxHp = 50; u.damage = 8; u.moveSpeed = 3.3f; u.attackRange = 8f; u.attackCooldown = 2f;
                     u.xpReward = 30; u.goldReward = 4; u.radius = 0.38f; u.hpBarHeight = 1.4f; break;
+                case Models.RatKind.Buyucu:
+                    u.displayName = "Gnawling Shaman"; u.maxHp = 60; u.damage = 13; u.moveSpeed = 3.2f; u.attackRange = 9f; u.attackCooldown = 2.4f;
+                    u.xpReward = 40; u.goldReward = 5; u.radius = 0.38f; u.hpBarHeight = 1.5f; break;
+                case Models.RatKind.Okcu:
+                    u.displayName = "Gnawling Archer"; u.maxHp = 55; u.damage = 10; u.moveSpeed = 3.4f; u.attackRange = 11f; u.attackCooldown = 2.2f;
+                    u.xpReward = 32; u.goldReward = 4; u.radius = 0.38f; u.hpBarHeight = 1.5f; break;
+                case Models.RatKind.Kalkan:
+                    u.displayName = "Gnawling Shieldbearer"; u.maxHp = 150; u.damage = 12; u.moveSpeed = 3.0f; u.attackRange = 1.3f; u.attackCooldown = 1.7f; u.armor = 6;
+                    u.frontBlock = 0.7f;   // önden gelen hasarın %70'ini kalkanla keser: arkasına dolaş
+                    u.xpReward = 45; u.goldReward = 6; u.radius = 0.48f; u.hpBarHeight = 1.7f; break;
                 case Models.RatKind.Iri:
                     u.displayName = "Brute Rat"; u.maxHp = 230; u.damage = 20; u.moveSpeed = 2.9f; u.attackRange = 1.6f; u.attackCooldown = 1.8f; u.armor = 4;
                     u.xpReward = 70; u.goldReward = 10; u.radius = 0.55f; u.hpBarHeight = 1.9f; break;
@@ -145,7 +156,17 @@ namespace KediSovalye
 
             float d = KS.FlatDist(unit.Pos, target.Pos);
             float reach = unit.attackRange + target.radius;
-            if (kind == Models.RatKind.Sapanci && d < 3.5f)
+            if (kind == Models.RatKind.Buyucu)
+            {
+                healT -= dt;
+                if (healT <= 0)
+                {
+                    healT = 1f;
+                    var ally = HurtAlly(9f);
+                    if (ally != null) { healT = 7f; StartCoroutine(HealAlly(ally)); return; }
+                }
+            }
+            if ((kind == Models.RatKind.Sapanci || kind == Models.RatKind.Buyucu || kind == Models.RatKind.Okcu) && d < 3.5f)
             {
                 // Sapancı mesafesini korur
                 unit.Move(unit.Pos - target.Pos, dt, 0.9f);
@@ -178,6 +199,39 @@ namespace KediSovalye
             }
         }
 
+        Unit HurtAlly(float range)
+        {
+            Unit best = null; float bestPct = 0.7f;
+            foreach (var u in Unit.All)
+            {
+                if (u.team != Team.Enemy || u.Dead || u.isBoss) continue;
+                if (KS.FlatDist(u.Pos, unit.Pos) > range) continue;
+                float pct = u.hp / u.maxHp;
+                if (pct < bestPct) { bestPct = pct; best = u; }
+            }
+            return best;
+        }
+
+        /// <summary>Büyücü: asasını kaldırır, yaralı arkadaşına yeşil ışıkla can basar (WC3 şaman gibi).</summary>
+        IEnumerator HealAlly(Unit ally)
+        {
+            busy = true;
+            unit.FaceInstant(ally.Pos - unit.Pos);
+            unit.rig.Play("attack", 0.5f);
+            var green = new Color(0.45f, 1f, 0.3f);
+            Fx.Burst(unit.Pos + Vector3.up * 1.4f, green, 12, 1.5f, 0.15f, 0.5f, 0.5f, true);
+            yield return new WaitForSeconds(0.45f);
+            if (!unit.Dead && ally != null && !ally.Dead)
+            {
+                ally.Heal(ally.maxHp * 0.3f);
+                Fx.Burst(ally.Pos + Vector3.up * 0.8f, green, 20, 2f, 0.18f, 0.8f, -1.5f, true, 0.5f);
+                Fx.Shockwave(ally.Pos, green, 1.2f, 0.35f);
+                AudioFX.Play("heal", 0.35f);
+            }
+            yield return new WaitForSeconds(0.3f);
+            busy = false;
+        }
+
         IEnumerator Attack(Unit t)
         {
             busy = true;
@@ -188,7 +242,17 @@ namespace KediSovalye
             yield return new WaitForSeconds(kind == Models.RatKind.Iri ? 0.6f : 0.3f);
             if (!unit.Dead && t != null && !t.Dead)
             {
-                if (kind == Models.RatKind.Sapanci)
+                if (kind == Models.RatKind.Buyucu)
+                {
+                    Projectile.Fire(unit, unit.Pos + Vector3.up * 1.3f + transform.forward * 0.4f, t, 9f, unit.damage, new Color(0.45f, 1f, 0.3f), true);
+                    AudioFX.Play("magic", 0.3f);
+                }
+                else if (kind == Models.RatKind.Okcu)
+                {
+                    Projectile.Fire(unit, unit.Pos + Vector3.up * 1.1f + transform.forward * 0.4f, t, 17f, unit.damage, new Color(0.55f, 0.4f, 0.25f), false);
+                    AudioFX.Play("swing", 0.25f);
+                }
+                else if (kind == Models.RatKind.Sapanci)
                 {
                     Projectile.Fire(unit, unit.Pos + Vector3.up * 1f + transform.forward * 0.4f, t, 11f, unit.damage, new Color(0.6f, 0.55f, 0.5f), false);
                     AudioFX.Play("swing", 0.3f);

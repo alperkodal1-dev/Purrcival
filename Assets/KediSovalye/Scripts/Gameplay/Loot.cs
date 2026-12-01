@@ -38,33 +38,13 @@ namespace KediSovalye
 
         static Gear()
         {
-            // ---- Miğferler
-            A(new GearDef { id = "h_leather", name = "Leather Cap", slot = GearSlot.Helm, rarity = Rarity.Siradan, tier = 0, hp = 25, armor = 1, lore = "Smells of hay and courage." });
-            A(new GearDef { id = "h_guard", name = "Village Guard Helm", slot = GearSlot.Helm, rarity = Rarity.Nadir, tier = 0, hp = 45, armor = 3, lore = "Dented, but it has stopped many a rat club." });
-            A(new GearDef { id = "h_moon", name = "Moonsilver Helm", slot = GearSlot.Helm, rarity = Rarity.Destansi, tier = 1, hp = 70, armor = 4, manaRegen = 1f, lore = "The temple's light still lingers in its silver." });
-            A(new GearDef { id = "h_lion", name = "Lionmane Crown", slot = GearSlot.Helm, rarity = Rarity.Efsanevi, tier = 3, hp = 110, armor = 6, dmgPct = 0.08f, lore = "Worn by the knights who stood beside Aldric." });
-            A(new GearDef { id = "h_horned", name = "Horned Warhelm", slot = GearSlot.Helm, rarity = Rarity.Efsanevi, tier = 3, hp = 120, armor = 7, crit = 0.06f, lore = "Its great horns were carved from Nyxmaw's shed crown. Enemies flee at the sight of it." });
-            // ---- Çizme (destansı)
-            A(new GearDef { id = "b_moonstride", name = "Moonstride Boots", slot = GearSlot.Boots, rarity = Rarity.Destansi, tier = 1, speedPct = 0.12f, armor = 3, hp = 30, lore = "Light as moonlight; every step leaves a faint silver glow." });
-            A(new GearDef { id = "h_whisker", name = "Whisker Visor", slot = GearSlot.Helm, rarity = Rarity.Nadir, tier = 2, hp = 40, crit = 0.04f, lore = "Lets a cat's whiskers feel the wind of every blow." });
-            // ---- Zırhlar
-            A(new GearDef { id = "a_padded", name = "Padded Vest", slot = GearSlot.Armor, rarity = Rarity.Siradan, tier = 0, hp = 30, armor = 2, lore = "Stitched by Elder Moonwhisker herself." });
-            A(new GearDef { id = "a_chain", name = "Pawhaven Chainmail", slot = GearSlot.Armor, rarity = Rarity.Nadir, tier = 0, hp = 55, armor = 5, lore = "Every ring was forged by Master Scratch." });
-            A(new GearDef { id = "a_temple", name = "Temple Warden Plate", slot = GearSlot.Armor, rarity = Rarity.Destansi, tier = 1, hp = 90, armor = 8, lore = "Taken from the guardian's own stone heart." });
-            A(new GearDef { id = "a_scale", name = "Dragonscale Mail", slot = GearSlot.Armor, rarity = Rarity.Destansi, tier = 2, hp = 80, armor = 7, lifesteal = 0.03f, lore = "Warm to the touch, as if it still breathes." });
-            A(new GearDef { id = "a_oath", name = "Oathkeeper Plate", slot = GearSlot.Armor, rarity = Rarity.Efsanevi, tier = 3, hp = 150, armor = 11, lore = "Aldric's oath is engraved on every plate." });
-            // ---- Kolyeler
-            A(new GearDef { id = "m_fang", name = "Rat Fang Necklace", slot = GearSlot.Amulet, rarity = Rarity.Siradan, tier = 0, dmgPct = 0.04f, lore = "A trophy from the first rat you ever beat." });
-            A(new GearDef { id = "m_moon", name = "Moonbead Amulet", slot = GearSlot.Amulet, rarity = Rarity.Nadir, tier = 0, manaRegen = 1.5f, hp = 20, lore = "Hums softly whenever the moon is out." });
-            A(new GearDef { id = "m_star", name = "Starlight Pendant", slot = GearSlot.Amulet, rarity = Rarity.Destansi, tier = 1, dmgPct = 0.08f, crit = 0.04f, lore = "A sliver of a fallen star, set in silver." });
-            A(new GearDef { id = "m_heart", name = "Heart of the Wyrm", slot = GearSlot.Amulet, rarity = Rarity.Efsanevi, tier = 3, dmgPct = 0.12f, lifesteal = 0.05f, lore = "It beats once for every enemy you fell." });
-            A(new GearDef { id = "m_bell", name = "Silver Collar Bell", slot = GearSlot.Amulet, rarity = Rarity.Nadir, tier = 1, speedPct = 0.08f, hp = 25, lore = "Its chime is the last thing a rat hears." });
-            // ---- Yüzükler
-            A(new GearDef { id = "r_copper", name = "Copper Paw Ring", slot = GearSlot.Ring, rarity = Rarity.Siradan, tier = 0, crit = 0.03f, lore = "Fits a paw perfectly. Mostly." });
-            A(new GearDef { id = "r_swift", name = "Ring of Swift Paws", slot = GearSlot.Ring, rarity = Rarity.Nadir, tier = 0, speedPct = 0.08f, crit = 0.02f, lore = "Light as a whisker, quick as a pounce." });
-            A(new GearDef { id = "r_blood", name = "Bloodmoon Ring", slot = GearSlot.Ring, rarity = Rarity.Destansi, tier = 2, lifesteal = 0.05f, dmgPct = 0.05f, lore = "Glows red when the eclipse is near." });
-            A(new GearDef { id = "r_sage", name = "Sage's Signet", slot = GearSlot.Ring, rarity = Rarity.Destansi, tier = 1, manaRegen = 2.5f, crit = 0.03f, lore = "Elder Moonwhisker wore it in her adventuring days." });
-            A(new GearDef { id = "r_eclipse", name = "Eclipse Band", slot = GearSlot.Ring, rarity = Rarity.Efsanevi, tier = 3, crit = 0.1f, dmgPct = 0.06f, speedPct = 0.05f, lore = "Half light, half shadow. Wholly deadly." });
+            // Oyunda sadece iki tür eşya var:
+            // 1) Her ırkın kralından düşen EFSANEVİ eşya (kahramanın üstünde görünür): fare kralı → miğfer, ejder kralı → zırh
+            // 2) İki NADİR yüzük (ilk iki boss)
+            A(new GearDef { id = "h_horned", name = "Berserker Wolfhelm", slot = GearSlot.Helm, rarity = Rarity.Efsanevi, tier = 3, hp = 120, armor = 7, crit = 0.06f, lore = "King Gnawrath's stolen war helm, forged in the shape of a snarling wolf with Nyxmaw's shed horns. Its red eyes burn in battle. Rats flee at the sight of it." });
+            A(new GearDef { id = "a_oath", name = "Eclipse Wyrmplate", slot = GearSlot.Armor, rarity = Rarity.Efsanevi, tier = 4, hp = 150, armor = 11, lifesteal = 0.04f, lore = "Hammered from the scales of the Eclipse Wyrm. Aldric's oath glows on every plate." });
+            A(new GearDef { id = "r_swift", name = "Ring of Swift Paws", slot = GearSlot.Ring, rarity = Rarity.Nadir, tier = 0, speedPct = 0.08f, crit = 0.03f, lore = "Shadewing hoarded it in its nest, a trinket stolen from Pawhaven's fastest scout." });
+            A(new GearDef { id = "r_moon", name = "Moonbead Ring", slot = GearSlot.Ring, rarity = Rarity.Nadir, tier = 1, manaRegen = 2f, hp = 30, lore = "The temple guardian kept it beneath its stone heart. It hums when the moon is out." });
         }
 
         public static GearDef Get(string id) => id != null && All.TryGetValue(id, out var g) ? g : null;
@@ -85,6 +65,16 @@ namespace KediSovalye
             AudioFX.Play("equip", 0.7f);
             Hero.I?.RecalcStats();
             PortraitStudio.I?.RefreshHeroSword();
+            // Efsanevi kuşanınca kahraman değişir: altın ışık sütunu + şok dalgası, oyuncu yeni görünümü fark etsin
+            if (g.rarity == Rarity.Efsanevi && Hero.I != null)
+            {
+                var hp = Hero.I.unit.Pos; var c = Items.RarityColor(g.rarity);
+                Fx.Pillar(hp, c, 6f, 0.9f, 1.4f);
+                Fx.Shockwave(hp, c, 3f, 0.5f);
+                Fx.Burst(hp + Vector3.up * 1.2f, c, 40, 4f, 0.2f, 1f, -0.5f, true, 0.6f);
+                CameraRig.I?.Shake(0.12f, 0.25f);
+                AudioFX.Play("levelup", 0.6f);
+            }
         }
 
         /// <summary>Kabaca eşya gücü (karşılaştırma oku için).</summary>
@@ -144,12 +134,22 @@ namespace KediSovalye
         public static void OnEnemyDied(Unit u)
         {
             if (Hero.I == null || u.team != Team.Enemy) return;
+            if (u.isBoss) Chest.RevealAll();   // boss ölünce bölümün gizli sandıkları belirir
             int tier = GameManager.I != null ? Mathf.Clamp(GameManager.I.Chapter, 0, 4) : 0;
             // Ganimet sadece bossta: bölüm başına tek bir efsanevi eşya (yoksa destansı), cesedin yerinde beliren hazine sandığında
             if (GameManager.I != null && GameManager.I.Chapter != dropChapter) { dropChapter = GameManager.I.Chapter; dropsThisChapter = 0; legendThisChapter = false; }
             if (!u.isBoss || legendThisChapter) return;
-            var id = Roll(tier, Rarity.Efsanevi, true) ?? Roll(tier, Rarity.Destansi, true);
-            if (id == null) return;
+            // Sabit ganimet: kralların efsanevisi, ilk iki bossun nadir yüzüğü. Diğer bosslar eşya düşürmez.
+            var ai = u.GetComponent<EnemyAI>();
+            // İlk ganimet: Gnasher → efsanevi lav kılıcı Emberheart. Muhafız ve Shadewing → nadir yüzükler.
+            string id = ai is RatKingAI ? "h_horned" : ai is WyrmAI ? "a_oath" : ai is CaptainAI ? "volkan" : ai is GuardianAI ? "r_moon" : ai is ShadewingAI ? "r_swift" : null;
+            if (id == null || SaveSystem.Data.gear.Contains(id) || SaveSystem.Data.swords.Contains(id)) return;
+            if (ai is WyrmAI)
+            {
+                if (((BossAI)ai).skipTier) return;   // ara bölümde Aldric'in mühürlediği genç Nyxmaw
+                // Final: sandık yerine doğrudan kuşanılır, kutlamada kahraman yeni zırhıyla görünür
+                Loot.Give(id); Gear.Equip(id); return;
+            }
             legendThisChapter = true; dropsThisChapter++;
             BossChest.Spawn(u.Pos, Hero.I.unit.Pos, id);
         }

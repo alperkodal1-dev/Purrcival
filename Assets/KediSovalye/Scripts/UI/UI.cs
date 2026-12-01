@@ -195,9 +195,10 @@ namespace KediSovalye
             objectiveText.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.9f);
             objectiveBox = box.gameObject; objectiveBox.SetActive(false);
             // Çanta ve menü: kahraman çerçevesinin altında küçük düğmeler
-            var bag = UISkin.Button(hud, "Bag", new Vector2(0, 1), new Vector2(92, -240), new Vector2(160, 72), ShowInventory, 26);   // dokunmatik: en az ~72 px
+            // Çanta sağ altta, saldırı düğmesinin üstünde (başparmak erişimi); duraklat sol üstte çerçevenin altında
+            var bag = UISkin.Button(hud, "Bag", BagAnchor, BagPos, new Vector2(150, 68), ShowInventory, 24);   // dokunmatik: en az ~68 px
             bagButton = (RectTransform)bag.transform;
-            UISkin.Button(hud, "II", new Vector2(0, 1), new Vector2(214, -240), new Vector2(72, 72), () => GameManager.I.Pause(true), 26);
+            UISkin.Button(hud, "II", new Vector2(0, 1), new Vector2(60, -240), new Vector2(72, 72), () => GameManager.I.Pause(true), 26);
         }
 
         void BuildMinimap()
@@ -377,7 +378,7 @@ namespace KediSovalye
         {
             if (toastBox != null) Destroy(toastBox.gameObject);
             toastBox = UISkin.Rect("Toast", overlayLayer, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -178), new Vector2(900, 56));
-            toastBox.sizeDelta = new Vector2(1000, 60);
+            toastBox.sizeDelta = new Vector2(760, 44);
             toastBox.gameObject.AddComponent<CanvasGroup>();
             var band = UISkin.Img(toastBox, UISkin.Radial, new Color(0, 0, 0, 0.92f)); band.raycastTarget = false;
             band.rectTransform.localScale = new Vector3(1f, 1.6f, 1f);
@@ -386,7 +387,7 @@ namespace KediSovalye
                 var ln = UISkin.Rect("cizgi", toastBox, new Vector2(0.5f, y), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(700, 2));
                 UISkin.Img(ln, UISkin.Radial, new Color(1f, 0.82f, 0.4f, 0.9f)).raycastTarget = false;
             }
-            toastText = UISkin.Label(toastBox, "", 27, new Color(1f, 0.9f, 0.45f), TextAnchor.MiddleCenter, true);
+            toastText = UISkin.Label(toastBox, "", 21, new Color(1f, 0.9f, 0.45f), TextAnchor.MiddleCenter, true);
             toastText.gameObject.AddComponent<Outline>().effectColor = new Color(0.15f, 0.06f, 0, 1f);
             toastText.gameObject.AddComponent<Shadow>().effectColor = new Color(0, 0, 0, 0.8f);
             toastBox.gameObject.SetActive(false);
@@ -437,7 +438,7 @@ namespace KediSovalye
             if (toastBox == null) return;
             toastText.text = Loc.T(text);
             toastBox.gameObject.SetActive(true);
-            toastT = 3.5f;
+            toastT = 2.6f;
         }
 
         public void SetBoss(Unit b)
@@ -455,7 +456,7 @@ namespace KediSovalye
             if (toastT > 0)
             {
                 toastT -= Time.unscaledDeltaTime;
-                if (toastBox && toastBox.TryGetComponent<CanvasGroup>(out var tcg)) tcg.alpha = Mathf.Clamp01(toastT / 0.6f) * Mathf.Clamp01((3.5f - toastT) / 0.2f);
+                if (toastBox && toastBox.TryGetComponent<CanvasGroup>(out var tcg)) tcg.alpha = Mathf.Clamp01(toastT / 0.6f) * Mathf.Clamp01((2.6f - toastT) / 0.2f);
                 if (toastT <= 0 && toastBox) toastBox.gameObject.SetActive(false);
             }
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -539,13 +540,24 @@ namespace KediSovalye
             for (int i = n; i < enemyBars.Count; i++) enemyBars[i].transform.parent.gameObject.SetActive(false);
         }
 
+        Vector2 tapDownPos;
+
         /// <summary>Dünyaya dokunma/tıklama: düşmana dokun → saldır, yere dokun → yürü (WC3 tarzı).</summary>
         void HandleWorldTap()
         {
             if (!GameManager.CanControl || Joystick.Active) return;
             Vector2 pos; bool tap = false; int id = -1;
-            if (Input.touchCount == 1 && Input.GetTouch(0).phase == TouchPhase.Began) { pos = Input.GetTouch(0).position; tap = true; id = Input.GetTouch(0).fingerId; }
-            else if (Input.GetMouseButtonDown(0) || Input.GetMouseButtonDown(1)) { pos = Input.mousePosition; tap = true; }
+            bool chase = CameraRig.Chase;
+            if (!chase && Input.touchCount == 1 && Input.GetTouch(0).phase == TouchPhase.Began) { pos = Input.GetTouch(0).position; tap = true; id = Input.GetTouch(0).fingerId; }
+            else if (chase && Input.touchCount == 1)
+            {
+                // Arkadan kamerada parmak kaydırma kamerayı döndürür: dokunuş, parmak kalkınca ve neredeyse hiç kaymadıysa sayılır
+                var t0 = Input.GetTouch(0);
+                if (t0.phase == TouchPhase.Began) { tapDownPos = t0.position; return; }
+                if (t0.phase != TouchPhase.Ended || (t0.position - tapDownPos).magnitude > 25f * Screen.height / 1080f) return;
+                pos = t0.position; tap = true; id = t0.fingerId;
+            }
+            else if (Input.GetMouseButtonDown(0) || (!chase && Input.GetMouseButtonDown(1))) { pos = Input.mousePosition; tap = true; }
             else return;
             if (!tap) return;
             if (EventSystem.current != null && (id >= 0 ? EventSystem.current.IsPointerOverGameObject(id) : EventSystem.current.IsPointerOverGameObject())) return;
@@ -839,11 +851,11 @@ namespace KediSovalye
 
         IEnumerator IconToastCo(Sprite sprite, Texture tex, Color glow, string header, RectTransform flyTo)
         {
-            const float S = 132f;
-            var root = UISkin.Rect("SimgeBildirim", overlayLayer, new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(0, -300), new Vector2(S, S));
+            const float S = 64f;   // küçük ve sade: ekranın ortasını kapatmasın
+            var root = UISkin.Rect("SimgeBildirim", overlayLayer, new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(0, -150), new Vector2(S, S));
             var cg = root.gameObject.AddComponent<CanvasGroup>(); cg.blocksRaycasts = false; cg.interactable = false;
             // Koyu yumuşak zemin: renkli hale her arka planda (ör. turuncu lavda turuncu efsanevi) seçilsin
-            UISkin.Img(UISkin.Stretch("golge", root, -120), UISkin.Radial, new Color(0, 0, 0, 0.7f)).raycastTarget = false;
+            UISkin.Img(UISkin.Stretch("golge", root, -30), UISkin.Radial, new Color(0, 0, 0, 0.5f)).raycastTarget = false;
             var gl = Color.Lerp(glow, Color.white, 0.25f);
             // Arkada yavaş dönen ışınlar + yumuşak hale
             var rays = UISkin.Stretch("isinlar", root, -95);
@@ -854,7 +866,8 @@ namespace KediSovalye
                 UISkin.Img(ray, UISkin.Radial, new Color(gl.r, gl.g, gl.b, 0.45f)).raycastTarget = false;
             }
             rays.gameObject.AddComponent<SpinUI>();
-            var halo = UISkin.Img(UISkin.Stretch("hale", root, -48), UISkin.Radial, new Color(gl.r, gl.g, gl.b, 0.9f)); halo.raycastTarget = false;
+            rays.gameObject.SetActive(false);
+            var halo = UISkin.Img(UISkin.Stretch("hale", root, -18), UISkin.Radial, new Color(gl.r, gl.g, gl.b, 0.9f)); halo.raycastTarget = false;
             // Çerçeve: altın kenar + koyu iç, içinde simge
             UISkin.Img(UISkin.Stretch("kenar", root, -5), UISkin.Square, Color.Lerp(UISkin.Gold, glow, 0.35f)).raycastTarget = false;
             UISkin.Img(UISkin.Stretch("ic", root, 0), UISkin.Square, new Color(0.04f, 0.03f, 0.05f, 1f)).raycastTarget = false;
@@ -863,11 +876,11 @@ namespace KediSovalye
             else { var ri = iconRt.gameObject.AddComponent<RawImage>(); ri.texture = tex; ri.raycastTarget = false; }
             var flash = UISkin.Img(UISkin.Stretch("parilti", root, 0), UISkin.Square, new Color(1, 1, 1, 0.9f)); flash.raycastTarget = false;
             // Küçük başlık (WoW "New Spell" gibi); adı/açıklaması yok
-            var hdrRt = UISkin.Rect("baslik", root, new Vector2(0.5f, 1), new Vector2(0.5f, 0), new Vector2(0, 30), new Vector2(460, 44));
-            var hdr = UISkin.Label(hdrRt, Loc.T(header), 26, Color.Lerp(glow, Color.white, 0.3f), TextAnchor.MiddleCenter, true);
+            var hdrRt = UISkin.Rect("baslik", root, new Vector2(0.5f, 1), new Vector2(0.5f, 0), new Vector2(0, 18), new Vector2(300, 28));
+            var hdr = UISkin.Label(hdrRt, Loc.T(header), 17, Color.Lerp(glow, Color.white, 0.3f), TextAnchor.MiddleCenter, true);
             hdr.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.9f);
             var hcg = hdrRt.gameObject.AddComponent<CanvasGroup>();
-            AudioFX.Play("magic", 0.6f, 0);
+            AudioFX.Play("magic", 0.35f, 0);
             // Belir: aşağı kayarak büyür, beyaz parıltı söner
             var basePos = root.anchoredPosition;
             for (float k = 0; k < 1f; k += Time.unscaledDeltaTime / 0.4f)
@@ -880,7 +893,7 @@ namespace KediSovalye
             }
             cg.alpha = 1; root.localScale = Vector3.one; root.anchoredPosition = basePos; flash.color = Color.clear;
             // Bekle: hale nefes alır
-            for (float t = 0; t < 1.9f; t += Time.unscaledDeltaTime)
+            for (float t = 0; t < 0.9f; t += Time.unscaledDeltaTime)
             {
                 halo.color = new Color(gl.r, gl.g, gl.b, 0.7f + 0.25f * Mathf.Sin(t * 5f));
                 yield return null;
@@ -940,6 +953,7 @@ namespace KediSovalye
                 UISkin.Img(ray, UISkin.Radial, new Color(c.r, c.g, c.b, 0.35f)).raycastTarget = false;
             }
             rays.gameObject.AddComponent<SpinUI>();
+            rays.gameObject.SetActive(false);
             UISkin.Img(UISkin.Stretch("hale", box, -50), UISkin.Radial, new Color(c.r, c.g, c.b, 0.9f)).raycastTarget = false;
             UISkin.Img(box, UISkin.GoldSlot, Color.white).type = Image.Type.Sliced;
             var ri = UISkin.Stretch("i", box, 9).gameObject.AddComponent<RawImage>(); ri.texture = ItemIcons.Relic(r); ri.raycastTarget = false;
@@ -1006,9 +1020,10 @@ namespace KediSovalye
         }
 
         /// <summary>Çanta açıkken karartma HUD'daki Bag düğmesini örter: aynı yere aynı düğme konur, tekrar basınca çanta kapanır.</summary>
+        static readonly Vector2 BagAnchor = new Vector2(1, 0), BagPos = new Vector2(-115, 262);
         void BagToggle(RectTransform dim, System.Action close)
         {
-            var b = UISkin.Button(dim, "Bag", new Vector2(0, 1), new Vector2(92, -240), new Vector2(160, 72), () => close(), 26);
+            var b = UISkin.Button(dim, "Bag", BagAnchor, BagPos, new Vector2(150, 68), () => close(), 24);
             b.transform.SetAsLastSibling();
         }
 
@@ -1264,7 +1279,7 @@ namespace KediSovalye
             // Test: görünümü değişen ekipmanı ver ve kuşan
             UISkin.Button(panel, "Test: Legendary Gear", new Vector2(0.5f, 0), new Vector2(-300, 56), new Vector2(300, 74), () =>
             {
-                foreach (var id in new[] { "h_horned", "a_oath", "b_moonstride" }) { Loot.Give(id); Gear.Equip(id); }
+                foreach (var id in new[] { "h_horned", "a_oath", "r_swift" }) { Loot.Give(id); Gear.Equip(id); }
                 UI.I.Toast("Legendary gear equipped (test)");
             }, 22);
             UISkin.Button(panel, "Back", new Vector2(0.5f, 0), new Vector2(120, 56), new Vector2(260, 74), () => CloseModal(panel));
@@ -1295,8 +1310,12 @@ namespace KediSovalye
             mvTxt.text = Loc.T("Music volume") + $" {d.musicVol * 100:0}%";
             svTxt.text = Loc.T("Effects volume") + $" {d.sfxVol * 100:0}%";
             Text cmTxt = null;
-            cmTxt = UISkin.Button(panel, "", new Vector2(0.5f, 1), new Vector2(0, -700), new Vector2(620, 80), () => { d.combatMusic = !d.combatMusic; SaveSystem.Save(); cmTxt.text = Loc.T("Combat music: " + OnOff(d.combatMusic)); }, 28).GetComponentInChildren<Text>();
+            cmTxt = UISkin.Button(panel, "", new Vector2(0.5f, 1), new Vector2(-160, -700), new Vector2(300, 80), () => { d.combatMusic = !d.combatMusic; SaveSystem.Save(); cmTxt.text = Loc.T("Combat music: " + OnOff(d.combatMusic)); }, 24).GetComponentInChildren<Text>();
             cmTxt.text = Loc.T("Combat music: " + OnOff(d.combatMusic));
+            // Kamera: klasik yukarıdan (WC3) ya da arkadan takip (WoW)
+            Text camTxt = null;
+            camTxt = UISkin.Button(panel, "", new Vector2(0.5f, 1), new Vector2(160, -700), new Vector2(300, 80), () => { CameraRig.Chase = !CameraRig.Chase; camTxt.text = Loc.T(CameraRig.Chase ? "Camera: Behind" : "Camera: Classic"); }, 24).GetComponentInChildren<Text>();
+            camTxt.text = Loc.T(CameraRig.Chase ? "Camera: Behind" : "Camera: Classic");
             UISkin.Button(panel, Loc.T("Language: ") + Loc.LanguageName, new Vector2(0.5f, 1), new Vector2(0, -480), new Vector2(620, 88), () =>
             {
                 Loc.Next();

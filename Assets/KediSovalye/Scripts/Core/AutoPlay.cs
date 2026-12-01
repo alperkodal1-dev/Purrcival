@@ -27,7 +27,8 @@ namespace KediSovalye
             var args = System.Environment.GetCommandLineArgs();
             if (System.Array.IndexOf(args, "-autoplay") < 0) return;
             Active = true;
-            Application.runInBackground = true;   // pencere odağı kaybedince oyun durmasın (bot gözetimsiz koşar)
+            Application.runInBackground = true;
+            Unit.BotDamageMul = 8f;   // bot hızlı öldürsün: testler dövüşte zaman kaybetmesin   // pencere odağı kaybedince oyun durmasın (bot gözetimsiz koşar)
             // Bot kendi kaydıyla sıfırdan başlar (eski koşulardan kalan seviye 36 / binlerce altın WC3 testini bozuyordu)
             PlayerPrefs.DeleteKey(SaveSystem.BotKey);
             SaveSystem.Load();
@@ -35,6 +36,7 @@ namespace KediSovalye
             for (int i = 0; i < args.Length - 1; i++)
             {
                 if (args[i] == "-autoplayOut") argOut = args[i + 1];
+                if (args[i] == "-chase") CameraRig.ForceChase = true;
                 if (args[i] == "-autoplayFrom") int.TryParse(args[i + 1], out argFrom);
                 if (args[i] == "-autoplayChapterTime") float.TryParse(args[i + 1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out argLimit);
             }
@@ -177,7 +179,7 @@ namespace KediSovalye
             yield return new WaitForSeconds(1.5f); Shot("fx_ground_fire2");
             // WoW tarzı simge bildirimleri: yeni yetenek (eylem çubuğuna uçar) + efsanevi eşya (Çanta'ya uçar)
             UI.I.AbilityUnlocked(h.abilities[1]);
-            UI.I.ItemToast("h_lion");
+            UI.I.ItemToast("h_horned");
             yield return new WaitForSecondsRealtime(1.0f); Shot("fx_toast_ability");
             yield return new WaitForSecondsRealtime(1.75f); Shot("fx_toast_fly");
             yield return new WaitForSecondsRealtime(1.3f); Shot("fx_toast_item");

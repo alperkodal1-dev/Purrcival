@@ -278,7 +278,11 @@ namespace KediSovalye
                     invSelected = id;
                     tipAnchor = cell;
                     Glow(target);
-                    ShowInfo(Detail(id), "Equip", true, () => Equip(id), id);
+                    // Efsanevi kılıç: Aldric'e verilebilir (kedi hançer kullanır; kılıcı kuşanmak hançerlere gücünü verir)
+                    var sw = Gear.Get(id) == null ? Items.Get(id) : null;
+                    if (sw != null && sw.rarity == Rarity.Efsanevi && SaveSystem.Data.aldricSword != id)
+                        ShowInfo(Detail(id), "Give to Aldric", true, () => GiveAldric(id), id);
+                    else ShowInfo(Detail(id), "Equip", true, () => Equip(id), id);
                 });
                 ic.gameObject.AddComponent<ButtonPop>();
                 var drag = ic.gameObject.AddComponent<ItemDrag>();
@@ -339,6 +343,16 @@ namespace KediSovalye
 
             UISkin.Button(dim, "Close", new Vector2(0.5f, 0), new Vector2(0, 46), new Vector2(260, 70), Close, 26);
             BagToggle(dim, Close);
+        }
+        /// <summary>Efsanevi kılıcı Aldric'e verir: yanındaki Aldric hemen bu kılıçla görünür.</summary>
+        void GiveAldric(string id)
+        {
+            SaveSystem.Data.aldricSword = id; SaveSystem.Save();
+            AudioFX.Play("equip", 0.7f);
+            foreach (var a in FindObjectsByType<ArslanAI>(FindObjectsSortMode.None))
+                if (a.unit != null && a.unit.rig != null && a.unit.rig.weapon != null) Models.BuildSword(a.unit.rig.weapon, Models.AldricWeapon, 1.55f);
+            Toast(string.Format(Loc.T("Aldric now wields {0}."), Loc.T(Items.Get(id).name)));
+            ShowInventory();
         }
     }
 

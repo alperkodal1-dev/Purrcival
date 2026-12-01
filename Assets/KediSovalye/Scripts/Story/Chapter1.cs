@@ -92,6 +92,9 @@ namespace KediSovalye
             Models.CatKnight(eg.transform, new Models.CatOpts { elder = true, fur = KS.Hex("c9c4bd") });
             World.Add(eg.transform.position, 0.5f);
             elder = eg.transform;
+            // Yaşlının çevresinde saklanan köylüler (fareler köyü bastı): birbirine yakın, tedirgin dolaşırlar
+            for (int i = 0; i < Folk.VillagerKinds.Length; i++)
+                Folk.SpawnVillager(transform, Folk.VillagerKinds[i], new Vector3(-5.5f + i * 1.8f, 0, -24.5f + (i % 2) * 1.2f), 1.8f);
         }
 
         public override IEnumerator Run()
@@ -138,10 +141,16 @@ namespace KediSovalye
                 new Line("elder", "Every tale is born somewhere, child. Now go! And keep your eyes open, old treasures are hidden in the village.")
             );
 
-            var g1 = Group((Models.RatKind.Asker, new Vector3(-7, 0, -6)), (Models.RatKind.Asker, new Vector3(-5, 0, -8)), (Models.RatKind.Asker, new Vector3(-8, 0, -9)));
-            var g2 = Group((Models.RatKind.Asker, new Vector3(11, 0, 4)), (Models.RatKind.Asker, new Vector3(13, 0, 6)), (Models.RatKind.Sapanci, new Vector3(14, 0, 2)));
-            var g3 = Group((Models.RatKind.Asker, new Vector3(-1, 0, 17)), (Models.RatKind.Asker, new Vector3(2, 0, 19)), (Models.RatKind.Sapanci, new Vector3(4, 0, 21)), (Models.RatKind.Iri, new Vector3(0, 0, 21)));
+            // WC3 tarzı fare kampları: ateş + çadırlar, oyuncunun geleceği yöne bakan düzenli bölükler
+            var g1 = Camp(new Vector3(-7, 0, -7), heroSpawn, true, Models.RatKind.Asker, Models.RatKind.Asker, Models.RatKind.Asker);
+            var g2 = Camp(new Vector3(12, 0, 4), new Vector3(0, 0, 0), true, Models.RatKind.Asker, Models.RatKind.Asker, Models.RatKind.Okcu, Models.RatKind.Buyucu);
+            var g3 = Camp(new Vector3(-14, 0, 15), new Vector3(-2, 0, 12), true,   // batıda, kuzey kapısının yolundan uzak
+                 Models.RatKind.Iri, Models.RatKind.Kalkan, Models.RatKind.Asker, Models.RatKind.Okcu, Models.RatKind.Buyucu);
             var all = new List<EnemyAI>(); all.AddRange(g1); all.AddRange(g2); all.AddRange(g3);
+            // İki Pawhaven muhafızı kahramana katılır (WC3 müttefik birlikleri)
+            for (int i = 0; i < 2; i++) Folk.SpawnAlly(transform, "CatGuard", World.Resolve(hero.unit.Pos + hero.transform.right * (i == 0 ? -2f : 2f) - hero.transform.forward * 1.5f, 0.5f), hero.transform.eulerAngles.y);
+            // Kuzey kampını koruyan fare mancınığı: mürettebat ölünce susar ve yanar
+            RatCatapult.Spawn(transform, new Vector3(-19, 0, 21), 140f, all);
 
             // Batı sokağından dolaşma: işaretli adımlar
             Objective("Take the west lane around the poison");
@@ -188,11 +197,8 @@ namespace KediSovalye
             hero.unit.rig?.Die();
             var stars = StunStars.Attach(hero.transform, 1.1f);
             // Yakın çekim: kamera yerdeki kediye, yandan ve hafif yukarıdan (kral arka planda)
-            {
-                var toK = (kp - hp).Flat().normalized; var acr = Vector3.Cross(Vector3.up, toK);
-                if (World.Blocked(hp + acr * 3f, 0.8f)) acr = -acr;
-                CameraRig.I.Shot(hp + acr * 3.4f - toK * 1.6f + Vector3.up * 2.4f, hp + acr * 2.6f - toK * 1.2f + Vector3.up * 1.9f, hp + Vector3.up * 0.35f + toK * 0.6f, 4f, closeUp: true);
-            }
+            // Yerdeki kedi ve tepesindeki kral birlikte kadrajda (yandan, biraz yukarıdan)
+            ShotTwo(hp, kp, 0.6f, 5f, 0.5f);
             FloatingText.Show(hero.unit.Pos + Vector3.up * 2.4f, "STUNNED", new Color(1f, 0.95f, 0.5f), 1.1f);
             PostFX.I?.Flash(0.6f);
             CameraRig.I.Shake(0.4f, 0.6f);
@@ -220,7 +226,7 @@ namespace KediSovalye
             var cap = (BossAI)EnemyAI.Spawn(Models.RatKind.Kaptan, World.Resolve(hero.unit.Pos + Vector3.forward * 4.5f, 1f), 180, transform);
             cap.unit.FaceInstant(hero.unit.Pos - cap.unit.Pos);
             GameManager.I.Cutscene(true);
-            CameraRig.I.Showcase((hero.unit.Pos + cap.unit.Pos) / 2f + Vector3.up * 1f, 9f, 40f);
+            ShotTwo(hero.unit.Pos, cap.unit.Pos, 1f, 6f, 0.45f);   // yerdeki kedi + tepesinde dikilen Gnasher
             yield return UI.I.FadeTo(0f, 1.4f, Color.black);
             yield return Say(new Line("gnasher", "Wakey wakey, kitty! Welcome to MY square!"));
             hero.unit.rig?.GetUp();
@@ -280,9 +286,11 @@ namespace KediSovalye
         {
             GameManager.I.Cutscene(true);
             var bp = br.transform.position;
-            // Yüksek, sabit açı: kamera ağaçların arasına girmesin (yörüngede ağaçlar da gizlenir)
-            CameraRig.I.Showcase(bp + new Vector3(-1f, 1f, -2.5f), 10f, 38f);
             var spot = World.Resolve(bp + new Vector3(-1.6f, 0, -3.2f), 0.7f);
+            var aFwd = (bp - spot).Flat().normalized; var aSide = Vector3.Cross(Vector3.up, aFwd);
+            if (World.Blocked(spot + aFwd * 2.2f + aSide * 1.2f, 0.5f)) aSide = -aSide;
+            // Önce Aldric'in belireceği yere, önden ve hafif yandan yakın çekim (diz çökmüş hali kadrajın ortasında)
+            CameraRig.I.Shot(spot + aFwd * 2.6f + aSide * 1.3f + Vector3.up * 1.2f, spot + aFwd * 2.1f + aSide * 1.0f + Vector3.up * 1.05f, spot + Vector3.up * 0.85f, 5f, closeUp: true);
             Fx.Pillar(spot, new Color(0.4f, 0.85f, 1f), 12f, 1f, 1.6f);
             AudioFX.Play("summon", 0.9f, 0);
             var al = ArslanAI.Spawn(spot, 0, hero);
@@ -294,6 +302,8 @@ namespace KediSovalye
             HolyAura(al.transform);
             yield return new WaitForSeconds(1.3f);
             yield return Say(new Line("aldric", "Rats and their poison... This path was blessed long ago. Let me remind it."));
+            // Geniş açı: diz çökmüş Aldric ve barikatlı köprü birlikte (kutsal ışık köprüye yayılırken)
+            ShotTwo(spot, bp, 0.8f, 5f, 0.45f);
             AudioFX.Play("magic", 0.8f, 0);
             yield return new WaitForSeconds(0.9f);
             // Kutsal ışık: altın sütun, yere yayılan halka, dere köprü çevresinde altına döner, barikat ışıkta erir
@@ -309,11 +319,26 @@ namespace KediSovalye
             br.DissolveBarricade();
             yield return new WaitForSeconds(1.6f);
             // Dua biter: ayağa kalkar, kılıcını iki eliyle önüne yere saplar, Purrcival'a döner (giriş ekranı duruşu)
+            // Ayağa kalkış: yakın çekimde diz çökmüş halden kalkar (gövde yükselir, altın ışık söner)
+            CameraRig.I.Shot(spot + aFwd * 2.8f + aSide * 1.6f + Vector3.up * 1.6f, spot + aFwd * 2.5f + aSide * 1.4f + Vector3.up * 1.8f, spot + Vector3.up * 1.4f, 3f, closeUp: true);
+            yield return new WaitForSeconds(0.4f);
             Destroy(kneel);
             yield return null;
             al.unit.FaceInstant(hero.unit.Pos - al.unit.Pos);
             al.gameObject.AddComponent<TitleKnight>();
-            CameraRig.I.Showcase((al.unit.Pos + hero.unit.Pos) / 2f + Vector3.up * 1.2f, 8f, 30f);
+            var arig = al.unit.rig;
+            if (arig != null)
+            {
+                for (float t = 0; t < 1f; t += Time.deltaTime / 0.9f)
+                {
+                    arig.poseDrop = 0.55f * (1f - t * t * (3 - 2 * t));
+                    yield return null;
+                }
+                arig.poseDrop = 0f;
+            }
+            Fx.Burst(al.unit.Pos + Vector3.up * 1.2f, new Color(1f, 0.85f, 0.4f), 24, 2.5f, 0.2f, 0.7f, -0.6f, true, 0.4f);
+            // Konuşma: ikisi birlikte yandan
+            ShotTwo(al.unit.Pos, hero.unit.Pos, 1.2f, 8f);
             yield return new WaitForSeconds(0.8f);
             yield return Say(new Line("aldric", "The way is open, Purrcival. I have watched over this village for three hundred years."),
                              new Line("hero", "Aldric... the Undying. So the legends are true!"),

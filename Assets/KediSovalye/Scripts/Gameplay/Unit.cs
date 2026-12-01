@@ -16,6 +16,9 @@ namespace KediSovalye
         public float maxHp = 100, hp = 100, armor = 0, damage = 10;
         public float attackRange = 1.5f, attackCooldown = 1.2f, moveSpeed = 3.5f, radius = 0.45f, critChance = 0.05f;
         public float aggroRange = 8f;
+        public float frontBlock;
+        /// <summary>Sadece otomatik testte (AutoPlay): oyuncu tarafının verdiği hasar çarpanı.</summary>
+        public static float BotDamageMul = 1f;   // 0..1: önden gelen hasar kesintisi (kalkanlı fare)
         public int xpReward = 20, goldReward = 2;
         public bool isBoss;
         public bool isElite;   // Güçlü elit düşman: can barında altın taç
@@ -135,11 +138,19 @@ namespace KediSovalye
         public void TakeDamage(float amount, Unit src, bool crit = false, bool showNumber = true, bool isBurn = false)
         {
             if (Dead || amount <= 0) return;
+            if (BotDamageMul > 1f && src != null && src.team == Team.Player && team == Team.Enemy) amount *= BotDamageMul;   // bot testi: dövüşler kısa sürsün
             if (invulnerable > 0) return;   // dokunulmazken (Ay Adımı, ara sahne) yazı yok
             // Gerçek kaçınma: kahraman yakın dövüş vuruşlarının bir kısmından yana kayarak kaçar (görünür kaçış hareketi)
             if (team == Team.Player && src != null && !isBurn && dodgeChance > 0 && UnityEngine.Random.value < dodgeChance) { StartCoroutine(DodgeStep(src)); return; }
             float reduced = amount * 100f / (100f + armor * 6f);
             if (shieldTime > 0) reduced *= 0.5f;
+            // Kalkanlı birim: önden gelen vuruşun büyük kısmını keser (arkasından/yandan vurmak gerekir)
+            if (frontBlock > 0 && src != null && !isBurn && Vector3.Dot(transform.forward.Flat().normalized, (src.Pos - Pos).Flat().normalized) > 0.35f)
+            {
+                reduced *= 1f - frontBlock;
+                Fx.Burst(Pos + Vector3.up * 1f + transform.forward * 0.5f, new Color(1f, 0.85f, 0.5f), 10, 3f, 0.1f, 0.3f, 1.5f, true, 0.15f);
+                AudioFX.Play("hit", 0.3f, 0.2f);
+            }
             reduced = Mathf.Max(1f, Mathf.Round(reduced));
             hp -= reduced;
             if (!isBurn && rig) rig.Hit();

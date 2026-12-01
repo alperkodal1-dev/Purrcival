@@ -107,10 +107,12 @@ namespace KediSovalye
         public void SetFlashback(bool on)
         {
             if (color == null) return;
-            color.saturation.Override(on ? -55f : baseSat);
-            color.colorFilter.Override(on ? new Color(1f, 0.88f, 0.7f) : baseFilter);
-            color.contrast.Override(on ? 22f : baseContrast);
-            if (vignette != null) vignette.intensity.Override(on ? 0.45f : 0.28f);
+            // Anı tonu: hafif solgun, sıcak altın; görüntü aydınlık kalır (eskisi her şeyi kahverengi-kara pusa boğuyordu)
+            color.saturation.Override(on ? baseSat - 22f : baseSat);
+            color.colorFilter.Override(on ? new Color(1f, 0.95f, 0.84f) : baseFilter);
+            color.contrast.Override(on ? baseContrast + 6f : baseContrast);
+            color.postExposure.Override(on ? baseExposure + 0.25f : baseExposure);
+            if (vignette != null) vignette.intensity.Override(on ? 0.34f : 0.28f);
         }
 
         /// <summary>Tutulma evresi: mor, karanlık, daha güçlü parlama.</summary>
