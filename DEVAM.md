@@ -149,3 +149,8 @@ Oyunun tamamı bu repodadır (Unity 6000.0.32f1, URP). Hikaye: `HIKAYE.md`, Unit
 ## SIRADAKİ (kullanıcı istedi, başlanmadı)
 - **Ganimet ve çanta (WoW tarzı):** yere düşen eşya RPG eşya simgesi olarak görünsün; çantada her eşyanın yerleşeceği yuva belli olsun; ilk ganimette oyuncuya yerleştirmeyi gösteren rehber (ok + vurgu); çanta arayüzü daha sade, daha küçük simgeler, World of Warcraft tarzı karakter/ekipman sayfası (solda/sağda yuvalar, ortada karakter, altta çanta ızgarası). İlgili kod: `UI.ShowInventoryArt`, `LootDrop`, `Gear`, `PackLinks.Icon`.
 - Unity kapalıyken botla tüm oyunu doğrula (`AutoBuild` + `Purrcival.exe -autoplay`).
+
+## 1.12 — WoW tarzı çanta/ganimet (yapıldı, oyunda denenmedi)
+- `UI/CharacterSheet.cs` (`UI` artık partial): solda karakter sayfası (Miğfer/Kolye/Zırh sol, Yüzük/Çizme/Kalıntı sağ, Silah altta, ortada 3D kahraman, statlar), sağda 5x4 küçük simgeli çanta ızgarası + bilgi kartı. Kuşanılan eşya çantada durmaz. Eşya seçilince/sürüklenince gideceği yuva yeşil parlar (`SlotGlow`). Eski `ShowInventoryArt` kodu duruyor ama kullanılmıyor.
+- `UI/ItemIcons.cs`: paket simgesi yoksa koddan WoW tarzı simge (nadirlik çerçevesi + yuva silueti); boş yuvalarda soluk siluet. Yerdeki ganimet de artık hep bu simge.
+- İlk ganimet rehberi (`SaveData.lootTutorialDone`): HUD Bag düğmesi nabız atar, çantada yeni eşyanın üstünde zıplayan ok + hedef yuva parlar; kuşanınca biter.

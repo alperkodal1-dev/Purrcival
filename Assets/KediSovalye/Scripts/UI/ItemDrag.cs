@@ -12,7 +12,7 @@ namespace KediSovalye
         public Texture2D icon;
         public string label;
         public Color color = Color.white;
-        public Action onDrop;
+        public Action onDrop, onBegin;
         RectTransform ghost;
         Canvas canvas;
 
@@ -23,6 +23,7 @@ namespace KediSovalye
             if (icon != null) { var r = ghost.gameObject.AddComponent<RawImage>(); r.texture = icon; r.raycastTarget = false; r.color = new Color(1, 1, 1, 0.85f); }
             else UISkin.Label(ghost, label, 18, color, TextAnchor.MiddleCenter, true);
             if (dropZone != null) { var hl = dropZone.GetComponent<Image>() ?? dropZone.gameObject.AddComponent<Image>(); hl.color = new Color(0.4f, 1f, 0.45f, 0.12f); hl.raycastTarget = false; }
+            onBegin?.Invoke();
             OnDrag(e);
         }
 

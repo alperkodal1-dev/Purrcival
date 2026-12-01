@@ -11,7 +11,7 @@ namespace KediSovalye
     /// Tüm arayüz: Warcraft 3 tarzı HUD (portre, can/mana, yetenekler, minimap), diyaloglar, menüler.
     /// Telefon (dokunmatik) ve bilgisayar (klavye/fare) için birlikte çalışır.
     /// </summary>
-    public class UI : MonoBehaviour
+    public partial class UI : MonoBehaviour
     {
         public static UI I;
         Canvas canvas;
@@ -187,6 +187,7 @@ namespace KediSovalye
             objectiveBox = box.gameObject; objectiveBox.SetActive(false);   // görev gelene kadar boş kutu görünmesin
             // Çanta (envanter) ve duraklatma
             var bag = UISkin.Button(hud, "Bag", new Vector2(0, 1), new Vector2(120, -212), new Vector2(190, 80), ShowInventory, 30);
+            bagButton = (RectTransform)bag.transform;
             var pause = UISkin.Button(hud, "II", new Vector2(0, 1), new Vector2(240, -200), new Vector2(70, 70), () => GameManager.I.Pause(true), 28);
         }
 
@@ -536,6 +537,8 @@ namespace KediSovalye
         void ShowInventory()
         {
             if (!GameManager.CanControl) return;
+            ShowCharacterSheet(); return;   // WoW tarzı karakter + çanta sayfası (UI/CharacterSheet.cs)
+#pragma warning disable CS0162
             var art = Resources.Load<Texture2D>("UI/InventoryPanel");
             if (art != null) { ShowInventoryArt(art); return; }
             var panel = Modal("Bag", 1200, 760);
@@ -562,6 +565,7 @@ namespace KediSovalye
                 UISkin.Label(UISkin.Rect("esyalar", panel, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 120), new Vector2(1100, 170)), relics, 22, UISkin.Parchment, TextAnchor.UpperLeft);
             UISkin.Button(panel, "Close", new Vector2(0.5f, 0), new Vector2(0, 54), new Vector2(280, 74), () => CloseModal(panel));
             BagToggle((RectTransform)panel.parent, () => CloseModal(panel));
+#pragma warning restore CS0162
         }
 
         /// <summary>Çanta açıkken karartma HUD'daki Bag düğmesini örter: aynı yere aynı düğme konur, tekrar basınca çanta kapanır.</summary>

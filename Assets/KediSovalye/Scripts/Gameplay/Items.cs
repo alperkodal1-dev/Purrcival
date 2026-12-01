@@ -156,6 +156,7 @@ namespace KediSovalye
 
         public static SwordDef Get(string id) => id != null && Swords.TryGetValue(id, out var d) ? d : Swords["patikoy"];
 
+        public static string RarityName(Rarity r) => r switch { Rarity.Nadir => "Rare", Rarity.Destansi => "Epic", Rarity.Efsanevi => "Legendary", _ => "Common" };
         public static Color RarityColor(Rarity r) => r switch
         {
             Rarity.Nadir => KS.Hex("4fa3ff"),

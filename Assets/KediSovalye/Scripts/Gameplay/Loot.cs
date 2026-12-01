@@ -230,16 +230,11 @@ namespace KediSovalye
             ld.arcFrom = from + Vector3.up * 1.5f;
             var c = Loot.ColorOf(id);
             ld.icon = KS.Node("simge", go.transform, go.transform.position + Vector3.up * 0.9f);
-            var tex = PackLinks.Icon(id);
-            if (tex != null)
-            {
-                // Eşya simgesi + arkasında nadirlik renginde yumuşak hale
-                ld.billboard = true;
-                var glow = KS.Part(ld.icon, KS.Quad, Mat.FxAdd(new Color(c.r, c.g, c.b, 0.55f), Tex.SoftDot()), new Vector3(0, 0, 0.02f), Vector3.one * 1.9f, shadows: false);
-                var q = KS.Part(ld.icon, KS.Quad, Mat.FxAlpha(Color.white, tex), Vector3.zero, Vector3.one * 1.05f, shadows: false);
-            }
-            else if (Gear.Get(id) == null) { Models.BuildSword(ld.icon, Items.Get(id), 0.6f); ld.icon.localRotation = Quaternion.Euler(0, 0, 25); }
-            else KS.Part(ld.icon, MeshGen.Prism(0.4f, 0.4f, 0.5f), Mat.Lit(c, 0.6f, 0.8f, c * 1.6f), Vector3.zero, Vector3.one);
+            // Her zaman eşya simgesi (paket simgesi ya da koddan çizilen WoW tarzı simge) + nadirlik renginde hale
+            var tex = ItemIcons.Get(id);
+            ld.billboard = true;
+            KS.Part(ld.icon, KS.Quad, Mat.FxAdd(new Color(c.r, c.g, c.b, 0.6f), Tex.SoftDot()), new Vector3(0, 0, 0.02f), Vector3.one * 2f, shadows: false);
+            KS.Part(ld.icon, KS.Quad, Mat.FxAlpha(Color.white, tex), Vector3.zero, Vector3.one * 0.95f, shadows: false);
             if (big)
             {
                 FloatingText.Show(go.transform.position + Vector3.up * 3f, Loc.T(Loot.NameOf(id)), c, 1.2f);
@@ -289,7 +284,9 @@ namespace KediSovalye
                 if (Gear.Get(id) != null) Gear.Equip(id);
                 else Hero.I?.Equip(id);
                 UI.I?.Toast(Loc.T("Equipped:") + " " + Loc.T(Loot.NameOf(id)));
+                if (!SaveSystem.Data.lootTutorialDone) { SaveSystem.Data.lootTutorialDone = true; SaveSystem.Save(); }
             }
+            else if (!SaveSystem.Data.lootTutorialDone) UI.I?.LootTutorialHint();
             else UI.I?.Toast(Loc.T("New item!") + " " + Loc.T(Loot.NameOf(id)) + " · " + Loc.T("open the Bag to equip it"));
             FloatingText.Show(transform.position + Vector3.up * 2f, Loot.NameOf(id), c, 1.1f);
             Destroy(gameObject);

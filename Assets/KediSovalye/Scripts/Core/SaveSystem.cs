@@ -25,6 +25,7 @@ namespace KediSovalye
         public bool combatMusic = true;            // Kapalıysa savaşta da huzurlu müzik çalar
         public int quality = 1; // 0 düşük, 1 orta, 2 yüksek
         public bool hasSave = false;
+        public bool lootTutorialDone = false;   // İlk ganimette çanta rehberi gösterildi mi
     }
 
     public static class SaveSystem
