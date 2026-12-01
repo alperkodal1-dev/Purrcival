@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Collections;
 using System.IO;
 using UnityEngine;
@@ -26,6 +27,10 @@ namespace KediSovalye
             var args = System.Environment.GetCommandLineArgs();
             if (System.Array.IndexOf(args, "-autoplay") < 0) return;
             Active = true;
+            Application.runInBackground = true;   // pencere odağı kaybedince oyun durmasın (bot gözetimsiz koşar)
+            // Bot kendi kaydıyla sıfırdan başlar (eski koşulardan kalan seviye 36 / binlerce altın WC3 testini bozuyordu)
+            PlayerPrefs.DeleteKey(SaveSystem.BotKey);
+            SaveSystem.Load();
             // Argümanlar bileşen eklenmeden önce okunur (Awake hemen çalışır ve çıktı klasörünü kurar)
             for (int i = 0; i < args.Length - 1; i++)
             {
@@ -137,6 +142,7 @@ namespace KediSovalye
             foreach (var cv in canvases) cv.enabled = false;
             yield return null; Shot("title_clean"); yield return new WaitForSeconds(0.3f);
             foreach (var cv in canvases) if (cv != null) cv.enabled = true;
+            if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-fxtest") >= 0) { yield return FxTest(); yield break; }
             int n = GameManager.ChapterNames.Length;
             for (int c = startFrom; c < n; c++)
             {
@@ -146,6 +152,31 @@ namespace KediSovalye
             }
             Note("ALL DONE");
             yield return new WaitForSeconds(2f);
+            Application.Quit();
+        }
+
+        /// <summary>Efekt denetimi (-fxtest): Bölüm IV'te kahramanın yanında yanma alanları + zehir gölcüğü, ekran görüntüsü, çıkış.</summary>
+        IEnumerator FxTest()
+        {
+            GameManager.I.StartChapter(4, true);
+            float w = 0; while ((!GameManager.CanControl || Hero.I == null) && w < 60f) { w += Time.unscaledDeltaTime; if (GameManager.Paused) GameManager.I.Pause(false); yield return null; }
+            for (int k = 0; k < 4; k++)   // bölüm başı pencereleri (yeni güç vb.) kapansın
+            {
+                yield return new WaitForSecondsRealtime(1.2f);
+                var dim = GameObject.Find("modalKarartma");
+                if (dim != null) { var bs = dim.GetComponentsInChildren<UnityEngine.UI.Button>(); if (bs.Length > 0) bs[bs.Length - 1].onClick.Invoke(); }
+            }
+            var h = Hero.I; h.unit.invulnerable = 999f;
+            foreach (var u in Unit.All.ToArray()) if (u.team == Team.Enemy) u.gameObject.SetActive(false);
+            var p = h.unit.Pos; var f = CameraRig.I.transform.forward; f.y = 0; f.Normalize(); var r = Vector3.Cross(Vector3.up, f);
+            GroundFire.Spawn(p + f * 3.5f - r * 3f, 2.2f, 20f, 0f, h.unit, new Color(0.55f, 0.2f, 1f));
+            GroundFire.Spawn(p + f * 3.5f + r * 3f, 2.0f, 20f, 0f, h.unit, new Color(1f, 0.4f, 0.1f));
+            PoisonPuddle.Spawn(p + f * 0.5f + r * 4.5f, 1.8f, 20f, 0f, h.unit);
+            GroundFire.Spawn(p - r * 4f, 0.9f, 20f, 0f, h.unit, new Color(0.65f, 0.25f, 1f));
+            yield return new WaitForSeconds(1.5f); Shot("fx_ground_fire");
+            yield return new WaitForSeconds(1.5f); Shot("fx_ground_fire2");
+            Note("FX TEST DONE");
+            yield return new WaitForSeconds(1f);
             Application.Quit();
         }
 
@@ -184,7 +215,8 @@ namespace KediSovalye
                 }
                 if (gm.state == GameManager.State.GameOver) { Note("HERO DIED"); Shot($"c{c}_died"); yield break; }
                 if (Time.time - t0 > chapterLimit) { Note($"TIMEOUT chapter {c} (objective: {Objective()})"); Shot($"c{c}_timeout"); yield break; }
-                if (Time.time > nextShot) { nextShot = Time.time + 9f; Shot($"c{c}_{(int)(Time.time - t0):000}s"); }
+                bool cine = CameraRig.I != null && CameraRig.I.InOrbit;   // ara sahne kamerası: kadrajı denetlemek için sık çekim
+                if (Time.time > nextShot) { nextShot = Time.time + (cine ? 2.5f : 9f); Shot($"c{c}_{(int)(Time.time - t0):000}s{(cine ? "_cine" : "")}"); }
 
                 if (h != null && h.unit != null && !h.unit.Dead)
                 {
@@ -192,7 +224,7 @@ namespace KediSovalye
                     h.mana = h.maxMana;
                     if (GameManager.CanControl) Drive(h, gm.current);
                     // Takılma tespiti
-                    if (KS.FlatDist(h.unit.Pos, lastPos) > 1f) { lastPos = h.unit.Pos; lastMove = Time.time; }
+                    if (KS.FlatDist(h.unit.Pos, lastPos) > 1f || Unit.Nearest(h.unit.Pos, Team.Enemy, 6f) != null) { lastPos = h.unit.Pos; lastMove = Time.time; }   // yerinde dövüşmek takılma değil
                     else if (Time.time - lastMove > 25f && GameManager.CanControl)
                     {
                         lastMove = Time.time;

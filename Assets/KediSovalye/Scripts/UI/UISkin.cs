@@ -173,6 +173,7 @@ namespace KediSovalye
                     return d < star ? 1f : 0f;
                 }
                 case "potion":
+                case "mana_potion":
                     return (d < 0.38f && v < 0.15f) || (Mathf.Abs(u) < 0.1f && v >= 0.15f && v < 0.5f) ? 1f : 0f;
                 default:
                     return 0f;

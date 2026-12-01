@@ -117,22 +117,24 @@ namespace KediSovalye
         }
 
         /// <summary>Yerde uyarı dairesi, gecikme sonrası hasar.</summary>
-        protected IEnumerator CircleStrike(Vector3 pos, float r, float delay, float dmg, Color c, bool waitHere = true)
+        /// <param name="burn">0'dan büyükse vuruş yerinde bu kadar saniye yanan alev alanı kalır (GroundFire).</param>
+        protected IEnumerator CircleStrike(Vector3 pos, float r, float delay, float dmg, Color c, bool waitHere = true, float burn = 0f)
         {
             Fx.Telegraph(pos, r, delay, new Color(c.r, c.g, c.b, 0.75f));
             if (waitHere) yield return new WaitForSeconds(delay);
-            else { StartCoroutine(DelayedStrike(pos, r, delay, dmg, c)); yield break; }
-            Strike(pos, r, dmg, c);
+            else { StartCoroutine(DelayedStrike(pos, r, delay, dmg, c, burn)); yield break; }
+            Strike(pos, r, dmg, c, burn);
         }
 
-        IEnumerator DelayedStrike(Vector3 pos, float r, float delay, float dmg, Color c)
+        IEnumerator DelayedStrike(Vector3 pos, float r, float delay, float dmg, Color c, float burn)
         {
             yield return new WaitForSeconds(delay);
-            if (!unit.Dead) Strike(pos, r, dmg, c);
+            if (!unit.Dead) Strike(pos, r, dmg, c, burn);
         }
 
-        protected void Strike(Vector3 pos, float r, float dmg, Color c)
+        protected void Strike(Vector3 pos, float r, float dmg, Color c, float burn = 0f)
         {
+            if (burn > 0f) GroundFire.Spawn(pos, r * 0.85f, burn, dmg * 0.25f, unit, c);
             Fx.Shockwave(pos, c, r, 0.4f);
             Fx.Burst(pos + Vector3.up * 0.3f, c, 25, 4.5f, 0.35f, 0.6f, 1f, true, r * 0.4f);
             AudioFX.Play("slam", 0.7f);
@@ -313,17 +315,32 @@ namespace KediSovalye
             var pp = go.AddComponent<PoisonPuddle>();
             pp.r = r; pp.life = life; pp.dps = dps; pp.src = src;
             var green = KS.Hex("5bd11a");
-            pp.disc = KS.Part(go.transform, KS.Cylinder, Mat.Lit(KS.Hex("2f4a14"), 0.2f, 0.95f, green * 0.6f), p + Vector3.up * 0.04f, new Vector3(r * 2f, 0.02f, r * 2f), shadows: false).transform;
-            KS.Part(go.transform, KS.Cylinder, Mat.Lit(KS.Hex("9be03c"), 0f, 0.6f, KS.Hex("9be03c") * 0.5f), p + Vector3.up * 0.05f + new Vector3(0.3f, 0, -0.2f), new Vector3(r * 0.9f, 0.01f, r * 0.7f), shadows: false);
-            Fx.Loop(go.transform, p + Vector3.up * 0.05f, new Color(0.6f, 0.95f, 0.35f, 0.8f), 6, 0.3f, 0.09f, 0.8f, -0.4f, r * 0.7f, true);   // kabarcıklar
-            Fx.Loop(go.transform, p + Vector3.up * 0.3f, new Color(0.35f, 0.6f, 0.2f, 0.3f), 4, 0.35f, 1.2f, 2.5f, -0.1f, r * 0.6f, false);   // zehir sisi
+            // Not: KS.Part / Fx.Loop yerel konum alır (eskiden dünya konumu veriliyordu → gölcük görüntüsü 2p'de çiziliyordu)
+            // Yumuşak kenarlı, yarı saydam, parlayan zehir sıvısı (eskiden opak koyu silindir: "kara delik" gibi duruyordu)
+            pp.disc = KS.Part(go.transform, MeshGen.Ground(r * 2.3f, r * 2.3f, 1), Mat.FxAlpha(new Color(0.12f, 0.3f, 0.04f, 0.75f), Tex.SoftDot()), Vector3.up * 0.04f, Vector3.one, shadows: false, name: "zehirSivi").transform;
+            KS.Part(go.transform, MeshGen.Ground(r * 1.8f, r * 1.8f, 1), Mat.FxAdd(new Color(0.35f, 0.9f, 0.1f) * 0.55f, Tex.SoftDot()), Vector3.up * 0.05f, Vector3.one, shadows: false, name: "zehirParilti");
+            Fx.Loop(go.transform, Vector3.up * 0.05f, new Color(0.6f, 0.95f, 0.35f, 0.8f), 6, 0.3f, 0.09f, 0.8f, -0.4f, r * 0.7f, true);   // kabarcıklar
+            if (PackFx.SpawnTinted("poison_cloud", p + Vector3.up * 0.2f, 0.6f * r / 1.8f, life, KS.Hex("7dff3a"), go.transform) == null)
+                Fx.Loop(go.transform, Vector3.up * 0.3f, new Color(0.35f, 0.6f, 0.2f, 0.3f), 4, 0.35f, 1.2f, 2.5f, -0.1f, r * 0.6f, false);   // zehir sisi
+            // Yeşil zehir alevleri (yerde yanma)
+            for (int i = 0; i < 2; i++)
+            {
+                var fp = p + new Vector3(Random.Range(-0.6f, 0.6f), 0, Random.Range(-0.6f, 0.6f)) * r;
+                if (PackFx.SpawnTinted("ground_fire", fp, 0.38f, life, KS.Hex("6dff2a"), go.transform) == null)
+                    Fx.Loop(go.transform, fp - p + Vector3.up * 0.1f, green, 16, 1.1f, 0.4f, 0.6f, -0.5f, 0.25f, true);
+            }
+        }
+
+        void OnDestroy()
+        {
+            foreach (var mr in GetComponentsInChildren<MeshRenderer>()) if (mr.name.StartsWith("zehir")) Destroy(mr.sharedMaterial);
         }
 
         void Update()
         {
             t += Time.deltaTime; tick -= Time.deltaTime;
             float k = Mathf.Clamp01((life - t) / 0.8f);   // son 0.8 sn'de kurur
-            if (disc) disc.localScale = new Vector3(r * 2f * Mathf.Max(0.05f, k), 0.02f, r * 2f * Mathf.Max(0.05f, k));
+            if (disc) disc.localScale = Vector3.one * Mathf.Max(0.05f, k);
             if (t >= life) { Destroy(gameObject); return; }
             if (tick > 0) return;
             tick = 0.5f;
@@ -332,6 +349,69 @@ namespace KediSovalye
                 u.TakeDamage(dps * 0.5f, src, false, false, true);
                 FloatingText.Show(u.Pos + Vector3.up * 2.2f, "Poison!", new Color(0.5f, 1f, 0.3f), 0.7f);
             }
+        }
+    }
+
+    /// <summary>
+    /// Yerde yanan alev alanı: düşmanların yağdırdığı meteor/ateş/büyünün düştüğü yerde birkaç saniye yanar.
+    /// Görsel: Cartoon FX alevleri boss'un rengine boyanır (Nyxmaw mor, Shadewing turuncu); paket yoksa kendi parçacıklarımız.
+    /// İçinde duran oyuncu yarım saniyede bir yanık hasarı alır.
+    /// </summary>
+    public class GroundFire : MonoBehaviour
+    {
+        float r, life, dps, tick, t;
+        Unit src; Light glow; float glowI; Transform scorch;
+        public static int Alive;   // aynı anda çok fazla alan olmasın (performans)
+
+        public static void Spawn(Vector3 p, float r, float life, float dps, Unit src, Color c)
+        {
+            if (Alive >= 24) life = Mathf.Min(life, 1.2f);
+            var go = new GameObject("YananZemin");
+            go.transform.position = p;
+            var gf = go.AddComponent<GroundFire>();
+            gf.r = r; gf.life = life; gf.dps = dps; gf.src = src;
+            Alive++;
+            // Kavrulmuş zemin: kenarı yumuşak, yarı saydam is lekesi + rengin hafif közü (eskiden opak siyah daire leke gibiydi)
+            var soot = KS.Part(go.transform, MeshGen.Ground(r * 2.4f, r * 2.4f, 1), Mat.FxAlpha(new Color(0.03f, 0.02f, 0.03f, 0.55f), Tex.SoftDot()), Vector3.up * 0.04f, Vector3.one, shadows: false, name: "is");
+            KS.Part(go.transform, MeshGen.Ground(r * 2f, r * 2f, 1), Mat.FxAdd(c * 0.35f, Tex.SoftDot()), Vector3.up * 0.05f, Vector3.one, shadows: false, name: "kor");
+            gf.scorch = soot.transform;
+            // Alevler: alan büyüklüğüne göre 3-6 ocak, daha iri; araya rengin kıvılcımları
+            int n = Mathf.Clamp(Mathf.RoundToInt(r * 2.2f), 3, 6);
+            Fx.Loop(go.transform, Vector3.up * 0.2f, Color.Lerp(c, Color.white, 0.35f), 14 * r, 2.6f, 0.09f, 1.1f, -0.9f, r * 0.7f, true);   // yükselen kıvılcımlar
+            for (int i = 0; i < n; i++)
+            {
+                float a = i * Mathf.PI * 2f / n + Random.value;
+                var fp = p + (i == 0 ? Vector3.zero : new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * r * Random.Range(0.35f, 0.7f));
+                float s = Random.Range(0.7f, 1.0f) * Mathf.Clamp(r / 2f, 0.6f, 1.3f);
+                if (PackFx.SpawnTinted("ground_fire", fp, s, life, c, go.transform) == null)
+                {
+                    // Yedek: yükselen alev parçacıkları + kıvılcım
+                    Fx.Loop(go.transform, fp - p + Vector3.up * 0.1f, c, 26, 1.4f, 0.55f, 0.7f, -0.6f, 0.35f, true);
+                    Fx.Loop(go.transform, fp - p + Vector3.up * 0.4f, Color.Lerp(c, Color.white, 0.5f), 8, 2.2f, 0.12f, 0.9f, -0.8f, 0.3f, true);
+                }
+            }
+            gf.glow = new GameObject("alevIsik").AddComponent<Light>();
+            gf.glow.transform.SetParent(go.transform, false);
+            gf.glow.transform.localPosition = Vector3.up * 1.2f;
+            gf.glow.type = LightType.Point; gf.glow.color = c; gf.glow.range = r * 3f; gf.glowI = 2.2f; gf.glow.shadows = LightShadows.None;
+        }
+
+        void OnDestroy()
+        {
+            Alive--;
+            foreach (var mr in GetComponentsInChildren<MeshRenderer>()) if (mr.name == "is" || mr.name == "kor") Destroy(mr.sharedMaterial);   // alan başına üretilen materyaller sızmasın
+        }
+
+        void Update()
+        {
+            t += Time.deltaTime; tick -= Time.deltaTime;
+            float fade = Mathf.Clamp01((life - t) / 0.8f) * Mathf.Clamp01(t / 0.25f);
+            if (glow) glow.intensity = glowI * fade * (0.85f + 0.15f * Mathf.Sin(t * 17f) * Mathf.Sin(t * 7.3f));
+            if (t >= life + 1.5f) { Destroy(gameObject); return; }
+            if (t >= life || tick > 0) return;
+            tick = 0.5f;
+            foreach (var u in Unit.InRadius(transform.position, r * 0.9f, Team.Player))
+                u.TakeDamage(dps * 0.5f, src, false, false, true);
         }
     }
 
@@ -591,9 +671,9 @@ namespace KediSovalye
             for (int w = 0; w < 4; w++)
             {
                 foreach (var p in Unit.All)
-                    if (!p.Dead && p.team == Team.Player) StartCoroutine(CircleStrike(p.Pos, 2.2f, 1.1f, 34, new Color(1f, 0.4f, 0.1f), false));
+                    if (!p.Dead && p.team == Team.Player) StartCoroutine(CircleStrike(p.Pos, 2.2f, 1.1f, 34, new Color(1f, 0.4f, 0.1f), false, 3f));
                 for (int k = 0; k < 4; k++)
-                    StartCoroutine(CircleStrike(unit.Pos + new Vector3(Random.Range(-9f, 9f), 0, Random.Range(-9f, 9f)), 2f, 1.1f, 30, new Color(1f, 0.4f, 0.1f), false));
+                    StartCoroutine(CircleStrike(unit.Pos + new Vector3(Random.Range(-9f, 9f), 0, Random.Range(-9f, 9f)), 2f, 1.1f, 30, new Color(1f, 0.4f, 0.1f), false, 3f));
                 yield return new WaitForSeconds(1.2f);
             }
             t = 0;
@@ -787,11 +867,11 @@ namespace KediSovalye
             AudioFX.Play("magic", 1f, 0);
             int n = phase >= 2 ? 14 : 9;
             foreach (var p in Unit.All)
-                if (!p.Dead && p.team == Team.Player) StartCoroutine(CircleStrike(p.Pos, 2.2f, 1.4f, 40, new Color(0.4f, 0.15f, 0.9f), false));
+                if (!p.Dead && p.team == Team.Player) StartCoroutine(CircleStrike(p.Pos, 2.2f, 1.4f, 40, new Color(0.42f, 0.12f, 1f), false, 4f));
             for (int i = 0; i < n; i++)
             {
                 var c = unit.Pos + new Vector3(Random.Range(-14f, 14f), 0, Random.Range(-14f, 14f));
-                StartCoroutine(CircleStrike(c, 2.2f, 1.4f + i * 0.08f, 40, new Color(0.4f, 0.15f, 0.9f), false));
+                StartCoroutine(CircleStrike(c, 2.2f, 1.4f + i * 0.08f, 40, new Color(0.42f, 0.12f, 1f), false, 4f));
             }
             yield return new WaitForSeconds(2.2f);
             busy = false;

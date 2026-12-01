@@ -42,7 +42,9 @@ namespace KediSovalye
         public static AudioClip Music(string key) { var p = I; if (p == null) return null; foreach (var l in p.music) if (l.key == key && l.clip) return l.clip; return null; }
         /// <summary>Eşya simgesi (eşya kimliğiyle). Yoksa null.</summary>
         public static Texture2D Icon(string itemId) { var p = I; if (p == null) return null; foreach (var l in p.icons) if (l.key == itemId && l.tex) return l.tex; return null; }
-        public static GameObject Effect(string key) { if (!UseEffects) return null; var p = I; if (p == null) return null; foreach (var l in p.effects) if (l.key == key && l.prefab) return l.prefab; return null; }
+        // Genel efektler kapalıyken bile kullanılan, renkleri oyunda boyanan seçili efektler (yerde yanan alev, zehir bulutu)
+        static readonly HashSet<string> AllowedEffects = new HashSet<string> { "ground_fire", "poison_cloud" };
+        public static GameObject Effect(string key) { if (!UseEffects && !AllowedEffects.Contains(key)) return null; var p = I; if (p == null) return null; foreach (var l in p.effects) if (l.key == key && l.prefab) return l.prefab; return null; }
     }
 
     /// <summary>Paket efekti oynat (yoksa false döner, çağıran kendi efektini kullanır).</summary>
@@ -58,6 +60,55 @@ namespace KediSovalye
             foreach (var ps in go.GetComponentsInChildren<ParticleSystem>()) { var m = ps.main; m.scalingMode = ParticleSystemScalingMode.Hierarchy; }
             Object.Destroy(go, life);
             return true;
+        }
+
+        /// <summary>
+        /// Paket efektini verilen renge boyayarak oynat (ör. turuncu alevi mor alev yap). Parçacıkların kendi renk geçişi
+        /// beyaza çevrilir, saydamlık korunur; ışıklar da aynı renge boyanır. Süre bitmeden yumuşakça söner. Yoksa null.
+        /// </summary>
+        public static GameObject SpawnTinted(string key, Vector3 pos, float scale, float life, Color tint, Transform parent = null)
+        {
+            var pf = PackLinks.Effect(key);
+            if (pf == null) return null;
+            var go = Object.Instantiate(pf, pos, Quaternion.identity);
+            if (parent != null) go.transform.SetParent(parent, true);
+            go.transform.localScale *= scale;
+            foreach (var ps in go.GetComponentsInChildren<ParticleSystem>())
+            {
+                var m = ps.main; m.scalingMode = ParticleSystemScalingMode.Hierarchy;
+                var sc = m.startColor; float a = sc.mode == ParticleSystemGradientMode.Color ? sc.color.a : 1f;
+                bool smoke = ps.name.ToLowerInvariant().Contains("smoke");
+                var c = smoke ? Color.Lerp(tint, Color.black, 0.7f) : tint * 0.8f;   // duman koyu; alev biraz koyu (üst üste binip parlamayla beyaza kaçmasın)
+                c.a = smoke ? a * 0.6f : a;
+                m.startColor = c;
+                var col = ps.colorOverLifetime;
+                if (col.enabled)
+                {
+                    var g = col.color.mode == ParticleSystemGradientMode.Gradient ? col.color.gradient : null;
+                    var ng = new Gradient();
+                    ng.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.Lerp(Color.white, tint, 0.4f), 1f) },
+                        g != null ? g.alphaKeys : new[] { new GradientAlphaKey(1, 0), new GradientAlphaKey(0, 1) });
+                    col.color = ng;
+                }
+            }
+            foreach (var l in go.GetComponentsInChildren<Light>()) { l.color = tint; l.shadows = LightShadows.None; l.enabled = false; }   // paket ışığı çok güçlü; alan kendi ışığını koyar
+            go.AddComponent<FxFadeOut>().Init(life);
+            return go;
+        }
+    }
+
+    /// <summary>Paket efektini süre sonunda söndürür (yayımı durdurur, kalan parçacıklar bitince yok eder).</summary>
+    public class FxFadeOut : MonoBehaviour
+    {
+        float life;
+        public void Init(float l) { life = l; }
+        void Update()
+        {
+            life -= Time.deltaTime;
+            if (life > 0) return;
+            foreach (var ps in GetComponentsInChildren<ParticleSystem>()) ps.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+            Destroy(gameObject, 1.5f);
+            enabled = false;
         }
     }
 }

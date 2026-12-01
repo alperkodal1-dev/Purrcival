@@ -32,7 +32,10 @@ namespace KediSovalye
 
     public static class SaveSystem
     {
-        const string Key = "kedi_sovalye_save_v1";
+        // Test botu (-autoplay) kendi kaydını kullanır: oyuncunun kaydına dokunmaz, her koşu sıfırdan başlar (AutoPlay.Boot siler)
+        public static readonly bool BotRun = Array.IndexOf(Environment.GetCommandLineArgs(), "-autoplay") >= 0;
+        public const string BotKey = "kedi_sovalye_save_bot";
+        static string Key => BotRun ? BotKey : "kedi_sovalye_save_v1";
         public static SaveData Data { get; private set; } = new SaveData();
 
         /// <summary>Hikâyede ilerleme var mı? (Sadece ayar değiştirmek ilerleme sayılmaz.)</summary>

@@ -268,8 +268,32 @@ namespace KediSovalye
                 var o = origin + (i == 0 ? Vector3.zero : Quaternion.Euler(0, i * 45f, 0) * Vector3.forward * scale * 0.12f);
                 if (Physics.Raycast(o + Vector3.up * scale, Vector3.down, out var hit, scale * 2f)) hs.Add(hit.point.y);
             }
-            foreach (var c in cols) Destroy(c);
             if (hs.Count > 0) { hs.Sort(); go.transform.position += Vector3.down * hs[hs.Count / 2]; }
+            // Duvar/çit yarıçapını ölç: merkezden 24 yöne bel hizasında ışın. Elle verilen halka görünen çitten genişse
+            // kahraman çitin dışına çıkıp boss'tan ayrı düşüyordu (Gnasher arenası). Halka duvarın biraz içine çekilir.
+            if (cols.Count > 0)
+            {
+                Physics.SyncTransforms();
+                var wall = new List<float>();
+                for (int i = 0; i < 24; i++)
+                {
+                    var dir = Quaternion.Euler(0, i * 15f, 0) * Vector3.forward;
+                    var o = origin + Vector3.up * 1.0f + dir * 2.5f;
+                    // İlk dik yüzey (normali yatay) duvardır; engebeli zemin/kaya tümsekleri (normali yukarı) sayılmaz
+                    var hitsAll = Physics.RaycastAll(o, dir, ringR * 2f);
+                    System.Array.Sort(hitsAll, (x, y) => x.distance.CompareTo(y.distance));
+                    foreach (var wh in hitsAll) if (Mathf.Abs(wh.normal.y) < 0.5f) { wall.Add(wh.distance + 2.5f); break; }
+                }
+                if (wall.Count >= 10)
+                {
+                    wall.Sort();
+                    float wr = wall[wall.Count / 3];   // alt üçte bir: kapı boşlukları/uzak parçalar yarıçapı büyütmesin
+                    if (wr < ringR * 0.5f) Debug.Log($"[Arena] {prop}: ölçüm güvenilmez ({wr:0.0} m), halka {ringR:0.0} m kaldı");
+                    else if (wr - 1.0f < ringR - 1.5f) { Debug.Log($"[Arena] {prop}: halka {ringR:0.0} → {wr - 1f:0.0} m (ölçülen duvar {wr:0.0})"); ringR = Mathf.Max(6f, wr - 1.0f); }
+                    else Debug.Log($"[Arena] {prop}: halka {ringR:0.0} m, ölçülen duvar {wr:0.0} m");
+                }
+            }
+            foreach (var c in cols) Destroy(c);
             // Zemin: arena modellerinin çoğunda taban yok (sadece çit/kule). Dokulu zemin + çim çite kadar, ötesi ufka uzanan düz zemin
             var th = LevelBuilder.Current;
             // Tabansız arenada (ör. çit halkası) asıl zemin; tabanlıda modelin biraz altında: kabartma arası boşluklardan düz renk değil doku görünür
@@ -291,6 +315,7 @@ namespace KediSovalye
             // Hareket sınırı arenaya taşınır (yoksa kahraman yürüyünce köy haritasının sınırına geri kıstırılıyordu)
             savedBounds = World.Bounds;
             World.Bounds = new Rect(origin.x - ringR - 2f, origin.z - ringR - 2f, (ringR + 2f) * 2f, (ringR + 2f) * 2f);
+            World.ArenaCenter = origin; World.ArenaRadius = ringR - 1.0f;   // engel halkasının iç kenarı
             var from = hero.unit.Pos;
             foreach (var u in Unit.InRadius(from, 25f, Team.Player))
                 u.transform.position = start + (u.Pos - from).normalized * (u == hero.unit ? 0 : 2f);
@@ -309,6 +334,7 @@ namespace KediSovalye
             if (!arena.HasValue) yield break;
             yield return UI.I.FadeTo(1f, 0.45f, Color.black);
             if (savedBounds.HasValue) { World.Bounds = savedBounds.Value; savedBounds = null; }
+            World.ArenaCenter = null;
             foreach (var u in Unit.InRadius(hero.unit.Pos, 30f, Team.Player))
                 u.transform.position = back + (u == hero.unit ? Vector3.zero : new Vector3(1.5f, 0, -1.5f));
             CameraRig.I.SnapTo(hero.transform.position);

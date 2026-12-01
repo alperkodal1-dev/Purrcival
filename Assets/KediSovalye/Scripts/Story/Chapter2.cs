@@ -192,7 +192,7 @@ namespace KediSovalye
             // Kapının arkasında kalmasın: Muhafız kapıda belirir, sonra ağır adımlarla avlunun içine yürür
             var standPos = AP(new Vector3(0, 0, 3.5f), new Vector3(0, 0, 20));
             var look = standPos + Vector3.up * 2.6f;
-            CameraRig.I.Shot(hp - toGate * 4.2f + side * 1.5f + Vector3.up * 2.4f, hp - toGate * 2.6f + side * 1.2f + Vector3.up * 2.0f, look, 7f);
+            CameraRig.I.Shot(hp - toGate * 4.2f + side * 1.5f + Vector3.up * 2.4f, hp - toGate * 2.6f + side * 1.2f + Vector3.up * 2.0f, look, 7f, closeUp: true);
             yield return new WaitForSeconds(1.0f);
             var guard = GuardianAI.SpawnGuardian(gatePos, transform);
             guard.unit.FaceInstant(hp - gatePos);

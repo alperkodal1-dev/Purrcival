@@ -55,11 +55,13 @@ namespace KediSovalye
 
         bool shotMode; Vector3 shotFrom, shotTo, shotLook; float shotT, shotDur;
         /// <summary>Sinematik sabit çekim: kamera 'from'dan 'to'ya yavaşça kayar (dolly), hep 'look'a bakar. Nesneler gizlenmez.</summary>
-        public void Shot(Vector3 from, Vector3 to, Vector3 look, float dur = 6f)
-        { orbitMode = true; showcase = false; shotMode = true; shotFrom = from; shotTo = to; shotLook = look; shotT = 0; shotDur = Mathf.Max(0.1f, dur); }
+        /// <param name="closeUp">Bilerek yakın çekim (yüz, omuz üstü): kadraj koruması kamerayı geri çekmez.</param>
+        public void Shot(Vector3 from, Vector3 to, Vector3 look, float dur = 6f, bool closeUp = false)
+        { orbitMode = true; showcase = false; shotMode = true; shotFrom = from; shotTo = to; shotLook = look; shotT = 0; shotDur = Mathf.Max(0.1f, dur); shotCloseUp = closeUp; framePull = 0; losRaise = 0; losScanT = 0; losEvalT = 0; losOffset = losWant = Vector3.zero; }
+        bool shotCloseUp;
         public void SnapTo(Vector3 p) { focus = p; orbitMode = false; Apply(0); }
 
-        public void Orbit(Vector3 center, float dist) { orbitMode = true; showcase = false; orbitCenter = center; distance = dist; }
+        public void Orbit(Vector3 center, float dist) { orbitMode = true; showcase = false; orbitCenter = center; distance = dist; losScanT = 0; }
         bool showcase; float showPitch;
         /// <summary>Giriş ekranı: sabit kadraj, çok hafif nefes alan kamera.</summary>
         public void Showcase(Vector3 center, float dist, float pitchDeg) { orbitMode = true; showcase = true; orbitCenter = center; distance = dist; showPitch = pitchDeg; }
@@ -134,6 +136,17 @@ namespace KediSovalye
                 pos = Vector3.Lerp(shotFrom, shotTo, k);
                 rot = Quaternion.LookRotation(shotLook - pos);
             }
+            // Sinematik: karakterler kadrajda kalsın, araya duvar/kaya girmesin
+            if (orbitMode && !showcase && GameManager.I != null && GameManager.I.state != GameManager.State.Title)
+            {
+                var look = shotMode ? shotLook : center;
+                bool close = shotMode && shotCloseUp;
+                pos = FrameSubjects(pos, rot, look, dt, close);   // yakın çekim: sadece kahraman, en fazla 4 m geri
+                if (!(shotMode && shotCloseUp)) pos = KeepLineOfSight(pos, look, dt);
+                if (!shotMode) rot = Quaternion.LookRotation(look - pos);
+                else rot = Quaternion.LookRotation(shotLook - pos);
+            }
+            else { framePull = 0; losRaise = 0; losOffset = losWant = Vector3.zero; }
             if (shakeT > 0)
             {
                 shakeT -= dt;
@@ -153,6 +166,151 @@ namespace KediSovalye
                 minimapCam.transform.position = (orbitMode ? orbitCenter : focus) + Vector3.up * 40f;
                 minimapCam.transform.rotation = Quaternion.Euler(90, yaw, 0);
             }
+        }
+
+        // ---------------------------------------------------------------- Sinematik kadraj koruması
+        // Elle yerleştirilmiş çekimlerde karakterler (kahraman, Aldric, boss, konuşan köylüler) ekrandan taşabiliyor ya da
+        // sinema bantları / diyalog kutusunun altında kalabiliyordu. Kamera, hepsi güvenli alana sığana dek bakış
+        // doğrultusunda geri çekilir (yumuşak: açılırken hızlı, toparlanırken yavaş).
+        float framePull, losRaise;
+        static readonly Vector3[] corner = new Vector3[5];
+
+        Vector3 FrameSubjects(Vector3 pos, Quaternion rot, Vector3 look, float dt, bool heroOnly = false)
+        {
+            var fwd = rot * Vector3.forward;
+            bool dialogue = GameManager.I.state == GameManager.State.Dialogue;
+            float yMin = dialogue ? 0.32f : 0.14f, yMax = 0.87f, xMin = 0.06f, xMax = 0.94f;
+            float need = 0f;
+            float maxPull = heroOnly ? 4f : 12f, step = heroOnly ? 0.4f : 0.75f;
+            for (float pull = 0f; pull <= maxPull; pull += step)
+            {
+                transform.SetPositionAndRotation(pos - fwd * pull, rot);
+                if (AllInFrame(look, xMin, xMax, yMin, yMax, heroOnly)) { need = pull; break; }
+                need = pull;
+            }
+            float k = 1f - Mathf.Exp(-dt * (need > framePull ? 6f : 1.2f));
+            framePull = Mathf.Lerp(framePull, need, dt <= 0 ? 1f : k);
+            return pos - fwd * framePull;
+        }
+
+        bool AllInFrame(Vector3 look, float xMin, float xMax, float yMin, float yMax, bool heroOnly = false)
+        {
+            foreach (var u in Unit.All)
+            {
+                if (u == null || !u.isActiveAndEnabled) continue;
+                if (heroOnly) { if (Hero.I == null || u != Hero.I.unit) continue; }
+                else if (u.Dead) continue;
+                if (u.team == Team.Enemy && !u.isBoss) continue;                 // sıradan düşmanlar kadrajı zorlamaz
+                if (KS.FlatDist(u.Pos, look) > (u.isBoss ? 26f : 16f)) continue;  // sahnenin uzağındakiler değil
+                float h = Mathf.Max(1f, u.hpBarHeight * 0.92f), r = u.radius;
+                var p = u.Pos; var right = transform.right * r;
+                corner[0] = p; corner[1] = p + Vector3.up * h; corner[2] = p + Vector3.up * h * 0.5f + right; corner[3] = p + Vector3.up * h * 0.5f - right; corner[4] = p + Vector3.up * h * 0.75f;
+                foreach (var c in corner)
+                {
+                    var v = cam.WorldToViewportPoint(c);
+                    if (v.z < cam.nearClipPlane + 0.5f || v.x < xMin || v.x > xMax || v.y < yMin || v.y > yMax) return false;
+                    if (yMin > 0.2f && (v.x < 0.27f || v.x > 0.73f) && v.y < 0.43f) return false;   // diyalog portreleri (sol: dostlar, sağ: düşmanlar)
+                }
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Kamera ile bakış noktası / sahnedeki karakterler arasına obje (ağaç tacı, duvar, ev, kaya) girerse kamera yükselir;
+        /// yetmezse en yakın engelin önüne alınır. Engel testi sahnedeki gerçek objelerin döndürülmüş kutularıyla yapılır.
+        /// </summary>
+        Vector3 KeepLineOfSight(Vector3 pos, Vector3 look, float dt)
+        {
+            losScanT -= dt;
+            if (losScanT <= 0f) { losScanT = 1.5f; ScanLosBlockers(look); }
+            // Sadece bakış noktası ve kahraman (uzaktaki herkesi görünür kılmaya çalışmak kamerayı tuhaf yerlere atıyordu)
+            losTargets.Clear(); losTargets.Add(look);
+            foreach (var u in Unit.All)
+            {
+                if (u == null || u.Dead || !u.isActiveAndEnabled || (u.team == Team.Enemy && !u.isBoss)) continue;
+                if (KS.FlatDist(u.Pos, look) > 12f) continue;   // sahnedekiler: kahraman, Aldric, boss, konuşan köylüler
+                losTargets.Add(u.Pos + Vector3.up * Mathf.Clamp(u.hpBarHeight * 0.5f, 0.6f, 3f));
+            }
+            // Saniyede 5 kez açık bir açı ara: önce olduğu yerde yüksel, olmazsa bakış noktası etrafında dön (+ yüksel)
+            losEvalT -= dt;
+            if (losEvalT <= 0f)
+            {
+                losEvalT = 0.2f;
+                var rel = pos - look;
+                Vector3 best = losWant;   // bulunamazsa eski hedefte kal (titremesin)
+                bool found = false;
+                foreach (float yawOff in LosYaws)
+                {
+                    var r = Quaternion.Euler(0, yawOff, 0) * rel;
+                    foreach (float up in LosUps)
+                    {
+                        var cand = look + r + Vector3.up * up;
+                        if (!AnyBlocked(cand, out _)) { best = cand - pos; found = true; break; }
+                    }
+                    if (found) break;
+                }
+                losWant = found ? best : Vector3.zero;
+            }
+            float k = 1f - Mathf.Exp(-dt * 3f);
+            losOffset = Vector3.Lerp(losOffset, losWant, dt <= 0 ? 1f : k);
+            return pos + losOffset;
+        }
+        static readonly float[] LosYaws = { 0f, 25f, -25f, 50f, -50f, 75f, -75f };
+        static readonly float[] LosUps = { 0f, 2f, 4f, 6f };
+        Vector3 losOffset, losWant; float losEvalT;
+
+        readonly System.Collections.Generic.List<Renderer> losCands = new System.Collections.Generic.List<Renderer>();
+        readonly System.Collections.Generic.List<Vector3> losTargets = new System.Collections.Generic.List<Vector3>();
+        float losScanT;
+
+        void ScanLosBlockers(Vector3 look)
+        {
+            losCands.Clear();
+            foreach (var mr in FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
+            {
+                if (!mr.enabled || !mr.gameObject.activeInHierarchy || mr.forceRenderingOff) continue;
+                if (mr.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly) continue;
+                var b = mr.bounds;
+                if (b.size.y < 1.3f || b.max.y < 1.4f) continue;                                  // alçak süs görüşü kapatmaz
+                if (b.extents.x > 14f || b.extents.z > 14f) continue;                              // zemin / arena kabuğu
+                if (KS.FlatDist(b.center, look) > 45f) continue;
+                if (mr.GetComponentInParent<Unit>() != null) continue;                             // karakterler
+                var mat = mr.sharedMaterial; if (mat != null && mat.renderQueue >= 3000) continue;  // saydam efekt / ışık hüzmesi
+                losCands.Add(mr);
+            }
+        }
+
+        bool AnyBlocked(Vector3 camPos, out float dist)
+        {
+            dist = float.MaxValue; bool any = false;
+            foreach (var t in losTargets) if (BlockHit(t, camPos, out float d)) { any = true; dist = Mathf.Min(dist, d); }
+            return any;
+        }
+
+        /// <summary>from→to doğrusu (from'dan ölçülür) bir objenin döndürülmüş kutusunu kesiyor mu?</summary>
+        bool BlockHit(Vector3 from, Vector3 to, out float dist)
+        {
+            dist = float.MaxValue;
+            var d = to - from; float len = d.magnitude; if (len < 0.01f) return false;
+            var ray = new Ray(from, d / len);
+            bool any = false;
+            foreach (var r in losCands)
+            {
+                if (r == null) continue;
+                if (!r.bounds.IntersectRay(ray, out float wt) || wt > len) continue;              // ucuz ön eleme
+                var tr = r.transform;
+                Vector3 a = tr.InverseTransformPoint(from), b = tr.InverseTransformPoint(to);
+                var lb = r.localBounds; lb.Expand(-lb.size * 0.1f);                                // kenara sürtünme sayılmaz
+                if (lb.Contains(a)) continue;                                                       // karakter objenin içinde/altında
+                var ld = b - a; float llen = ld.magnitude; if (llen < 1e-4f) continue;
+                if (lb.IntersectRay(new Ray(a, ld / llen), out float lt) && lt < llen)
+                {
+                    float wd = lt / llen * len;                                                     // dünya mesafesine çevir
+                    if (wd < 0.6f || wd > len - 0.3f) continue;
+                    any = true; if (wd < dist) dist = wd;
+                }
+            }
+            return any;
         }
 
         // ---------------------------------------------------------------- Görüşü kapatan objeler

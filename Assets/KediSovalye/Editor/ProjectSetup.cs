@@ -108,6 +108,55 @@ namespace KediSovalye.EditorTools
             so.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(urp);
             AddSSAO(urp);
+            AddHeroXRay(urp);
+        }
+
+        /// <summary>
+        /// Kahraman siluet (X-ışını): kahraman ve dostları (katman KS.LayerHeroXRay) bir duvarın/kulenin arkasında kalınca
+        /// görünmeyen kısımları altın renkli düz siluet olarak çizilir. Objeler gizlenmez (kullanıcı kararı), kahraman kaybolmaz.
+        /// </summary>
+        public static void AddHeroXRay(UniversalRenderPipelineAsset urp)
+        {
+            var so = new SerializedObject(urp);
+            var list = so.FindProperty("m_RendererDataList");
+            if (list == null || list.arraySize == 0) return;
+            var data = list.GetArrayElementAtIndex(0).objectReferenceValue as ScriptableRendererData;
+            if (data == null) return;
+            // Materyal: kendi shader'ımız (kameraya 0.6 m kaydırma → zemin/çimen siluet çıkarmaz); yoksa düz URP Unlit
+            string mpath = Root + "/Settings/KS_HeroXRay.mat";
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(mpath);
+            var sh = Shader.Find("KediSovalye/HeroXRay") ?? Shader.Find("Universal Render Pipeline/Unlit");
+            if (sh == null) return;
+            if (mat == null) { mat = new Material(sh); AssetDatabase.CreateAsset(mat, mpath); }
+            if (mat.shader != sh)
+            {
+                mat.shader = sh;
+                mat.SetColor("_BaseColor", new Color(1f, 0.78f, 0.32f, 0.8f));
+                EditorUtility.SetDirty(mat); AssetDatabase.SaveAssets();
+                Debug.Log("[Kedi Şövalye] Siluet materyali: " + sh.name);
+            }
+            foreach (var f in data.rendererFeatures) if (f != null && f.name == "HeroXRay") return;
+            var feat = ScriptableObject.CreateInstance<RenderObjects>();
+            feat.name = "HeroXRay";
+            feat.settings.passTag = "HeroXRay";
+            feat.settings.Event = RenderPassEvent.AfterRenderingOpaques;
+            feat.settings.filterSettings.RenderQueueType = RenderQueueType.Opaque;
+            feat.settings.filterSettings.LayerMask = 1 << KS.LayerHeroXRay;
+            feat.settings.overrideMaterial = mat;
+            feat.settings.overrideDepthState = true;
+            feat.settings.depthCompareFunction = CompareFunction.Greater;   // sadece bir şeyin arkasında kalan kısım
+            feat.settings.enableWrite = false;
+            AssetDatabase.AddObjectToAsset(feat, data);
+            var dso = new SerializedObject(data);
+            var feats = dso.FindProperty("m_RendererFeatures");
+            var maps = dso.FindProperty("m_RendererFeatureMap");
+            feats.arraySize++;
+            feats.GetArrayElementAtIndex(feats.arraySize - 1).objectReferenceValue = feat;
+            if (maps != null && AssetDatabase.TryGetGUIDAndLocalFileIdentifier(feat, out _, out long id)) { maps.arraySize++; maps.GetArrayElementAtIndex(maps.arraySize - 1).longValue = id; }
+            dso.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(data);
+            AssetDatabase.SaveAssets();
+            Debug.Log("[Kedi Şövalye] Kahraman siluet (HeroXRay) eklendi.");
         }
 
         /// <summary>Ekran-uzayı ortam kapatması (SSAO): köşelerde, temas noktalarında yumuşak gölge — sahneye derinlik verir.</summary>

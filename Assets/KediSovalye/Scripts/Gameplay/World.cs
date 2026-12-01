@@ -14,7 +14,7 @@ namespace KediSovalye
         public static readonly List<Obstacle> Obstacles = new List<Obstacle>();
         public static Rect Bounds = new Rect(-40, -40, 80, 80);
 
-        public static void Clear() { Obstacles.Clear(); }
+        public static void Clear() { Obstacles.Clear(); ArenaCenter = null; }   // yeni bölüm: arena sınırı kalmasın
 
         public static Obstacle Add(Vector3 p, float r, object tag = null)
         {
@@ -55,6 +55,18 @@ namespace KediSovalye
             pos.x = Mathf.Clamp(pos.x, Bounds.xMin + radius, Bounds.xMax - radius);
             pos.z = Mathf.Clamp(pos.z, Bounds.yMin + radius, Bounds.yMax - radius);
             pos.y = 0;
+            return pos;
+        }
+
+        /// <summary>Boss arenasındayken oyuncu tarafının yürünebilir dairesi (ChapterBase.EnterArena kurar, LeaveArena kaldırır).
+        /// Unit.LateUpdate uygular: itme/hücum kahramanı engel halkasının içinden dışarı atamaz. Boss'lar kapıdan girebilsin diye düşmanlara uygulanmaz.</summary>
+        public static Vector3? ArenaCenter; public static float ArenaRadius;
+        public static Vector3 ClampArena(Vector3 pos, float radius)
+        {
+            if (!ArenaCenter.HasValue) return pos;
+            var c = ArenaCenter.Value; float max = Mathf.Max(1f, ArenaRadius - radius);
+            float dx = pos.x - c.x, dz = pos.z - c.z, d = Mathf.Sqrt(dx * dx + dz * dz);
+            if (d > max) { pos.x = c.x + dx / d * max; pos.z = c.z + dz / d * max; }
             return pos;
         }
 

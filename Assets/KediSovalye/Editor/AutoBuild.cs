@@ -15,6 +15,8 @@ namespace KediSovalye.EditorTools
         [MenuItem("Kedi Şövalye/Test Build (Windows)")]
         public static void Windows()
         {
+            if (UnityEngine.Rendering.GraphicsSettings.defaultRenderPipeline is UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset urpA) ProjectSetup.AddHeroXRay(urpA);   // siluet özelliği
+            PackLinker.BuildMenu();         // paket bağlantıları (yeni efekt anahtarları) build'e girsin
             CharacterImport.RebuildAll();   // animatör geçişleri (yumuşak/oturaklı) build'e güncel girsin
             AssetDatabase.SaveAssets();
             // İçe aktarma ayarı değişen dokular (ör. çim Read/Write) build'e yeni ayarla girsin

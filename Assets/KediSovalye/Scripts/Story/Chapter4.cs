@@ -323,7 +323,7 @@ namespace KediSovalye
                 new Line("elder", "Purrcival! You brought back the Moonstone, and the light with it!"),
                 new Line("hero", "I didn't do it alone, Elder. Aldric stood with me until the very end."),
                 new Line("elder", "Then Pawhaven will sing of both of you. The knight who never died, and the cat who never gave up!"));
-            CameraRig.I.Shot(hero.transform.position + new Vector3(0, 1.4f, -3.2f), hero.transform.position + new Vector3(0, 1.3f, -2.4f), hero.transform.position + Vector3.up * 1.1f, 6f);
+            CameraRig.I.Shot(hero.transform.position + new Vector3(0, 1.4f, -3.2f), hero.transform.position + new Vector3(0, 1.3f, -2.4f), hero.transform.position + Vector3.up * 1.1f, 6f, closeUp: true);
             hero.unit.rig?.Play("victory", 3f);
             yield return Say(
                 new Line("hero", "Pawhaven is safe. And wherever a shadow rises..."),

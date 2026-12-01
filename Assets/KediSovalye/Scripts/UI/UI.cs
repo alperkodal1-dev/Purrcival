@@ -251,7 +251,7 @@ namespace KediSovalye
             // WoW eylem çubuğu: altta ortada eşit boy kareler (tuşu köşede) + iksir; sağ altta büyük saldırı
             int n = Mathf.Min(hero.abilities.Length, 6);
             const float S = 100, G = 12;
-            float W = (n + 1) * (S + G) - G;
+            float W = (n + 2) * (S + G) - G;   // yetenekler + can iksiri + mana iksiri (WC3 eşya yuvaları)
             var bar = UISkin.Rect("EylemCubugu", hud, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 18), new Vector2(W + 28, S + 28));
             UISkin.Img(bar, UISkin.Square, new Color(0, 0, 0, 0.42f)).raycastTarget = false;
             for (int i = 0; i < n; i++)
@@ -259,7 +259,7 @@ namespace KediSovalye
                 var a = hero.abilities[i];
                 abilityButtons.Add(new AbilityButton(bar, i, a.id, a.color, new Vector2(-W - 14 + S / 2 + i * (S + G), S / 2 + 14), S, a.key, hero));
             }
-            var pot = UISkin.Rect("iksirBtn", bar, new Vector2(1, 0), new Vector2(0.5f, 0.5f), new Vector2(-14 - S / 2, S / 2 + 14), new Vector2(S, S));
+            var pot = UISkin.Rect("iksirBtn", bar, new Vector2(1, 0), new Vector2(0.5f, 0.5f), new Vector2(-14 - S / 2 - (S + G), S / 2 + 14), new Vector2(S, S));
             var pi = pot.gameObject.AddComponent<Image>(); pi.sprite = UISkin.AbilityIcon("potion", KS.Hex("e2405a"));
             if (!Input.touchSupported)
             {
@@ -270,14 +270,14 @@ namespace KediSovalye
             pot.gameObject.AddComponent<ButtonPop>();
             potCount = UISkin.Label(UISkin.Rect("adet", pot, new Vector2(0, 1), new Vector2(0, 1), new Vector2(6, -4), new Vector2(50, 30)), "", 20, Color.white, TextAnchor.UpperLeft, true);
             potCount.gameObject.AddComponent<Outline>().effectColor = Color.black;
-            // Mana iksiri (WC3 eşya yuvası): iksirin solunda
-            var mp = UISkin.Rect("manaIksirBtn", bar, new Vector2(1, 0), new Vector2(0.5f, 0.5f), new Vector2(-14 - S / 2, S * 1.5f + 26), new Vector2(S * 0.8f, S * 0.8f));
-            mp.gameObject.AddComponent<Image>().sprite = UISkin.AbilityIcon("potion", KS.Hex("3b6bff"));
+            // Mana iksiri (WC3 eşya yuvası): çubuğun en sağında, can iksirinin yanında
+            var mp = UISkin.Rect("manaIksirBtn", bar, new Vector2(1, 0), new Vector2(0.5f, 0.5f), new Vector2(-14 - S / 2, S / 2 + 14), new Vector2(S, S));
+            mp.gameObject.AddComponent<Image>().sprite = UISkin.AbilityIcon("mana_potion", KS.Hex("3b6bff"));
             mp.gameObject.AddComponent<Button>().onClick.AddListener(() => hero.DrinkManaPotion());
             mp.gameObject.AddComponent<ButtonPop>();
-            manaPotCount = UISkin.Label(UISkin.Rect("adet", mp, new Vector2(0, 1), new Vector2(0, 1), new Vector2(4, -2), new Vector2(50, 30)), "", 18, Color.white, TextAnchor.UpperLeft, true);
+            manaPotCount = UISkin.Label(UISkin.Rect("adet", mp, new Vector2(0, 1), new Vector2(0, 1), new Vector2(6, -4), new Vector2(50, 30)), "", 20, Color.white, TextAnchor.UpperLeft, true);
             manaPotCount.gameObject.AddComponent<Outline>().effectColor = Color.black;
-            if (!Input.touchSupported) UISkin.Label(UISkin.Rect("tus", mp, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-4, 4), new Vector2(34, 26)), "J", 16, Color.white, TextAnchor.LowerRight, true);
+            if (!Input.touchSupported) UISkin.Label(UISkin.Rect("tus", mp, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-4, 4), new Vector2(34, 26)), "J", 18, Color.white, TextAnchor.LowerRight, true);
             var atkArea = UISkin.Rect("Saldiri", hud, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-24, 24), new Vector2(210, 210));
             abilityButtons.Add(new AbilityButton(atkArea, -1, "attack", KS.Hex("e2bd6a"), new Vector2(-105, 105), 190, "Attack", hero));
             // Etkileşim: eylem çubuğunun hemen üstünde ortada küçük şerit ("F   Meşaleyi yak")
@@ -634,6 +634,14 @@ namespace KediSovalye
             var skipBg = UISkin.Img(skipRt, UISkin.Square, new Color(0, 0, 0, 0.45f)); skipBg.raycastTarget = true;
             UISkin.Label(skipRt, Loc.T("Skip") + "  ▸▸", 22, new Color(1, 1, 1, 0.8f), TextAnchor.MiddleCenter, true);
             skipRt.gameObject.AddComponent<Button>().onClick.AddListener(() => skipAll = true);
+            // İlk satırın portresi belirmeden önce kurulsun (yoksa giriş sırasında boş beyaz portre + boş isim şeridi görünüyordu)
+            if (lines.Length > 0)
+            {
+                bool n0 = string.IsNullOrEmpty(lines[0].who);
+                prt.gameObject.SetActive(!n0); plate.gameObject.SetActive(!n0);
+                if (!n0 && PortraitStudio.I != null) raw.texture = PortraitStudio.I.Speaker(lines[0].who);
+                if (raw.texture == null) prt.gameObject.SetActive(false);
+            }
             // Yumuşak giriş
             for (float k = 0; k < 1f; k += Time.unscaledDeltaTime / 0.25f) { cg.alpha = k; panel.anchoredPosition = new Vector2(0, -30 * (1 - k)); yield return null; }
             cg.alpha = 1; panel.anchoredPosition = Vector2.zero;
@@ -846,7 +854,7 @@ namespace KediSovalye
                 y -= 96;
             }
             string relics = "";
-            foreach (var r in Relics.All) if (Relics.Has(r.id)) relics += $"<color=#{ColorUtility.ToHtmlStringRGB(r.color)}>{r.name}</color>: {r.power}\n";
+            foreach (var r in Relics.All) if (Relics.Has(r.id)) relics += $"<color=#{ColorUtility.ToHtmlStringRGB(r.color)}>{Loc.T(r.name)}</color>: {Loc.T(r.power)}\n";
             if (relics != "")
                 UISkin.Label(UISkin.Rect("esyalar", panel, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 120), new Vector2(1100, 170)), relics, 22, UISkin.Parchment, TextAnchor.UpperLeft);
             UISkin.Button(panel, "Close", new Vector2(0.5f, 0), new Vector2(0, 54), new Vector2(280, 74), () => CloseModal(panel));
@@ -1225,12 +1233,14 @@ namespace KediSovalye
         public IEnumerator FadeTo(float alpha, float dur, Color? color = null)
         {
             var c = color ?? Color.black;
-            float a0 = fade.color.a, t = 0;
+            var start = fade.color; float t = 0;
+            if (start.a < 0.01f) start = new Color(c.r, c.g, c.b, 0f);   // görünmezken renk geçişi gerekmez
+            var end = new Color(c.r, c.g, c.b, alpha);
             fade.raycastTarget = alpha > 0.5f;
             while (t < dur)
             {
                 t += Time.unscaledDeltaTime;
-                fade.color = new Color(c.r, c.g, c.b, Mathf.Lerp(a0, alpha, t / dur));
+                fade.color = Color.Lerp(start, end, t / dur);   // renk de yumuşak geçer (beyaz → siyah)
                 yield return null;
             }
             fade.color = new Color(c.r, c.g, c.b, alpha);
@@ -1240,6 +1250,9 @@ namespace KediSovalye
         public IEnumerator BigText(string text, float hold = 2f)
         {
             var rt = UISkin.Rect("buyukYazi", overlayLayer, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1700, 200));
+            // Arkada yumuşak koyu şerit: açık zeminde (taş meydan, beyaz parlama) yazı okunaklı kalsın
+            var band = UISkin.Img(UISkin.Rect("serit", rt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(4000, 170)), UISkin.Square, new Color(0, 0, 0, 0));
+            band.raycastTarget = false;
             var t = UISkin.Label(rt, text, 72, UISkin.Parchment, TextAnchor.MiddleCenter, true);
             float time = 0, total = hold + 1.6f;
             while (time < total)
@@ -1247,6 +1260,7 @@ namespace KediSovalye
                 time += Time.unscaledDeltaTime;
                 float a = time < 0.8f ? time / 0.8f : time > total - 0.8f ? (total - time) / 0.8f : 1;
                 t.color = new Color(t.color.r, t.color.g, t.color.b, a);
+                band.color = new Color(0, 0, 0, 0.42f * a);
                 yield return null;
             }
             Destroy(rt.gameObject);

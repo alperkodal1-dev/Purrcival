@@ -181,7 +181,7 @@ namespace KediSovalye
             Fx.Pillar(stoneP - Vector3.up * 1.9f, moon, 30f, 2f, 2.5f);
             var center = stoneP;
             Fx.Shockwave(center, KS.Hex("8fd0ff"), 14f, 1f);
-            CameraRig.I.Shot(hero.unit.Pos + new Vector3(3.5f, 2.2f, -3.5f), hero.unit.Pos + new Vector3(2.6f, 1.8f, -2.6f), hero.unit.Pos + Vector3.up * 0.8f, 5f);   // Aldric'in son anı yakın çekim
+            CameraRig.I.Shot(hero.unit.Pos + new Vector3(3.5f, 2.2f, -3.5f), hero.unit.Pos + new Vector3(2.6f, 1.8f, -2.6f), hero.unit.Pos + Vector3.up * 0.8f, 5f, closeUp: true);   // Aldric'in son anı yakın çekim
             hero.unit.rig.Play("cast", 2f);
             yield return new WaitForSeconds(1f);
             hero.unit.rig.Die();
@@ -190,6 +190,7 @@ namespace KediSovalye
                 new Line("", "Aldric gave his life that night. But his spirit stayed bound to his oath: Aldric the Undying."));
             yield return UI.I.FadeTo(1f, 1.5f, Color.white);
             yield return UI.I.BigText("The present day...", 1.2f);
+            yield return UI.I.FadeTo(1f, 0.8f, Color.black);   // beyaz parlama → karanlık: konuşma boş beyaz ekranda değil, siyah zeminde iç ses gibi
             yield return Say(
                 new Line("hero", "So... what Gnawrath is really after is the dragon itself! If he breaks the seal, Nyxmaw returns!"),
                 new Line("aldric", "That is why we must stop him, little knight. To his castle!"));

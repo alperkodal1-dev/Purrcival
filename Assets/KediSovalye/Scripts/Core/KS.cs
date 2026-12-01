@@ -6,6 +6,7 @@ namespace KediSovalye
     /// <summary>Genel yardımcılar: ilkel meshler, parça oluşturma, matematik.</summary>
     public static class KS
     {
+        public const int LayerHeroXRay = 29;   // kahraman/dostlar: engel arkasında siluet (URP HeroXRay)
         public const int LayerPortrait = 30;
         public const int LayerMinimap = 31;
 

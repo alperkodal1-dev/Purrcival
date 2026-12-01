@@ -10,13 +10,14 @@ namespace KediSovalye
         public string requiresRelic;   // Bu eşya kazanılmadan kilitli
         public int reqLevel = 1;       // İlk derece için en düşük seviye
         public bool ult;               // Ulti: tek derece, Seviye 6
+        public bool free;              // Hikâye eşyasıyla kendiliğinden açılır, puan istemez (Kombo)
         public int MaxRank => ult ? 1 : 3;
         // WC3 yetenek puanı: her seviyede 1 puan; oyuncu hangi yeteneği öğreneceğini/güçlendireceğini seçer
         public int Rank
         {
             get
             {
-                if (Hero.I != null && Hero.I.isAldric) return MaxRank;
+                if (free || (Hero.I != null && Hero.I.isAldric)) return MaxRank;
                 foreach (var s in SaveSystem.Data.skillRanks) { int c = s.IndexOf(':'); if (c > 0 && s.Substring(0, c) == id) return int.Parse(s.Substring(c + 1)); }
                 return 0;
             }
@@ -82,7 +83,7 @@ namespace KediSovalye
             get
             {
                 if (I == null || I.isAldric) return 0;
-                int spent = 0; foreach (var s in SaveSystem.Data.skillRanks) { int c = s.IndexOf(':'); if (c > 0) spent += int.Parse(s.Substring(c + 1)); }
+                int spent = 0; foreach (var s in SaveSystem.Data.skillRanks) { int c = s.IndexOf(':'); if (c > 0 && !s.StartsWith("combo:")) spent += int.Parse(s.Substring(c + 1)); }   // kombo bedava (eski kayıtlardaki puan iade)
                 return Mathf.Max(0, SaveSystem.Data.level - spent);
             }
         }
@@ -151,6 +152,7 @@ namespace KediSovalye
             h.sword = Items.Get(SaveSystem.Data.equipped);
             var rig = Models.CatKnight(go.transform, new Models.CatOpts { swordId = h.sword.id });
             u.Init(rig, new Color(0.3f, 1f, 0.4f), 1.3f);
+            go.AddComponent<XRayLayer>();   // engel arkasında altın siluet
             h.RecalcStats(true);
             u.Damaged += (dmg, src) => h.lastCombat = Time.time;
             h.ApplyRelicVisuals();
@@ -161,7 +163,7 @@ namespace KediSovalye
                 new Ability { id = "light", key = "C", name = "Holy Light", desc = "Restores 35% of your health and halves damage taken for 6 s.", cooldown = 14f, manaCost = 25, color = KS.Hex("fff1a8") },
                 new Ability { id = "dash", key = "Shift", name = "Moon Step", desc = "Power of the Moon Cloak: dash forward, take no damage while dashing, and slam into enemies in your path.", cooldown = 5f, manaCost = 10, color = KS.Hex("6f9bff"), requiresRelic = Relics.MoonCloak },
                 new Ability { id = "ulti", ult = true, requiresRelic = Relics.OathSigil, key = "R", name = "Aldric's Call", desc = "ULTIMATE: Summons the legendary Aldric the Undying to your side for 25 seconds. His arrival sends out a shockwave.", cooldown = 60f, manaCost = 60, color = KS.Hex("ff9a2e") },
-                new Ability { id = "combo", ult = true, requiresRelic = Relics.Bond, key = "T", name = "Moon & Oath Strike", desc = "COMBO: Purrcival leaps into the air as Aldric slams his sword down. Huge area damage and stun. Usable while Aldric is with you.", cooldown = 25f, manaCost = 50, color = KS.Hex("bfe8ff") },
+                new Ability { id = "combo", ult = true, free = true, requiresRelic = Relics.Bond, key = "T", name = "Moon & Oath Strike", desc = "COMBO: Purrcival leaps into the air as Aldric slams his sword down. Huge area damage and stun. Usable while Aldric is with you.", cooldown = 25f, manaCost = 50, color = KS.Hex("bfe8ff") },
             };
             I = h;
             return h;
@@ -182,6 +184,7 @@ namespace KediSovalye
             h.sword = new SwordDef { id = "aldric", name = "Lionheart", bonusDamage = 0, bonusCrit = 0.12f, manaRegen = 4f, bladeColor = KS.Hex("e9fbff"), glow = KS.Hex("2fd5ff") * 2.2f, guardColor = Pal.Gold, bladeLength = 1.25f, backCarry = true };   // dövüş dışında sırtta
             var rig = Models.Arslan(go.transform);
             u.Init(rig, new Color(0.3f, 1f, 0.4f), 1.6f);
+            go.AddComponent<XRayLayer>();   // engel arkasında altın siluet
             go.AddComponent<HeavyKnight>();
             h.RecalcStats(true);
             u.Damaged += (dmg, src) => h.lastCombat = Time.time;
@@ -223,7 +226,7 @@ namespace KediSovalye
                 unit.maxHp += g.hp; unit.armor += g.armor; unit.critChance += g.crit; manaRegen += g.manaRegen;
                 dmgPct += g.dmgPct; spdPct += g.speedPct; lifesteal += g.lifesteal;
             }
-            unit.damage *= 1f + dmgPct;
+            unit.damage *= (1f + dmgPct) * powerMul;   // açık derece penceresi korunur (pencere bitince bölünür)
             unit.moveSpeed *= 1f + spdPct;
             unit.dodgeChance = Mathf.Min(0.2f, 0.06f + spdPct * 0.5f);   // gerçek kaçınma şansı (çeviklik eşyalarıyla artar)
             GearVisuals.Refresh(gameObject);   // Özel ekipman görünümü (miğfer, zırh, çizme)
@@ -293,6 +296,7 @@ namespace KediSovalye
             Vector3 input = new Vector3(joystick.x, 0, joystick.y);
             if (input.sqrMagnitude > 0.02f)
             {
+                CancelSwing();
                 moveTarget = null;
                 attackTarget = null;
                 if (lockT <= 0) unit.Move(CameraRig.I.ToWorldDir(input), dt, Mathf.Clamp01(input.magnitude * 1.3f));
@@ -354,8 +358,19 @@ namespace KediSovalye
         }
 
         // ---------------------------------------------------------------- Komutlar (UI da çağırır)
+        /// <summary>
+        /// WC3 saldırı iptali: vuruş noktasından (darbe inmeden) önce hareket emri verilirse saldırı iptal olur, hasar yok,
+        /// saldırı beklemesi sıfırlanır. Darbe indikten sonra hareket = geri savuruşu kesmek (animasyon yürüyüşe geçer).
+        /// </summary>
+        void CancelSwing()
+        {
+            if (pendingHitT < 0) return;
+            pendingHitT = -1; pendingHitTarget = null; attackTimer = 0f;
+        }
+
         public void CommandMove(Vector3 p)
         {
+            CancelSwing();
             moveTarget = p;
             attackTarget = null;
             ClickMarker.Show(p, new Color(0.4f, 1f, 0.5f));
@@ -419,11 +434,15 @@ namespace KediSovalye
         }
 
         float powerMul = 1f;
+        int powerGen;
         System.Collections.IEnumerator PowerWindow(float mul, float dur)
         {
+            // Üst üste yeteneklerde son pencere geçerli; eski pencerenin bitişi yenisini erken kapatmaz
+            int gen = ++powerGen;
             unit.damage /= powerMul; powerMul = mul; unit.damage *= powerMul;
             yield return new WaitForSeconds(dur);
-            unit.damage /= powerMul; powerMul = 1f; unit.damage *= powerMul;
+            if (gen != powerGen) yield break;
+            unit.damage /= powerMul; powerMul = 1f;
         }
 
         public void DrinkManaPotion()
@@ -467,10 +486,10 @@ namespace KediSovalye
             var a = abilities[i];
             if (!a.Unlocked) { FloatingText.Show(unit.Pos + Vector3.up * 2.3f, "Locked: " + (Relics.Get(a.requiresRelic)?.name ?? ""), new Color(0.7f, 0.7f, 0.8f), 0.9f); AudioFX.Play("wrong", 0.25f); return false; }
             if (a.cd > 0) { AudioFX.Play("wrong", 0.25f); return false; }
-            if (mana < a.manaCost) { FloatingText.Show(unit.Pos + Vector3.up * 2.3f, "Mana yetersiz", new Color(0.5f, 0.7f, 1f), 0.9f); AudioFX.Play("wrong", 0.25f); return false; }
+            if (mana < a.manaCost) { FloatingText.Show(unit.Pos + Vector3.up * 2.3f, "Not enough mana", new Color(0.5f, 0.7f, 1f), 0.9f); AudioFX.Play("wrong", 0.25f); return false; }
             bool aldricHere = summon != null && !summon.unit.Dead;
             if (a.id == "ulti" && aldricHere && !summon.permanent) { FloatingText.Show(unit.Pos + Vector3.up * 2.3f, "Aldric is already with you!", Pal.UIGold, 0.9f); return false; }
-            if (a.id == "combo" && !aldricHere) { FloatingText.Show(unit.Pos + Vector3.up * 2.3f, "Aldric yanında olmalı!", Pal.UIGold, 0.9f); AudioFX.Play("wrong", 0.25f); return false; }
+            if (a.id == "combo" && !aldricHere) { FloatingText.Show(unit.Pos + Vector3.up * 2.3f, "Aldric must be at your side!", Pal.UIGold, 0.9f); AudioFX.Play("wrong", 0.25f); return false; }
 
             mana -= a.manaCost;
             a.cd = a.cooldown * (1f - 0.1f * Mathf.Max(0, a.Rank - 1));   // derece: bekleme süresi kısalır
@@ -560,7 +579,7 @@ namespace KediSovalye
         {
             lockT = 0.4f;
             unit.rig.Play("cast", 0.6f);
-            unit.Heal(unit.maxHp * 0.35f);
+            unit.Heal(unit.maxHp * 0.35f * abilities[2].Power);   // derece: iyileştirme +%35
             unit.shieldTime = 6f;
             Fx.Pillar(unit.Pos, KS.Hex("fff1a8"), 7f, 0.8f, 1.6f);
             Fx.Burst(unit.Pos + Vector3.up, KS.Hex("fff1a8"), 40, 2.5f, 0.3f, 1.2f, -0.4f, true, 0.6f);

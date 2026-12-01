@@ -85,6 +85,8 @@ namespace KediSovalye.EditorTools
         // Efekt kimliği → prefab (PackFx.Spawn)
         static readonly (string key, string path)[] Effects =
         {
+            ("ground_fire",  CF + "Fire/CFXR Fire.prefab"),            // yerde yanan alev (oyunda renge boyanır)
+            ("poison_cloud", CF + "Misc/CFXR2 Poison Cloud.prefab"),
             ("heal_aura",    HV + "Character auras/Healing.prefab"),
             ("heal_circle",  HV + "Magic circles/Healing circle.prefab"),
             ("levelup",      HV + "Character auras/Buff.prefab"),

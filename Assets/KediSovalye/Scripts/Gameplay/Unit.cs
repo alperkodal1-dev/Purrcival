@@ -58,6 +58,18 @@ namespace KediSovalye
             marker.layer = KS.LayerMinimap;
         }
 
+        // Boss arenası: oyuncu tarafı hep, düşmanlar bir kez içeri girdikten sonra dairede kalır
+        // (itme kahramanı çitin dışına atamaz; Kral'ın duman kaçışı dairenin dışına ışınlayıp dövüşü kilitleyemez;
+        // kapıda doğan Muhafız ise önce içeri yürüyebilir)
+        bool arenaInside;
+        void LateUpdate()
+        {
+            if (Dead) return;
+            if (!World.ArenaCenter.HasValue) { arenaInside = false; return; }
+            if (team == Team.Player || arenaInside) transform.position = World.ClampArena(transform.position, radius);
+            else if (KS.FlatDist(transform.position, World.ArenaCenter.Value) <= World.ArenaRadius - radius) arenaInside = true;
+        }
+
         void Update()
         {
             float dt = Time.deltaTime;
@@ -274,6 +286,40 @@ namespace KediSovalye
                 if (to.magnitude < 0.6f || Vector3.Angle(fwd, to) <= angleDeg * 0.5f) list.Add(u);
             }
             return list;
+        }
+    }
+
+    /// <summary>
+    /// Kahraman ve dostlarının görsellerini siluet katmanına (KS.LayerHeroXRay) alır: bir duvarın/kulenin arkasında kalınca
+    /// URP "HeroXRay" özelliği görünmeyen kısmı altın siluet olarak çizer. Sonradan eklenen parçalar (yeni kılıç, ekipman)
+    /// için saniyede bir yeniden uygulanır. Portre/mini harita katmanındaki parçalara dokunmaz.
+    /// </summary>
+    public class XRayLayer : MonoBehaviour
+    {
+        float t; Unit unit; bool? lastOn;
+        void Start() { unit = GetComponent<Unit>(); Apply(true); }
+        void Update()
+        {
+            t -= Time.unscaledDeltaTime;
+            if (t > 0f) return;
+            t = 0.25f;
+            // Siluet bir oynanış yardımı: ara sahnelerde (sinematik kamera) ve ölüyken kapalı
+            bool on = unit != null && !unit.Dead && (CameraRig.I == null || !CameraRig.I.InOrbit);
+            Apply(on);
+        }
+        void Apply(bool on)
+        {
+            int want = on ? KS.LayerHeroXRay : 0;
+            if (lastOn == on && on == false) return;   // kapalıyken her seferinde gezinme
+            lastOn = on;
+            foreach (var r in GetComponentsInChildren<Renderer>(true))
+            {
+                int l = r.gameObject.layer;
+                if (l == KS.LayerPortrait || l == KS.LayerMinimap) continue;
+                if (r is ParticleSystemRenderer || r is LineRenderer || r is TrailRenderer) continue;
+                if (r.bounds.size.y < 0.08f) continue;   // yassı: seçim halkası, gölge diski (zeminle aynı derinlikte titrerdi)
+                if (l != want && (l == 0 || l == KS.LayerHeroXRay)) r.gameObject.layer = want;
+            }
         }
     }
 }

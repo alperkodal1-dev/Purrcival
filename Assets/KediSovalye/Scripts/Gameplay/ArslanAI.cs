@@ -45,6 +45,7 @@ namespace KediSovalye
             ai.unit = u; ai.owner = owner; ai.remaining = ai.lifetime;
             var rig = Models.Arslan(go.transform);
             u.Init(rig, new Color(0.4f, 0.9f, 1f), 1.6f);
+            go.AddComponent<XRayLayer>();   // engel arkasında altın siluet
             go.AddComponent<HeavyKnight>();
             u.Died += (a, b) => ai.StartCoroutine(ai.Vanish());
             ai.aura = Fx.Loop(go.transform, new Vector3(0, 0.3f, 0), new Color(0.4f, 0.85f, 1f), 18, 0.8f, 0.25f, 1.4f, -0.4f, 0.8f, true);

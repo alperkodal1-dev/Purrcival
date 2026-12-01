@@ -11,6 +11,7 @@ namespace KediSovalye
         public Vector3 home;
         public bool alerted;
         public float leash = 20f;
+        bool returning; float returnT;   // zincirden koptu, kampına dönüyor (en fazla 8 sn: yol kapalıysa takılmasın)
         public System.Action<EnemyAI> onDeath;
 
         Unit target;
@@ -122,13 +123,15 @@ namespace KediSovalye
             if (thinkT <= 0)
             {
                 thinkT = 0.25f;
-                var near = Unit.Nearest(unit.Pos, Team.Player, alerted ? 30f : unit.aggroRange);
+                // WC3 creep: zincirden kopan düşman kampına varana dek kimseyi hedef almaz (eskiden sınırda ileri geri titriyordu)
+                if (returning && (KS.FlatDist(unit.Pos, home) < 2f || Time.time - returnT > 8f)) returning = false;
+                var near = returning ? null : Unit.Nearest(unit.Pos, Team.Player, alerted ? 30f : unit.aggroRange);
                 if (near != null)
                 {
                     if (!alerted) Alert();
                     target = near;
                 }
-                if (target != null && (target.Dead || KS.FlatDist(unit.Pos, home) > leash)) { target = null; alerted = false; }
+                if (target != null && (target.Dead || KS.FlatDist(unit.Pos, home) > leash)) { if (!target.Dead) { returning = true; returnT = Time.time; } target = null; alerted = false; }
             }
 
             if (target == null)
@@ -319,7 +322,7 @@ namespace KediSovalye
             for (int i = 0; i < (phase >= 1 ? 7 : 4); i++)
             {
                 var c = (t != null ? t.Pos : unit.Pos) + new Vector3(Random.Range(-4f, 4f), 0, Random.Range(-4f, 4f));
-                StartCoroutine(CircleStrike(c, 1.8f, 1.2f + i * 0.12f, 30, new Color(0.55f, 0.2f, 1f), false));
+                StartCoroutine(CircleStrike(c, 1.8f, 1.2f + i * 0.12f, 30, new Color(0.55f, 0.2f, 1f), false, 2.5f));
             }
             yield return new WaitForSeconds(1.8f);
             busy = false;
@@ -329,7 +332,15 @@ namespace KediSovalye
     /// <summary>Mermi: sapan taşı ya da büyü küresi.</summary>
     public class Projectile : MonoBehaviour
     {
-        Unit src, target; float speed, dmg; bool homing; Vector3 dir; float life = 4f; Team hitTeam;
+        /// <summary>Büyü küresi düştüğü yerde kısa süre yanan küçük bir alev bırakır (sapan taşı bırakmaz).</summary>
+        void Scorch(Vector3 at)
+        {
+            if (!homing) return;
+            var g = at; g.y = target != null ? target.Pos.y : 0f;
+            GroundFire.Spawn(g, 0.9f, 2f, dmg * 0.2f, src, col);
+        }
+
+        Unit src, target; float speed, dmg; bool homing; Vector3 dir; float life = 4f; Team hitTeam; Color col;
 
         public static void Fire(Unit src, Vector3 from, Unit target, float speed, float dmg, Color c, bool magic)
         {
@@ -337,7 +348,7 @@ namespace KediSovalye
             go.transform.position = from;
             var p = go.AddComponent<Projectile>();
             p.src = src; p.target = target; p.speed = speed; p.dmg = dmg; p.homing = magic;
-            p.hitTeam = target.team;
+            p.hitTeam = target.team; p.col = c;
             p.dir = ((target.Pos + Vector3.up) - from).normalized;
             if (magic)
             {
@@ -358,7 +369,7 @@ namespace KediSovalye
                 dir = Vector3.Slerp(dir, want, dt * 2.5f).normalized;
             }
             transform.position += dir * speed * dt;
-            if (transform.position.y < 0.2f) { Destroy(gameObject); return; }
+            if (transform.position.y < 0.2f) { Scorch(transform.position); Destroy(gameObject); return; }
             foreach (var u in Unit.All)
             {
                 if (u.Dead || u.team != hitTeam) continue;
@@ -366,6 +377,7 @@ namespace KediSovalye
                 if ((p - transform.position).sqrMagnitude < (u.radius + 0.35f) * (u.radius + 0.35f) * 2.2f)
                 {
                     u.TakeDamage(dmg, src);
+                    Scorch(u.Pos);
                     Fx.Burst(transform.position, homing ? new Color(0.7f, 0.3f, 1f) : new Color(0.7f, 0.6f, 0.5f), 10, 2.5f, 0.25f, 0.4f);
                     Destroy(gameObject);
                     return;

@@ -191,7 +191,7 @@ namespace KediSovalye
             {
                 var toK = (kp - hp).Flat().normalized; var acr = Vector3.Cross(Vector3.up, toK);
                 if (World.Blocked(hp + acr * 3f, 0.8f)) acr = -acr;
-                CameraRig.I.Shot(hp + acr * 3.4f - toK * 1.6f + Vector3.up * 2.4f, hp + acr * 2.6f - toK * 1.2f + Vector3.up * 1.9f, hp + Vector3.up * 0.35f + toK * 0.6f, 4f);
+                CameraRig.I.Shot(hp + acr * 3.4f - toK * 1.6f + Vector3.up * 2.4f, hp + acr * 2.6f - toK * 1.2f + Vector3.up * 1.9f, hp + Vector3.up * 0.35f + toK * 0.6f, 4f, closeUp: true);
             }
             FloatingText.Show(hero.unit.Pos + Vector3.up * 2.4f, "STUNNED", new Color(1f, 0.95f, 0.5f), 1.1f);
             PostFX.I?.Flash(0.6f);
