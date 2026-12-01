@@ -32,7 +32,7 @@ namespace KediSovalye
                 string n = r.name.ToLowerInvariant();
                 if (n.Contains("zemin") || n.Contains("ground") || n.Contains("su") && n.Length <= 3 || n.Contains("grass") || n.Contains("cim") || n.Contains("isik") || n.Contains("hale")) continue;
                 var c = new Vector3(b.center.x, 0, b.center.z);
-                if (KS.FlatDist(c, heroSpawn) < 1.5f) continue;                     // başlangıçta kahramanı kıstırmasın
+                if (KS.FlatDist(c, heroSpawn) < 4f + Mathf.Max(b.extents.x, b.extents.z)) continue;   // başlangıçta kahramanı kıstırmasın
                 if (foliage)
                 {
                     // Ağaç: sadece gövde (taç değil)
