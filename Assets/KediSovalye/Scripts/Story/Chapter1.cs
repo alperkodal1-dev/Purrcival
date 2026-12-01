@@ -297,9 +297,11 @@ IEnumerator AldricBreaksBarricade(CreekBridge br)
                              new Line("hero", "Aldric... the Undying. So the legends are true!"),
                              new Line("aldric", "Legends are only knights who refused to give up. Be one of them, little knight."),
                              new Line("aldric", "When the darkness grows too strong, call on the seal. My oath still stands."));
+            // Aldric kaybolmaz: köprünün başında kılıcı yere saplı, nöbet tutar gibi dikilir (bölüm boyunca orada)
             yield return new WaitForSeconds(0.5f);
-            foreach (var tk in al.GetComponents<TitleKnight>()) Destroy(tk);
-            yield return al.Vanish();
+            al.unit.invulnerable = 99999f; al.unit.showHpBar = false;
+            al.unit.team = Team.Neutral;   // düşmanlar onu hedef almasın
+            al.transform.SetParent(transform, true);   // bölüm bitince onunla birlikte kalkar
             CameraRig.I.EndOrbit();
             GameManager.I.Cutscene(false);
         }
