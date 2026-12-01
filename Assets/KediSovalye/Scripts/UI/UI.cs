@@ -124,6 +124,7 @@ namespace KediSovalye
                 apr.gameObject.AddComponent<Mask>().showMaskGraphic = false;
                 portrait = UISkin.Stretch("rt", apr).gameObject.AddComponent<RawImage>();
                 portrait.texture = PortraitStudio.I != null ? PortraitStudio.I.heroRT : null;
+                portrait.gameObject.AddComponent<PortraitMood>();
                 portrait.raycastTarget = false;
                 hpFill = ArtBar(fr, 690, 312, 1655, 408, KS.Hex("2fbf4d"), out hpText);
                 mpFill = ArtBar(fr, 690, 474, 1655, 573, KS.Hex("3b7bff"), out mpText);
@@ -148,6 +149,7 @@ namespace KediSovalye
             prIn.gameObject.AddComponent<Image>().sprite = UISkin.Round;
             portrait = UISkin.Stretch("rt", prIn).gameObject.AddComponent<RawImage>();
             portrait.texture = PortraitStudio.I != null ? PortraitStudio.I.heroRT : null;
+            portrait.gameObject.AddComponent<PortraitMood>();
             portrait.raycastTarget = false;
             var lvl = UISkin.Rect("seviye", frame, new Vector2(0, 0), new Vector2(0.5f, 0.5f), new Vector2(150, 30), new Vector2(64, 64));
             UISkin.Img(lvl, UISkin.Round, UISkin.Gold);
