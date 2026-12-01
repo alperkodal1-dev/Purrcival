@@ -229,8 +229,12 @@ namespace KediSovalye
         {
             var origin = new Vector3(600f, 0, 0);
             // "VillageSquare": koddan kurulan köy meydanı (Tripo VillageGate sadece tabansız çit halkasıydı)
-            bool square = prop == "VillageSquare";
-            var go = square ? LevelBuilder.VillageSquareArena(transform, origin, ringR, 311) : Props.Decor(prop, transform, origin, 0, scale);
+            // "MoonTemple": koddan Ay Tapınağı avlusu (Tripo TempleArena büyütülünce zemin kabartmaları devleşiyordu)
+            bool temple = prop == "MoonTemple";
+            bool square = prop == "VillageSquare" || temple;
+            var go = prop == "VillageSquare" ? LevelBuilder.VillageSquareArena(transform, origin, ringR, 311)
+                   : temple ? LevelBuilder.MoonTempleArena(transform, origin, ringR, 412)
+                   : Props.Decor(prop, transform, origin, 0, scale);
             if (go == null) { arena = null; yield break; }
             yield return UI.I.FadeTo(1f, 0.45f, Color.black);
             // Zemin yüksekliği: merkezin etrafına yukarıdan ışın at, ortanca değeri al

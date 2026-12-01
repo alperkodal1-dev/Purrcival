@@ -178,7 +178,7 @@ namespace KediSovalye
             // ---- BOSS: Bozulmuş Muhafız (Gnawrath'ın büyüsüyle canlanan taş kedi)
             Objective("Approach the altar");
             yield return WaitReach(new Vector3(0, 0, 23), 3f, false);
-            yield return EnterArena("TempleArena", "Temple", new Color(0.6f, 0.75f, 1f), 45f, 16f);   // büyük ölçekte zemin kabartmaları devleşiyordu
+            yield return EnterArena("MoonTemple", "Temple", new Color(0.6f, 0.75f, 1f), 60f, 15f);   // koddan Ay Tapınağı avlusu
             var guard = GuardianAI.SpawnGuardian(AP(new Vector3(0, 0, 8), new Vector3(0, 0, 27)), transform);
             Story.Entrance(guard.unit, new Color(0.6f, 0.2f, 1f));
             yield return Say(

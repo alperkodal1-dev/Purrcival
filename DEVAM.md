@@ -136,3 +136,6 @@ Oyunun tamamı bu repodadır (Unity 6000.0.32f1, URP). Hikaye: `HIKAYE.md`, Unit
 - **Kamera gizleme** sadece ağaçlar (`Props.Foliage`); evler artık kaybolmaz.
 - **Corrupted Guardian:** Tripo promptu `TRIPO_PROMPTLAR.md` sonunda; `Resources/Models/Guardian.fbx` gelince `Models.Guardian` otomatik kullanır.
 - **Doğrulanmadı:** bu son grup Unity/bot ile test edilmedi (Unity açıktı). Yeni oturumda: Unity kapalıyken `AutoBuild` + `Purrcival.exe -autoplay` ile tüm oyunu koştur, ekran görüntülerine bak (B1 meydan, boss diyalogları, Fare Kral zehri, ara sahneler, ganimet simgeleri).
+- **Muhafız arenası** artık koddan Ay Tapınağı avlusu (`LevelBuilder.MoonTempleArena`, `EnterArena("MoonTemple", ..., 60, 15)`): yosunlu taş meydan, parlayan hilal mühür + mor bozulma çatlakları, kırık sütun halkası, yıkık duvarlar, mavi alevli mangallar, mor kristaller, sunak + iki kedi heykeli. TempleArena kullanılmıyor.
+- **Muhafız Yer Sarsıntısı:** 7.5 m alan, 5 sn geri sayım, sonunda alanda kalan ölür (Ay Adımı ile kurtulunur); her 4. yetenek, 2. evrede her 3.
+- Bu iki madde de oyunda denenmedi.

@@ -275,6 +275,94 @@ namespace KediSovalye
         /// Bölüm I boss arenası (koddan): Pawhaven'ın taş döşeli köy meydanı. Ortada savaş alanı boş; çevrede evler,
         /// fıçı-sandık yığınları, meşaleler, fare çetesinin mor sancakları, arkada orman. Kuzeyde kapı kemeri.
         /// </summary>
+        /// <summary>
+        /// Bölüm II boss arenası (koddan): Fısıldayan Orman'daki Ay Tapınağı avlusu. Yosunlu taş zemin, ortada parlayan hilal mühür
+        /// (Gnawrath'ın büyüsüyle mora çalan çatlaklar), kırık sütun halkası, yıkık duvarlar, mavi alevli taş mangallar,
+        /// bozulmanın kaynağı mor kristal kümeleri, kuzeyde sunak ve iki kedi heykeli, arkada orman.
+        /// </summary>
+        public static GameObject MoonTempleArena(Transform root, Vector3 c, float ringR, int seed)
+        {
+            var go = new GameObject("AyTapinagiArena");
+            go.transform.SetParent(root, false);
+            go.transform.position = c;
+            var t = go.transform;
+            var r = new KS.Rng(seed);
+            Vector3 P(float ang, float rad) => c + new Vector3(Mathf.Sin(ang * Mathf.Deg2Rad), 0, Mathf.Cos(ang * Mathf.Deg2Rad)) * rad;
+            var moon = KS.Hex("8fd0ff"); var corrupt = KS.Hex("a04dff");
+            var stone = Mat.Lit(Color.white, 0.05f, 0.25f, default, Tex.Stone(7, KS.Hex("7d8794"), KS.Hex("b5bec8"), 4));
+
+            // Ortada hilal mühür: parlayan halkalar + hilal + rün taşları (zemine gömülü, savaşa engel değil)
+            KS.Part(t, MeshGen.Ring(3.6f, 3.85f, 64), Mat.FxAdd(new Color(moon.r, moon.g, moon.b, 0.85f)), c + Vector3.up * 0.06f, Vector3.one, new Vector3(90, 0, 0), shadows: false);
+            KS.Part(t, MeshGen.Ring(5.2f, 5.35f, 64), Mat.FxAdd(new Color(moon.r, moon.g, moon.b, 0.5f)), c + Vector3.up * 0.06f, Vector3.one, new Vector3(90, 0, 0), shadows: false);
+            KS.Part(t, KS.Quad, Mat.FxAdd(new Color(moon.r, moon.g, moon.b, 0.45f), Tex.SoftDot()), c + Vector3.up * 0.07f, Vector3.one * 9f, new Vector3(90, 0, 0), shadows: false);
+            for (int i = 0; i < 18; i++)   // hilal: kalın yay
+            {
+                float a = -150f + i * (300f / 17f) * 0.62f;
+                var p = c + new Vector3(Mathf.Sin(a * Mathf.Deg2Rad), 0, Mathf.Cos(a * Mathf.Deg2Rad)) * 2.2f + Vector3.left * 0.35f;
+                KS.Part(t, KS.Cube, Mat.Lit(moon, 0, 0.6f, moon * 1.4f), p + Vector3.up * 0.04f, new Vector3(0.55f, 0.04f, 0.32f), new Vector3(0, a, 0), shadows: false);
+            }
+            for (int i = 0; i < 8; i++)
+                KS.Part(t, KS.Cube, Mat.Lit(moon, 0, 0.5f, moon * 1.8f), P(i * 45f + 22.5f, 4.5f) + Vector3.up * 0.05f, new Vector3(0.35f, 0.06f, 0.35f), new Vector3(0, i * 45f, 0), shadows: false);
+            // Bozulma: mühürden dışarı uzanan mor çatlaklar
+            for (int i = 0; i < 7; i++)
+            {
+                float a = r.Range(0f, 360f), len = r.Range(4f, 9f);
+                KS.Part(t, KS.Cube, Mat.Lit(corrupt, 0, 0.5f, corrupt * 2.2f), P(a, 3.8f + len * 0.5f) + Vector3.up * 0.05f, new Vector3(0.12f, 0.03f, len), new Vector3(0, a, 0), shadows: false);
+            }
+            var ml = new GameObject("muhurIsigi").AddComponent<Light>(); ml.transform.SetParent(t, false); ml.transform.position = c + Vector3.up * 2.5f;
+            ml.type = LightType.Point; ml.color = moon; ml.range = 12; ml.intensity = 1.6f; ml.shadows = LightShadows.None;
+
+            // Sütun halkası (bazıları kırık), kuzey açık (sunak)
+            for (int i = 0; i < 12; i++)
+            {
+                float a = i * 30f + 15f;
+                if (Mathf.Abs(Mathf.DeltaAngle(a, 0f)) < 20f) continue;
+                Props.Pillar(t, P(a, ringR + 1.6f), r, r.Range(4.5f, 6f), r.Next() < 0.35f);
+            }
+            // Yıkık duvar parçaları (dış halka)
+            foreach (var a in new[] { 60f, 120f, 200f, 250f, 300f })
+                Props.Wall(t, P(a - 9f, ringR + 4f), P(a + 9f, ringR + 4f), r.Range(1.6f, 2.8f), stone);
+            // Mavi alevli taş mangallar (çapraz köşeler)
+            foreach (var a in new[] { 45f, 135f, 225f, 315f })
+            {
+                var p = P(a, ringR - 0.5f);
+                KS.Part(t, KS.Cylinder, stone, p + Vector3.up * 0.5f, new Vector3(0.9f, 0.5f, 0.9f));
+                KS.Part(t, KS.Cylinder, stone, p + Vector3.up * 1.05f, new Vector3(1.3f, 0.08f, 1.3f));
+                Fx.Loop(t, p + Vector3.up * 1.2f, moon, 30, 0.6f, 0.35f, 0.9f, -0.6f, 0.35f, true);
+                var l = new GameObject("mangalIsigi").AddComponent<Light>(); l.transform.SetParent(t, false); l.transform.position = p + Vector3.up * 1.8f;
+                l.type = LightType.Point; l.color = moon; l.range = 9; l.intensity = 1.8f; l.shadows = LightShadows.None;
+                World.Add(p, 0.7f);
+            }
+            // Bozulma kristalleri (mor, parlayan; Muhafız'ı uyandıran büyünün kaynağı)
+            foreach (var a in new[] { 25f, 95f, 165f, 230f, 280f, 335f })
+            {
+                var p = P(a, ringR + r.Range(2.5f, 5f));
+                for (int k = 0; k < 4; k++)
+                {
+                    var off = new Vector3(r.Range(-0.8f, 0.8f), 0, r.Range(-0.8f, 0.8f));
+                    float h = r.Range(0.8f, 2.2f);
+                    KS.Part(t, MeshGen.Prism(0.45f, 0.45f, h), Mat.Lit(corrupt, 0.2f, 0.9f, corrupt * 1.6f), p + off + Vector3.up * h * 0.4f, Vector3.one, new Vector3(r.Range(-20f, 20f), r.Range(0f, 360f), r.Range(-20f, 20f)), shadows: false);
+                }
+                var l = new GameObject("kristalIsigi").AddComponent<Light>(); l.transform.SetParent(t, false); l.transform.position = p + Vector3.up * 1.5f;
+                l.type = LightType.Point; l.color = corrupt; l.range = 6; l.intensity = 1.4f; l.shadows = LightShadows.None;
+                World.Add(p, 1f);
+            }
+            // Kuzey: sunak + iki kedi heykeli
+            Props.Altar(t, c + new Vector3(0, 0, ringR + 4.5f));
+            Props.CatStatue(t, c + new Vector3(-3.5f, 0, ringR + 3.5f), 180f, 1.3f);
+            Props.CatStatue(t, c + new Vector3(3.5f, 0, ringR + 3.5f), 180f, 1.3f);
+            Fx.Loop(t, c + Vector3.up * 2f, new Color(moon.r, moon.g, moon.b, 0.6f), 30, 0.12f, 0.08f, 6f, 0.05f, ringR, true);   // havada süzülen ay tozu
+            // Arka plan: orman ve kayalar
+            for (int i = 0; i < 28; i++)
+            {
+                float a = i * (360f / 28) + r.Range(-5f, 5f);
+                Props.Tree(t, P(a, ringR + 11f + r.Range(0f, 4f)), r, r.Next() < 0.5f, KS.Hex("3f6d4a"));
+                if (i % 3 == 0) Props.Tree(t, P(a + 6f, ringR + 17f + r.Range(0f, 4f)), r, true);
+                if (i % 4 == 2) Props.Rock(t, P(a + 4f, ringR + 8f), r, 0.9f, false);
+            }
+            return go;
+        }
+
         public static GameObject VillageSquareArena(Transform root, Vector3 c, float ringR, int seed)
         {
             var go = new GameObject("KoyMeydaniArena");
