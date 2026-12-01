@@ -133,8 +133,10 @@ namespace KediSovalye
 
             if (target == null)
             {
-                if (KS.FlatDist(unit.Pos, home) > 0.5f) unit.MoveTo(home, 0.3f, dt, 0.8f);
+                if (KS.FlatDist(unit.Pos, home) > 0.5f) unit.MoveTo(home, 0.3f, dt, 1.1f);
                 else unit.Move(Vector3.zero, dt);
+                // Kampına dönen düşman (WC3 creep) hızla iyileşir: kovalayıp bırakınca can yenilenir
+                if (!unit.isBoss && unit.hp < unit.maxHp) unit.hp = Mathf.Min(unit.maxHp, unit.hp + unit.maxHp * 0.12f * dt);
                 return;
             }
 

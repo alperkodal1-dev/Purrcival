@@ -107,6 +107,7 @@ namespace KediSovalye
             d.openedChests.Add(chestId);
             d.gold += gold;
             d.potions += potions;
+            if (Random.value < 0.6f) d.manaPotions++;   // sandıklardan mana iksiri de çıkar
             bool newSword = swordId != null && !d.swords.Contains(swordId);
             if (newSword) d.swords.Add(swordId);
             SaveSystem.Save();

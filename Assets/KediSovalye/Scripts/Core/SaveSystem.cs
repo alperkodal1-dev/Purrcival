@@ -10,6 +10,8 @@ namespace KediSovalye
         public int unlockedChapter = 0;
         public int currentChapter = 0;
         public int level = 1;
+        public List<string> skillRanks = new List<string>();   // "id:derece" (WC3 yetenek puanı)
+        public int manaPotions = 1;
         public int xp = 0;
         public int gold = 0;
         public int potions = 2;
@@ -54,6 +56,7 @@ namespace KediSovalye
             // Eski kayıtlarda olmayan yeni alanlar (JsonUtility bunları 0/boş okur)
             if (Data.gear == null) Data.gear = new List<string>();
             if (Data.equippedGear == null) Data.equippedGear = new List<string>();
+            if (Data.skillRanks == null) Data.skillRanks = new List<string>();
             var raw = PlayerPrefs.GetString(Key, "");
             if (!raw.Contains("\"musicVol\"")) Data.musicVol = 1f;
             if (!raw.Contains("\"sfxVol\"")) Data.sfxVol = 1f;

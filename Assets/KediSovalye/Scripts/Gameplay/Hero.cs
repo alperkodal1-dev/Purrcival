@@ -8,8 +8,26 @@ namespace KediSovalye
         public float cooldown, manaCost, cd;
         public Color color;
         public string requiresRelic;   // Bu eşya kazanılmadan kilitli
-        public int reqLevel = 1;       // Bu seviyeye gelmeden kilitli (yetenekler seviye seviye açılır)
-        public bool Unlocked => (string.IsNullOrEmpty(requiresRelic) || Relics.Has(requiresRelic)) && (Hero.I == null || Hero.I.isAldric || SaveSystem.Data.level >= reqLevel);
+        public int reqLevel = 1;       // İlk derece için en düşük seviye
+        public bool ult;               // Ulti: tek derece, Seviye 6
+        public int MaxRank => ult ? 1 : 3;
+        // WC3 yetenek puanı: her seviyede 1 puan; oyuncu hangi yeteneği öğreneceğini/güçlendireceğini seçer
+        public int Rank
+        {
+            get
+            {
+                if (Hero.I != null && Hero.I.isAldric) return MaxRank;
+                foreach (var s in SaveSystem.Data.skillRanks) { int c = s.IndexOf(':'); if (c > 0 && s.Substring(0, c) == id) return int.Parse(s.Substring(c + 1)); }
+                return 0;
+            }
+        }
+        /// <summary>Sonraki derece için gereken seviye (WC3: normal 1-3-5, ulti 6).</summary>
+        public int NextRankLevel => ult ? 6 : Mathf.Max(reqLevel, 1 + Rank * 2);
+        public bool RelicOk => string.IsNullOrEmpty(requiresRelic) || Relics.Has(requiresRelic);
+        public bool CanLearn => RelicOk && Rank < MaxRank && SaveSystem.Data.level >= NextRankLevel && Hero.SkillPoints > 0;
+        /// <summary>Derece gücü: hasar/iyileştirme çarpanı (1 → 1.0, 2 → 1.35, 3 → 1.7).</summary>
+        public float Power => 1f + 0.35f * Mathf.Max(0, Rank - 1);
+        public bool Unlocked => RelicOk && Rank >= 1;
         public bool Ready(Hero h) => Unlocked && cd <= 0 && h.mana >= manaCost;
     }
 
@@ -58,6 +76,45 @@ namespace KediSovalye
         }
 
         public int Level => SaveSystem.Data.level;
+        /// <summary>Harcanmamış yetenek puanı: seviye − toplam derece.</summary>
+        public static int SkillPoints
+        {
+            get
+            {
+                if (I == null || I.isAldric) return 0;
+                int spent = 0; foreach (var s in SaveSystem.Data.skillRanks) { int c = s.IndexOf(':'); if (c > 0) spent += int.Parse(s.Substring(c + 1)); }
+                return Mathf.Max(0, SaveSystem.Data.level - spent);
+            }
+        }
+
+        public bool LearnSkill(int i)
+        {
+            if (i < 0 || i >= abilities.Length) return false;
+            var a = abilities[i];
+            if (!a.CanLearn) { AudioFX.Play("wrong", 0.3f); return false; }
+            var d = SaveSystem.Data; int r = a.Rank + 1;
+            d.skillRanks.RemoveAll(x => x.StartsWith(a.id + ":"));
+            d.skillRanks.Add(a.id + ":" + r);
+            SaveSystem.Save();
+            AudioFX.Play("levelup", 0.6f, 0);
+            Fx.Burst(unit.Pos + Vector3.up, a.color, 30, 3f, 0.3f, 0.8f, -0.5f, true);
+            FloatingText.Show(unit.Pos + Vector3.up * 2.6f, Loc.T(a.name) + " " + r, a.color, 1.2f);
+            if (r == 1) UI.I?.AbilityUnlocked(a);
+            return true;
+        }
+
+        /// <summary>Puan kalmayana dek öğrenir: önce açılmamış yetenekler, sonra en düşük dereceli (bot ve "Otomatik" düğmesi).</summary>
+        public void AutoLearn()
+        {
+            for (int guard = 0; guard < 20 && SkillPoints > 0; guard++)
+            {
+                int best = -1;
+                for (int i = 0; i < abilities.Length; i++)
+                    if (abilities[i].CanLearn && (best < 0 || abilities[i].ult || abilities[i].Rank < abilities[best].Rank)) best = i;
+                if (best < 0 || !LearnSkill(best)) break;
+            }
+        }
+
         public int XpNext => 150 + (Level - 1) * 110;   // her seviye belirgin şekilde daha fazla XP ister (hızlı seviye atlanmasın)
 
         /// <summary>Bölümlerin hedef seviyesi: I → 1, II → 5, Ara → (Aldric), III → 9, IV → 13. Altındaysa bölüm başında yükseltilir.</summary>
@@ -76,6 +133,7 @@ namespace KediSovalye
         public static Hero Spawn(Vector3 pos, float yaw, bool asAldric = false)
         {
             if (asAldric) return SpawnAldric(pos, yaw);
+            if (SaveSystem.Data.skillRanks.Count == 0) { SaveSystem.Data.skillRanks.Add("cleave:1"); SaveSystem.Save(); }   // ilk yetenek hazır
             var go = new GameObject("Hero_Purrcival");
             go.transform.position = pos;
             go.transform.rotation = Quaternion.Euler(0, yaw, 0);
@@ -99,11 +157,11 @@ namespace KediSovalye
             h.abilities = new[]
             {
                 new Ability { id = "cleave", key = "Q", name = "Sword Sweep", desc = "Swings in a wide arc, dealing 2x damage to every enemy in front of you.", cooldown = 4f, manaCost = 15, color = KS.Hex("ffd27a") },
-                new Ability { id = "spin", reqLevel = 3, key = "E", name = "Storm Spin", desc = "Spins with the sword, hitting all nearby enemies 3 times.", cooldown = 9f, manaCost = 30, color = KS.Hex("7ad7ff") },
-                new Ability { id = "light", reqLevel = 5, key = "C", name = "Holy Light", desc = "Restores 35% of your health and halves damage taken for 6 s.", cooldown = 14f, manaCost = 25, color = KS.Hex("fff1a8") },
+                new Ability { id = "spin", key = "E", name = "Storm Spin", desc = "Spins with the sword, hitting all nearby enemies 3 times.", cooldown = 9f, manaCost = 30, color = KS.Hex("7ad7ff") },
+                new Ability { id = "light", key = "C", name = "Holy Light", desc = "Restores 35% of your health and halves damage taken for 6 s.", cooldown = 14f, manaCost = 25, color = KS.Hex("fff1a8") },
                 new Ability { id = "dash", key = "Shift", name = "Moon Step", desc = "Power of the Moon Cloak: dash forward, take no damage while dashing, and slam into enemies in your path.", cooldown = 5f, manaCost = 10, color = KS.Hex("6f9bff"), requiresRelic = Relics.MoonCloak },
-                new Ability { id = "ulti", reqLevel = 9, requiresRelic = Relics.OathSigil, key = "R", name = "Aldric's Call", desc = "ULTIMATE: Summons the legendary Aldric the Undying to your side for 25 seconds. His arrival sends out a shockwave.", cooldown = 60f, manaCost = 60, color = KS.Hex("ff9a2e") },
-                new Ability { id = "combo", reqLevel = 13, requiresRelic = Relics.Bond, key = "T", name = "Moon & Oath Strike", desc = "COMBO: Purrcival leaps into the air as Aldric slams his sword down. Huge area damage and stun. Usable while Aldric is with you.", cooldown = 25f, manaCost = 50, color = KS.Hex("bfe8ff") },
+                new Ability { id = "ulti", ult = true, requiresRelic = Relics.OathSigil, key = "R", name = "Aldric's Call", desc = "ULTIMATE: Summons the legendary Aldric the Undying to your side for 25 seconds. His arrival sends out a shockwave.", cooldown = 60f, manaCost = 60, color = KS.Hex("ff9a2e") },
+                new Ability { id = "combo", ult = true, requiresRelic = Relics.Bond, key = "T", name = "Moon & Oath Strike", desc = "COMBO: Purrcival leaps into the air as Aldric slams his sword down. Huge area damage and stun. Usable while Aldric is with you.", cooldown = 25f, manaCost = 50, color = KS.Hex("bfe8ff") },
             };
             I = h;
             return h;
@@ -203,9 +261,7 @@ namespace KediSovalye
                 FloatingText.Show(unit.Pos + Vector3.up * 2.6f, "LEVEL " + d.level + "!", new Color(1f, 0.85f, 0.3f), 1.6f);
                 AudioFX.Play("levelup", 0.8f, 0);
                 UI.I?.Toast(Loc.T("Level") + " " + d.level + "!  +48 " + Loc.T("health") + ", +4 " + Loc.T("damage"));
-                foreach (var a in abilities)
-                    if (a.reqLevel == d.level && (string.IsNullOrEmpty(a.requiresRelic) || Relics.Has(a.requiresRelic)))
-                        UI.I?.AbilityUnlocked(a);
+                if (!isAldric) UI.I?.Toast(Loc.T("Skill point gained! Tap + on an ability to learn or upgrade it."));
                 PackFx.Spawn("levelup", unit.Pos, 1f, 2.5f, transform);
                 PackFx.Spawn("levelup_stars", unit.Pos + Vector3.up * 3f, 1f, 3f);
             }
@@ -256,7 +312,8 @@ namespace KediSovalye
                 {
                     unit.Move(Vector3.zero, dt);
                     unit.Face(attackTarget.Pos - unit.Pos, dt, 20f);
-                    if (attackTimer <= 0) BasicAttack(attackTarget);
+                    bool facing = Vector3.Angle(transform.forward.Flat(), (attackTarget.Pos - unit.Pos).Flat()) < 35f;   // WC3: önce hedefe döner
+                    if (attackTimer <= 0 && facing) BasicAttack(attackTarget);
                 }
                 return;
             }
@@ -292,6 +349,8 @@ namespace KediSovalye
             if (Input.GetKeyDown(KeyCode.Space)) AttackNearest();
             if (Input.GetKeyDown(KeyCode.F) || Input.GetKeyDown(KeyCode.Return)) Interact();
             if (Input.GetKeyDown(KeyCode.H)) DrinkPotion();
+            if (Input.GetKeyDown(KeyCode.J)) DrinkManaPotion();
+            if (Input.GetKeyDown(KeyCode.L)) AutoLearn();
         }
 
         // ---------------------------------------------------------------- Komutlar (UI da çağırır)
@@ -359,6 +418,24 @@ namespace KediSovalye
             if (nearInteract != null && GameManager.CanControl) nearInteract.Use();
         }
 
+        float powerMul = 1f;
+        System.Collections.IEnumerator PowerWindow(float mul, float dur)
+        {
+            unit.damage /= powerMul; powerMul = mul; unit.damage *= powerMul;
+            yield return new WaitForSeconds(dur);
+            unit.damage /= powerMul; powerMul = 1f; unit.damage *= powerMul;
+        }
+
+        public void DrinkManaPotion()
+        {
+            var d = SaveSystem.Data;
+            if (d.manaPotions <= 0 || mana >= maxMana) { AudioFX.Play("wrong", 0.3f); return; }
+            d.manaPotions--; SaveSystem.Save();
+            mana = Mathf.Min(maxMana, mana + maxMana * 0.6f);
+            Fx.Burst(unit.Pos + Vector3.up, new Color(0.35f, 0.55f, 1f), 25, 2f, 0.25f, 0.8f, -0.6f);
+            AudioFX.Play("magic", 0.6f, 0);
+        }
+
         public void DrinkPotion()
         {
             var d = SaveSystem.Data;
@@ -396,7 +473,8 @@ namespace KediSovalye
             if (a.id == "combo" && !aldricHere) { FloatingText.Show(unit.Pos + Vector3.up * 2.3f, "Aldric yanında olmalı!", Pal.UIGold, 0.9f); AudioFX.Play("wrong", 0.25f); return false; }
 
             mana -= a.manaCost;
-            a.cd = a.cooldown;
+            a.cd = a.cooldown * (1f - 0.1f * Mathf.Max(0, a.Rank - 1));   // derece: bekleme süresi kısalır
+            if (a.Power > 1.01f) StartCoroutine(PowerWindow(a.Power, 2.5f));   // derece: hasar/iyileştirme artar
             EnterCombat();
             moveTarget = null;
 

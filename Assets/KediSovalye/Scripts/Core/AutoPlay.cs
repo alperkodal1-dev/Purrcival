@@ -218,6 +218,7 @@ namespace KediSovalye
 
         void Drive(Hero h, ChapterBase ch)
         {
+            if (Hero.SkillPoints > 0) h.AutoLearn();
             actT -= Time.deltaTime; castT -= Time.deltaTime;
             // 1) Etkileşim (sandık, eşya, kaide, kapı...)
             if (h.nearInteract != null && h.nearInteract.available && actT <= 0) { actT = 1f; h.Interact(); return; }

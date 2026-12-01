@@ -268,6 +268,16 @@ namespace KediSovalye
             }
             pot.gameObject.AddComponent<Button>().onClick.AddListener(() => hero.DrinkPotion());
             pot.gameObject.AddComponent<ButtonPop>();
+            potCount = UISkin.Label(UISkin.Rect("adet", pot, new Vector2(0, 1), new Vector2(0, 1), new Vector2(6, -4), new Vector2(50, 30)), "", 20, Color.white, TextAnchor.UpperLeft, true);
+            potCount.gameObject.AddComponent<Outline>().effectColor = Color.black;
+            // Mana iksiri (WC3 eşya yuvası): iksirin solunda
+            var mp = UISkin.Rect("manaIksirBtn", bar, new Vector2(1, 0), new Vector2(0.5f, 0.5f), new Vector2(-14 - S / 2, S * 1.5f + 26), new Vector2(S * 0.8f, S * 0.8f));
+            mp.gameObject.AddComponent<Image>().sprite = UISkin.AbilityIcon("potion", KS.Hex("3b6bff"));
+            mp.gameObject.AddComponent<Button>().onClick.AddListener(() => hero.DrinkManaPotion());
+            mp.gameObject.AddComponent<ButtonPop>();
+            manaPotCount = UISkin.Label(UISkin.Rect("adet", mp, new Vector2(0, 1), new Vector2(0, 1), new Vector2(4, -2), new Vector2(50, 30)), "", 18, Color.white, TextAnchor.UpperLeft, true);
+            manaPotCount.gameObject.AddComponent<Outline>().effectColor = Color.black;
+            if (!Input.touchSupported) UISkin.Label(UISkin.Rect("tus", mp, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-4, 4), new Vector2(34, 26)), "J", 16, Color.white, TextAnchor.LowerRight, true);
             var atkArea = UISkin.Rect("Saldiri", hud, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-24, 24), new Vector2(210, 210));
             abilityButtons.Add(new AbilityButton(atkArea, -1, "attack", KS.Hex("e2bd6a"), new Vector2(-105, 105), 190, "Attack", hero));
             // Etkileşim: eylem çubuğunun hemen üstünde ortada küçük şerit ("F   Meşaleyi yak")
@@ -280,6 +290,7 @@ namespace KediSovalye
         }
 
         Image bossTrail; Text bossPct; RawImage bossPortrait; RectTransform bossPortraitBox;
+        Text potCount, manaPotCount;
         RectTransform castBar; Image castFill; Text castText, bossPhase; BossAI bossAI;
 
         /// <summary>
@@ -453,6 +464,8 @@ namespace KediSovalye
             nameText.text = Loc.T(u.displayName);
             goldText.text = d.gold.ToString();
             potionText.text = "x" + d.potions;
+            if (potCount) potCount.text = d.potions.ToString();
+            if (manaPotCount) manaPotCount.text = d.manaPotions.ToString();
             foreach (var b in abilityButtons) b.Refresh();
             bool near = hero.nearInteract != null && GameManager.CanControl;
             interactBtn.gameObject.SetActive(near);
@@ -1279,7 +1292,7 @@ namespace KediSovalye
         readonly int index;
         readonly Hero hero;
         readonly Image cdFill, lockImg, icon;
-        readonly Text cdText; Text lockText;
+        readonly Text cdText; Text lockText; RectTransform learnBtn; Image[] pips;
         readonly GameObject go;
 
         public AbilityButton(RectTransform parent, int index, string id, Color c, Vector2 pos, float size, string key, Hero hero)
@@ -1289,6 +1302,21 @@ namespace KediSovalye
             go = rt.gameObject;
             icon = rt.gameObject.AddComponent<Image>();
             icon.sprite = UISkin.AbilityIcon(id, c);
+            if (index >= 0)
+            {
+                // WC3: yetenek puanı varken sol üstte altın "+" (öğren / güçlendir), altta derece noktaları
+                learnBtn = UISkin.Rect("ogren", rt, new Vector2(0, 1), new Vector2(0.5f, 0.5f), new Vector2(10, -10), new Vector2(size * 0.42f, size * 0.42f));
+                UISkin.Img(learnBtn, UISkin.Round, KS.Hex("ffd24a"));
+                UISkin.Label(learnBtn, "+", (int)(size * 0.34f), KS.Hex("3a2000"), TextAnchor.MiddleCenter, true);
+                learnBtn.gameObject.AddComponent<Button>().onClick.AddListener(() => hero.LearnSkill(index));
+                learnBtn.gameObject.AddComponent<UIPulse>();
+                pips = new Image[3];
+                for (int p = 0; p < 3; p++)
+                {
+                    var pr = UISkin.Rect("derece" + p, rt, new Vector2(0.5f, 0), new Vector2(0.5f, 0.5f), new Vector2((p - 1) * size * 0.2f, 6), new Vector2(size * 0.13f, size * 0.13f));
+                    pips[p] = UISkin.Img(pr, UISkin.Round, Color.white); pips[p].raycastTarget = false;
+                }
+            }
             var btn = rt.gameObject.AddComponent<Button>();
             btn.transition = Selectable.Transition.None;
             btn.onClick.AddListener(() => { if (index < 0) hero.AttackNearest(); else hero.Cast(index); });
@@ -1314,7 +1342,14 @@ namespace KediSovalye
             if (a.id == "combo") go.SetActive(unlocked);
             lockImg.gameObject.SetActive(!unlocked);
             if (!unlocked && lockText != null)
-                lockText.text = !string.IsNullOrEmpty(a.requiresRelic) && !Relics.Has(a.requiresRelic) ? Loc.T("Locked") : Loc.T("Lv") + " " + a.reqLevel;
+                lockText.text = !a.RelicOk ? Loc.T("Locked") : (a.CanLearn ? Loc.T("Learn") : Loc.T("Lv") + " " + a.NextRankLevel);
+            if (learnBtn != null) { learnBtn.gameObject.SetActive(a.CanLearn); if (a.CanLearn) learnBtn.SetAsLastSibling(); }
+            if (pips != null)
+                for (int p = 0; p < 3; p++)
+                {
+                    pips[p].gameObject.SetActive(p < a.MaxRank);
+                    pips[p].color = p < a.Rank ? KS.Hex("ffd24a") : new Color(0, 0, 0, 0.6f);
+                }
             cdFill.fillAmount = a.cd > 0 ? a.cd / a.cooldown : 0;
             cdText.text = (a.cd > 0 ? Mathf.CeilToInt(a.cd).ToString() : "");
             icon.color = unlocked && hero.mana < a.manaCost ? new Color(0.45f, 0.55f, 1f) : Color.white;
