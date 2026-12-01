@@ -183,8 +183,11 @@ namespace KediSovalye
             return false;
         }
 
+        public float turnMul = 1f;   // <1: ağır dönüş (zırhlı şövalye)
+
         public void Face(Vector3 dir, float dt, float speed = 14f)
         {
+            speed *= turnMul;
             dir.y = 0;
             if (dir.sqrMagnitude < 0.0001f) return;
             var q = Quaternion.LookRotation(dir);

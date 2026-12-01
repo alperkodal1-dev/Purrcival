@@ -45,6 +45,7 @@ namespace KediSovalye
             ai.unit = u; ai.owner = owner; ai.remaining = ai.lifetime;
             var rig = Models.Arslan(go.transform);
             u.Init(rig, new Color(0.4f, 0.9f, 1f), 1.6f);
+            go.AddComponent<HeavyKnight>();
             u.Died += (a, b) => ai.StartCoroutine(ai.Vanish());
             ai.aura = Fx.Loop(go.transform, new Vector3(0, 0.3f, 0), new Color(0.4f, 0.85f, 1f), 18, 0.8f, 0.25f, 1.4f, -0.4f, 0.8f, true);
             FloatingText.Show(pos + Vector3.up * 4f, KS.Pick(Lines, new KS.Rng(Random.Range(0, 999))), new Color(0.6f, 0.95f, 1f), 1.2f);
@@ -226,6 +227,26 @@ namespace KediSovalye
             float k = KS.EaseOutBack(Mathf.Clamp01(t / 0.6f));
             if (model) model.localScale = Vector3.one * Mathf.Max(0.01f, k);
             if (t > 0.6f) { if (model) model.localScale = Vector3.one; Destroy(this); }
+        }
+    }
+
+    /// <summary>
+    /// Ağır zırhlı şövalye hissi: animasyonlar %15 yavaş (adımlar, savuruşlar ağırlaşır), yürüme hızı animasyona uygun düşer
+    /// (ayak kayması olmaz), dönüşler yavaş ve yumuşak. Poz klibi (TitleKnight) oynarken karışmaz.
+    /// </summary>
+    public class HeavyKnight : MonoBehaviour
+    {
+        public float tempo = 0.85f;
+        Unit u; Rig rig; bool applied;
+        void Start()
+        {
+            u = GetComponent<Unit>(); rig = GetComponentInChildren<Rig>();
+            if (u != null && !applied) { applied = true; u.moveSpeed *= tempo; u.turnMul = 0.45f; u.attackCooldown /= tempo; u.damage /= tempo; }
+        }
+        void LateUpdate()
+        {
+            if (rig == null || rig.animator == null || GetComponent<TitleKnight>() != null) return;
+            if (Time.timeScale > 0.5f) rig.animator.speed = tempo;
         }
     }
 }
