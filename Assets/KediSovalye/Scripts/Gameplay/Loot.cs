@@ -145,7 +145,11 @@ namespace KediSovalye
         {
             if (Hero.I == null || u.team != Team.Enemy) return;
             int tier = GameManager.I != null ? Mathf.Clamp(GameManager.I.Chapter, 0, 4) : 0;
-            float chance = u.isBoss ? 1f : u.isElite ? 0.4f : 0.04f;
+            // Bölüm başına üst sınır: başlarda az eşya (Bölüm I: sadece 2 silah), sonra biraz artar
+            if (GameManager.I != null && GameManager.I.Chapter != dropChapter) { dropChapter = GameManager.I.Chapter; dropsThisChapter = 0; }
+            int cap = tier == 0 ? 2 : tier == 1 ? 3 : 4;
+            if (dropsThisChapter >= cap) return;
+            float chance = u.isBoss ? 1f : u.isElite ? 0.18f : 0.012f;
             if (Random.value > chance) return;
             Rarity min = u.isBoss ? (tier >= 2 ? Rarity.Destansi : Rarity.Nadir) : Rarity.Siradan;
             var id = Roll(tier, min, u.isBoss);
@@ -154,26 +158,35 @@ namespace KediSovalye
             var side = cam != null ? cam.right.Flat().normalized : Vector3.right;
             var back = cam != null ? -cam.forward.Flat().normalized : Vector3.back;
             float far = u.isBoss ? u.radius + 3.2f : u.radius + 1.6f;
-            if (id != null) LootDrop.Spawn(u.Pos, World.Resolve(u.Pos + side * far + back * 0.8f, 0.6f), id, u.isBoss);
-            if (u.isBoss)   // Bosslar ikinci bir eşya da düşürebilir
+            if (id != null) { dropsThisChapter++; LootDrop.Spawn(u.Pos, World.Resolve(u.Pos + side * far + back * 0.8f, 0.6f), id, u.isBoss); }
+            if (u.isBoss && tier >= 2 && dropsThisChapter < cap && Random.value < 0.4f)   // İleri bölüm bossları bazen ikinci eşya
             {
                 var id2 = Roll(tier, Rarity.Nadir, false);
+                if (id2 != null && id2 != id) dropsThisChapter++;
                 if (id2 != null && id2 != id) LootDrop.Spawn(u.Pos, World.Resolve(u.Pos + side * (far + 2.2f) + back * 2.2f, 0.6f), id2, true);
             }
         }
 
         /// <summary>Henüz sahip olunmayan, bölüme uygun bir eşya seçer (kılıç ya da ekipman). Hepsi varsa null.</summary>
+        static int dropChapter = -1, dropsThisChapter;
+
         static string Roll(int tier, Rarity min, bool boss)
         {
             var d = SaveSystem.Data;
             var pool = new List<(string id, float w)>();
+            // Efsanevi: sadece bosslardan ve sahip olunan efsanevi sayısı sınırlı (kalabalık olmasın)
+            int legends = 0; foreach (var gid in d.gear) if (Gear.Get(gid)?.rarity == Rarity.Efsanevi) legends++;
+            bool allowLegend = boss && legends < 2 + Mathf.Max(0, tier - 3);
             foreach (var g in Gear.All.Values)
             {
+                if (tier == 0) break;   // Bölüm I: sadece silah düşer
+                if (g.rarity == Rarity.Efsanevi && !allowLegend) continue;
                 if (g.tier > tier || g.rarity < min || d.gear.Contains(g.id)) continue;
                 pool.Add((g.id, Weight(g.rarity, boss)));
             }
             foreach (var s in Items.Swords.Values)
             {
+                if (s.rarity == Rarity.Efsanevi && !allowLegend) continue;
                 if (!s.droppable || s.dropTier > tier || s.rarity < min || d.swords.Contains(s.id)) continue;
                 pool.Add((s.id, Weight(s.rarity, boss) * 0.8f));
             }
@@ -189,7 +202,7 @@ namespace KediSovalye
             Rarity.Siradan => boss ? 0.2f : 1f,
             Rarity.Nadir => boss ? 1f : 0.55f,
             Rarity.Destansi => boss ? 1.2f : 0.22f,
-            _ => boss ? 0.6f : 0.06f
+            _ => boss ? 0.3f : 0f
         };
 
         public static string NameOf(string id) => Gear.Get(id)?.name ?? Items.Get(id).name;

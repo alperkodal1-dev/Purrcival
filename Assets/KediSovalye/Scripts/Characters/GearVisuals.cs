@@ -9,6 +9,13 @@ namespace KediSovalye
     /// Efsanevi parçalar nadirlik renginde parlar. Diğer eşyalar sadece stat verir.
     /// Ayar: aşağıdaki tablodaki boy oranı (karakter boyuna göre), yükseklik ofseti ve dönüş.
     /// </summary>
+    public class AuraPulse : MonoBehaviour
+    {
+        Light l; float baseI, t;
+        public void Init(Light light, float intensity) { l = light; baseI = intensity; t = Random.value * 6f; }
+        void Update() { t += Time.deltaTime; if (l) l.intensity = baseI * (0.75f + 0.25f * Mathf.Sin(t * 3f)); }
+    }
+
     public class GearVisuals : MonoBehaviour
     {
         class Piece
@@ -75,6 +82,52 @@ namespace KediSovalye
                 foreach (var r in go.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
                 spawned.Add(holder.gameObject);
             }
+            // Modeli olmayan destansı/efsanevi eşyalar: takıldığı yerde parıltı (zırh → göğüs ışıldar, miğfer → baş, ...)
+            foreach (var g in Gear.Equipped())
+            {
+                if (g.rarity < Rarity.Destansi) continue;
+                bool hasModel = false; foreach (var p in Pieces) if (p.item == g.id) hasModel = true;
+                if (hasModel) continue;
+                string[] bones = g.slot switch
+                {
+                    GearSlot.Helm => new[] { "Head" }, GearSlot.Armor => new[] { "Spine2" }, GearSlot.Amulet => new[] { "Neck" },
+                    GearSlot.Ring => new[] { "RightHand" }, _ => new[] { "LeftFoot", "RightFoot" }
+                };
+                foreach (var bn in bones)
+                {
+                    var bone = Models.FindDeep(transform, "mixamorig:" + bn) ?? Models.FindDeep(transform, bn);
+                    if (bone == null) continue;
+                    spawned.Add(Aura(bone, Items.RarityColor(g.rarity), g.rarity == Rarity.Efsanevi, g.slot == GearSlot.Armor ? 1.6f : 1f));
+                }
+            }
+        }
+
+        /// <summary>Kemiğe bağlı parıltı: nabız gibi atan ışık + yükselen kıvılcımlar. Efsanevide daha güçlü.</summary>
+        GameObject Aura(Transform bone, Color c, bool legendary, float size)
+        {
+            var go = new GameObject("NadirlikParilti");
+            go.transform.SetParent(bone, false);
+            var l = go.AddComponent<Light>();
+            l.type = LightType.Point; l.color = c; l.shadows = LightShadows.None;
+            l.range = charHeight * (legendary ? 1.1f : 0.8f) * size;
+            go.AddComponent<AuraPulse>().Init(l, legendary ? 1.6f : 0.9f);
+            var ps = go.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = ps.main;
+            main.startLifetime = 1.1f; main.startSpeed = 0.15f * charHeight;
+            main.startSize = 0.05f * charHeight * (legendary ? 1.3f : 1f);
+            main.startColor = new Color(c.r, c.g, c.b, 0.9f);
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.gravityModifier = -0.05f; main.maxParticles = 60;
+            var em = ps.emission; em.rateOverTime = (legendary ? 14f : 7f) * size;
+            var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Sphere; sh.radius = 0.12f * charHeight * size;
+            var col = ps.colorOverLifetime; col.enabled = true;
+            var gr = new Gradient(); gr.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(c, 1) }, new[] { new GradientAlphaKey(0, 0), new GradientAlphaKey(1, 0.2f), new GradientAlphaKey(0, 1) });
+            col.color = gr;
+            var r = go.GetComponent<ParticleSystemRenderer>();
+            r.sharedMaterial = Mat.FxAdd(Color.white, Tex.SoftDot());
+            ps.Play();
+            return go;
         }
 
         static void Glow(GameObject go, Color c)
