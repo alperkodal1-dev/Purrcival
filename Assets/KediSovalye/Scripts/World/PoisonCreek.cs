@@ -261,6 +261,25 @@ namespace KediSovalye
             Destroy(barricade, 2.5f);
         }
 
+        /// <summary>Kıyılarda kopuk köprü uçları: kısa, kırık uzunlukta, dereye doğru aşağı eğik tahtalar + direkler.</summary>
+        void Stubs(Vector3 c)
+        {
+            var wood = Mat.Lit(KS.Hex("7a5434"), 0f, 0.25f); var dark = Mat.Lit(KS.Hex("4a3020"), 0f, 0.2f);
+            foreach (var end in new[] { -1f, 1f })
+            {
+                var basePos = c + new Vector3(0, 0, end * (length / 2f - 0.3f));
+                for (int i = 0; i < 6; i++)
+                {
+                    float x = -1.1f + i * 0.44f;
+                    float l = Random.Range(0.6f, 1.5f);   // kırık, düzensiz boylar
+                    var pos = basePos + new Vector3(x, 0.15f - l * 0.25f, -end * l * 0.45f);
+                    KS.Part(transform.parent, KS.Cube, i % 3 == 0 ? dark : wood, pos - transform.parent.position, new Vector3(0.38f, 0.08f, l), new Vector3(end * -22f + Random.Range(-6, 6), Random.Range(-10, 10), Random.Range(-8, 8)));
+                }
+                foreach (var sx in new[] { -1.3f, 1.3f })
+                    KS.Part(transform.parent, KS.Cylinder, dark, basePos + new Vector3(sx, 0.35f, 0) - transform.parent.position, new Vector3(0.16f, 0.4f, 0.16f), new Vector3(Random.Range(-15, 15), 0, Random.Range(-15, 15)));
+            }
+        }
+
         /// <summary>Kırık tahtalar dere boyunca yüzer, ağır ağır akar ve sallanır.</summary>
         void Debris(Vector3 c)
         {
@@ -296,20 +315,10 @@ namespace KediSovalye
                     yield return null;
                 }
                 for (int i = 0; i < 6; i++) Fx.Burst(p0 + new Vector3(Random.Range(-1.5f, 1.5f), 0, Random.Range(-2f, 2f)), green, 12, 3.5f, 0.25f, 0.7f, 1.8f, true);
-                m.gameObject.SetActive(Props.BoundsOf(m.gameObject).max.y > -0.2f);   // tamamen battıysa gizle, uçları görünüyorsa kalsın
-                var bk = Props.Fit("BrokenBridge", transform.parent, transform.position, 0, 1.6f);
-                if (bk != null)
-                {
-                    m.gameObject.SetActive(false);
-                    var b2 = Props.BoundsOf(bk);
-                    if (b2.size.x > b2.size.z) bk.transform.rotation = Quaternion.Euler(0, 90, 0) * bk.transform.rotation;
-                    b2 = Props.BoundsOf(bk);
-                    bk.transform.localScale *= length / Mathf.Max(0.01f, Mathf.Max(b2.size.x, b2.size.z));
-                    // Yıkık olduğu üstten de belli olsun: kalıntı zehre çökmüş, eğik
-                    bk.transform.position += Vector3.down * 0.7f;
-                    bk.transform.rotation = Quaternion.Euler(14f * tilt, 0, 8f * tilt) * bk.transform.rotation;
-                }
-                else m.gameObject.SetActive(false);
+                // Üstten bakınca da yıkık okunsun: köprü tamamen kaybolur, iki kıyıda kopuk, aşağı sarkan tahta uçları kalır,
+                // ortada zehirli su görünür (Tripo kırık köprü modeli üstten sağlam köprü gibi göründüğü için kullanılmıyor)
+                m.gameObject.SetActive(false);
+                Stubs(p0);
                 Debris(p0);
                 yield break;
             }
