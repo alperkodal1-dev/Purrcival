@@ -379,7 +379,7 @@ namespace KediSovalye
                 if (custom.weapon != null)
                 {
                     BuildSword(custom.weapon, AldricSword, 1.55f);
-                    custom.gameObject.AddComponent<TwoHandedGrip>();   // sol el kabzaya: iki elle tutuş
+                    // İki elle tutuş IK kapalı: dövüş animasyonlarında sol kolu gövdeye gömüp kaybettiriyordu (doğal animasyon kalır)
                 }
                 return custom;
             }
