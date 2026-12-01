@@ -83,8 +83,8 @@ namespace KediSovalye
             // ---- Zirve: Nyxmaw
             Objective("Climb to the summit");
             yield return WaitReach(new Vector3(0, 0, 22), 4f);
-            yield return EnterArena("MountainSummit", "Mountain", new Color(0.75f, 0.85f, 1f), 60f, 15f);   // koddan dağ zirvesi (Tripo MountainArena büyütülünce bulanık/köşeliydi)
-            var nyx = WyrmAI.SpawnWyrm(AP(new Vector3(0, 0, 9), new Vector3(0, 0, 30)), transform);
+            yield return EnterArena("MountainArena", "Mountain", new Color(0.75f, 0.85f, 1f), 30f, 11f);   // Tripo dağ zirvesi (~29 m), ortada Ay Taşı   // koddan dağ zirvesi (Tripo MountainArena büyütülünce bulanık/köşeliydi)
+            var nyx = WyrmAI.SpawnWyrm(AP(new Vector3(0, 0, 6), new Vector3(0, 0, 30)), transform);
             nyx.unit.maxHp = 3600; nyx.unit.hp = 3600; nyx.skipTier = true;   // geçmiş sahnesi: final zorluğu değil
             Story.Entrance(nyx.unit, new Color(0.6f, 0.2f, 1f));
             yield return Say(new Line("", "NYXMAW, the dragon of darkness."),
@@ -109,7 +109,7 @@ namespace KediSovalye
                 new Line("aldric", "Moonstone! Take my soul, and seal this darkness within you!"));
             // Mühürleme: zirvedeki Ay Taşı sunağından ışık zincirleri ejderhaya uzanır, ejderha çırpınır, mor bir duman
             // girdabına dönüşüp zincirler boyunca taşa çekilir; taş içine hapsolan karanlıkla mor parlar, sonra maviye döner.
-            var stoneP = AP(new Vector3(0, 1.9f, 18.5f), new Vector3(0, 1.9f, 40));
+            var stoneP = AP(new Vector3(0, 2.2f, 0f), new Vector3(0, 1.9f, 40));   // arenanın ortasındaki Ay Taşı kaidesi
             var moon = KS.Hex("8fd0ff"); var dark = new Color(0.6f, 0.2f, 1f);
             var nyxP = nyx.transform.position + Vector3.up * 2.5f;
             var mid = (stoneP + nyxP) / 2f; var across = Vector3.Cross(Vector3.up, (stoneP - nyxP).Flat().normalized);
@@ -212,7 +212,7 @@ namespace KediSovalye
             CameraRig.I.Shake(0.5f, 1f);
             var c = arena ?? u.Pos;
             // Havalanma: kanat çırparak yükselir, arenanın kuzeyinde süzülür
-            var from = nyx.transform.position; var sky = c + new Vector3(0, 9f, 6f);
+            var from = nyx.transform.position; var sky = c + new Vector3(0, 9f, 5f);
             u.rig?.Play("cast", 2f);
             for (float k = 0; k < 1f; k += Time.deltaTime / 1.8f)
             {
@@ -225,7 +225,7 @@ namespace KediSovalye
             for (int i = 0; i < 14; i++)
             {
                 float ang = i * (360f / 14f) + Random.Range(-10f, 10f);
-                var ep = World.Resolve(c + Quaternion.Euler(0, ang, 0) * Vector3.forward * Random.Range(5f, 12f), 0.5f);
+                var ep = World.Resolve(c + Quaternion.Euler(0, ang, 0) * Vector3.forward * Random.Range(3.5f, 9f), 0.5f);
                 var egg = KS.Node("Yumurta", transform, ep);
                 KS.Part(egg, KS.Sphere, Mat.Lit(KS.Hex("2a1f33"), 0.2f, 0.7f, KS.Hex("8a3cff") * 0.4f), new Vector3(0, 0.45f, 0), new Vector3(0.6f, 0.85f, 0.6f));
                 KS.Part(egg, KS.Sphere, Mat.FxAdd(new Color(0.6f, 0.25f, 1f, 0.5f), Tex.SoftDot()), new Vector3(0, 0.45f, 0), Vector3.one * 1.1f, shadows: false);
@@ -275,7 +275,7 @@ namespace KediSovalye
             foreach (var e in eggs) if (e) { Fx.Burst(e.position + Vector3.up * 0.4f, new Color(0.4f, 0.3f, 0.5f), 10, 2f, 0.2f, 0.5f, 0.3f, false); Destroy(e.gameObject); }
             // İniş: öfkeli
             UI.I.Toast("Nyxmaw lands, furious!");
-            var land = c + new Vector3(0, 0, 6f);
+            var land = c + new Vector3(0, 0, 5f);
             from = nyx.transform.position;
             for (float k = 0; k < 1f; k += Time.deltaTime / 1.4f) { nyx.transform.position = Vector3.Lerp(from, land, k * k); yield return null; }
             nyx.transform.position = land;

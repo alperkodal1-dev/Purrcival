@@ -117,8 +117,8 @@ namespace KediSovalye
             // ---- Taht odası: final
             Objective("Enter the throne room");
             yield return WaitReach(new Vector3(0, 0, 18), 4f);
-            yield return EnterArena("ThroneArena", "Castle", new Color(0.75f, 0.45f, 1f), 46f, 16f);   // büyük ölçekte zemin plakaları kopuk görünüyordu
-            var boss = (RatKingAI)EnemyAI.Spawn(Models.RatKind.Kral, AP(new Vector3(0, 0, 8), new Vector3(0, 0, 23)), 180, transform);
+            yield return EnterArena("ThroneArena", "Castle", new Color(0.75f, 0.45f, 1f), 30f, 11f);   // Tripo taht salonu (~30 m)   // büyük ölçekte zemin plakaları kopuk görünüyordu
+            var boss = (RatKingAI)EnemyAI.Spawn(Models.RatKind.Kral, AP(new Vector3(0, 0, 5.5f), new Vector3(0, 0, 23)), 180, transform);
             Story.Entrance(boss.unit, new Color(0.7f, 0.3f, 1f));
             yield return Say(
                 new Line("king", "Fine! You've cornered me... but a cornered rat bites!"),
