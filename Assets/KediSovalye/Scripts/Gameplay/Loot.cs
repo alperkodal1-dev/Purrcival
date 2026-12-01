@@ -225,6 +225,7 @@ namespace KediSovalye
         public static void Spawn(Vector3 from, Vector3 to, string id, bool big)
         {
             var go = new GameObject("Ganimet_" + id);
+            if (GameManager.I != null && GameManager.I.current != null) go.transform.SetParent(GameManager.I.current.transform, false);   // bölüm bitince silinsin
             go.transform.position = World.Resolve(to, 0.5f);
             var ld = go.AddComponent<LootDrop>(); ld.id = id; ld.big = big;
             ld.arcFrom = from + Vector3.up * 1.5f;

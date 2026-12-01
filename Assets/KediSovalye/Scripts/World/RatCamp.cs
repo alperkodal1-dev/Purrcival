@@ -25,8 +25,11 @@ namespace KediSovalye
             var log = Mat.Lit(KS.Hex("3b2717"), 0, 0.2f);
             for (int i = 0; i < 3; i++)
                 KS.Part(root, KS.Cylinder, log, new Vector3(0, 0.12f, 0), new Vector3(0.09f, 0.4f, 0.09f), new Vector3(70, i * 60, 0));
-            KS.Part(root, KS.Sphere, Mat.Lit(KS.Hex("ffb347"), 0, 0.5f, KS.Hex("ff7a1a") * 3f), new Vector3(0, 0.25f, 0), Vector3.one * 0.3f, shadows: false);
-            Fx.Loop(root, new Vector3(0, 0.3f, 0), new Color(1f, 0.55f, 0.15f), 26, 1.1f, 0.38f, 0.7f, -0.5f, 0.18f);
+            if (PackFx.Ambient("campfire", root, new Vector3(0, 0.12f, 0), 0.45f) == null)
+            {
+                KS.Part(root, KS.Sphere, Mat.Lit(KS.Hex("ffb347"), 0, 0.5f, KS.Hex("ff7a1a") * 3f), new Vector3(0, 0.25f, 0), Vector3.one * 0.3f, shadows: false);
+                Fx.Loop(root, new Vector3(0, 0.3f, 0), new Color(1f, 0.55f, 0.15f), 26, 1.1f, 0.38f, 0.7f, -0.5f, 0.18f);
+            }
             var l = new GameObject("KampIsik").AddComponent<Light>();
             l.transform.SetParent(root, false);
             l.transform.localPosition = new Vector3(0, 1.2f, 0);

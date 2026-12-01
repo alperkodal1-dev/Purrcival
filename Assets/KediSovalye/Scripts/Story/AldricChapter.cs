@@ -123,7 +123,7 @@ namespace KediSovalye
             Objective("Enter Nyxmaw's lair");
             yield return WaitReach(new Vector3(0, 0, 22), 4f);
             yield return EnterArena("DragonCave", "", new Color(0.55f, 0.45f, 0.85f), 30f, 12f);   // Nyxmaw'in yuvasi: dagin icindeki ejder magarasi (koddan)   // Tripo dağ zirvesi (~29 m), ortada Ay Taşı   // koddan dağ zirvesi (Tripo MountainArena büyütülünce bulanık/köşeliydi)
-            var nyx = WyrmAI.SpawnWyrm(AP(new Vector3(0, 0, 6), new Vector3(0, 0, 30)), transform);
+            var nyx = WyrmAI.SpawnWyrm(AP(new Vector3(0, 0, 6), new Vector3(0, 0, 30)), transform, 1.3f);   // genç ejder: dev ama final kadar değil
             nyx.unit.maxHp = 3600; nyx.unit.hp = 3600; nyx.skipTier = true;
             nyx.unit.displayName = "Nyxmaw, the Young Wyrm";   // 300 yıl önce: henüz Tutulma Ejderi değil
             nyx.transform.localScale = Vector3.one * 0.8f;   // geçmiş sahnesi: final zorluğu değil
@@ -255,16 +255,10 @@ namespace KediSovalye
             var c = arena ?? u.Pos;
             // Havalanma: kanat çırparak yavaşça yükselir (WingSpread 1 m üstünde kendiliğinden çırpar), tavandaki ay yarığına doğru
             var from = nyx.transform.position; var sky = c + new Vector3(0, 9f, 5f);
-            u.rig?.Play("cast", 2f);
-            for (float k = 0; k < 1f; k += Time.deltaTime / 3.2f)
-            {
-                float e = k * k * (3 - 2 * k);
-                // Her çırpışta biraz yükselip hafif düşer (çırpış ritmi)
-                nyx.transform.position = Vector3.Lerp(from, sky, e) + Vector3.up * (Mathf.Sin(k * Mathf.PI * 8f) * 0.35f * (1 - k));
-                if (Random.value < 0.35f) Fx.Burst(from, new Color(0.6f, 0.55f, 0.5f, 0.6f), 8, 4f, 0.5f, 0.8f, -0.2f, false);
-                if (Random.value < 0.04f) CameraRig.I.Shake(0.15f, 0.2f);
-                yield return null;
-            }
+            u.rig?.Play("cast", 4f);
+            // Kanat çırparak yavaş yavaş havalanır: her aşağı vuruşta yükselir, yerden toz kalkar
+            var wings = nyx.GetComponent<WingSpread>() ?? nyx.gameObject.AddComponent<WingSpread>();
+            yield return wings.Fly(nyx.transform, from, sky, 3.6f, 5, false, true);
             // Yumurtalar: mağaranın kenarındaki yuvalarda bekleyenler; mağara yoksa arenaya bırakılır
             var eggs = new List<Transform>();
             foreach (var ce in CaveArena.Eggs) if (ce) eggs.Add(ce);
@@ -327,7 +321,8 @@ namespace KediSovalye
             UI.I.Toast("Nyxmaw lands, furious!");
             var land = c + new Vector3(0, 0, 5f);
             from = nyx.transform.position;
-            for (float k = 0; k < 1f; k += Time.deltaTime / 1.4f) { nyx.transform.position = Vector3.Lerp(from, land, k * k); yield return null; }
+            yield return wings.Fly(nyx.transform, from, land + Vector3.up * 1.2f, 1.8f, 3, false, false);   // çırparak alçalır
+            for (float k = 0; k < 1f; k += Time.deltaTime / 0.15f) { nyx.transform.position = Vector3.Lerp(land + Vector3.up * 1.2f, land, k); yield return null; }   // son metre: çakılır
             nyx.transform.position = land;
             CameraRig.I.Shake(0.6f, 0.8f);
             Fx.Shockwave(land, new Color(0.6f, 0.2f, 1f), 10f, 0.7f);

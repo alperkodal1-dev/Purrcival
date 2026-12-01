@@ -150,7 +150,8 @@ namespace KediSovalye
             // İki Pawhaven muhafızı kahramana katılır (WC3 müttefik birlikleri)
             for (int i = 0; i < 2; i++) Folk.SpawnAlly(transform, "CatGuard", World.Resolve(hero.unit.Pos + hero.transform.right * (i == 0 ? -2f : 2f) - hero.transform.forward * 1.5f, 0.5f), hero.transform.eulerAngles.y);
             // Kuzey kampını koruyan fare mancınığı: mürettebat ölünce susar ve yanar
-            RatCatapult.Spawn(transform, new Vector3(-19, 0, 21), 140f, all);
+            // Kampın önünde açık alanda (eskiden -19,21: kampın kazık çitinin arkasında kalıyordu, mürettebata ulaşılamayınca görev kilitleniyordu)
+            RatCatapult.Spawn(transform, new Vector3(-8, 0, 22), 165f, all);
 
             // Batı sokağından dolaşma: işaretli adımlar
             Objective("Take the west lane around the poison");

@@ -293,14 +293,37 @@ namespace KediSovalye
             if (unit.stunTime > 0) { moveTarget = null; unit.Move(Vector3.zero, dt); return; }   // sersem: hareket/saldırı yok
 
             ReadKeyboard();
+            if (attackTarget != null && (attackTarget.Dead || !attackTarget.isActiveAndEnabled || KS.FlatDist(unit.Pos, attackTarget.Pos) > 30f)) attackTarget = null;
+            if (unit.rig) unit.rig.lookTarget = attackTarget != null ? attackTarget.transform : null;   // gövde/kafa hedefe döner
+
+            // WoW Classic klavye (arkadan kamera): A/D döndürür, W ileri, S geri geri yürür (yavaş), sağ tık basılıyken A/D yana kayar.
+            // Hareket otomatik saldırıyı kesmez: hedef menzilde ve öndeyse yürürken de vurur (üst gövde katmanı).
+            KeyboardDriving = false;
+            if (CameraRig.Chase && !Joystick.Active && (kbFwd != 0 || kbSide != 0))
+            {
+                KeyboardDriving = true;
+                bool strafe = Input.GetMouseButton(1);
+                if (!strafe && kbSide != 0 && lockT <= 0) transform.Rotate(0, kbSide * TurnRate * unit.turnMul * dt, 0, Space.World);
+                var dir = transform.forward * kbFwd + (strafe ? transform.right * kbSide : Vector3.zero);
+                if (dir.sqrMagnitude > 0.01f && lockT <= 0)
+                {
+                    moveTarget = null; pendingUse = null; autoChase = false;
+                    bool back = kbFwd < 0 && !(strafe && kbSide != 0);
+                    if (unit.rig) unit.rig.moveDir = back ? -1f : 1f;
+                    unit.Move(dir.normalized, dt, back ? 0.55f : 1f, true);
+                }
+                else { if (unit.rig) unit.rig.moveDir = 1f; unit.Move(Vector3.zero, dt); }
+                SwingWhileMoving();
+                return;
+            }
+            if (unit.rig) unit.rig.moveDir = 1f;
 
             Vector3 input = new Vector3(joystick.x, 0, joystick.y);
             if (input.sqrMagnitude > 0.02f)
             {
-                CancelSwing();
-                moveTarget = null; pendingUse = null;
-                attackTarget = null;
+                moveTarget = null; pendingUse = null; autoChase = false;
                 if (lockT <= 0) unit.Move(CameraRig.I.ToWorldDir(input), dt, Mathf.Clamp01(input.magnitude * 1.3f));
+                SwingWhileMoving();
                 return;
             }
 
@@ -312,7 +335,10 @@ namespace KediSovalye
             {
                 float reach = unit.attackRange + attackTarget.radius;
                 if (KS.FlatDist(unit.Pos, attackTarget.Pos) > reach)
-                    unit.MoveTo(attackTarget.Pos, reach * 0.9f, dt);
+                {
+                    // Elle uzaklaşıldıysa (WoW) hedefe kendiliğinden koşmaz; hedef seçili kalır, menzile girince vurur
+                    if (autoChase) unit.MoveTo(attackTarget.Pos, reach * 0.9f, dt); else unit.Move(Vector3.zero, dt);
+                }
                 else
                 {
                     unit.Move(Vector3.zero, dt);
@@ -338,6 +364,23 @@ namespace KediSovalye
             if (near != null && near.isActiveAndEnabled) attackTarget = near;
         }
 
+        /// <summary>Arkadan kamerada klavyeyle (WoW) sürülüyor mu? Kamera kahramanın arkasına bunu izleyerek geçer.</summary>
+        public static bool KeyboardDriving;
+        const float TurnRate = 190f;   // A/D dönüş hızı (derece/sn)
+        float kbFwd, kbSide;
+        bool autoChase = true;
+
+        /// <summary>WoW: yürürken otomatik saldırı — hedef menzilde ve önündeyse (±60°) vuruş üst gövdede oynar, bacaklar yürür.</summary>
+        void SwingWhileMoving()
+        {
+            var t = attackTarget;
+            if (t == null || lockT > 0) return;
+            float reach = unit.attackRange + t.radius;
+            if (KS.FlatDist(unit.Pos, t.Pos) > reach) return;
+            if (Vector3.Angle(transform.forward.Flat(), (t.Pos - unit.Pos).Flat()) > 60f) return;
+            if (attackTimer <= 0 && pendingHitT < 0) BasicAttack(t);
+        }
+
         void ReadKeyboard()
         {
             var k = Vector2.zero;
@@ -345,7 +388,9 @@ namespace KediSovalye
             if (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow)) k.y -= 1;
             if (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)) k.x -= 1;
             if (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow)) k.x += 1;
-            if (k != Vector2.zero) joystick = k.normalized;
+            kbFwd = k.y; kbSide = k.x;
+            if (CameraRig.Chase) { if (!Joystick.Active) joystick = Vector2.zero; }   // arkadan kamerada klavye ayrı yoldan (dönüş/geri yürüme)
+            else if (k != Vector2.zero) joystick = k.normalized;
             else if (!Joystick.Active) joystick = Vector2.zero;
 
             if (Input.GetKeyDown(KeyCode.Q) || Input.GetKeyDown(KeyCode.Alpha1)) Cast(0);
@@ -395,7 +440,7 @@ namespace KediSovalye
         public void CommandAttack(Unit u)
         {
             pendingUse = null;
-            attackTarget = u;
+            attackTarget = u; autoChase = true;
             moveTarget = null;
             ClickMarker.Show(u.Pos, new Color(1f, 0.3f, 0.3f));
         }

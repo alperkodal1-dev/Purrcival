@@ -180,6 +180,8 @@ namespace KediSovalye
 
             // ---- Ödül: Moonstone Oathblade + mühür kırılıyor
             var deathPos = boss != null ? boss.unit.Pos : AP(new Vector3(0, 0, 6), new Vector3(0, 0, 22));
+            // Kral taht platformunda / dairenin dışında ölürse kılıç oyuncunun giremediği yerde kalıyordu (bölüm kilitleniyordu)
+            if (World.ArenaCenter.HasValue) { deathPos = World.ClampArena(deathPos, 2.5f); deathPos.y = World.ArenaCenter.Value.y; }
             yield return Say(
                 new Line("king", "Hngh... you beat me, kitty... but I'll... have the last laugh..."),
                 new Line("king", "One last piece... of the Moonstone's seal... BREAK!"));

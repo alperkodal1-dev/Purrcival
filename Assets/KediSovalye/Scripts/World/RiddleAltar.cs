@@ -36,14 +36,23 @@ namespace KediSovalye
             // Masa üstünde rün halkası
             a.ringM = Mat.FxAdd(new Color(Moon.r, Moon.g, Moon.b, 0.45f));
             a.ring = KS.Part(root, MeshGen.Ring(0.32f, 0.4f, 48), a.ringM, new Vector3(0, 1.345f, 0), Vector3.one, shadows: false).transform;
+            // Masanın üstünde kadim büyü kitabı (kullanıcının modeli): rün halkasının ortasında, kapağı sunağa yaklaşana dönük, hafif geriye yaslı
+            var book = Props.Fit("MagicBook", root, root.TransformPoint(new Vector3(0, 1.335f, 0.08f)), yaw + 180f, 0.62f);
+            if (book != null)
+            {
+                book.transform.RotateAround(root.TransformPoint(new Vector3(0, 1.335f, 0.08f)), root.right, -12f);
+                var bl = new GameObject("kitapIsik").AddComponent<Light>(); bl.transform.SetParent(root, false); bl.transform.localPosition = new Vector3(0, 1.9f, -0.5f);
+                bl.type = LightType.Point; bl.color = Moon; bl.range = 3f; bl.intensity = 1.2f; bl.shadows = LightShadows.None;
+            }
             // Arkada hilal kemer (iki sütun + yay)
             foreach (var sx in new[] { -1f, 1f })
             {
                 KS.Part(root, KS.Cylinder, stone, new Vector3(sx * 1.35f, 1.55f, 1.1f), new Vector3(0.28f, 1.3f, 0.28f));
                 KS.Part(root, KS.Cube, dark, new Vector3(sx * 1.35f, 2.9f, 1.1f), new Vector3(0.42f, 0.12f, 0.42f));
             }
-            KS.Part(root, MeshGen.Torus(1.35f, 0.12f), stone, new Vector3(0, 2.95f, 1.1f), Vector3.one, new Vector3(0, 0, 0));
-            KS.Part(root, MeshGen.Torus(0.35f, 0.07f), Mat.Lit(Moon, 0.2f, 0.9f, Moon * 2f), new Vector3(0, 3.6f, 1.1f), Vector3.one, shadows: false);
+            KS.Part(root, KS.Cube, dark, new Vector3(0, 3.08f, 1.1f), new Vector3(3.3f, 0.26f, 0.5f));   // lento (tam halka masanın içinden geçiyordu)
+            KS.Part(root, KS.Cube, gold, new Vector3(0, 2.94f, 0.84f), new Vector3(3.1f, 0.04f, 0.03f));
+            KS.Part(root, MeshGen.Torus(0.35f, 0.07f), Mat.Lit(Moon, 0.2f, 0.9f, Moon * 2f), new Vector3(0, 3.62f, 1.1f), Vector3.one, new Vector3(90, 0, 0), false);
             // İki yanda mavi alevli mangallar
             foreach (var sx in new[] { -1f, 1f })
             {

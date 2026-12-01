@@ -108,10 +108,10 @@ namespace KediSovalye
         /// <summary>Ayarlar: true = kamera kahramanın arkasında (WoW), false = klasik yukarıdan (WC3).</summary>
         public static bool Chase
         {
-            get => ForceChase || PlayerPrefs.GetInt("cam_chase", 0) == 1;
+            get => !ForceClassic && (ForceChase || PlayerPrefs.GetInt("cam_chase", 1) == 1);   // varsayılan: arkadan (WoW)
             set { PlayerPrefs.SetInt("cam_chase", value ? 1 : 0); PlayerPrefs.Save(); if (I != null && !value) { I.yaw = 0f; I.distance = DefaultDistance; } }
         }
-        public static bool ForceChase;   // bot testi (-chase): oyuncunun ayarını değiştirmeden
+        public static bool ForceChase, ForceClassic;   // bot testleri: oyuncunun ayarını değiştirmeden   // bot testi (-chase): oyuncunun ayarını değiştirmeden
         const float ChaseDist = 6.8f;
         float chasePitch = 22f, manualT, dragStartX;
         int camFinger = -1;
@@ -145,6 +145,8 @@ namespace KediSovalye
             }
             manualT -= dt;
             var h = Hero.I;
+            // WoW: klavyeyle sürerken (A/D dönüş dahil) kamera kahramanın arkasına sıkı bağlı
+            if (manualT <= 0 && Hero.KeyboardDriving && target) { yaw = Mathf.LerpAngle(yaw, target.eulerAngles.y, 1f - Mathf.Exp(-dt * 8f)); return; }
             if (manualT > 0 || h == null || h.unit.rig == null || h.unit.rig.speed01 < 0.3f) return;
             // Sadece ileri giderken arkasına geç (yana basınca kamera dönerek sonsuz daire çizdirmesin)
             if (h.joystick.sqrMagnitude > 0.05f && (h.joystick.y < 0.55f || Mathf.Abs(h.joystick.x) > 0.6f)) return;
@@ -175,17 +177,21 @@ namespace KediSovalye
                 if (Chase && target && GameManager.I != null && GameManager.I.state != GameManager.State.Title)
                 {
                     ChaseInput(dt);
-                    distance = Mathf.Lerp(distance, ChaseDist, 1f - Mathf.Exp(-dt * 4f));
-                    rot = Quaternion.Euler(chasePitch, yaw, 0);
-                    center = focus + Vector3.up * 1.5f;   // omuz hizasının biraz üstü
+                    // Kahramanın boyuna göre: iri Aldric (~2.3 m) kedinin mesafesinde ekranı kaplıyordu
+                    float hs = Hero.I != null && Hero.I.unit != null ? Mathf.Clamp(Hero.I.unit.hpBarHeight / 2.0f, 1f, 1.6f) : 1f;
+                    distance = Mathf.Lerp(distance, ChaseDist * hs, 1f - Mathf.Exp(-dt * 4f));
+                    center = focus + Vector3.up * 1.5f * hs;   // omuz hizasının biraz üstü
+                    rot = Quaternion.Euler(chasePitch + ChaseLift(center, dt), yaw, 0);   // araya engel girerse önce yükselir
+                    camDist = ChaseClip(center, rot, dt);   // yetmezse WoW gibi engelin önüne yaklaşır
                 }
                 else
                 {
-                    rot = Quaternion.Euler(pitch, yaw, 0);
                     center = focus + Vector3.up * 0.8f;
+                    rot = Quaternion.Euler(pitch + PitchLift(center, dt), yaw, 0);
                 }
             }
-            var pos = center - rot * Vector3.forward * distance;
+            var pos = center - rot * Vector3.forward * (camDist > 0f ? camDist : distance);
+            camDist = -1f;
             if (shotMode)
             {
                 shotT += dt;
@@ -312,6 +318,83 @@ namespace KediSovalye
             losOffset = Vector3.Lerp(losOffset, losWant, dt <= 0 ? 1f : k);
             return pos + losOffset;
         }
+        /// <summary>
+        /// Oynanış kamerası: kahramanla kamera arasına ev çatısı / büyük kaya / ağaç girerse obje gizlenmez,
+        /// kamera yumuşakça dikleşip üstünden bakar (en fazla +26°); engel kalkınca yavaşça eski açıya döner.
+        /// </summary>
+        float PitchLift(Vector3 center, float dt)
+        {
+            if (Hero.I == null || target == null || GameManager.I == null || GameManager.I.state == GameManager.State.Title) { liftCur = 0; return 0; }
+            liftScanT -= dt;
+            if (liftScanT <= 0f) { liftScanT = 2.5f; ScanLosBlockers(center); }
+            liftEvalT -= dt;
+            if (liftEvalT <= 0f)
+            {
+                liftEvalT = 0.15f;
+                losTargets.Clear();
+                var hp = Hero.I.unit.Pos;
+                losTargets.Add(hp + Vector3.up * 0.4f); losTargets.Add(hp + Vector3.up * 1.2f);
+                liftWant = LiftSteps[LiftSteps.Length - 1];
+                foreach (float l in LiftSteps)
+                {
+                    var cp = center - Quaternion.Euler(Mathf.Min(pitch + l, 86f), yaw, 0) * Vector3.forward * distance;
+                    if (!AnyBlocked(cp, out _)) { liftWant = l; break; }
+                }
+            }
+            float k = 1f - Mathf.Exp(-dt * (liftWant > liftCur ? 5f : 1.5f));
+            liftCur = Mathf.Lerp(liftCur, liftWant, dt <= 0 ? 1f : k);
+            return liftCur;
+        }
+        /// <summary>Arkadan kamera: kahraman (omuz) → kamera doğrusunu kesen en yakın objenin 0.4 m önüne gelir; engel kalkınca yavaşça geri açılır.</summary>
+        float ChaseClip(Vector3 center, Quaternion rot, float dt)
+        {
+            liftScanT -= dt;
+            if (liftScanT <= 0f) { liftScanT = 2.5f; ScanLosBlockers(center); }
+            var want = center - rot * Vector3.forward * distance;
+            float allowed = distance;
+            if (BlockHit(center, want, out float hit)) allowed = Mathf.Clamp(hit - 0.4f, distance * 0.45f, distance);
+            // Gerçek yüzey (Solidify kamera katmanı): omuzdan geriye küre at, ilk yüzeyin önünde dur
+            var back = want - center; float bl = back.magnitude;
+            if (!hugging && bl > 0.1f && Physics.SphereCast(center, 0.25f, back / bl, out var rh, bl, 1 << Solidify.CamLayer, QueryTriggerInteraction.Ignore))
+                allowed = Mathf.Min(allowed, Mathf.Max(rh.distance - 0.15f, 1.2f));
+            if (clipCur <= 0f) clipCur = distance;
+            float k = 1f - Mathf.Exp(-dt * (allowed < clipCur ? 14f : 2f));   // yaklaşırken hızlı (objenin içinden görünmesin), açılırken yumuşak
+            clipCur = Mathf.Lerp(clipCur, allowed, dt <= 0 ? 1f : k);
+            return clipCur;
+        }
+        float camDist = -1f, clipCur;
+
+        /// <summary>Arkadan kamera: omuz → kamera doğrusu kapalıysa kamera 0–30° yükselerek açık bir açı arar.</summary>
+        float ChaseLift(Vector3 center, float dt)
+        {
+            liftScanT -= dt;
+            if (liftScanT <= 0f) { liftScanT = 2.5f; ScanLosBlockers(center); }
+            liftEvalT -= dt;
+            if (liftEvalT <= 0f)
+            {
+                liftEvalT = 0.15f;
+                chaseLiftWant = 0f;
+                // Kahraman büyük bir objenin (ev, çadır) kaba çarpışma kutusunun içindeyse engel aranamaz: kamera doğrudan
+                // yükselip çatının üstünden bakar (yoksa duvarın içine girip arkasındaki çimeni gösteriyordu)
+                hugging = Physics.CheckSphere(center, 0.35f, 1 << Solidify.CamLayer, QueryTriggerInteraction.Ignore);
+                if (hugging) chaseLiftWant = 42f;
+                else
+                foreach (float l in ChaseLifts)
+                {
+                    var cp = center - Quaternion.Euler(Mathf.Min(chasePitch + l, 80f), yaw, 0) * Vector3.forward * distance;
+                    if (!BlockHit(center, cp, out _)) { chaseLiftWant = l; break; }
+                }
+            }
+            float k = 1f - Mathf.Exp(-dt * (chaseLiftWant > chaseLiftCur ? 5f : 1.5f));
+            chaseLiftCur = Mathf.Lerp(chaseLiftCur, chaseLiftWant, dt <= 0 ? 1f : k);
+            return chaseLiftCur;
+        }
+        static readonly float[] ChaseLifts = { 0f, 8f, 16f, 24f, 32f };
+        float chaseLiftCur, chaseLiftWant; bool hugging;
+
+        static readonly float[] LiftSteps = { 0f, 6f, 12f, 18f, 26f };
+        float liftCur, liftWant, liftScanT, liftEvalT;
+
         static readonly float[] LosYaws = { 0f, 25f, -25f, 50f, -50f, 75f, -75f };
         static readonly float[] LosUps = { 0f, 2f, 4f, 6f };
         Vector3 losOffset, losWant; float losEvalT;

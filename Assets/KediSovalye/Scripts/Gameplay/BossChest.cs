@@ -19,6 +19,11 @@ namespace KediSovalye
         public static BossChest Spawn(Vector3 pos, Vector3 faceTo, string itemId)
         {
             var go = new GameObject("BossSandigi");
+            // Bölüme bağlı: sahne kökünde kalınca bölüm bitince silinmiyordu; arenalar hep aynı noktada kurulduğu için
+            // Gnasher'ın açılmış sandığı Bölüm II'de Muhafız arenasının ortasında duruyordu
+            var ch = GameManager.I != null ? GameManager.I.current : null;
+            if (ch != null) go.transform.SetParent(ch.transform, false);
+            if (World.ArenaCenter.HasValue) { pos = World.ClampArena(pos, 2.5f); pos.y = World.ArenaCenter.Value.y; }   // sandık hep erişilebilir yerde
             go.transform.position = World.Resolve(pos, 1f);
             go.transform.rotation = Quaternion.LookRotation((faceTo - go.transform.position).Flat().normalized + Vector3.forward * 0.0001f);
             var c = go.AddComponent<BossChest>(); c.itemId = itemId; Last = c;
@@ -47,7 +52,7 @@ namespace KediSovalye
             l.type = LightType.Point; l.color = rc; l.range = 6f; l.intensity = 2.2f; l.shadows = LightShadows.None;
             go.AddComponent<AuraPulse>().Init(l, 2.2f);
             World.Add(go.transform.position, 0.9f, go);
-            Interactable.Add(go, "Open Chest", 2.6f, c.Open);
+            Interactable.Add(go, "Open Chest", 3.2f, c.Open);   // büyük sandık: yanında engel varsa 2.6 m menzile girilemiyordu
             UI.I?.Toast(Loc.T("A treasure chest appeared! Open it."));
             return c;
         }

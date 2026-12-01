@@ -52,9 +52,30 @@ namespace KediSovalye
                 }
                 else World.Add(c, rad);
                 Solids.Add(b);
+                AddCamCollider(r);
                 added++;
             }
             Debug.Log($"[Solidify] {added} obje engeli eklendi ({rends.Count} renderer tarandı)");
+        }
+
+        /// <summary>Arkadan kameranın çarpacağı yüzey (sadece kamera katmanı; karakterler fizik kullanmaz).
+        /// Okunabilir mesh → gerçek şekil (MeshCollider), değilse yerel kutu. Kahraman büyük bir objenin (çadır, ev) sınır kutusu
+        /// içinde dururken kutu testi objeyi yok sayıyordu; kamera çadırın arkasında kalıyordu.</summary>
+        public const int CamLayer = 2;   // "Ignore Raycast": oyunun diğer ışın testlerini (zemin oturtma, arena duvarı) etkilemesin
+        static void AddCamCollider(MeshRenderer r)
+        {
+            if (r.GetComponent<Collider>() != null) return;
+            var mf = r.GetComponent<MeshFilter>();
+            var go = new GameObject("kameraYuzey");
+            go.layer = CamLayer;
+            go.transform.SetParent(r.transform, false);
+            if (mf != null && mf.sharedMesh != null && mf.sharedMesh.isReadable && mf.sharedMesh.vertexCount < 60000)
+                go.AddComponent<MeshCollider>().sharedMesh = mf.sharedMesh;
+            else
+            {
+                var bc = go.AddComponent<BoxCollider>();
+                var lb = r.localBounds; bc.center = lb.center; bc.size = lb.size * 0.85f;
+            }
         }
 
         static float Area(Bounds b) => b.size.x * b.size.z;

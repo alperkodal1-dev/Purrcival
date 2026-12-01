@@ -36,16 +36,17 @@ namespace KediSovalye
             for (int i = 0; i < args.Length - 1; i++)
             {
                 if (args[i] == "-autoplayOut") argOut = args[i + 1];
-                if (args[i] == "-chase") CameraRig.ForceChase = true;
+                if (args[i] == "-classic") classicCam = true;
                 if (args[i] == "-autoplayFrom") int.TryParse(args[i + 1], out argFrom);
                 if (args[i] == "-shotEvery") float.TryParse(args[i + 1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out argEvery);
                 if (args[i] == "-autoplayChapterTime") float.TryParse(args[i + 1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out argLimit);
             }
+            CameraRig.ForceChase = !classicCam;   // oyunun varsayılanı arkadan (WoW) kamera; -classic ile eski üstten görünüm
             var go = new GameObject("AutoPlay");
             DontDestroyOnLoad(go);
             go.AddComponent<AutoPlay>();
         }
-        static string argOut; static int argFrom; static float argLimit = 420f; static float argEvery = 9f;
+        static bool classicCam; static string argOut; static int argFrom; static float argLimit = 420f; static float argEvery = 9f;
 
         void Awake()
         {
@@ -146,6 +147,9 @@ namespace KediSovalye
             yield return null; Shot("title_clean"); yield return new WaitForSeconds(0.3f);
             foreach (var cv in canvases) if (cv != null) cv.enabled = true;
             if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-fxtest") >= 0) { yield return FxTest(); yield break; }
+            if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-fxgallery") >= 0) { yield return FxGallery(); yield break; }
+            if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-dragontest") >= 0) { yield return DragonTest(); yield break; }
+            if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-showreel") >= 0) { yield return Showreel(); yield break; }
             int n = GameManager.ChapterNames.Length;
             for (int c = startFrom; c < n; c++)
             {
@@ -220,13 +224,190 @@ namespace KediSovalye
                 var s = sw[0]; s.gameObject.SetActive(true); s.enabled = false;
                 s.transform.position = h.unit.Pos + CameraRig.I.transform.forward.Flat().normalized * 9f;
                 s.transform.rotation = Quaternion.LookRotation(-CameraRig.I.transform.forward.Flat());
-                var m = s.unit.rig.model; if (m) m.localPosition = Vector3.up * 4f;
+                s.unit.rig.airY = 4f;
                 CameraRig.I.distance = CameraRig.I.maxDist;
                 for (int k = 0; k < 4; k++) { yield return new WaitForSeconds(0.33f); Shot("fx_fly" + k); }
             }
             Note("FX TEST DONE");
             yield return new WaitForSeconds(1f);
             Application.Quit();
+        }
+
+        /// <summary>Efekt galerisi (-fxgallery): bağlı her paket efekti kahramanın önünde tek tek oynatılır, iki kare alınır (seçim için).</summary>
+        IEnumerator FxGallery()
+        {
+            GameManager.I.StartChapter(0, true);
+            float w = 0; while ((!GameManager.CanControl || Hero.I == null) && w < 60f) { w += Time.unscaledDeltaTime; if (GameManager.Paused) GameManager.I.Pause(false); yield return null; }
+            UI.AutoAdvance = true;
+            yield return new WaitForSecondsRealtime(3f);
+            var h = Hero.I; h.unit.invulnerable = 9999f;
+            foreach (var u in Unit.All.ToArray()) if (u.team == Team.Enemy) u.gameObject.SetActive(false);
+            var links = PackLinks.I;
+            if (links == null) { Note("NO PACKLINKS"); Application.Quit(); yield break; }
+            var seen = new System.Collections.Generic.HashSet<GameObject>();
+            foreach (var l in links.effects)
+            {
+                if (l.prefab == null || !seen.Add(l.prefab)) continue;
+                var f = CameraRig.I.transform.forward; f.y = 0; f.Normalize();
+                var p = h.unit.Pos + f * 3f + Vector3.up * 0.8f;
+                var go = Instantiate(l.prefab, p, Quaternion.LookRotation(-f));
+                go.transform.localScale *= 1.2f;
+                string tag = "fx_" + l.key + "_" + System.Text.RegularExpressions.Regex.Replace(l.prefab.name, "[^A-Za-z0-9]+", "");
+                yield return new WaitForSeconds(0.35f); Shot(tag + "_a");
+                yield return new WaitForSeconds(0.6f); Shot(tag + "_b");
+                yield return new WaitForSeconds(0.3f);
+                Destroy(go);
+                yield return new WaitForSeconds(0.3f);
+            }
+            Note("FX GALLERY DONE");
+            yield return new WaitForSeconds(1f);
+            Application.Quit();
+        }
+
+        /// <summary>Ejder testi (-dragontest): Bölüm IV'te Shadewing kalkış/iniş, Nyxmaw ateş nefesi ve Cehennem Girdabı; sık kare.</summary>
+        IEnumerator DragonTest()
+        {
+            GameManager.I.StartChapter(4, true);
+            float w = 0; while ((!GameManager.CanControl || Hero.I == null) && w < 60f) { w += Time.unscaledDeltaTime; if (GameManager.Paused) GameManager.I.Pause(false); yield return null; }
+            for (int k = 0; k < 5; k++)   // bölüm başı pencereleri (yeni güç vb.) kapansın
+            {
+                yield return new WaitForSecondsRealtime(1.0f);
+                var dim = GameObject.Find("modalKarartma");
+                if (dim != null) { var bs = dim.GetComponentsInChildren<UnityEngine.UI.Button>(); if (bs.Length > 0) bs[bs.Length - 1].onClick.Invoke(); }
+                if (GameManager.Paused) GameManager.I.Pause(false);
+            }
+            var h = Hero.I; h.unit.invulnerable = 9999f;
+            foreach (var u in Unit.All.ToArray()) if (u.team == Team.Enemy) u.gameObject.SetActive(false);
+            CameraRig.ForceChase = false; CameraRig.ForceClassic = true; CameraRig.I.yaw = 0f; CameraRig.I.distance = CameraRig.I.maxDist;
+            yield return null;
+            var f = CameraRig.I.transform.forward; f.y = 0; f.Normalize();
+            // Shadewing: havalanma + iniş
+            var sw = ShadewingAI.SpawnShadewing(h.unit.Pos + f * 8f, GameManager.I.current.transform);
+            sw.enabled = false; sw.transform.rotation = Quaternion.LookRotation(-f);
+            yield return new WaitForSeconds(1f);
+            // Yandan kamera: yükselme açıkça görünsün; Aldric kadrajdan çıkarılır
+            foreach (var u in Unit.All.ToArray()) if (u.team == Team.Player && u != h.unit) u.gameObject.SetActive(false);
+            var side = Vector3.Cross(Vector3.up, f).normalized;
+            CameraRig.I.enabled = false;
+            var camT = Camera.main.transform;
+            camT.position = sw.transform.position + side * 16f + Vector3.up * 4f;
+            camT.LookAt(sw.transform.position + Vector3.up * 4.5f);
+            var co = StartCoroutine(sw.SkyFire());
+            for (int i = 0; i < 22; i++) { yield return new WaitForSeconds(0.35f); Shot("dragon_sw_" + i.ToString("00")); }
+            CameraRig.I.enabled = true;
+            yield return new WaitForSeconds(3f);
+            Destroy(sw.gameObject);
+            // Nyxmaw: ateş nefesi (ayaklar sabit, kafa sağa-sola)
+            var wy = WyrmAI.SpawnWyrm(h.unit.Pos + f * 9f, GameManager.I.current.transform);
+            wy.enabled = false; wy.transform.rotation = Quaternion.LookRotation(-f);
+            yield return new WaitForSeconds(1f);
+            StartCoroutine(wy.Breath());
+            for (int i = 0; i < 18; i++) { yield return new WaitForSeconds(0.4f); Shot("dragon_breath_" + i.ToString("00")); }
+            yield return new WaitForSeconds(1.5f);
+            StartCoroutine(wy.InfernoSpin());
+            for (int i = 0; i < 20; i++) { yield return new WaitForSeconds(0.4f); Shot("dragon_inferno_" + i.ToString("00")); }
+            Note("DRAGON TEST DONE");
+            yield return new WaitForSeconds(1f);
+            Application.Quit();
+        }
+
+        // ---------------------------------------------------------------- Tanıtım videosu (-showreel)
+        int recN;
+        /// <summary>Oyun zamanı kayda kilitli (Time.captureFramerate): her kare 1/fps sn ilerler, PNG yazmak ne kadar sürerse sürsün akıcı.</summary>
+        IEnumerator Record(float seconds, int fps = 20)
+        {
+            Time.captureFramerate = fps;
+            int frames = Mathf.RoundToInt(seconds * fps);
+            for (int i = 0; i < frames; i++)
+            {
+                yield return new WaitForEndOfFrame();
+                int w = Screen.width, h = Screen.height;
+                var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+                tex.ReadPixels(new Rect(0, 0, w, h), 0, 0); tex.Apply();
+                var px = tex.GetPixels32(); Destroy(tex);
+                File.WriteAllBytes(Path.Combine(outDir, $"rec_{recN++:00000}.png"), Png(px, w, h));
+            }
+            Time.captureFramerate = 0;
+        }
+
+        IEnumerator CloseModals(int n)
+        {
+            for (int k = 0; k < n; k++)
+            {
+                yield return new WaitForSecondsRealtime(0.8f);
+                var dim = GameObject.Find("modalKarartma");
+                if (dim != null) { var bs = dim.GetComponentsInChildren<UnityEngine.UI.Button>(); if (bs.Length > 0) bs[bs.Length - 1].onClick.Invoke(); }
+                if (GameManager.Paused) GameManager.I.Pause(false);
+            }
+        }
+
+        IEnumerator Showreel()
+        {
+            Unit.BotDamageMul = 1.5f;   // dövüş videoda biraz sürsün
+            // 1) Bölüm I: arkadan kamera, fare kampında dövüş (bot sürer)
+            GameManager.I.StartChapter(0, true);
+            float w = 0; while ((!GameManager.CanControl || Hero.I == null) && w < 90f) { w += Time.unscaledDeltaTime; if (GameManager.Paused) GameManager.I.Pause(false); yield return null; }
+            yield return CloseModals(3);
+            var h = Hero.I; h.unit.invulnerable = 9999f;
+            var foe = Unit.Nearest(h.unit.Pos, Team.Enemy, 200f);
+            if (foe != null)
+            {
+                var d = (h.unit.Pos - foe.Pos).Flat().normalized; if (d.sqrMagnitude < 0.1f) d = Vector3.back;
+                h.transform.position = World.Resolve(foe.Pos + d * 9f, h.unit.radius);
+                h.transform.rotation = Quaternion.LookRotation(-d);
+                CameraRig.I.yaw = h.transform.eulerAngles.y; CameraRig.I.SnapTo(h.transform.position);
+            }
+            yield return new WaitForSeconds(0.5f);
+            var drive = StartCoroutine(DriveFor(14f));
+            yield return Record(12f);
+            StopCoroutine(drive);
+            // 2) Bölüm IV: Shadewing yandan kalkış (ejder testinin kurgusu)
+            GameManager.I.StartChapter(4, true);
+            w = 0; while ((!GameManager.CanControl || Hero.I == null) && w < 90f) { w += Time.unscaledDeltaTime; if (GameManager.Paused) GameManager.I.Pause(false); yield return null; }
+            yield return CloseModals(5);
+            h = Hero.I; h.unit.invulnerable = 9999f;
+            foreach (var u in Unit.All.ToArray()) if (u.team == Team.Enemy || (u.team == Team.Player && u != h.unit)) u.gameObject.SetActive(false);
+            CameraRig.ForceChase = false; CameraRig.ForceClassic = true; CameraRig.I.yaw = 0f; CameraRig.I.distance = CameraRig.I.maxDist;
+            yield return null;
+            var f = CameraRig.I.transform.forward; f.y = 0; f.Normalize();
+            var sw = ShadewingAI.SpawnShadewing(h.unit.Pos + f * 8f, GameManager.I.current.transform);
+            sw.enabled = false; sw.transform.rotation = Quaternion.LookRotation(-f);
+            var side = Vector3.Cross(Vector3.up, f).normalized;
+            CameraRig.I.enabled = false;
+            var camT = Camera.main.transform;
+            camT.position = sw.transform.position + side * 15f + Vector3.up * 3.5f;
+            camT.LookAt(sw.transform.position + Vector3.up * 4f);
+            yield return new WaitForSeconds(0.6f);
+            StartCoroutine(sw.SkyFire());
+            yield return Record(7f);
+            Destroy(sw.gameObject);
+            // 3) Nyxmaw ateş nefesi: önden-yukarıdan, ayaklar sabit kafa süpürür
+            var wy = WyrmAI.SpawnWyrm(h.unit.Pos + f * 14f, GameManager.I.current.transform);
+            wy.enabled = false; wy.transform.rotation = Quaternion.LookRotation(-f);
+            // Kahramanın arkasından alçak açı: dev ejder ile kedinin boy farkı görünsün
+            h.transform.rotation = Quaternion.LookRotation(f);   // kedi ejdere bakar
+            camT.position = h.unit.Pos - f * 5f + side * 3f + Vector3.up * 2.2f;
+            camT.LookAt(Vector3.Lerp(h.unit.Pos, wy.transform.position, 0.55f) + Vector3.up * 4f);   // kedi ön planda, dev ejder arkada
+            yield return new WaitForSeconds(0.6f);
+            StartCoroutine(wy.Breath());
+            yield return Record(7.5f);
+            Destroy(wy.gameObject);
+            CameraRig.I.enabled = true;
+            // 4) Oyunun son sahnesi: tavan yarığındaki izleyici döner ve uzaklaşır
+            if (GameManager.I.current is Chapter4 ch4)
+            {
+                var fin = StartCoroutine(ch4.WatcherFinale(h.unit.Pos + f * 6f));
+                yield return Record(19f);
+            }
+            Note("SHOWREEL DONE " + recN + " frames");
+            yield return new WaitForSeconds(0.5f);
+            Application.Quit();
+        }
+
+        IEnumerator DriveFor(float sec)
+        {
+            float t = 0;
+            while (t < sec) { t += Time.deltaTime; var h = Hero.I; if (h != null && GameManager.CanControl) { h.mana = h.maxMana; Drive(h, GameManager.I.current); } yield return null; }
         }
 
         Vector3? arenaShot;

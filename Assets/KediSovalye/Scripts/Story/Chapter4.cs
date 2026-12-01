@@ -331,8 +331,7 @@ namespace KediSovalye
             }
             if (nyx != null) Destroy(nyx.gameObject);
 
-            // ---- Devamı için küçük ipucu: kraterin üstündeki kayadan ejder zırhlı bir figür izliyor, sonra kanatlanıp kayboluyor
-            yield return WatcherTease(nyxPos, toNyx, side);
+            var caveCenter = arena ?? nyxPos;   // oyunun son sahnesi (izleyici) bu mağaranın tavan yarığında geçer
 
             // Ay Taşı yükselir, tutulma biter: gökten ay ışığı iner
             var stone = KS.Node("AyTasi", transform, nyxPos + Vector3.up * 0.5f);
@@ -363,6 +362,8 @@ namespace KediSovalye
             // ---- Pawhaven'da kurtuluş kutlaması
             yield return UI.I.FadeTo(1f, 1.2f, Color.black);
             yield return Celebration(stone);
+            // ---- Oyunun son sahnesi: mağara tavanındaki yarıktan izleyen figür, yavaşça döner ve kendinden emin uzaklaşır
+            yield return WatcherFinale(caveCenter);
             CameraRig.I.EndOrbit();
             CameraRig.I.SnapTo(hero.unit.Pos);
             CameraRig.I.target = hero.transform;
@@ -414,6 +415,95 @@ namespace KediSovalye
             Fx.Burst(fig.transform.position + Vector3.up * 1.5f, blue, 30, 5f, 0.3f, 0.6f, 0f, true, 0.6f);
             Destroy(fig);
             yield return new WaitForSeconds(0.6f);
+        }
+
+        /// <summary>
+        /// Oyunun son sahnesi (devam oyununa ipucu): gece, Nyxmaw'ın boşalmış ini. Tavandaki yarığın kenarında ejder zırhlı figür
+        /// aşağıya bakar; kamera mağara tabanından yukarı, ay ışığına karşı siluete yaklaşır. Figür yavaşça arkasını döner ve
+        /// ağır, kendinden emin adımlarla uzaklaşır (yarığın kenarı bacaklarını örter); ekran kararır, oyun biter.
+        /// </summary>
+        public IEnumerator WatcherFinale(Vector3 c)
+        {
+            var hole = c + new Vector3(0, 16f, 3f);
+            var root = KS.Node("SonSahne", transform, hole);
+            // Gece: ay ışığı, koyu mavi ortam (kutlamanın gündüz teması değil)
+            LevelBuilder.ApplyTheme(LevelBuilder.TitleNight);
+            PostFX.I?.SetEclipse(false);
+            if (LevelBuilder.Sun) { LevelBuilder.Sun.intensity = 0.35f; LevelBuilder.Sun.color = KS.Hex("8fb4ff"); }
+            RenderSettings.ambientLight = KS.Hex("1a2233");
+            // Yarığın kenarı: yarığı çevreleyen kaya halkası (aşağıdan bakınca tavanın kenarı, figürün bacaklarını örter)
+            var rockM = Mat.Lit(Color.white, 0.05f, 0.12f, default, Tex.Stone(77, KS.Hex("16131a"), KS.Hex("2c2632"), 0));
+            var rng = new KS.Rng(7);
+            for (int i = 0; i < 26; i++)
+            {
+                float a = i * Mathf.PI * 2f / 26f, r = 4.6f + rng.Range(0f, 0.6f);
+                var p = hole + new Vector3(Mathf.Cos(a) * r, rng.Range(-0.3f, 0.2f), Mathf.Sin(a) * r);
+                KS.Part(root, KS.Sphere, rockM, root.InverseTransformPoint(p), new Vector3(rng.Range(2.2f, 3.2f), rng.Range(1.1f, 1.7f), rng.Range(1.6f, 2.4f)), new Vector3(0, -a * Mathf.Rad2Deg, 0));
+                // dış tavan plakaları (gökyüzüne karşı koyu çerçeve)
+                var q = hole + new Vector3(Mathf.Cos(a) * (r + 3.5f), 0.4f, Mathf.Sin(a) * (r + 3.5f));
+                KS.Part(root, KS.Cube, rockM, root.InverseTransformPoint(q), new Vector3(4.5f, 1.2f, 3.2f), new Vector3(0, -a * Mathf.Rad2Deg + 90f, 0));
+            }
+            // Figür: kenarda, mağaraya (aşağıya) bakar — kameraya göre yarığın uzak kenarında
+            var outDir = new Vector3(0, 0, 1f);
+            var edge = hole + outDir * 4.9f + Vector3.up * 0.55f;
+            var fig = Props.Fit("Watcher", root, edge, 0f, 3.2f);
+            var blue = new Color(0.35f, 0.65f, 1f);
+            var rim = new GameObject("izleyiciKontur").AddComponent<Light>();
+            rim.transform.SetParent(root, false); rim.transform.position = edge + outDir * 2.5f + Vector3.up * 3f;
+            rim.type = LightType.Point; rim.color = blue; rim.range = 9f; rim.intensity = 3.2f; rim.shadows = LightShadows.None;
+            var moonL = new GameObject("yarikAyIsigi").AddComponent<Light>();
+            moonL.transform.SetParent(root, false); moonL.transform.position = hole + Vector3.up * 12f;
+            moonL.transform.rotation = Quaternion.LookRotation(Vector3.down);
+            moonL.type = LightType.Spot; moonL.spotAngle = 60f; moonL.color = KS.Hex("bfe0ff"); moonL.range = 40f; moonL.intensity = 4f; moonL.shadows = LightShadows.Soft;
+            // Yarıktan süzülen toz / kar taneleri
+            var motes = Fx.Loop(root, Vector3.down * 1f, new Color(0.75f, 0.85f, 1f, 0.6f), 30, 0.12f, 0.06f, 6f, 0.25f, 3.5f, true);
+            if (fig != null)
+            {
+                fig.transform.rotation = Quaternion.LookRotation(-outDir) * Quaternion.Euler(8f, 0, 0);   // hafifçe aşağı eğilmiş, mağaraya bakar
+                foreach (var r in fig.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+            // Kamera: mağara tabanından, yarığın yakın kenarının altından yukarı; yavaşça yaklaşır
+            var look = edge + Vector3.up * 1.7f;
+            var camFrom = c + new Vector3(0, 2.2f, -5f);
+            var camTo = c + new Vector3(0, 4.5f, -1.5f);
+            CameraRig.I.Shot(camFrom, camTo, look, 9f);
+            yield return UI.I.FadeTo(0f, 1.6f, Color.black);
+            yield return new WaitForSeconds(1.2f);
+            yield return Say(new Line("", "Far below the celebrations, in the empty lair of the wyrm, someone has been watching all along."));
+            if (fig != null)
+            {
+                // Kamera ona döner: yakın, alçak açı; tek kelime, küçümseyerek
+                CameraRig.I.Shot(camTo, look - outDir * 6f + Vector3.down * 2.2f, look, 2.2f, true);
+                yield return new WaitForSeconds(2f);
+                yield return Say(new Line("watcher", "Pathetic."));
+                yield return new WaitForSeconds(0.4f);
+                // Yavaşça arkasını döner (2.4 sn, başta ve sonda yavaş)
+                var q0 = fig.transform.rotation; var q1 = Quaternion.LookRotation(outDir);
+                var basePos = fig.transform.position;
+                for (float k = 0; k < 1f; k += Time.deltaTime / 2.4f)
+                {
+                    float e = k * k * (3f - 2f * k);
+                    fig.transform.rotation = Quaternion.Slerp(q0, q1, e);
+                    fig.transform.position = basePos + Vector3.up * Mathf.Sin(e * Mathf.PI) * 0.04f;   // ağırlık aktarımı
+                    yield return null;
+                }
+                yield return new WaitForSeconds(0.5f);
+                // Kendinden emin, ağır ve sabit yürüyüş: düzenli adım ritmi, hafif iniş-çıkış ve omuz salınımı, acele yok
+                float walk = 0f, speed = 1.05f, stepHz = 1.7f;
+                CameraRig.I.Shot(camTo, camTo + new Vector3(0, 1.2f, 1.2f), look + outDir * 2.5f, 6f);
+                for (float t = 0; t < 6f; t += Time.deltaTime)
+                {
+                    walk += speed * Time.deltaTime;
+                    float ph = t * stepHz * Mathf.PI * 2f;
+                    fig.transform.position = basePos + outDir * walk + Vector3.up * (Mathf.Abs(Mathf.Sin(ph * 0.5f)) * 0.07f);
+                    fig.transform.rotation = q1 * Quaternion.Euler(0, Mathf.Sin(ph * 0.5f) * 2.2f, Mathf.Sin(ph * 0.5f) * 1.6f);
+                    if (t > 4.2f && t - Time.deltaTime <= 4.2f) StartCoroutine(UI.I.FadeTo(1f, 1.8f, Color.black));
+                    yield return null;
+                }
+            }
+            else yield return UI.I.FadeTo(1f, 1.8f, Color.black);
+            if (motes) motes.Stop();
+            yield return new WaitForSeconds(1.2f);
         }
 
         IEnumerator Celebration(Transform stone)
@@ -499,13 +589,15 @@ namespace KediSovalye
         static void MoonCrystal(Transform t)
         {
             var glass = Mat.Lit(KS.Hex("7fc8ff"), 0.4f, 0.97f, KS.Hex("5fb8ff") * 4f);
-            KS.Part(t, KS.Cylinder, glass, new Vector3(0, 0.28f, 0), new Vector3(0.36f, 0.28f, 0.36f), new Vector3(0, 45, 0));
-            var top = KS.Part(t, KS.Sphere, glass, new Vector3(0, 0.62f, 0), new Vector3(0.36f, 0.5f, 0.36f));
-            var bot = KS.Part(t, KS.Sphere, glass, new Vector3(0, -0.02f, 0), new Vector3(0.3f, 0.42f, 0.3f));
+            // Köşeli kristal (altıgen çift piramit); eskiden silindir + iki küre → mavi hap gibi görünüyordu
+            KS.Part(t, MeshGen.Cone(6, 0.34f, 0.85f), glass, new Vector3(0, 0.3f, 0), Vector3.one, new Vector3(0, 15, 0));
+            KS.Part(t, MeshGen.Cone(6, 0.34f, 0.5f), glass, new Vector3(0, 0.3f, 0), Vector3.one, new Vector3(180, 15, 0));
+            KS.Part(t, MeshGen.Cone(5, 0.13f, 0.42f), glass, new Vector3(0.24f, 0.12f, 0.05f), Vector3.one, new Vector3(0, 0, -28));
+            KS.Part(t, MeshGen.Cone(5, 0.11f, 0.36f), glass, new Vector3(-0.2f, 0.1f, -0.12f), Vector3.one, new Vector3(18, 0, 24));
             KS.Part(t, KS.Quad, Mat.FxAdd(new Color(0.55f, 0.85f, 1f, 0.7f), Tex.SoftDot()), new Vector3(0, 0.3f, 0), Vector3.one * 2.6f, shadows: false).AddComponent<Billboard>();
             for (int i = 0; i < 3; i++)
             {
-                var sh = KS.Part(t, KS.Sphere, glass, new Vector3(Mathf.Cos(i * 2.1f) * 0.6f, 0.3f + i * 0.12f, Mathf.Sin(i * 2.1f) * 0.6f), new Vector3(0.08f, 0.14f, 0.08f));
+                var sh = KS.Part(t, MeshGen.Cone(4, 0.07f, 0.2f), glass, new Vector3(Mathf.Cos(i * 2.1f) * 0.6f, 0.3f + i * 0.12f, Mathf.Sin(i * 2.1f) * 0.6f), Vector3.one, new Vector3(i * 40f, i * 70f, 0));
             }
             var l = t.GetComponent<Light>(); if (l == null) l = t.gameObject.AddComponent<Light>();
             l.type = LightType.Point; l.color = KS.Hex("9fdcff"); l.range = 12f; l.intensity = 3.2f; l.shadows = LightShadows.None;

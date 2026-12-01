@@ -422,8 +422,12 @@ namespace KediSovalye
                 KS.Part(t, KS.Cylinder, Mat.Lit(KS.Hex("3e2a1a"), 0, 0.2f), new Vector3(0, 0.9f, 0), new Vector3(0.1f, 0.9f, 0.1f));
                 KS.Part(t, MeshGen.Cone(6, 0.16f, 0.25f), Mat.Lit(KS.Hex("2b2b2b"), 0.7f, 0.4f), new Vector3(0, 1.95f, 0), Vector3.one, new Vector3(180, 0, 0));
             }
-            KS.Part(t, KS.Sphere, Mat.Lit(KS.Hex("ffb347"), 0, 0.5f, KS.Hex("ff7a1a") * 3f), new Vector3(0, 2f, 0), Vector3.one * 0.22f, shadows: false);
-            Fx.Loop(t, new Vector3(0, 2.05f, 0), new Color(1f, 0.55f, 0.15f), 18, 0.9f, 0.3f, 0.6f, -0.4f, 0.07f);
+            // Gerçek alev (Unity Particle Pack); yoksa eski parlayan top + parçacık
+            if (PackFx.Ambient("torch_flame", t, new Vector3(0, 1.98f, 0), 0.55f) == null)
+            {
+                KS.Part(t, KS.Sphere, Mat.Lit(KS.Hex("ffb347"), 0, 0.5f, KS.Hex("ff7a1a") * 3f), new Vector3(0, 2f, 0), Vector3.one * 0.22f, shadows: false);
+                Fx.Loop(t, new Vector3(0, 2.05f, 0), new Color(1f, 0.55f, 0.15f), 18, 0.9f, 0.3f, 0.6f, -0.4f, 0.07f);
+            }
             if (light)
             {
                 var l = new GameObject("isik").AddComponent<Light>();

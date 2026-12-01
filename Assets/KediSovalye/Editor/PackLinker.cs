@@ -115,6 +115,42 @@ namespace KediSovalye.EditorTools
             ("shield",       HV + "Magic shields/Magic shield yellow.prefab"),
             ("teleport",     HV + "Environment/Teleport.prefab"),
             ("charge_slash", HV + "Slash effects/Charge slash blue.prefab"),
+            ("torch_flame", "Assets/UnityTechnologies/ParticlePack/EffectExamples/Fire & Explosion Effects/Prefabs/TinyFlames.prefab"),      // Unity Particle Pack: meşale
+            ("campfire",    "Assets/UnityTechnologies/ParticlePack/EffectExamples/Fire & Explosion Effects/Prefabs/MediumFlames.prefab"),    // kamp ateşi / mangal
+            ("big_fire",    "Assets/UnityTechnologies/ParticlePack/EffectExamples/Fire & Explosion Effects/Prefabs/LargeFlames.prefab"),     // volkan / yangın
+            ("fireflies",   "Assets/UnityTechnologies/ParticlePack/EffectExamples/Misc Effects/Prefabs/FireFlies.prefab"),                   // gece ormanı
+            ("dust_motes",  "Assets/UnityTechnologies/ParticlePack/EffectExamples/Misc Effects/Prefabs/DustMotesEffect.prefab"),             // mağara / tapınak havası
+            ("ground_fog",  "Assets/UnityTechnologies/ParticlePack/EffectExamples/Smoke & Steam Effects/Prefabs/GroundFog.prefab"),
+            ("steam",       "Assets/UnityTechnologies/ParticlePack/EffectExamples/Smoke & Steam Effects/Prefabs/RisingSteam.prefab"),        // lav buharı
+            ("g_CFXRFireBreath", "Assets/JMO Assets/Cartoon FX Remaster/CFXR Prefabs/Fire/CFXR Fire Breath.prefab"),   // galeri adayı
+            ("g_CFXR2FirewallA", "Assets/JMO Assets/Cartoon FX Remaster/CFXR Prefabs/Fire/CFXR2 Firewall A.prefab"),   // galeri adayı
+            ("g_CFXR3FireExplosionB", "Assets/JMO Assets/Cartoon FX Remaster/CFXR Prefabs/Explosions/CFXR3 Fire Explosion B.prefab"),   // galeri adayı
+            ("g_CFXR3HitFireBAir", "Assets/JMO Assets/Cartoon FX Remaster/CFXR Prefabs/Fire/CFXR3 Hit Fire B (Air).prefab"),   // galeri adayı
+            ("g_CFXR4SwordHitFIRECross", "Assets/JMO Assets/Cartoon FX Remaster/CFXR Prefabs/Sword Trails/Fire/CFXR4 Sword Hit FIRE (Cross).prefab"),   // galeri adayı
+            ("g_CFXRImpactGlowingHDRBlue", "Assets/JMO Assets/Cartoon FX Remaster/CFXR Prefabs/Impacts/CFXR Impact Glowing HDR (Blue).prefab"),   // galeri adayı
+            ("g_CFXR3MagicAuraARunic", "Assets/JMO Assets/Cartoon FX Remaster/CFXR Prefabs/Magic Misc/CFXR3 Magic Aura A (Runic).prefab"),   // galeri adayı
+            ("g_CFXR2SparksRain", "Assets/JMO Assets/Cartoon FX Remaster/CFXR Prefabs/Electric/CFXR2 Sparks Rain.prefab"),   // galeri adayı
+            ("g_CFXR3AmbientGlows", "Assets/JMO Assets/Cartoon FX Remaster/CFXR Prefabs/Misc/CFXR3 Ambient Glows.prefab"),   // galeri adayı
+            ("g_CFXR3LightGlowALoop", "Assets/JMO Assets/Cartoon FX Remaster/CFXR Prefabs/Light/CFXR3 LightGlow A (Loop).prefab"),   // galeri adayı
+            ("g_CFXRExplosion1", "Assets/JMO Assets/Cartoon FX Remaster/CFXR Prefabs/Explosions/CFXR Explosion 1.prefab"),   // galeri adayı
+            ("g_CFXR2SoulsEscape", "Assets/JMO Assets/Cartoon FX Remaster/CFXR Prefabs/Eerie/CFXR2 Souls Escape.prefab"),   // galeri adayı
+            ("g_CFXR3HitIceBAir", "Assets/JMO Assets/Cartoon FX Remaster/CFXR Prefabs/Ice/CFXR3 Hit Ice B (Air).prefab"),   // galeri adayı
+            ("g_CFXRElectrified3", "Assets/JMO Assets/Cartoon FX Remaster/CFXR Prefabs/Electric/CFXR Electrified 3.prefab"),   // galeri adayı
+            ("g_CFXR4SwordTrailICE360Spiral", "Assets/JMO Assets/Cartoon FX Remaster/CFXR Prefabs/Sword Trails/Ice/CFXR4 Sword Trail ICE (360 Spiral).prefab"),   // galeri adayı
+            ("g_MeteorsAOE", HV + "AoE effects/Meteors AOE.prefab"),   // galeri adayı
+            ("g_Crystalsfrontattack", HV + "AoE effects/Crystals front attack.prefab"),   // galeri adayı
+            ("g_AoEslashblue", HV + "AoE effects/AoE slash blue.prefab"),   // galeri adayı
+            ("g_Dustground", HV + "Smoke effects/Dust ground.prefab"),   // galeri adayı
+            ("g_Smokeground", HV + "Smoke effects/Smoke ground.prefab"),   // galeri adayı
+            ("g_Magicshieldblue", HV + "Magic shields/Magic shield blue.prefab"),   // galeri adayı
+            ("g_Debuff", HV + "Character auras/Debuff.prefab"),   // galeri adayı
+            ("g_Crystaleffectblue", HV + "Environment/Crystal effect blue.prefab"),   // galeri adayı
+            ("g_Portalred", HV + "Portals/Portal red.prefab"),   // galeri adayı
+            ("g_Chargeslashpurple", HV + "Slash effects/Charge slash purple.prefab"),   // galeri adayı
+            ("g_Chargeslashred", HV + "Slash effects/Charge slash red.prefab"),   // galeri adayı
+            ("g_Explosion", HV + "Hits and explosions/Explosion.prefab"),   // galeri adayı
+            ("g_Stoneshit", HV + "Hits and explosions/Stones hit.prefab"),   // galeri adayı
+            ("g_Sparksflashingyellow", HV + "Sparks/Sparks flashing yellow.prefab"),   // galeri adayı
         };
 
         // ---- Eşya simgeleri: simge paketlerindeki resimleri adlarındaki kelimelere göre yuvalara dağıt
@@ -237,6 +273,48 @@ namespace KediSovalye.EditorTools
                     break;
                 }
             }
+            return n;
+        }
+
+        // ---- Hovl efekt materyalleri: URP'ye çevrilirken "saydam" işaretlenmiş ama blend değerleri opak kalmıştı
+        // (Src=One, Dst=Zero, ZWrite açık) → parçacıklar kare kare opak doku olarak görünüyordu. Adına göre doğru karışım:
+        // parlamalar/halkalar/izler additive, duman/kalp/kar alpha; kristal/taş/zemin modelleri opak kalır.
+        [MenuItem("Kedi Şövalye/Hovl Efektlerini Onar")]
+        public static int FixHovlBlend()
+        {
+            const string root = "Assets/Hovl Studio";
+            if (!AssetDatabase.IsValidFolder(root)) return 0;
+            var partUnlit = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+            if (partUnlit == null) return 0;
+            int n = 0;
+            foreach (var guid in AssetDatabase.FindAssets("t:Material", new[] { root }))
+            {
+                var path = AssetDatabase.GUIDToAssetPath(guid);
+                var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+                if (m == null) continue;
+                string nm = m.name.ToLowerInvariant();
+                if (nm == "crystal1" || nm.StartsWith("stone") || nm.StartsWith("floor") || nm.Contains("concrete")) continue;   // katı modeller
+                bool alpha = nm.Contains("smoke") || nm.Contains("heart") || nm.Contains("snow") || nm.Contains("crack") || nm.Contains("crater");
+                if (m.shader != partUnlit) m.shader = partUnlit;
+                m.SetFloat("_Surface", 1f);
+                m.SetFloat("_Blend", alpha ? 0f : 2f);
+                m.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                m.SetFloat("_DstBlend", (float)(alpha ? UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha : UnityEngine.Rendering.BlendMode.One));
+                if (m.HasProperty("_SrcBlendAlpha")) m.SetFloat("_SrcBlendAlpha", (float)UnityEngine.Rendering.BlendMode.One);
+                if (m.HasProperty("_DstBlendAlpha")) m.SetFloat("_DstBlendAlpha", (float)(alpha ? UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha : UnityEngine.Rendering.BlendMode.One));
+                m.SetFloat("_ZWrite", 0f);
+                m.SetFloat("_Cull", 0f);   // çift yüzlü (döndükçe kaybolmasın)
+                m.SetOverrideTag("RenderType", "Transparent");
+                m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                m.DisableKeyword("_ALPHAPREMULTIPLY_ON"); m.DisableKeyword("_ALPHAMODULATE_ON");
+                m.DisableKeyword("_ALPHATEST_ON");
+                m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+                if (m.HasProperty("_BaseColor") && m.GetColor("_BaseColor").a <= 0.001f) m.SetColor("_BaseColor", Color.white);
+                if (m.GetTexture("_BaseMap") == null && m.HasProperty("_MainTex") && m.GetTexture("_MainTex") != null) m.SetTexture("_BaseMap", m.GetTexture("_MainTex"));
+                EditorUtility.SetDirty(m);
+                n++;
+            }
+            if (n > 0) { AssetDatabase.SaveAssets(); Debug.Log($"[Kedi Şövalye] {n} Hovl efekt materyali saydam karışıma çevrildi."); }
             return n;
         }
 
@@ -371,6 +449,7 @@ namespace KediSovalye.EditorTools
             foreach (var (k, p) in Effects) { if (links.effects.Exists(e => e.key == k)) continue; total++; var g = AssetDatabase.LoadAssetAtPath<GameObject>(p); if (g) { found++; links.effects.Add(new PackLinks.FxLink { key = k, prefab = g }); } else if (log) Debug.LogWarning("[Paket] bulunamadı: " + p); }
             found += LinkIcons(links, log);
             FixPinkMaterials();
+            FixHovlBlend();
             found += LinkProps(links);
             found += LinkSkies(links);
             found += LinkUI(links);

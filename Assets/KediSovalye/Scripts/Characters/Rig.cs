@@ -41,6 +41,9 @@ namespace KediSovalye
         public float strideRef = 0.9f;
         /// <summary>Sinematik için gövdeyi aşağı indirme (ör. diz çökmüşten kalkarken 0.55 → 0).</summary>
         public float poseDrop;
+        /// <summary>Uçan yaratıklar: modelin yerden yüksekliği (birim yerde kalır) + kanat çırpışı iniş-çıkışı.
+        /// Model konumu her kare burada yazıldığı için dışarıdan model.localPosition değiştirmek işe yaramıyordu (ejder hiç havalanmıyordu).</summary>
+        public float airY, airBob, airPitch;   // airPitch: uçarken gövde öne yatar (derece)
         float idleSeed;
 
         Vector3 hipsBase, torsoBase, headBase;
@@ -64,6 +67,8 @@ namespace KediSovalye
             if (animator)
             {
                 string trig = act == "cast" ? "Cast" : act == "spin" ? "Spin" : act == "dash" ? "Dash" : act == "victory" ? "Victory" : act == "interact" ? "Interact" : "Attack";
+                // WoW: hareket ederken saldırı/büyü sadece üst gövdede (bacaklar koşmaya devam eder)
+                if (speed01 > 0.3f && (trig == "Attack" || trig == "Cast" || trig == "Interact") && HasParam(trig + "U")) trig += "U";
                 Trigger(trig);
             }
         }
@@ -79,7 +84,130 @@ namespace KediSovalye
             if (animParams.Contains(name)) animator.SetTrigger(name);
         }
 
+        bool HasParam(string n) { if (animParams == null) Trigger("_"); return animParams != null && animParams.Contains(n); }
+
         public bool Busy => action != "" && actionT < actionDur;
+
+        // ---------------------------------------------------------------- İki el: aynalı vuruş
+        // Kedi iki hançer taşır ama elde tek (sağ el) saldırı klibi var. "attack2" sırasında poz canlı olarak aynalanır:
+        // sol/sağ kemik çiftleri yer değiştirir ve karakter düzlemine göre yansıtılır → sol hançer vurur. Koşarken sadece
+        // belden yukarısı aynalanır (bacak adımı bozulmasın). Geçiş yumuşak (ağırlık 0→1→0).
+        public bool dualWield;
+        float mirrorW;
+        (Transform a, Transform b)[] mirrorPairs; Transform[] mirrorCenter; Transform mirrorRoot; bool mirrorInit;
+        static readonly System.Collections.Generic.List<Transform> mirrorTmp = new System.Collections.Generic.List<Transform>();
+
+        void InitMirror()
+        {
+            mirrorInit = true;
+            mirrorRoot = model;
+            var spine = Models.FindDeep(transform, "mixamorig:Spine") ?? Models.FindDeep(transform, "Spine");
+            if (spine == null || mirrorRoot == null) return;
+            var pairs = new System.Collections.Generic.List<(Transform, Transform)>();
+            var center = new System.Collections.Generic.List<Transform>();
+            foreach (var t in spine.GetComponentsInChildren<Transform>(true))
+            {
+                string n = t.name;
+                if (n.Contains("Left")) { var r = Models.FindDeep(spine, n.Replace("Left", "Right")); if (r) pairs.Add((t, r)); }
+                else if (!n.Contains("Right") && t.GetComponent<Renderer>() == null && n.Contains(":")) center.Add(t);   // omurga, boyun, kafa
+            }
+            mirrorPairs = pairs.ToArray(); mirrorCenter = center.ToArray();
+        }
+
+        static Quaternion Mirror(Quaternion q) => new Quaternion(q.x, -q.y, -q.z, q.w);   // karakterin X (sağ-sol) düzlemine göre yansıma
+
+        void ApplyMirror(float dt)
+        {
+            bool want = dualWield && action == "attack2" && !dead;
+            mirrorW = Mathf.MoveTowards(mirrorW, want ? 1f : 0f, dt / (want ? 0.06f : 0.14f));
+            if (mirrorW <= 0.001f) return;
+            if (!mirrorInit) InitMirror();
+            if (mirrorPairs == null || mirrorPairs.Length == 0) return;
+            var rr = mirrorRoot.rotation; var inv = Quaternion.Inverse(rr);
+            // Kök (model) uzayında dönüşleri oku, sonra yaz: önce hepsini oku (yazma sırası sonucu bozmasın)
+            int n = mirrorPairs.Length;
+            var qa = new Quaternion[n]; var qb = new Quaternion[n];
+            for (int i = 0; i < n; i++) { qa[i] = inv * mirrorPairs[i].a.rotation; qb[i] = inv * mirrorPairs[i].b.rotation; }
+            var qc = new Quaternion[mirrorCenter.Length];
+            for (int i = 0; i < qc.Length; i++) qc[i] = inv * mirrorCenter[i].rotation;
+            // Ebeveynden çocuğa (GetComponentsInChildren sırası) dünya dönüşü yazılır
+            for (int i = 0; i < qc.Length; i++)
+                mirrorCenter[i].rotation = rr * Quaternion.Slerp(qc[i], Mirror(qc[i]), mirrorW);
+            for (int i = 0; i < n; i++)
+            {
+                mirrorPairs[i].a.rotation = rr * Quaternion.Slerp(qa[i], Mirror(qb[i]), mirrorW);
+                mirrorPairs[i].b.rotation = rr * Quaternion.Slerp(qb[i], Mirror(qa[i]), mirrorW);
+            }
+        }
+
+        // ---------------------------------------------------------------- Kas katmanı (animasyonun üstüne)
+        /// <summary>Bakılan hedef (saldırılan düşman): gövde ve kafa ona döner, bacaklar hareket yönünde kalır.</summary>
+        public Transform lookTarget;
+        /// <summary>-1: geri geri yürüme (koşu klibi tersine), 1: ileri.</summary>
+        public float moveDir = 1f;
+        Transform[] spineChain; Transform neckB, headB; bool muscleInit;
+        float twistCur, lagYaw, headStab, roguePose;
+        Transform armLB, armRB; bool armTried;
+        static readonly float[] SpineW = { 0.15f, 0.2f, 0.25f };
+
+        void InitMuscles()
+        {
+            muscleInit = true;
+            Transform F(params string[] ns) { foreach (var n in ns) { var t = Models.FindDeep(transform, n); if (t) return t; } return null; }
+            spineChain = new[] { F("mixamorig:Spine", "Spine"), F("mixamorig:Spine1", "Spine1"), F("mixamorig:Spine2", "Spine2") };
+            neckB = F("mixamorig:Neck", "Neck"); headB = F("mixamorig:Head", "Head");
+            if (spineChain[0] == null) spineChain = null;
+        }
+
+        /// <summary>
+        /// WoW tarzı gövde: (1) hedefe bakış — göğüs/boyun/kafa saldırılan düşmana döner (en çok 55°), bacaklar koşu yönünde;
+        /// (2) dönüşte omuzlar gecikmeli gelir (yaylı); (3) kafa, gövde viraja eğilse de ufka göre dengede kalır.
+        /// Kemikler animasyon yazıldıktan sonra dünya uzayında döndürülür.
+        /// </summary>
+        void ApplyMuscles(float dt)
+        {
+            if (!muscleInit) InitMuscles();
+            if (spineChain == null || dead) return;
+            float want = 0f;
+            if (lookTarget != null)
+            {
+                var to = lookTarget.position - transform.position; to.y = 0;
+                if (to.sqrMagnitude > 0.04f) want = Mathf.Clamp(Vector3.SignedAngle(transform.forward, to, Vector3.up), -55f, 55f);
+            }
+            twistCur = Mathf.Lerp(twistCur, want, 1f - Mathf.Exp(-dt * 9f));
+            // Dönüş gecikmesi: omuzlar gövdenin dönüşünün biraz gerisinde kalır, sonra yetişir
+            lagYaw = Mathf.Lerp(lagYaw, Mathf.Clamp(-yawVel * 0.05f, -14f, 14f), 1f - Mathf.Exp(-dt * 6f));
+            float total = twistCur + lagYaw;
+            var up = Vector3.up;
+            for (int i = 0; i < spineChain.Length; i++)
+                if (spineChain[i]) spineChain[i].rotation = Quaternion.AngleAxis(total * SpineW[i], up) * spineChain[i].rotation;
+            // Rogue duruşu (iki hançerli kedi): koşarken gövde öne eğik ve sinsi, kollar hançerleri geride tutar, kafa ileri bakar;
+            // dururken de hafif öne eğik tetikte bekleyiş. Koşu klibinin üstüne eklenir (kol salınımı korunur).
+            if (dualWield)
+            {
+                float run = Mathf.Clamp01(speed01);
+                roguePose = Mathf.Lerp(roguePose, run, 1f - Mathf.Exp(-dt * 6f));
+                float lean = 4f + 14f * roguePose;                     // derece: öne eğilme
+                var right = transform.right;
+                for (int i = 0; i < spineChain.Length; i++)
+                    if (spineChain[i]) spineChain[i].rotation = Quaternion.AngleAxis(lean * SpineW[i] / 0.6f, right) * spineChain[i].rotation;
+                if (armLB == null && !armTried) { armTried = true; armLB = Models.FindDeep(transform, "mixamorig:LeftArm"); armRB = Models.FindDeep(transform, "mixamorig:RightArm"); }
+                if (action == "")   // vururken kolları bırak (saldırı klibi oynasın)
+                {
+                    float back = 18f * roguePose;                     // kollar geriye: hançerler arkada
+                    if (armLB) armLB.rotation = Quaternion.AngleAxis(back, right) * armLB.rotation;
+                    if (armRB) armRB.rotation = Quaternion.AngleAxis(back, right) * armRB.rotation;
+                }
+                if (headB) headB.rotation = Quaternion.AngleAxis(-lean * 0.75f, right) * headB.rotation;   // gözler ileride
+            }
+            if (neckB) neckB.rotation = Quaternion.AngleAxis(twistCur * 0.2f, up) * neckB.rotation;
+            if (headB)
+            {
+                headB.rotation = Quaternion.AngleAxis(twistCur * 0.2f, up) * headB.rotation;
+                // Kafa dengesi: viraja eğilme ve öne yaslanmanın yarısı kafada geri alınır (göz hizası sabit)
+                headB.rotation = Quaternion.AngleAxis(-bank * 0.6f, transform.forward) * Quaternion.AngleAxis(-pitchLean * 0.5f, transform.right) * headB.rotation;
+            }
+        }
 
         /// <summary>
         /// Kılıcı sırta tak (true) ya da ele al (false). Animasyonlu: kılıç omzun üstünden yay çizerek sırta oturur / sırttan çekilir.
@@ -194,6 +322,7 @@ namespace KediSovalye
             {
                 if (animParams == null) Trigger("_");
                 if (animParams.Contains("Speed")) animator.SetFloat("Speed", speed01);
+                if (animParams.Contains("Dir")) animator.SetFloat("Dir", moveDir < 0f ? -0.8f : 1f);   // geri yürüme biraz daha yavaş adım
                 if (action != "") { actionT += dt; if (actionT >= actionDur) action = ""; }
                 float sp = action == "spin" ? KS.EaseInOut(Mathf.Clamp01(actionT / actionDur)) * 720f : 0f;
 
@@ -215,15 +344,17 @@ namespace KediSovalye
                 pitchLean = Mathf.Lerp(pitchLean, wantPitch, dt * 6f);
                 if (model)
                 {
-                    model.localRotation = Quaternion.Euler(pitchLean, sp, bank);
+                    model.localRotation = Quaternion.Euler(pitchLean + airPitch, sp, bank);
                     // Adım ritminde çok hafif inip kalkma (animasyonun üstüne ağırlık hissi)
-                    if (!dead) model.localPosition = new Vector3(0, -Mathf.Abs(Mathf.Sin(phase)) * 0.015f * scale * speed01 - poseDrop, 0);
+                    if (!dead) model.localPosition = new Vector3(0, airY + airBob - Mathf.Abs(Mathf.Sin(phase)) * 0.015f * scale * speed01 - poseDrop, 0);
                 }
                 if (dead && !animParams.Contains("Die"))
                 {
                     deadT += dt;
                     model.localRotation = Quaternion.Euler(0, 0, 85f * KS.EaseInOut(Mathf.Clamp01(deadT / 0.6f)));
                 }
+                ApplyMirror(dt);
+                ApplyMuscles(dt);
                 return;
             }
 

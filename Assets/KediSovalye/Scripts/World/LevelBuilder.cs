@@ -269,7 +269,7 @@ namespace KediSovalye
             switch (prop)
             {
                 case "TempleArena":
-                    tex = Tex.Marble(41, KS.Hex("d9dde3"), KS.Hex("7f8aa6"), KS.Hex("5d6270")); tile = 7f; smooth = 0.55f; emi = KS.Hex("1a2233") * 0.5f; break;
+                    tex = Tex.Marble(41, KS.Hex("6f7686"), KS.Hex("4e5a72"), KS.Hex("2a2e38")); tile = 7f; smooth = 0.22f; tint = KS.Hex("aab4b0"); emi = KS.Hex("0c1018") * 0.4f; break;   // eski açık mermer gece ormanında bembeyaz ızgara gibi parlıyordu
                 case "ThroneArena":
                     tex = Resources.Load<Texture2D>("Ground/Castle_Floor"); tile = 6f; tint = KS.Hex("c9c2d6"); emi = KS.Hex("1a1026") * 0.5f; break;
                 case "MountainArena":
@@ -796,6 +796,18 @@ namespace KediSovalye
             var leaves = Fx.Loop(root, new Vector3(0, up ? 0.5f : 9f, 0), fall, region == "Mountain" ? 70 : 30, 0.6f, region == "Mountain" ? 0.08f : 0.14f, up ? 4f : 8f, up ? -0.25f : 0.12f, size * 0.4f, up);
             var ls = leaves.shape; ls.shapeType = ParticleSystemShapeType.Box; ls.scale = new Vector3(size * 0.9f, 1f, size * 0.9f);
             var noise = leaves.noise; noise.enabled = true; noise.strength = 0.6f; noise.frequency = 0.4f;
+            // Unity Particle Pack ortam katmanı (varsa): ormanda ateş böcekleri, kale/dağda havada süzülen toz, volkanda lav buharı
+            string key = region == "Forest" ? "fireflies" : region == "Volcano" ? "steam" : region == "Castle" || region == "Mountain" ? "dust_motes" : null;
+            if (key != null)
+            {
+                var rr = new KS.Rng(region.GetHashCode());
+                int n = key == "steam" ? 5 : 6;
+                for (int i = 0; i < n; i++)
+                {
+                    var lp = new Vector3(rr.Range(-size * 0.35f, size * 0.35f), key == "fireflies" ? 0.6f : 0.1f, rr.Range(-size * 0.35f, size * 0.35f));
+                    PackFx.Ambient(key, root, lp, key == "steam" ? 0.8f : 1f);
+                }
+            }
         }
     }
 }

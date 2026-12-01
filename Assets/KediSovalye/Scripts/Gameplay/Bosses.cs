@@ -320,7 +320,7 @@ namespace KediSovalye
             pp.disc = KS.Part(go.transform, MeshGen.Ground(r * 2.3f, r * 2.3f, 1), Mat.FxAlpha(new Color(0.12f, 0.3f, 0.04f, 0.75f), Tex.SoftDot()), Vector3.up * 0.04f, Vector3.one, shadows: false, name: "zehirSivi").transform;
             KS.Part(go.transform, MeshGen.Ground(r * 1.8f, r * 1.8f, 1), Mat.FxAdd(new Color(0.35f, 0.9f, 0.1f) * 0.55f, Tex.SoftDot()), Vector3.up * 0.05f, Vector3.one, shadows: false, name: "zehirParilti");
             Fx.Loop(go.transform, Vector3.up * 0.05f, new Color(0.6f, 0.95f, 0.35f, 0.8f), 6, 0.3f, 0.09f, 0.8f, -0.4f, r * 0.7f, true);   // kabarcıklar
-            if (PackFx.SpawnTinted("poison_cloud", p + Vector3.up * 0.2f, 0.6f * r / 1.8f, life, KS.Hex("7dff3a"), go.transform) == null)
+            if (PackFx.SpawnTinted("poison_cloud", p + Vector3.up * 0.2f, 0.4f * r / 1.8f, life, KS.Hex("7dff3a"), go.transform, 0.35f, 0.28f) == null)
                 Fx.Loop(go.transform, Vector3.up * 0.3f, new Color(0.35f, 0.6f, 0.2f, 0.3f), 4, 0.35f, 1.2f, 2.5f, -0.1f, r * 0.6f, false);   // zehir sisi
             // Yeşil zehir alevleri (yerde yanma)
             for (int i = 0; i < 2; i++)
@@ -383,7 +383,7 @@ namespace KediSovalye
                 float a = i * Mathf.PI * 2f / n + Random.value;
                 var fp = p + (i == 0 ? Vector3.zero : new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * r * Random.Range(0.35f, 0.7f));
                 float s = Random.Range(0.7f, 1.0f) * Mathf.Clamp(r / 2f, 0.6f, 1.3f);
-                if (PackFx.SpawnTinted("ground_fire", fp, s, life, c, go.transform) == null)
+                if (PackFx.SpawnTinted("ground_fire", fp, s, life, c, go.transform, 0.35f, 0.22f) == null)   // duman: kara dev sütun olmasın
                 {
                     // Yedek: yükselen alev parçacıkları + kıvılcım
                     Fx.Loop(go.transform, fp - p + Vector3.up * 0.1f, c, 26, 1.4f, 0.55f, 0.7f, -0.6f, 0.35f, true);
@@ -430,7 +430,7 @@ namespace KediSovalye
             u.team = Team.Enemy;
             u.displayName = "Corrupted Guardian";
             u.maxHp = 1700; u.damage = 28; u.armor = 12; u.moveSpeed = 2.4f; u.attackRange = 2.6f; u.attackCooldown = 2f;
-            u.radius = 1.1f; u.isBoss = true; u.showHpBar = false; u.hpBarHeight = 4.5f; u.aggroRange = 14f; u.xpReward = 400; u.goldReward = 90;
+            u.radius = 1.6f; u.isBoss = true; u.showHpBar = false; u.hpBarHeight = 6.6f; u.attackRange = 3.4f; u.aggroRange = 14f; u.xpReward = 400; u.goldReward = 90;
             var ai = go.AddComponent<GuardianAI>();
             ai.unit = u; ai.home = pos; ai.kind = Models.RatKind.Iri;
             // Özel model (Tripo → Tools/blender/auto_rig.py → Resources/Models/Guardian.fbx) varsa onu kullan
@@ -589,13 +589,14 @@ namespace KediSovalye
             u.team = Team.Enemy;
             u.displayName = "Shadewing, Guardian of Nyxmaw";
             u.maxHp = 2600; u.damage = 30; u.armor = 10; u.moveSpeed = 3.6f; u.attackRange = 2.4f; u.attackCooldown = 1.5f;
-            u.radius = 1f; u.isBoss = true; u.showHpBar = false; u.hpBarHeight = 4f; u.aggroRange = 18f; u.xpReward = 600; u.goldReward = 120;
+            u.radius = 1.8f; u.isBoss = true; u.showHpBar = false; u.hpBarHeight = 7.2f; u.attackRange = 3.8f; u.aggroRange = 18f; u.xpReward = 600; u.goldReward = 120;
             var ai = go.AddComponent<ShadewingAI>();
             ai.unit = u; ai.home = pos; ai.kind = Models.RatKind.Iri; ai.leash = 60f;
             var rig = Models.Shadewing(go.transform);
             u.Init(rig, new Color(1f, 0.25f, 0.25f), 2.2f);
             u.Died += ai.OnDied;
             go.AddComponent<WingSpread>();   // uçarken kanat çırpar / süzülür
+            u.turnMul = 1.8f;                 // keskin dönüş (ağır ve kayarak dönmesin)
             return ai;
         }
 
@@ -661,14 +662,17 @@ namespace KediSovalye
         }
 
         /// <summary>Yarı canda gökyüzüne yükselir, arenaya ateş yağdırır, sonra yere çakılır.</summary>
-        IEnumerator SkyFire()
+        public IEnumerator SkyFire()
         {
             busy = true;
             unit.invulnerable = 5f;
             UI.I.Toast("Shadewing takes flight! Dodge the circles on the ground!");
             AudioFX.Play("roar", 1f, 0);
             var model = unit.rig.model; float t = 0;
-            while (t < 0.8f) { t += Time.deltaTime; if (model) model.localPosition = Vector3.up * 6f * KS.EaseInOut(t / 0.8f); yield return null; }
+            var wings = GetComponent<WingSpread>() ?? gameObject.AddComponent<WingSpread>();
+            unit.rig.Play("cast", 3.2f);
+            // Kanat çırparak yavaş yavaş havalanır (eskiden 0.8 sn'de fırlıyordu)
+            if (model) yield return wings.Fly(model, Vector3.zero, Vector3.up * 8.5f, 3f, 5, true, true);
             for (int w = 0; w < 4; w++)
             {
                 foreach (var p in Unit.All)
@@ -677,9 +681,12 @@ namespace KediSovalye
                     StartCoroutine(CircleStrike(unit.Pos + new Vector3(Random.Range(-9f, 9f), 0, Random.Range(-9f, 9f)), 2f, 1.1f, 30, new Color(1f, 0.4f, 0.1f), false, 3f));
                 yield return new WaitForSeconds(1.2f);
             }
+            // İniş: çırparak alçalır, son metrede yere çakılır
+            if (model) yield return wings.Fly(model, Vector3.up * 8.5f, Vector3.up * 1.2f, 1.6f, 2, true, false);
             t = 0;
-            while (t < 0.35f) { t += Time.deltaTime; if (model) model.localPosition = Vector3.up * 6f * (1 - t / 0.35f); yield return null; }
-            if (model) model.localPosition = Vector3.zero;
+            while (t < 0.15f) { t += Time.deltaTime; unit.rig.airY = 1.2f * (1 - t / 0.15f); yield return null; }
+            unit.rig.airY = 0f;
+            wings.forceFly = false;
             Strike(unit.Pos, 4f, 45, new Color(0.7f, 0.3f, 1f));
             unit.invulnerable = 0;
             unit.stunTime = 2.5f;   // Yere çakılınca sersemler: saldırı fırsatı
@@ -696,7 +703,9 @@ namespace KediSovalye
             ? new[] { new Line("nyxmaw", "Little cat... you carry his stench. Aldric's oath dies with you!"), new Line("aldric", "Not while I stand beside him, wyrm!") }
             : new[] { new Line("nyxmaw", "THE MOON IS MINE! KNEEL BEFORE THE ECLIPSE!") };
         protected override Line[] EnrageLines() => new[] { new Line("nyxmaw", "I WILL SWALLOW THE LIGHT ITSELF!") };
-        public static WyrmAI SpawnWyrm(Vector3 pos, Transform parent)
+        /// <summary>size: 1 = Ara Bölüm'ün genç Nyxmaw'ı; final (Tutulma Ejderi) WoW baskın boss'u gibi dev (varsayılan 1.8).</summary>
+        public float size = 1f;
+        public static WyrmAI SpawnWyrm(Vector3 pos, Transform parent, float size = 2f)
         {
             var go = new GameObject("Nyxmaw_Eclipse_Wyrm");
             go.transform.SetParent(parent, false);
@@ -705,14 +714,15 @@ namespace KediSovalye
             var u = go.AddComponent<Unit>();
             u.team = Team.Enemy;
             u.displayName = "Nyxmaw, the Eclipse Wyrm";
-            u.maxHp = 7000; u.damage = 40; u.armor = 14; u.moveSpeed = 2.2f; u.attackRange = 3.6f; u.attackCooldown = 2.2f;
-            u.radius = 1.8f; u.isBoss = true; u.showHpBar = false; u.hpBarHeight = 6f; u.aggroRange = 30f; u.xpReward = 1500; u.goldReward = 500;
+            u.maxHp = 7000; u.damage = 40; u.armor = 14; u.moveSpeed = 2.2f * Mathf.Sqrt(size); u.attackRange = 3.6f * size; u.attackCooldown = 2.2f;
+            u.radius = 1.8f * size; u.isBoss = true; u.showHpBar = false; u.hpBarHeight = 6f * size; u.aggroRange = 30f; u.xpReward = 1500; u.goldReward = 500;
             var ai = go.AddComponent<WyrmAI>();
-            ai.unit = u; ai.home = pos; ai.kind = Models.RatKind.Kral; ai.leash = 999f;
-            var rig = Models.Wyrm(go.transform);
-            u.Init(rig, new Color(1f, 0.25f, 0.25f), 3f);
+            ai.unit = u; ai.home = pos; ai.kind = Models.RatKind.Kral; ai.leash = 999f; ai.size = size;
+            var rig = Models.Wyrm(go.transform, size);
+            u.Init(rig, new Color(1f, 0.25f, 0.25f), 3f * size);
             u.Died += ai.OnDied;
             go.AddComponent<WingSpread>();   // uçarken kanat çırpar / süzülür
+            u.turnMul = 1.6f;                 // keskin dönüş
             return ai;
         }
 
@@ -809,11 +819,11 @@ namespace KediSovalye
             }
         }
 
-        IEnumerator Breath()
+        public IEnumerator Breath()
         {
             busy = true;
             var mouth = Models.FindDeep(transform, "Agiz") ?? Models.FindDeep(transform, "Head");
-            yield return Skills.FlameBreath(unit, mouth, Team.Player, 4f, 12f, 55f, phase >= 2 ? 11f : 8f, new Color(0.65f, 0.2f, 1f), phase >= 2 ? 32f : 22f);
+            yield return Skills.FlameBreath(unit, mouth, Team.Player, 4f, 12f * Mathf.Sqrt(size), 55f, phase >= 2 ? 11f : 8f, new Color(0.65f, 0.2f, 1f), phase >= 2 ? 32f : 22f);
             yield return new WaitForSeconds(0.6f); // Nefesten sonra yorulur: saldırı fırsatı
             busy = false;
         }
@@ -822,7 +832,7 @@ namespace KediSovalye
         /// Cehennem Girdabı: Nyxmaw kanat çırpıp arenanın ortasındaki mühre konar, şahlanır ve
         /// kendi etrafında dönerek alev püskürtür. Alevden kaçmak için onunla birlikte dönmek (alevin önünden kaçmak) gerekir.
         /// </summary>
-        IEnumerator InfernoSpin()
+        public IEnumerator InfernoSpin()
         {
             busy = true;
             UI.I.Toast("Nyxmaw takes the center of the seal! Run ahead of the flames!");
@@ -831,23 +841,27 @@ namespace KediSovalye
             // Ortaya uçuş (kısa sıçrama)
             var from = unit.Pos; var to = home;
             Fx.Shockwave(from, new Color(0.6f, 0.2f, 1f), 5f, 0.4f);
-            for (float t = 0; t < 1f; t += Time.deltaTime / 1.1f)
+            var wings = GetComponent<WingSpread>() ?? gameObject.AddComponent<WingSpread>();
+            wings.forceFly = true;   // sıçrama boyunca kanat çırpar
+            for (float t = 0; t < 1f; t += Time.deltaTime / 1.6f)
             {
+                wings.phase = t * 3f + 0.75f;
                 var p = Vector3.Lerp(from, to, Mathf.SmoothStep(0, 1, t));
                 p.y = Mathf.Sin(t * Mathf.PI) * 4f;
                 transform.position = p;
                 yield return null;
             }
+            wings.phase = -1f; wings.forceFly = false;
             transform.position = new Vector3(to.x, 0, to.z);
             CameraRig.I.Shake(0.5f, 0.6f);
             Fx.Shockwave(to, new Color(1f, 0.4f, 0.1f), 9f, 0.6f);
             AudioFX.Play("slam", 1f, 0);
-            foreach (var u in Unit.InRadius(to, 3.5f, Team.Player)) u.TakeDamage(30, unit);
+            foreach (var u in Unit.InRadius(to, 3.5f * Mathf.Sqrt(size), Team.Player)) u.TakeDamage(30, unit);
             yield return new WaitForSeconds(0.5f);
             // Dönerek alev: ~1.3 tur, faz 2'de daha hızlı ve uzun
             var mouth = Models.FindDeep(transform, "Agiz") ?? Models.FindDeep(transform, "Head");
             float spin = (Random.value < 0.5f ? 1 : -1) * (phase >= 2 ? 95f : 75f);
-            yield return Skills.FlameBreath(unit, mouth, Team.Player, phase >= 2 ? 6.5f : 5.5f, 13f, 38f, phase >= 2 ? 12f : 9f,
+            yield return Skills.FlameBreath(unit, mouth, Team.Player, phase >= 2 ? 6.5f : 5.5f, 13f * Mathf.Sqrt(size), 38f, phase >= 2 ? 12f : 9f,
                 new Color(1f, 0.45f, 0.12f), 0f, spin);
             yield return new WaitForSeconds(1.2f); // Yorulur: saldırı fırsatı
             busy = false;
@@ -857,7 +871,7 @@ namespace KediSovalye
         {
             busy = true;
             unit.rig.Play("spin", 1.6f);
-            yield return CircleStrike(unit.Pos, 6.5f, 1.3f, 55, new Color(0.5f, 0.1f, 0.9f));
+            yield return CircleStrike(unit.Pos, 6.5f * Mathf.Sqrt(size), 1.3f, 55, new Color(0.5f, 0.1f, 0.9f));
             yield return new WaitForSeconds(0.4f);
             busy = false;
         }
@@ -916,7 +930,10 @@ namespace KediSovalye
     public class WingSpread : UnityEngine.MonoBehaviour
     {
         public float open, flap;
-        UnityEngine.Transform l1, l2, r1, r2, model;
+        /// <summary>true: yerdeyken de uçuş çırpışı (kalkış/iniş). phase >= 0: çırpış evresi dışarıdan sürülür (yükseliş çırpışa bağlı).</summary>
+        public bool forceFly; public float phase = -1f;
+        public float Bob => lastBob;
+        UnityEngine.Transform l1, l2, r1, r2, model; Rig rig; UnityEngine.Light fill;
         float flyT, flyK, lastBob, prevStroke, sideL = 1f, sideR = -1f;
         static UnityEngine.Transform Bone(UnityEngine.Transform root, string a, string b) => Models.FindDeep(root, a) ?? Models.FindDeep(root, b);
         void Start()
@@ -924,7 +941,7 @@ namespace KediSovalye
             // İskelet kemikleri: WingLeft1 (omuz) / WingLeft2 (uç) — eski kod "WingLeft" arıyordu, hiç bulunamıyordu
             l1 = Bone(transform, "WingLeft1", "WingLeft"); l2 = Models.FindDeep(transform, "WingLeft2");
             r1 = Bone(transform, "WingRight1", "WingRight"); r2 = Models.FindDeep(transform, "WingRight2");
-            var u = GetComponent<Unit>(); if (u != null && u.rig != null) model = u.rig.model;
+            var u = GetComponent<Unit>(); if (u != null && u.rig != null) { model = u.rig.model; rig = u.rig; }
             // Yön: ön eksen etrafında + dönüş sağdaki (+X) kanadı kaldırır; kemiğin gerçek tarafına göre işaret seçilir
             if (l1) sideL = UnityEngine.Vector3.Dot(l1.position - transform.position, transform.right) >= 0f ? 1f : -1f;
             if (r1) sideR = UnityEngine.Vector3.Dot(r1.position - transform.position, transform.right) >= 0f ? 1f : -1f;
@@ -939,32 +956,105 @@ namespace KediSovalye
             b.rotation = UnityEngine.Quaternion.AngleAxis(lift * side, fwd) * UnityEngine.Quaternion.AngleAxis(sweep * side, up) * b.rotation;
         }
 
+        /// <summary>
+        /// Kanat çırparak kalkış / iniş: yükseklik her aşağı vuruşta artar, yukarı kaldırışta neredeyse durur
+        /// (f(k) = k - sin(2πNk)/(2πN), hiç geri düşmez). Kalkıştan önce kısa çömelme + yerde toz.
+        /// local: true ise mover modelin yerel konumu (birim yerde kalır, sadece görüntü yükselir).
+        /// </summary>
+        public System.Collections.IEnumerator Fly(UnityEngine.Transform mover, UnityEngine.Vector3 from, UnityEngine.Vector3 to, float dur, int beats, bool local, bool takeoff)
+        {
+            forceFly = true;
+            var ground = transform.position;
+            if (takeoff)
+            {
+                // Çömelme + kanatlar açılır (0.35 sn), ilk çırpış yerden toz kaldırır
+                for (float k = 0; k < 1f; k += UnityEngine.Time.deltaTime / 0.35f)
+                {
+                    phase = 0.75f * k;   // kanatlar yukarı kalkar
+                    Set(mover, from + UnityEngine.Vector3.down * 0.35f * UnityEngine.Mathf.Sin(k * UnityEngine.Mathf.PI), local);
+                    yield return null;
+                }
+            }
+            float twoPiN = 2f * UnityEngine.Mathf.PI * beats; int lastBeat = -1;
+            for (float k = 0; k < 1f; k += UnityEngine.Time.deltaTime / dur)
+            {
+                float p = beats * k + 0.75f; phase = p;
+                float f = k - UnityEngine.Mathf.Sin(twoPiN * k) / twoPiN;                // basamaklı, hep artan
+                if (!takeoff) f = UnityEngine.Mathf.Lerp(f, k * k, 0.5f);                // iniş: sona doğru hızlanarak yere oturur
+                var pos = UnityEngine.Vector3.Lerp(from, to, f);
+                Set(mover, pos, local);
+                int b = (int)(p + 0.25f);
+                if (b != lastBeat)
+                {
+                    lastBeat = b;
+                    // Aşağı vuruş: yerden toz halkası (alçaktayken) + hafif sarsıntı
+                    float alt = (local ? pos.y : pos.y - ground.y);
+                    if (alt < 4.5f) { Fx.Shockwave(ground, new UnityEngine.Color(0.7f, 0.65f, 0.6f, 0.6f), 4.5f - alt * 0.6f, 0.45f); Fx.Burst(ground + UnityEngine.Vector3.up * 0.2f, new UnityEngine.Color(0.6f, 0.55f, 0.5f, 0.55f), 14, 5f, 0.5f, 0.8f, -0.2f, false, 1.2f); }
+                    AudioFX.Play("spin", 0.45f, 0.15f);
+                    if (CameraRig.I) CameraRig.I.Shake(0.12f, 0.15f);
+                }
+                yield return null;
+            }
+            Set(mover, to, local);
+            phase = -1f;
+            if (!takeoff) forceFly = false;
+        }
+
+        void Set(UnityEngine.Transform mover, UnityEngine.Vector3 p, bool local)
+        {
+            if (mover == null) return;
+            if (local && rig != null && mover == rig.model) rig.airY = p.y;   // Rig model konumunu her kare yazar: yükseklik ona verilir
+            else if (local) mover.localPosition = p + UnityEngine.Vector3.up * lastBob;
+            else mover.position = p;
+        }
+
         void LateUpdate()
         {
             float dt = UnityEngine.Time.deltaTime;
             // Uçuş: yerden 1 m'den yüksekte kanatlar yukarı-aşağı çırpar; her 4 çırpışta bir kanatlar açık süzülür,
             // gövde aşağı vuruşta hafifçe yükselir (Shadewing gökyüzü ateşi, Nyxmaw uçuş evresi ve mühre sıçrama).
-            float h = transform.position.y + (model ? model.localPosition.y - lastBob : 0f);
-            bool air = h > 1.0f;
-            flyK = UnityEngine.Mathf.MoveTowards(flyK, air ? 1f : 0f, dt * 2.5f);
+            float h = transform.position.y + (rig != null ? rig.airY : model ? model.localPosition.y - lastBob : 0f);
+            bool air = forceFly || h > 1.0f;
+            flyK = UnityEngine.Mathf.MoveTowards(flyK, air ? 1f : 0f, dt * (forceFly ? 5f : 2.5f));
             float bob = 0f;
             if (flyK > 0.001f)
             {
                 flyT += dt;
                 const float beat = 0.55f;                       // bir çırpış
                 float cyc = flyT % (beat * 5f);                 // 4 çırpış + 1 süzülme
-                float stroke; bool glide = cyc >= beat * 4f;
+                if (phase >= 0f) cyc = (phase % 1f) * beat;     // kalkış/iniş: çırpış yükselişle eş zamanlı
+                float stroke; bool glide = phase < 0f && cyc >= beat * 4f;
                 stroke = glide ? 0.2f : UnityEngine.Mathf.Sin(cyc / beat * UnityEngine.Mathf.PI * 2f);   // +1 yukarı, -1 aşağı
                 float lag = glide ? 0.2f : UnityEngine.Mathf.Sin(cyc / beat * UnityEngine.Mathf.PI * 2f - 0.9f);   // uç kemiği geriden gelir
-                float lift = 38f * stroke * flyK, tip = 22f * lag * flyK;
-                float sweep = (glide ? -6f : 10f * UnityEngine.Mathf.Cos(cyc / beat * UnityEngine.Mathf.PI * 2f)) * flyK;
+                float amp = phase >= 0f ? 55f : 45f;              // kalkışta daha geniş, güçlü çırpış
+                // Uçarken kanatlar önce yana-yukarı AÇILIR (taban poz), çırpış bunun etrafında salınır; kapalı kanatla süzülmesin
+                float lift = (40f + amp * stroke) * flyK, tip = (18f + 26f * lag) * flyK;
+                float sweep = (glide ? -30f : -24f + 14f * UnityEngine.Mathf.Cos(cyc / beat * UnityEngine.Mathf.PI * 2f)) * flyK;
                 Rot(l1, lift, sweep, sideL); Rot(r1, lift, sweep, sideR);
                 Rot(l2, tip, 0f, sideL); Rot(r2, tip, 0f, sideR);
                 bob = (glide ? 0.08f : -0.25f * stroke) * flyK;
                 prevStroke = stroke;
             }
             else flyT = 0f;
-            if (model) { model.localPosition += UnityEngine.Vector3.up * (bob - lastBob); lastBob = bob; }
+            if (rig != null)
+            {
+                rig.airBob = bob; lastBob = bob;
+                // Gövde: kalkışta hafif öne, süzülürken yatay uçuş duruşu (dikine "asansör" gibi yükselmesin)
+                float wantPitch = flyK * (phase >= 0f ? 14f : 30f);
+                rig.airPitch = UnityEngine.Mathf.Lerp(rig.airPitch, wantPitch, 1f - UnityEngine.Mathf.Exp(-dt * 3f));
+                // Dolgu ışığı: karanlık ejder lav/gece arka planında kara siluet olmasın
+                if (fill == null)
+                {
+                    fill = new UnityEngine.GameObject("ejderDolgu").AddComponent<UnityEngine.Light>();
+                    fill.transform.SetParent(model != null ? model : transform, false);
+                    fill.type = UnityEngine.LightType.Point; fill.shadows = UnityEngine.LightShadows.None;
+                    fill.color = new UnityEngine.Color(1f, 0.82f, 0.7f);
+                }
+                var u0 = GetComponent<Unit>(); float hb = u0 != null ? u0.hpBarHeight : 4f;
+                fill.transform.position = transform.position + UnityEngine.Vector3.up * (hb * 0.6f + rig.airY) + transform.forward * hb * 0.7f;
+                fill.range = hb * 2.2f; fill.intensity = 1.1f + 1.4f * flyK;
+            }
+            else if (model) { model.localPosition += UnityEngine.Vector3.up * (bob - lastBob); lastBob = bob; }
             if (flyK > 0.5f || open <= 0.001f) return;
             // Yerde yetenek (Kanat Fırtınası): kanatlar yukarı-yana açılır, çırpışta öne savrulur
             Rot(l1, 45f * open, -35f * flap, sideL); Rot(r1, 45f * open, -35f * flap, sideR);

@@ -88,6 +88,8 @@ namespace KediSovalye
             BuildBossBar();
             if (Application.isMobilePlatform || Input.touchSupported) Joystick.Build(hud);
             BuildToast();
+            Update();   // ilk karede varsayılan durum ("Kilitli", her yetenekte "+", boş altın) görünmesin
+            if (dlgDepth > 0) { dlgDepth--; BottomHud(false); }   // diyalog sürerken yeniden kurulduysa alt HUD gizli kalsın
         }
 
         static RectTransform Norm(string name, Transform parent, float x0, float y0, float x1, float y1, float W = 1774, float H = 887)
@@ -616,6 +618,7 @@ namespace KediSovalye
             var gm = GameManager.I;
             var prev = gm.state;
             gm.SetState(GameManager.State.Dialogue);
+            BottomHud(false);   // diyalog metni eylem çubuğunun, "Geç" de Çanta düğmesinin üstüne biniyordu
             // ---- RPG ara sahne diyaloğu: ekranın altında kararan şerit, konuşanın büyük portresi (dostlar solda,
             // düşmanlar sağda) renkli hale ile, süslü isim şeridi, daktilo metin, zıplayan devam oku.
             var panel = UISkin.Rect("Diyalog", overlayLayer, new Vector2(0.5f, 0), new Vector2(0.5f, 0), Vector2.zero, new Vector2(4000, 330));
@@ -685,7 +688,7 @@ namespace KediSovalye
             hint.gameObject.AddComponent<UIBob>();
             bool skipAll = Time.unscaledTime < skipUntil;
             // Atla: sağ üst köşede küçük, şeffaf
-            var skipRt = UISkin.Rect("atla", panel, new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(800, -50), new Vector2(220, 70));   // dokunmatik: büyük "Geç"
+            var skipRt = UISkin.Rect("atla", panel, new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(820, 44), new Vector2(220, 70));   // dokunmatik: büyük "Geç" (altın çizginin üstünde: sağdaki düşman portresine binmesin)
             var skipBg = UISkin.Img(skipRt, UISkin.Square, new Color(0, 0, 0, 0.45f)); skipBg.raycastTarget = true;
             UISkin.Label(skipRt, Loc.T("Skip") + "  ▸▸", 22, new Color(1, 1, 1, 0.8f), TextAnchor.MiddleCenter, true);
             skipRt.gameObject.AddComponent<Button>().onClick.AddListener(() => skipAll = true);
@@ -754,9 +757,30 @@ namespace KediSovalye
                 AudioFX.Play("click", 0.3f, 0);
             }
             Destroy(panel.gameObject);
+            BottomHud(true);
             if (skipAll) skipUntil = Time.unscaledTime + 6f;    // kısa ara ile gelen sonraki blok da atlansın
             if (gm.state == GameManager.State.Dialogue) gm.SetState(prev == GameManager.State.Dialogue ? GameManager.State.Playing : prev);
             onDone?.Invoke();
+        }
+
+        /// <summary>Alt HUD (eylem çubuğu, saldırı, Çanta, etkileşim şeridi) diyalog sırasında yumuşakça gizlenir.</summary>
+        int dlgDepth;
+        void BottomHud(bool show)
+        {
+            dlgDepth = Mathf.Max(0, dlgDepth + (show ? -1 : 1));
+            if (show && dlgDepth > 0) return;   // iç içe diyaloglar: sonuncusu bitince geri gelsin
+            if (hud == null) return;
+            foreach (var n in new[] { "EylemCubugu", "Saldiri", "etkilesim" })
+            {
+                var t = hud.Find(n); if (t != null) FadeHud(t.gameObject, show);
+            }
+            if (bagButton != null) FadeHud(bagButton.gameObject, show);
+        }
+
+        static void FadeHud(GameObject go, bool show)
+        {
+            var g = go.GetComponent<CanvasGroup>() ?? go.AddComponent<CanvasGroup>();
+            g.alpha = show ? 1f : 0f; g.blocksRaycasts = show; g.interactable = show;
         }
 
         public static bool AutoAdvance;   // Otomatik test botu: diyalogları kendiliğinden geçer
@@ -1535,7 +1559,7 @@ namespace KediSovalye
             if (a.id == "combo") go.SetActive(unlocked);
             lockImg.gameObject.SetActive(!unlocked);
             if (!unlocked && lockText != null)
-                lockText.text = !a.RelicOk ? Loc.T("Locked") : (a.CanLearn ? Loc.T("Learn") : Loc.T("Lv") + " " + a.NextRankLevel);
+                lockText.text = !a.RelicOk ? Loc.T("Locked") : (a.CanLearn ? Loc.T("Learn") : SaveSystem.Data.level >= a.NextRankLevel ? "" : Loc.T("Lv") + " " + a.NextRankLevel);   // seviye yetiyor ama puan yoksa "Sv 1" yazmak kafa karıştırıyordu
             if (learnBtn != null) { learnBtn.gameObject.SetActive(a.CanLearn); if (a.CanLearn) learnBtn.SetAsLastSibling(); }
             if (pips != null)
                 for (int p = 0; p < 3; p++)

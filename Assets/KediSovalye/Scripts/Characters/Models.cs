@@ -56,8 +56,8 @@ namespace KediSovalye
         {
             // Görünüm her zaman yeşil parlayan kavisli hançer (Models/Sword_dagger); hasar/özellik kuşanılan kılıçtan gelir
             var d = Resources.Load<GameObject>("Models/Sword_dagger") != null
-                ? new SwordDef { id = "dagger", name = equipped.name, rarity = equipped.rarity, bladeColor = KS.Hex("b8ff7a"), glow = KS.Hex("5cff2a") * 2.2f,
-                                 guardColor = KS.Hex("2a2a22"), bladeLength = 1.05f, bladeWidth = 0.09f, flame = KS.Hex("6dff3a") }
+                ? new SwordDef { id = "dagger", name = equipped.name, rarity = equipped.rarity, bladeColor = KS.Hex("b8ff7a"), glow = KS.Hex("5cff2a") * 1.25f,
+                                 guardColor = KS.Hex("2a2a22"), bladeLength = 1.05f, bladeWidth = 0.09f, flame = new Color(0.43f, 1f, 0.23f, 0.45f) }
                 : equipped;
             BuildSword(rig.weapon, d, DaggerScale);
             var inst = rig.model;
@@ -87,6 +87,10 @@ namespace KediSovalye
                 }
             }
             if (rig.offhand != null) BuildSword(rig.offhand, d, DaggerScale);
+            rig.dualWield = rig.offhand != null;   // vuruşlar sırayla sağ / sol hançer (aynalı poz)
+            // Hançer ışığı: iki ayrı güçlü nokta ışığı kediyi ve zemini yeşile boyuyordu → tek, zayıf ışık
+            foreach (var lg in rig.weapon.GetComponentsInChildren<Light>(true)) { lg.intensity = 0.55f; lg.range = 1.8f; }
+            if (rig.offhand != null) foreach (var lg in rig.offhand.GetComponentsInChildren<Light>(true)) Object.Destroy(lg.gameObject);
             // Savuruş izi: her hançerin ucunda, kılıç renginde; sadece saldırırken çizilir
             var c = d.glow.maxColorComponent > 0.3f ? d.glow / d.glow.maxColorComponent : d.RarityColor;
             foreach (var p in new[] { rig.weapon, rig.offhand })
@@ -102,7 +106,7 @@ namespace KediSovalye
                 tr.colorGradient = new Gradient { colorKeys = new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(c, 1) }, alphaKeys = new[] { new GradientAlphaKey(0.8f, 0), new GradientAlphaKey(0f, 1) } };
                 tr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 tr.emitting = false;
-                tip.gameObject.AddComponent<SwingTrail>().rig = rig;
+                var st = tip.gameObject.AddComponent<SwingTrail>(); st.rig = rig; st.left = p == rig.offhand;
             }
         }
 
@@ -509,7 +513,7 @@ namespace KediSovalye
         public static Rig Rat(Transform parent, RatKind kind)
         {
             string mdl = kind == RatKind.Okcu ? "Rat_Archer" : kind == RatKind.Kalkan ? "Rat_Shield" : "Rat_" + (kind == RatKind.Buyucu ? RatKind.Sapanci : kind);
-            var custom = TryCustom(parent, mdl, kind == RatKind.Kral ? 2.2f : kind == RatKind.Kaptan ? 2.6f : kind == RatKind.Iri ? 1.7f : kind == RatKind.Kalkan ? 1.45f : kind == RatKind.Okcu ? 1.3f : 1.25f);
+            var custom = TryCustom(parent, mdl, kind == RatKind.Kral ? 3.9f : kind == RatKind.Kaptan ? 4.3f : kind == RatKind.Iri ? 1.7f : kind == RatKind.Kalkan ? 1.45f : kind == RatKind.Okcu ? 1.3f : 1.25f);
             if (custom != null)
             {
                 if (custom.weapon != null) RatWeapon(custom.weapon, kind);
@@ -519,7 +523,7 @@ namespace KediSovalye
             var rig = parent.gameObject.AddComponent<Rig>();
             var model = KS.Node("Model", parent, Vector3.zero);
             rig.model = model;
-            float s = kind == RatKind.Iri ? 1.35f : kind == RatKind.Kral ? 1.7f : kind == RatKind.Kaptan ? 2.1f : 1f;
+            float s = kind == RatKind.Iri ? 1.35f : kind == RatKind.Kral ? 3f : kind == RatKind.Kaptan ? 3.4f : 1f;
             model.localScale = Vector3.one * s;
             rig.scale = s;
 
@@ -671,20 +675,20 @@ namespace KediSovalye
 
         // ---------------------------------------------------------------- Ejderhalar
         /// <summary>Nyxmaw: dört ayaklı dev gölge ejderha (Tripo modeli yoksa basit yer tutucu).</summary>
-        public static Rig Wyrm(Transform parent)
+        public static Rig Wyrm(Transform parent, float size = 1f)
         {
-            var custom = TryCustom(parent, "Nyxmaw", 7.5f);
+            var custom = TryCustom(parent, "Nyxmaw", 7.5f * size);
             if (custom != null) return custom;
             return DragonPlaceholder(parent, 3.2f, KS.Hex("2a1840"), KS.Hex("b35cff"));
         }
 
         /// <summary>Bozulmuş Muhafız (Bölüm II boss'u). Model yoksa null: taş kedi heykeli yedeği kullanılır.</summary>
-        public static Rig Guardian(Transform parent) => TryCustom(parent, "Guardian", 5.2f);
+        public static Rig Guardian(Transform parent) => TryCustom(parent, "Guardian", 7.6f);   // boss: normallerden belirgin iri
 
         /// <summary>Shadewing: Nyxmaw'ın iki ayaklı ejderha muhafızı.</summary>
         public static Rig Shadewing(Transform parent)
         {
-            var custom = TryCustom(parent, "Shadewing", 3.4f);
+            var custom = TryCustom(parent, "Shadewing", 6.2f);
             if (custom != null) return custom;
             return DragonPlaceholder(parent, 1.6f, KS.Hex("2b1a52"), KS.Hex("9b6bff"));
         }

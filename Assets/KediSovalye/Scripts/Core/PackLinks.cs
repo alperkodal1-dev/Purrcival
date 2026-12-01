@@ -45,7 +45,14 @@ namespace KediSovalye
         /// <summary>Eşya simgesi (eşya kimliğiyle). Yoksa null.</summary>
         public static Texture2D Icon(string itemId) { var p = I; if (p == null) return null; foreach (var l in p.icons) if (l.key == itemId && l.tex) return l.tex; return null; }
         // Genel efektler kapalıyken bile kullanılan, renkleri oyunda boyanan seçili efektler (yerde yanan alev, zehir bulutu)
-        static readonly HashSet<string> AllowedEffects = new HashSet<string> { "ground_fire", "poison_cloud" };
+        static readonly HashSet<string> AllowedEffects = new HashSet<string> {
+            "ground_fire", "poison_cloud",
+            // Galeride (-fxgallery) tek tek denenip seçilenler (Hovl materyalleri onarıldıktan sonra): temiz, stile uygun
+            "heal_aura", "heal_circle", "levelup", "levelup_stars", "summon", "summon_circle", "holy_hit", "holy_light",
+            "crit_hit", "hit_small", "spin", "fire_trail", "spin_trail", "fire_nova", "loot", "loot_glow", "death_elite",
+            "ground_hit", "poof", "smoke_bomb", "shield", "teleport", "boss_enter",
+            // Unity Particle Pack (gerçekçi): sadece ortam — meşale/kamp ateşi/büyük alev, ateş böcekleri, toz, sis, buhar
+            "torch_flame", "campfire", "big_fire", "fireflies", "dust_motes", "ground_fog", "steam" };   // dışarıda: dash/death/slam (ekranı kaplayan dev duman)
         public static GameObject Effect(string key) { if (!UseEffects && !AllowedEffects.Contains(key)) return null; var p = I; if (p == null) return null; foreach (var l in p.effects) if (l.key == key && l.prefab) return l.prefab; return null; }
     }
 
@@ -65,10 +72,32 @@ namespace KediSovalye
         }
 
         /// <summary>
+        /// Kalıcı ortam efekti (meşale alevi, kamp ateşi, ateş böcekleri, sis): sönmez, ebeveyne bağlı, paketin kendi ışıkları kapalı
+        /// (sahne kendi titrek ışığını koyar). Yoksa null → çağıran eski prosedürel efekti kullanır.
+        /// </summary>
+        public static GameObject Ambient(string key, Transform parent, Vector3 localPos, float scale = 1f)
+        {
+            var pf = PackLinks.Effect(key);
+            if (pf == null || parent == null) return null;
+            var go = Object.Instantiate(pf, parent);
+            go.transform.localPosition = localPos;
+            go.transform.localRotation = Quaternion.identity;
+            go.transform.localScale = pf.transform.localScale * scale;
+            foreach (var ps in go.GetComponentsInChildren<ParticleSystem>())
+            {
+                var m = ps.main; m.scalingMode = ParticleSystemScalingMode.Hierarchy; m.loop = true; m.playOnAwake = true;
+                ps.Play();
+            }
+            foreach (var l in go.GetComponentsInChildren<Light>()) l.enabled = false;
+            foreach (var a in go.GetComponentsInChildren<AudioSource>()) a.enabled = false;
+            return go;
+        }
+
+        /// <summary>
         /// Paket efektini verilen renge boyayarak oynat (ör. turuncu alevi mor alev yap). Parçacıkların kendi renk geçişi
         /// beyaza çevrilir, saydamlık korunur; ışıklar da aynı renge boyanır. Süre bitmeden yumuşakça söner. Yoksa null.
         /// </summary>
-        public static GameObject SpawnTinted(string key, Vector3 pos, float scale, float life, Color tint, Transform parent = null)
+        public static GameObject SpawnTinted(string key, Vector3 pos, float scale, float life, Color tint, Transform parent = null, float smokeDark = 0.7f, float smokeAlpha = 0.6f)
         {
             var pf = PackLinks.Effect(key);
             if (pf == null) return null;
@@ -80,8 +109,8 @@ namespace KediSovalye
                 var m = ps.main; m.scalingMode = ParticleSystemScalingMode.Hierarchy;
                 var sc = m.startColor; float a = sc.mode == ParticleSystemGradientMode.Color ? sc.color.a : 1f;
                 bool smoke = ps.name.ToLowerInvariant().Contains("smoke");
-                var c = smoke ? Color.Lerp(tint, Color.black, 0.7f) : tint * 0.8f;   // duman koyu; alev biraz koyu (üst üste binip parlamayla beyaza kaçmasın)
-                c.a = smoke ? a * 0.6f : a;
+                var c = smoke ? Color.Lerp(tint, Color.black, smokeDark) : tint * 0.8f;   // duman koyu; alev biraz koyu (üst üste binip parlamayla beyaza kaçmasın)
+                c.a = smoke ? a * smokeAlpha : a;
                 m.startColor = c;
                 var col = ps.colorOverLifetime;
                 if (col.enabled)

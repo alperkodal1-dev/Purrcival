@@ -198,7 +198,8 @@ namespace KediSovalye
         public float CurrentSpeed => curSpeed;
         const float AccelTime = 0.22f, DecelTime = 0.14f;
 
-        public void Move(Vector3 dir, float dt, float speedMul = 1f)
+        /// <summary>keepFacing: yüz dönmez (WoW geri yürüme / yana kayma).</summary>
+        public void Move(Vector3 dir, float dt, float speedMul = 1f, bool keepFacing = false)
         {
             dir.y = 0;
             float full = moveSpeed * speedMul;
@@ -213,13 +214,13 @@ namespace KediSovalye
             dir.Normalize();
             var before = Pos;
             // Keskin dönüşte yavaşla: arkaya dönerken neredeyse yerinde döner
-            float turn = Vector3.Angle(transform.forward.Flat(), dir);
+            float turn = keepFacing ? 0f : Vector3.Angle(transform.forward.Flat(), dir);
             float want = full * (turn > 110f ? 0.3f : turn > 50f ? 0.7f : 1f);
             curSpeed = Mathf.MoveTowards(curSpeed, want, (curSpeed < want ? full / AccelTime : full / DecelTime) * dt);
             lastDir = Vector3.Slerp(lastDir.sqrMagnitude > 0.5f ? lastDir : dir, dir, Mathf.Clamp01(dt * 14f)).normalized;
             var target = Pos + lastDir * curSpeed * dt;
             transform.position = World.Resolve(target, radius);
-            Face(dir, dt);
+            if (!keepFacing) Face(dir, dt);
             float moved = KS.FlatDist(before, Pos) / Mathf.Max(0.0001f, full * dt);
             if (rig) rig.speed01 = Mathf.Lerp(rig.speed01, Mathf.Clamp01(moved), dt * 10f);
             if (team == Team.Player && Hero.I != null && Hero.I.unit == this && moved > 0.3f)

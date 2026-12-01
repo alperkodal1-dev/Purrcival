@@ -23,6 +23,7 @@ namespace KediSovalye
             "gnasher" => "Captain Gnasher",
             "guardian" => "Corrupted Guardian",
             "shadewing" => "Shadewing",
+            "watcher" => "???",
             "bromgar" => "Bromgar, Badger King",
             _ => ""
         };
@@ -38,6 +39,7 @@ namespace KediSovalye
             "gnasher" => KS.Hex("ff7a5a"),
             "guardian" => KS.Hex("c79bff"),
             "shadewing" => KS.Hex("9b8bff"),
+            "watcher" => KS.Hex("59a6ff"),
             _ => KS.Hex("e2bd6a")
         };
     }

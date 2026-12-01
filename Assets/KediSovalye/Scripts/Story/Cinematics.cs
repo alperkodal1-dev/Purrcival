@@ -141,7 +141,7 @@ namespace KediSovalye
         public static void Entrance(Unit u, Color c)
         {
             Fx.Pillar(u.Pos, c, 14f, 1.2f, 2.5f);
-            PackFx.Spawn("boss_enter", u.Pos, 1.5f, 4f);
+            PackFx.Spawn("boss_enter", u.Pos, 0.55f, 4f);
             PackFx.Spawn("ground_hit", u.Pos, 2f, 3f);
             AudioFX.Play("encounter", 0.8f, 0);
             Fx.Shockwave(u.Pos, c, 6f, 0.6f);

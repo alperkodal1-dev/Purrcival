@@ -94,7 +94,7 @@ namespace KediSovalye
             Fx.Burst(ally.Pos + Vector3.up, KS.Hex("ffe08a"), emergency ? 60 : 35, 2.5f, 0.3f, 1.3f, -0.6f, true, 0.6f);
             Fx.Shockwave(ally.Pos, KS.Hex("ffd56b"), emergency ? 4f : 2.5f, 0.5f);
             PackFx.Spawn("heal_aura", ally.Pos, 1f, 3f, ally.transform);
-            PackFx.Spawn("heal_circle", ally.Pos + Vector3.up * 0.05f, 1f, 3f);
+            PackFx.Spawn("heal_circle", ally.Pos + Vector3.up * 0.05f, 0.35f, 3f);
             ally.Heal(ally.maxHp * healPct);
             ally.shieldTime = Mathf.Max(ally.shieldTime, emergency ? 4f : 2f);
             ShieldBubble.Attach(ally, emergency ? 4f : 2f, KS.Hex("ffe48a"));
@@ -102,31 +102,53 @@ namespace KediSovalye
         }
 
         /// <summary>
-        /// Ejderha nefesi: önüne konik alev, belirtilen süre boyunca. Hedefi yavaşça takip eder (kaçılabilir).
+        /// Ejderha nefesi: ayaklar yere sabit, gövde dönmez; kafa ve boyun sağa-sola süpürerek alev püskürtür.
+        /// Önce süpürülecek yayın tamamı uyarı olarak çizilir (kaçma fırsatı). spinDegPerSec != 0: daha geniş ve hızlı süpürme
+        /// (Cehennem Girdabı), işareti ilk yönü belirler.
         /// </summary>
         public static IEnumerator FlameBreath(Unit caster, Transform mouth, Team targetTeam, float duration, float range, float angle,
             float tickDamage, Color fire, float turnSpeedDeg = 25f, float spinDegPerSec = 0f)
         {
             if (caster == null || caster.Dead) yield break;
             var t0 = Unit.Nearest(caster.Pos, targetTeam, 60f);
-            if (t0 != null) caster.FaceInstant(t0.Pos - caster.Pos);
+            if (t0 != null)
+            {
+                // Hedefe hızlı ve keskin dönüş (0.2 sn), sonra ayaklar sabit
+                var want = Quaternion.LookRotation((t0.Pos - caster.Pos).Flat().normalized + Vector3.forward * 0.0001f);
+                var q0 = caster.transform.rotation;
+                for (float k = 0; k < 1f; k += Time.deltaTime / 0.2f) { caster.transform.rotation = Quaternion.Slerp(q0, want, 1f - (1f - k) * (1f - k)); yield return null; }
+                caster.transform.rotation = want;
+            }
+            var baseRot = caster.transform.rotation;
+            bool wide = spinDegPerSec != 0f;
+            float amp = wide ? 80f : 42f;                         // süpürme genliği (sağa/sola)
+            float period = wide ? 2.4f : 2.8f;                    // bir sağ-sol-sağ turu
+            float dirSign = spinDegPerSec < 0f ? -1f : 1f;
+            float cone = angle * 0.55f;                           // süpürüldüğü için akış daha dar
 
-            // Uyarı konisi (1.2 sn): oyuncuya kaçma fırsatı
+            // Uyarı: süpürülecek yayın tamamı (1.2 sn)
             var tele = new GameObject("nefesUyari");
             tele.transform.position = caster.Pos + Vector3.up * 0.06f;
-            tele.transform.rotation = Quaternion.LookRotation(caster.transform.forward);
-            tele.AddComponent<MeshFilter>().sharedMesh = MeshGen.Arc(1.5f, range, -angle / 2, angle / 2);
+            tele.transform.rotation = baseRot;
+            tele.AddComponent<MeshFilter>().sharedMesh = MeshGen.Arc(1.5f, range, -amp - cone / 2, amp + cone / 2);
             var mr = tele.AddComponent<MeshRenderer>();
             mr.sharedMaterial = Mat.FxAlpha(new Color(1f, 0.3f, 0.1f, 0.55f));
             tele.AddComponent<TelegraphFx>().Init(mr.sharedMaterial, new Color(1f, 0.3f, 0.1f, 0.55f), 1.2f, 1f);
             caster.rig.Play("cast", duration + 1.4f);
             AudioFX.Play("roar", 1f, 0);
-            yield return new WaitForSeconds(1.2f);
+            var aim = caster.GetComponent<HeadAim>() ?? caster.gameObject.AddComponent<HeadAim>();
+            aim.Hold();
+            // Nefes almak: kafa geri çekilip ilk yöne döner
+            for (float k = 0; k < 1f; k += Time.deltaTime / 1.2f)
+            {
+                caster.transform.rotation = baseRot;
+                aim.yaw = -amp * dirSign * Mathf.SmoothStep(0, 1, k);
+                aim.pitch = -14f * Mathf.Sin(k * Mathf.PI);
+                yield return null;
+            }
 
-            // Alev akışı
+            // Alev akışı (dünyada; her kare ağzın konumuna ve kafanın yönüne taşınır)
             var stream = new GameObject("alevNefesi");
-            stream.transform.SetParent(caster.transform, false);
-            stream.transform.localPosition = mouth != null ? caster.transform.InverseTransformPoint(mouth.position) : new Vector3(0, 2.5f, 1.5f);
             var ps = stream.AddComponent<ParticleSystem>();
             ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             var main = ps.main;
@@ -135,10 +157,9 @@ namespace KediSovalye
             main.startSize = new ParticleSystem.MinMaxCurve(0.6f, 1.6f);
             main.startColor = new ParticleSystem.MinMaxGradient(fire, Color.Lerp(fire, Color.white, 0.6f));
             main.simulationSpace = ParticleSystemSimulationSpace.World;
-            main.maxParticles = 800;
-            var em = ps.emission; em.rateOverTime = 160;
-            var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Cone; sh.angle = angle * 0.42f; sh.radius = 0.3f;
-            stream.transform.localRotation = Quaternion.Euler(12, 0, 0);
+            main.maxParticles = 900;
+            var em = ps.emission; em.rateOverTime = 190;
+            var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Cone; sh.angle = cone * 0.42f; sh.radius = 0.3f;
             var sz = ps.sizeOverLifetime; sz.enabled = true; sz.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0, 0.5f, 1, 2.2f));
             var col = ps.colorOverLifetime; col.enabled = true;
             var g = new Gradient();
@@ -146,31 +167,35 @@ namespace KediSovalye
                 new[] { new GradientAlphaKey(1, 0), new GradientAlphaKey(0.8f, 0.6f), new GradientAlphaKey(0, 1) });
             col.color = g;
             stream.GetComponent<ParticleSystemRenderer>().sharedMaterial = Mat.FxAdd(Color.white, Tex.SoftDot());
-            ps.Play();
             var light = new GameObject("nefesIsik").AddComponent<Light>();
             light.transform.SetParent(stream.transform, false);
             light.transform.localPosition = Vector3.forward * range * 0.4f;
             light.type = LightType.Point; light.color = fire; light.range = range; light.intensity = 4f; light.shadows = LightShadows.None;
+            void Place(float yaw)
+            {
+                var r = baseRot * Quaternion.Euler(0, yaw, 0);
+                stream.transform.position = mouth != null ? mouth.position + r * Vector3.forward * 0.3f : caster.Pos + r * new Vector3(0, 2.5f, 1.5f);
+                stream.transform.rotation = r * Quaternion.Euler(12, 0, 0);
+            }
+            Place(aim.yaw);
+            ps.Play();
 
             float t = 0, tick = 0;
             while (t < duration && caster != null && !caster.Dead)
             {
                 float dt = Time.deltaTime;
                 t += dt; tick -= dt;
-                // Dönerek püskürtme (spin): hedef takip edilmez, sabit hızla etrafında döner
-                if (spinDegPerSec != 0f) { caster.transform.Rotate(0, spinDegPerSec * dt, 0, Space.World); }
-                // Hedefe yavaşça dön (oyuncu yana kaçarak kurtulabilir)
-                var target = spinDegPerSec != 0f ? null : Unit.Nearest(caster.Pos, targetTeam, 60f);
-                if (target != null)
-                {
-                    var want = Quaternion.LookRotation((target.Pos - caster.Pos).Flat());
-                    caster.transform.rotation = Quaternion.RotateTowards(caster.transform.rotation, want, turnSpeedDeg * dt);
-                }
+                caster.transform.rotation = baseRot;   // ayaklar sabit: gövde dönmez
+                // Kafa sağa-sola süpürür (soldan başlar; kosinüs: uçlarda yavaşlar, ortadan hızlı geçer)
+                aim.yaw = -amp * dirSign * Mathf.Cos(t / period * Mathf.PI * 2f);
+                aim.pitch = 0f;
+                Place(aim.yaw);
                 light.intensity = 3.5f + Mathf.Sin(t * 30f) * 0.8f;
                 if (tick <= 0)
                 {
                     tick = 0.2f;
-                    foreach (var u in Unit.InCone(caster.Pos, caster.transform.forward, range, angle, targetTeam))
+                    var dir = baseRot * Quaternion.Euler(0, aim.yaw, 0) * Vector3.forward;
+                    foreach (var u in Unit.InCone(caster.Pos, dir, range, cone, targetTeam))
                     {
                         u.TakeDamage(tickDamage, caster, false);
                         u.SetBurn(tickDamage * 0.6f, 2.5f, caster);
@@ -181,6 +206,50 @@ namespace KediSovalye
             }
             if (ps) ps.Stop(true, ParticleSystemStopBehavior.StopEmitting);
             Object.Destroy(stream, 2f);
+            if (aim) aim.Release();
+        }
+    }
+}
+
+namespace KediSovalye
+{
+    /// <summary>
+    /// Animasyonun üstüne kafa/boyun yönü: yaw (sağa-sola) ve pitch (yukarı-aşağı), kafa ve iki üst boyun kemiğine
+    /// dağıtılır (boyun dibi az, kafa çok döner). Kemik eksenlerinden bağımsız, dünya uzayında uygulanır.
+    /// </summary>
+    public class HeadAim : MonoBehaviour
+    {
+        public float yaw, pitch;
+        bool releasing;
+        Transform[] chain;
+        static readonly float[] W = { 0.2f, 0.3f, 0.5f };
+
+        void Start()
+        {
+            var head = Models.FindDeep(transform, "Head") ?? Models.FindDeep(transform, "head");
+            if (head == null) { var m = Models.FindDeep(transform, "Agiz"); head = m != null ? m.parent : null; }
+            if (head == null) return;
+            var n1 = head.parent; var n2 = n1 != null ? n1.parent : null;
+            chain = new[] { n2, n1, head };
+        }
+
+        public void Hold() => releasing = false;
+        public void Release() => releasing = true;
+
+        void LateUpdate()
+        {
+            if (releasing)
+            {
+                yaw = Mathf.MoveTowards(yaw, 0f, 120f * Time.deltaTime);
+                pitch = Mathf.MoveTowards(pitch, 0f, 60f * Time.deltaTime);
+            }
+            if (chain == null || (Mathf.Abs(yaw) < 0.01f && Mathf.Abs(pitch) < 0.01f)) return;
+            var right = transform.right;
+            for (int i = 0; i < chain.Length; i++)
+            {
+                var b = chain[i]; if (b == null) continue;
+                b.rotation = Quaternion.AngleAxis(yaw * W[i], Vector3.up) * Quaternion.AngleAxis(pitch * W[i], right) * b.rotation;
+            }
         }
     }
 }

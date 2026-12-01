@@ -142,6 +142,56 @@ namespace KediSovalye.EditorTools
             return null;
         }
 
+        /// <summary>
+        /// WoW tarzı katmanlı animasyon: "UpperBody" katmanı sadece belden yukarısını (Spine ve altı: göğüs, kollar, boyun, kafa)
+        /// sürer. Koşarken saldırı/büyü bu katmanda oynar; bacaklar alt katmanda koşmaya devam eder. Boşken "Empty" durumunda
+        /// hiçbir şey yazmaz (alt katman görünür).
+        /// </summary>
+        static void BuildUpperLayer(AnimatorController ctrl, string fbxPath, AnimationClip atk, AnimationClip cast, AnimationClip interact)
+        {
+            if (atk == null) return;
+            var model = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
+            if (model == null) return;
+            Transform spine = null;
+            foreach (var t in model.GetComponentsInChildren<Transform>(true))
+            {
+                string n = t.name.ToLowerInvariant();
+                if (n == "mixamorig:spine" || n == "spine" || n.EndsWith(":spine")) { spine = t; break; }
+            }
+            if (spine == null) return;   // insansı olmayan (ejder vb.): tek katman
+            var mask = new AvatarMask { name = "UpperBody" };
+            mask.AddTransformPath(model.transform, true);
+            string spinePath = AnimationUtility.CalculateTransformPath(spine, model.transform);
+            for (int i = 0; i < mask.transformCount; i++)
+            {
+                string p = mask.GetTransformPath(i);
+                mask.SetTransformActive(i, p == spinePath || p.StartsWith(spinePath + "/"));
+            }
+            AssetDatabase.AddObjectToAsset(mask, ctrl);
+            ctrl.AddLayer("UpperBody");
+            var layers = ctrl.layers;
+            layers[1].avatarMask = mask;
+            layers[1].defaultWeight = 1f;
+            layers[1].blendingMode = AnimatorLayerBlendingMode.Override;
+            ctrl.layers = layers;
+            var usm = ctrl.layers[1].stateMachine;
+            var empty = usm.AddState("Empty");
+            empty.writeDefaultValues = false;   // boşken üst gövdeye varsayılan (T) poz yazmasın; alt katman görünsün
+            usm.defaultState = empty;
+            void Upper(string state, string trigger, AnimationClip clip)
+            {
+                if (clip == null) return;
+                var st = usm.AddState(state); st.motion = clip; st.writeDefaultValues = false;
+                var t = usm.AddAnyStateTransition(st);
+                t.hasExitTime = false; t.duration = 0.08f; t.canTransitionToSelf = true;
+                t.AddCondition(AnimatorConditionMode.If, 0, trigger);
+                var back = st.AddTransition(empty); back.hasExitTime = true; back.exitTime = 0.85f; back.duration = 0.2f;
+            }
+            Upper("AttackU", "AttackU", atk);
+            Upper("CastU", "CastU", cast ?? atk);
+            Upper("InteractU", "InteractU", interact);
+        }
+
         static void BuildController(string fbxPath)
         {
             var clips = AssetDatabase.LoadAllAssetsAtPath(fbxPath).OfType<AnimationClip>()
@@ -152,7 +202,8 @@ namespace KediSovalye.EditorTools
             AssetDatabase.DeleteAsset(ctrlPath);
             var ctrl = AnimatorController.CreateAnimatorControllerAtPath(ctrlPath);
             ctrl.AddParameter("Speed", AnimatorControllerParameterType.Float);
-            foreach (var t in new[] { "Attack", "Cast", "Spin", "Hit", "Die", "Dash", "Victory", "Interact" })
+            ctrl.AddParameter(new AnimatorControllerParameter { name = "Dir", type = AnimatorControllerParameterType.Float, defaultFloat = 1f });   // -1: geri geri yürüme (koşu klibi tersine)
+            foreach (var t in new[] { "Attack", "Cast", "Spin", "Hit", "Die", "Dash", "Victory", "Interact", "AttackU", "CastU", "InteractU" })
                 ctrl.AddParameter(t, AnimatorControllerParameterType.Trigger);
             var sm = ctrl.layers[0].stateMachine;
 
@@ -175,6 +226,7 @@ namespace KediSovalye.EditorTools
             if (runClip != null)
             {
                 var run = sm.AddState("Run"); run.motion = runClip;
+                run.speedParameter = "Dir"; run.speedParameterActive = true;
                 var toRun = idle.AddTransition(run); toRun.hasExitTime = false; toRun.duration = 0.22f;   // yumuşak geçiş (oturaklı)
                 toRun.AddCondition(AnimatorConditionMode.Greater, 0.3f, "Speed");
                 var toIdle = run.AddTransition(idle); toIdle.hasExitTime = false; toIdle.duration = 0.28f;
@@ -200,6 +252,16 @@ namespace KediSovalye.EditorTools
             OneShot("Dash", "Dash", Find(clips, "dash", "roll"));
             OneShot("Victory", "Victory", Find(clips, "victory", "dance"), false);
             OneShot("Interact", "Interact", Find(clips, "interact", "pickup"));
+            // Dururken başlayan saldırı/büyü koşmaya başlayınca bacakları kilitlemesin: kısa geçişle koşuya döner
+            if (runClip != null)
+                foreach (var st in sm.states)
+                    if (st.state.name == "Attack" || st.state.name == "Cast" || st.state.name == "Interact")
+                    {
+                        var r = sm.states.First(x => x.state.name == "Run").state;
+                        var tr = st.state.AddTransition(r); tr.hasExitTime = false; tr.duration = 0.18f;
+                        tr.AddCondition(AnimatorConditionMode.Greater, 0.5f, "Speed");
+                    }
+            BuildUpperLayer(ctrl, fbxPath, atkClip, castClip, Find(clips, "interact", "pickup"));
             EditorUtility.SetDirty(ctrl);
             AssetDatabase.SaveAssets();
             Debug.Log($"[Kedi Şövalye] {name}: {clips.Count} animasyon bağlandı → {ctrlPath}");
