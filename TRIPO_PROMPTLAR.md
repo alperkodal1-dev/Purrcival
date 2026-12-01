@@ -111,3 +111,11 @@ Her model `Assets/KediSovalye/Resources/Props/{Dosya}.glb` olarak kaydedilir.
 Ayarlar: Quad/Low-poly (hedef ~20–30k üçgen), doku 2K, **T-pose** şart (otomatik iskelet için). Negatif: `no pedestal, no ground, no floating parts, no extra characters`.
 
 İşleme: indirilen GLB → `blender -b --python Tools/blender/auto_rig.py -- <glb> <Guardian.fbx>` → `retarget_char.py` (UAL animasyonları: idle, walk, attack, slam, cast, die) → `Assets/KediSovalye/Resources/Models/Guardian.fbx`.
+
+## Boss arenası: Gnasher'ın Zehir Meydanı (Bölüm I)
+Şu an koddan köy meydanı (`LevelBuilder.VillageSquareArena`). Model gelince `Resources/Props/GnasherArena.glb` (`prop.mjs ... GnasherArena 40000 2048`) olarak bağlanacak.
+
+**Prompt (Text to 3D, sahne):**
+`Circular boss arena diorama: a ruined cat village square taken over by rat raiders, round cobblestone plaza about 30 meters wide with a flat open center for fighting. Around the edge: bubbling iron cauldrons of glowing toxic green poison, wooden alchemy tables with colorful potion bottles, tipped-over barrels leaking green sludge into small puddles, broken wooden fences, torn purple rat banners on poles, half-burned cottages with thatched roofs in the background ring, crates and sacks, a stone well covered in green slime. Toxic green glow, eerie but readable. Stylized hand-painted fantasy game style, Warcraft-like, top-down friendly, single connected piece, flat empty center, no characters.`
+
+Ayarlar: Low-poly (~40k üçgen), doku 2K. Negatif: `no characters, no creatures, no floating parts, no dome, no roof over the plaza`.

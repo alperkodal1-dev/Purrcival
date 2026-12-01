@@ -183,7 +183,7 @@ namespace KediSovalye
             unit.FaceInstant(t.Pos - unit.Pos);
             AudioFX.Play("roar", 0.7f, 0);
             FloatingText.Show(unit.Pos + Vector3.up * (unit.hpBarHeight + 0.6f), "Drink up, kitty!", KS.Hex("8dff5a"), 1.1f);
-            int n = phase >= 1 ? 5 : 3;
+            int n = phase >= 1 ? 3 : 2;   // Kralın zehrinden zayıf: sersemletmez, az şişe, kısa gölcük
             for (int i = 0; i < n; i++)
             {
                 t = Target; if (t == null) break;
@@ -217,8 +217,8 @@ namespace KediSovalye
             Destroy(flask.gameObject);
             Fx.Burst(land + Vector3.up * 0.3f, green, 30, 4.5f, 0.3f, 0.8f, 1.5f, true, 0.3f);
             AudioFX.Play("slam", 0.45f);
-            foreach (var u in Unit.InRadius(land, 1.6f, Team.Player)) u.TakeDamage(18, unit);
-            PoisonPuddle.Spawn(land, 2.2f, 6f, 9f, unit);
+            foreach (var u in Unit.InRadius(land, 1.6f, Team.Player)) u.TakeDamage(12, unit);
+            PoisonPuddle.Spawn(land, 1.8f, 4f, 6f, unit);
         }
 
         IEnumerator Charge()
