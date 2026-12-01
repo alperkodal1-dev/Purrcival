@@ -23,6 +23,24 @@ namespace KediSovalye
             Toast(Loc.T("You found gear! Open the Bag to equip it."));
         }
 
+        /// <summary>Panel başlığının arkasında kırmızı WoW şeridi.</summary>
+        static void Ribbon(RectTransform panel, float w)
+        {
+            var r = UISkin.Rect("serit", panel, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -16), new Vector2(w * 0.62f, 62));
+            var im = UISkin.Img(r, UISkin.WowRed, Color.white); im.type = Image.Type.Sliced; im.raycastTarget = false;
+        }
+
+        /// <summary>Panel köşelerinde küçük altın elmas süsler.</summary>
+        static void Corners(RectTransform panel, float w, float h)
+        {
+            foreach (var c in new[] { new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 1), new Vector2(1, 1) })
+            {
+                var d = UISkin.Rect("kose", panel, c, new Vector2(0.5f, 0.5f), new Vector2(c.x == 0 ? 22 : -22, c.y == 0 ? 22 : -22), new Vector2(20, 20));
+                d.localRotation = Quaternion.Euler(0, 0, 45);
+                UISkin.Img(d, UISkin.Square, UISkin.Gold).raycastTarget = false;
+            }
+        }
+
         void ShowCharacterSheet()
         {
             if (!invReopen) AudioFX.Play("bag_open", 0.8f, 0.05f);
@@ -32,10 +50,12 @@ namespace KediSovalye
             var d = SaveSystem.Data;
 
             var dim = UISkin.Stretch("modalKarartma", menuLayer);
-            UISkin.Img(dim, UISkin.Square, new Color(0, 0, 0, 0.6f)).raycastTarget = true;
+            UISkin.Img(dim, UISkin.Square, new Color(0, 0, 0, 0.35f)).raycastTarget = true;
             const float PW = 1440, PH = 860;
             var panel = UISkin.Rect("karakterSayfasi", dim, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 30), new Vector2(PW, PH));
             panel.gameObject.AddComponent<PopIn>();
+            panel.localScale = Vector3.one * 0.78f;
+            var keepScale = panel.gameObject.AddComponent<KeepScale>(); keepScale.scale = 0.78f;
 
             void Close() { AudioFX.Play("bag_close", 0.8f, 0.05f); Destroy(dim.gameObject); GameManager.Paused = false; Time.timeScale = 1f; }
             void Reopen() { invReopen = true; Destroy(dim.gameObject); GameManager.Paused = false; Time.timeScale = 1f; ShowInventory(); }
@@ -45,18 +65,23 @@ namespace KediSovalye
             // ================= Sol: karakter sayfası
             var left = At(panel, "karakter", 0, 0, 640, PH);
             UISkin.Img(left, UISkin.Panel, Color.white);
-            UISkin.Label(At(left, "ad", 0, 22, 640, 50), "Sir Purrcival", 36, UISkin.Gold, TextAnchor.MiddleCenter, true);
+            Ribbon(left, 640);
+            UISkin.Label(At(left, "ad", 0, 22, 640, 50), "Sir Purrcival", 36, UISkin.Gold, TextAnchor.MiddleCenter, true).gameObject.AddComponent<Outline>().effectColor = new Color(0.15f, 0.02f, 0, 0.95f);
+            Corners(left, 640, PH);
             UISkin.Label(At(left, "seviye", 0, 66, 640, 30), Loc.T("Level") + " " + d.level, 22, UISkin.Parchment);
             // Karakter arka planı (koyu) + canlı 3D önizleme
             var stage = At(left, "sahne", 140, 104, 360, 520);
-            UISkin.Img(stage, UISkin.Square, new Color(0.03f, 0.03f, 0.05f, 0.75f));
+            UISkin.Img(stage, UISkin.GoldSlot, Color.white).type = Image.Type.Sliced;
+            UISkin.Img(UISkin.Stretch("isik", stage, 6), UISkin.Radial, new Color(0.35f, 0.45f, 0.9f, 0.55f)).raycastTarget = false;
+            var feet = UISkin.Rect("ayakHale", stage, new Vector2(0.5f, 0), new Vector2(0.5f, 0.5f), new Vector2(0, 70), new Vector2(300, 70));
+            UISkin.Img(feet, UISkin.Radial, new Color(1f, 0.85f, 0.45f, 0.5f)).raycastTarget = false;
             var raw = UISkin.Stretch("onizleme", stage, 4).gameObject.AddComponent<RawImage>();
             raw.texture = PortraitStudio.I != null ? (PortraitStudio.I.heroFullRT ?? PortraitStudio.I.heroRT) : null;
             raw.raycastTarget = false;
 
             const float S = 96;
             var slotRects = new Dictionary<string, RectTransform>();
-            Text info = null; Button equipBtn = null;
+            Text info = null; Button equipBtn = null; RawImage cardIcon = null; RectTransform cardIconBox = null;
             RectTransform glowing = null;
 
             void Glow(string slotName)
@@ -71,9 +96,15 @@ namespace KediSovalye
                 g.ring.raycastTarget = false;
             }
 
-            void ShowInfo(string text, string btn, bool active, System.Action act)
+            void ShowInfo(string text, string btn, bool active, System.Action act, string iconId = null)
             {
                 info.text = text;
+                // Seçilen eşyanın simgesi bilgi kartında da görünür (kaybolmaz)
+                cardIconBox.gameObject.SetActive(iconId != null);
+                if (iconId != null) cardIcon.texture = ItemIcons.Get(iconId);
+                var irt = (RectTransform)info.transform.parent;
+                irt.anchoredPosition = new Vector2(iconId != null ? 140 : 22, 0);
+                irt.sizeDelta = new Vector2(iconId != null ? 370 : 480, 196);
                 equipBtn.gameObject.SetActive(btn != null);
                 if (btn == null) return;
                 equipBtn.interactable = active;
@@ -108,16 +139,20 @@ namespace KediSovalye
                 var sc = At(left, "yuva_" + slotName, x, y, S, S);
                 slotRects[slotName] = sc;
                 bool has = itemId != null && (isSword ? Items.Get(itemId) != null : Gear.Get(itemId) != null);
-                var img = sc.gameObject.AddComponent<RawImage>();
+                UISkin.Img(sc, UISkin.GoldSlot, Color.white).type = Image.Type.Sliced;
+                if (has) { var rcol = Loot.ColorOf(itemId); UISkin.Img(UISkin.Stretch("hale", sc, -10), UISkin.Radial, new Color(rcol.r, rcol.g, rcol.b, 0.45f)).raycastTarget = false; }
+                var img = UISkin.Stretch("simge", sc, 6).gameObject.AddComponent<RawImage>();
+                img.raycastTarget = false;
                 img.texture = has ? ItemIcons.Get(itemId) : ItemIcons.EmptySlot(slotName);
                 var bt = sc.gameObject.AddComponent<Button>();
+                bt.transition = Selectable.Transition.None;
                 bt.onClick.AddListener(() =>
                 {
                     AudioFX.Play("click", 0.5f);
                     Glow(null);
                     if (!has) { ShowInfo($"<size=24><b>{Loc.T(slotName)}</b></size>\n" + Loc.T("Empty. Items that fit here glow when you pick them in the bag."), null, false, null); return; }
-                    if (isSword) ShowInfo(Detail(itemId), null, false, null);
-                    else ShowInfo(Detail(itemId), "Unequip", true, () => { Gear.Unequip(itemId); Reopen(); });
+                    if (isSword) ShowInfo(Detail(itemId), null, false, null, itemId);
+                    else ShowInfo(Detail(itemId), "Unequip", true, () => { Gear.Unequip(itemId); Reopen(); }, itemId);
                 });
                 sc.gameObject.AddComponent<ButtonPop>();
             }
@@ -144,13 +179,15 @@ namespace KediSovalye
             }
             // Statlar
             UISkin.Label(At(left, "istat", 30, 748, 580, 96),
-                $"{Loc.T("Health")} <color=#ffffff>{Mathf.RoundToInt(hero.unit.maxHp)}</color>    {Loc.T("Damage")} <color=#ffffff>{Mathf.RoundToInt(hero.unit.damage)}</color>\n" +
-                $"{Loc.T("Gold")} <color=#ffd75a>{d.gold}</color>    {Loc.T("Potions")} <color=#ffffff>{d.potions}</color>", 22, UISkin.Parchment);
+                $"<color=#ff6a6a>♥</color> {Loc.T("Health")} <color=#ffffff>{Mathf.RoundToInt(hero.unit.maxHp)}</color>      <color=#ffb35a>⚔</color> {Loc.T("Damage")} <color=#ffffff>{Mathf.RoundToInt(hero.unit.damage)}</color>\n" +
+                $"<color=#ffd75a>●</color> {Loc.T("Gold")} <color=#ffd75a>{d.gold}</color>      <color=#ff8aa0>♦</color> {Loc.T("Potions")} <color=#ffffff>{d.potions}</color>", 22, UISkin.Parchment);
 
             // ================= Sağ: çanta
             var right = At(panel, "canta", 660, 0, 780, PH);
             UISkin.Img(right, UISkin.Panel, Color.white);
-            UISkin.Label(At(right, "baslik", 0, 22, 780, 50), "Bag", 36, UISkin.Gold, TextAnchor.MiddleCenter, true);
+            Ribbon(right, 780);
+            UISkin.Label(At(right, "baslik", 0, 22, 780, 50), "Bag", 36, UISkin.Gold, TextAnchor.MiddleCenter, true).gameObject.AddComponent<Outline>().effectColor = new Color(0.15f, 0.02f, 0, 0.95f);
+            Corners(right, 780, PH);
 
             var items = new List<string>(d.swords); items.AddRange(d.gear);
             items.RemoveAll(id => id == d.equipped || Gear.IsEquipped(id));   // WoW gibi: kuşanılan eşya çantada durmaz
@@ -167,14 +204,16 @@ namespace KediSovalye
             {
                 float x = gx + (i % BagCols) * (C + gap), y = gy + (i / BagCols) * (C + gap);
                 var cell = At(right, "hucre" + i, x, y, C, C);
-                UISkin.Img(cell, UISkin.Square, new Color(0.06f, 0.055f, 0.07f, 0.9f)).raycastTarget = false;
+                var ci = UISkin.Img(cell, UISkin.GoldSlot, new Color(1, 1, 1, 0.75f)); ci.type = Image.Type.Sliced; ci.raycastTarget = false;
                 int idx = invPage * BagPage + i;
                 if (idx >= items.Count) continue;
                 string id = items[idx];
                 var gd = Gear.Get(id);
                 string target = gd != null ? gd.SlotName : "Sword";
                 var icon = ItemIcons.Get(id);
-                var ic = UISkin.Stretch("simge", cell, 3).gameObject.AddComponent<RawImage>(); ic.texture = icon;
+                var rc2 = Loot.ColorOf(id);
+                UISkin.Img(UISkin.Stretch("hale", cell, -6), UISkin.Radial, new Color(rc2.r, rc2.g, rc2.b, 0.35f)).raycastTarget = false;
+                var ic = UISkin.Stretch("simge", cell, 7).gameObject.AddComponent<RawImage>(); ic.texture = icon;
                 int cmp = Gear.Compare(id);
                 if (cmp != 0)
                 {
@@ -183,12 +222,13 @@ namespace KediSovalye
                     arrow.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.9f);
                 }
                 var b = ic.gameObject.AddComponent<Button>();
+                b.transition = Selectable.Transition.None;
                 b.onClick.AddListener(() =>
                 {
                     AudioFX.Play("click", 0.5f);
                     invSelected = id;
                     Glow(target);
-                    ShowInfo(Detail(id), "Equip", true, () => Equip(id));
+                    ShowInfo(Detail(id), "Equip", true, () => Equip(id), id);
                 });
                 ic.gameObject.AddComponent<ButtonPop>();
                 var drag = ic.gameObject.AddComponent<ItemDrag>();
@@ -220,6 +260,10 @@ namespace KediSovalye
             info = UISkin.Label(UISkin.Rect("yazi", card, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(22, 0), new Vector2(480, 196)),
                 Loc.T("Tap an item to see it. The slot it fits will glow. Drag it onto your hero or press Equip."), 19, UISkin.Parchment, TextAnchor.MiddleLeft);
             info.horizontalOverflow = HorizontalWrapMode.Wrap; info.verticalOverflow = VerticalWrapMode.Overflow;
+            cardIconBox = UISkin.Rect("kartSimge", card, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(22, 0), new Vector2(104, 104));
+            UISkin.Img(cardIconBox, UISkin.GoldSlot, Color.white).type = Image.Type.Sliced;
+            cardIcon = UISkin.Stretch("simge", cardIconBox, 6).gameObject.AddComponent<RawImage>(); cardIcon.raycastTarget = false;
+            cardIconBox.gameObject.SetActive(false);
             equipBtn = UISkin.Button(card, "Equip", new Vector2(1, 0.5f), new Vector2(-110, 0), new Vector2(190, 76), () => { }, 28);
             equipBtn.gameObject.SetActive(false);
 
@@ -228,12 +272,18 @@ namespace KediSovalye
                 var gd = Gear.Get(tutorialId);
                 Glow(gd != null ? gd.SlotName : "Sword");
                 ShowInfo("<color=#66ff70><b>" + Loc.T("New loot!") + "</b></color> " + Loc.T("Drag it onto your hero, or press Equip. It goes into the glowing slot.") + "\n\n" + Detail(tutorialId),
-                    "Equip", true, () => Equip(tutorialId));
+                    "Equip", true, () => Equip(tutorialId), tutorialId);
             }
 
             UISkin.Button(dim, "Close", new Vector2(0.5f, 0), new Vector2(0, 46), new Vector2(260, 70), Close, 26);
             BagToggle(dim, Close);
         }
+    }
+
+    public class KeepScale : MonoBehaviour
+    {
+        public float scale = 1f;
+        void LateUpdate() { if (GetComponent<PopIn>() == null) { transform.localScale = Vector3.one * scale; Destroy(this); } else transform.localScale *= scale; }
     }
 
     /// <summary>Hedef yuvanın etrafında nabız gibi atan yeşil halka.</summary>

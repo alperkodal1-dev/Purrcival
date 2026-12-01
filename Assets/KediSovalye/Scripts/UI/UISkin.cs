@@ -257,6 +257,56 @@ namespace KediSovalye
             return b;
         }
 
+        static Sprite goldSlot, radial;
+        /// <summary>WoW çanta yuvası: koyu iç, içe gömük gölge, ince parlak altın kenar + koyu dış hat. 9-dilimli.</summary>
+        public static Sprite GoldSlot
+        {
+            get
+            {
+                if (goldSlot) return goldSlot;
+                const int N = 64;
+                var t = new Texture2D(N, N, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+                var px = new Color[N * N];
+                for (int y = 0; y < N; y++)
+                    for (int x = 0; x < N; x++)
+                    {
+                        int e = Mathf.Min(Mathf.Min(x, N - 1 - x), Mathf.Min(y, N - 1 - y));
+                        float v = y / (float)N;
+                        Color c;
+                        if (e < 1) c = new Color(0.05f, 0.03f, 0.01f, 1);
+                        else if (e < 4) c = Color.Lerp(new Color(0.5f, 0.33f, 0.1f), new Color(1f, 0.85f, 0.45f), v * 0.7f + (e == 2 ? 0.3f : 0f));
+                        else if (e < 5) c = new Color(0.08f, 0.05f, 0.03f, 1);
+                        else { float g = Mathf.Clamp01((e - 5) / 9f); c = Color.Lerp(new Color(0.02f, 0.02f, 0.03f), new Color(0.1f, 0.09f, 0.12f), g); c.a = 1; }
+                        px[y * N + x] = c;
+                    }
+                t.SetPixels(px); t.Apply();
+                goldSlot = Sprite.Create(t, new Rect(0, 0, N, N), new Vector2(0.5f, 0.5f), 100, 0, SpriteMeshType.FullRect, new Vector4(12, 12, 12, 12));
+                return goldSlot;
+            }
+        }
+
+        /// <summary>Ortası parlak, kenara doğru sönen yuvarlak ışık (karakter sahnesi arka planı, ayak altı hale).</summary>
+        public static Sprite Radial
+        {
+            get
+            {
+                if (radial) return radial;
+                const int N = 128;
+                var t = new Texture2D(N, N, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+                var px = new Color[N * N];
+                for (int y = 0; y < N; y++)
+                    for (int x = 0; x < N; x++)
+                    {
+                        float d = Vector2.Distance(new Vector2(x, y), new Vector2(N / 2f, N / 2f)) / (N / 2f);
+                        float a = Mathf.Clamp01(1f - d); a = a * a;
+                        px[y * N + x] = new Color(1, 1, 1, a);
+                    }
+                t.SetPixels(px); t.Apply();
+                radial = Sprite.Create(t, new Rect(0, 0, N, N), new Vector2(0.5f, 0.5f));
+                return radial;
+            }
+        }
+
         static Sprite wowRed;
         /// <summary>
         /// WoW giriş ekranı tarzı kırmızı düğme dokusu (koddan): koyu kızıldan parlak kırmızıya dikey degrade,
