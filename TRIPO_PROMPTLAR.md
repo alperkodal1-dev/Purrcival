@@ -119,3 +119,14 @@ Ayarlar: Quad/Low-poly (hedef ~20–30k üçgen), doku 2K, **T-pose** şart (oto
 `Circular boss arena diorama: a ruined cat village square taken over by rat raiders, round cobblestone plaza about 30 meters wide with a flat open center for fighting. Around the edge: bubbling iron cauldrons of glowing toxic green poison, wooden alchemy tables with colorful potion bottles, tipped-over barrels leaking green sludge into small puddles, broken wooden fences, torn purple rat banners on poles, half-burned cottages with thatched roofs in the background ring, crates and sacks, a stone well covered in green slime. Toxic green glow, eerie but readable. Stylized hand-painted fantasy game style, Warcraft-like, top-down friendly, single connected piece, flat empty center, no characters.`
 
 Ayarlar: Low-poly (~40k üçgen), doku 2K. Negatif: `no characters, no creatures, no floating parts, no dome, no roof over the plaza`.
+
+## Bölüm I: Zehirli dere ve köprüler
+Dere koddan çiziliyor (akan parlak yeşil su, çamurlu kıyı, sis, kabarcık: `World/PoisonCreek.cs`). Aşağıdaki modeller gelince kendiliğinden kullanılır (`node Tools/gltf/prop.mjs <glb> <Ad> <üçgen> 1024`):
+
+| Dosya | Prompt (stil eki: `stylized hand-painted fantasy game asset, Warcraft-like, single object, no base, no background`) | Nerede |
+|---|---|---|
+| `WoodBridge` | `sturdy arched wooden plank bridge over a small creek, about 6 meters long and 3 meters wide, thick oak planks, rope-wrapped wooden railings, iron nails, mossy stone footings at both ends, cat village style` | Ana yoldaki köprü (Kral yıkar). Hedef ~8k üçgen |
+| `FootBridge` | `narrow old wooden footbridge, single row of weathered planks with one rope handrail, small and rickety, mossy` | Batıdaki kuyu yanı geçiş. ~4k üçgen |
+| `CreekRock` | `cluster of smooth wet riverbank stones with green slime and moss, low and flat` | Kıyı süsü. ~2k üçgen |
+| `SwampReeds` | `clump of tall swamp reeds and cattails with a few sickly yellow-green leaves` | Kıyı süsü. ~2k üçgen |
+| `DeadTree` | `small twisted dead tree with bare black branches, poisoned bark with green glowing cracks` | Kıyıda seyrek. ~4k üçgen |

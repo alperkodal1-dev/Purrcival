@@ -100,29 +100,31 @@ namespace KediSovalye
                 new Line("", "Pawhaven... a little cat village, guarded for centuries by the light of the Moonstone."),
                 new Line("", "Until tonight. King Gnawrath's rat army stole the stone and began to plunder the village.")
             );
+            // Zehirli dere köyü boydan boya keser: ana yolda büyük köprü, batıda kuyunun yanında eski yaya köprüsü
+            var creek = PoisonCreek.Create(transform, new Vector3(-38, 0, -1), new Vector3(38, 0, -1), 3.2f, 3.4f, 1.5f, -28f);
+            var bridge = CreekBridge.Create(transform, creek, new Vector3(1.5f, 0, -1), 6f, 3f);
+            CreekBridge.Create(transform, creek, new Vector3(-28f, 0, -1), 5f, 1.8f, true);
             // King Gnawrath sahnede: alay eder, kaçar, dumanla kaybolur
             GameManager.I.Cutscene(true);
             var king = FleeingKing.Spawn(transform, new Vector3(3, 0, -16), 180);
             yield return Say(new Line("king", "Hehehe! The Moonstone belongs to King Gnawrath now! Let the kitties sit in the dark!"),
                              new Line("hero", "Stop right there, you sneaky rat!"));
             GameManager.I.Cutscene(true);
-            // Kral ana yolda durur, dönüp zehir şişesi fırlatır: yol zehirli bataklığa döner
-            yield return king.RunTo(new[] { new Vector3(4, 0, -9), new Vector3(1, 0, 5) }, 8f);
+            // Kral köprüden geçer, karşı kıyıda dönüp zehir şişesini köprüye fırlatır: köprü çöker, dereye düşer
+            yield return king.RunTo(new[] { new Vector3(2, 0, -6), new Vector3(1.5f, 0, -1), new Vector3(1, 0, 5) }, 8f);
             king.transform.rotation = Quaternion.LookRotation(Vector3.back);
-            var poisonAt = new Vector3(0, 0, -1);
             CameraRig.I.target = king.transform;
             yield return Say(new Line("king", "Want to follow me, kitty? Then swim through THIS! Hehehe!"));
-            yield return king.ThrowFlask(poisonAt, new Color(0.45f, 0.95f, 0.25f));
-            // Zehir haritayı boydan boya keser; tek geçiş batı sokağında (x ≈ -28)
-            PoisonField.Create(transform, new Vector3(-23f, 0, -1), new Vector3(36, 0, -1));
-            PoisonField.Create(transform, new Vector3(-36, 0, -1), new Vector3(-33f, 0, -1));
-            CameraRig.I.Shake(0.25f, 0.5f);
-            yield return new WaitForSeconds(1.2f);
+            yield return king.ThrowFlask(new Vector3(1.5f, 0.3f, -1), new Color(0.45f, 0.95f, 0.25f));
+            CameraRig.I.target = bridge.transform;
+            yield return bridge.Collapse();
+            CameraRig.I.target = king.transform;
+            yield return new WaitForSeconds(0.4f);
             yield return king.Escape(new[] { new Vector3(1, 0, 22) }, 8f, "Hehehe! Find another way, furball!");
             CameraRig.I.target = hero.transform;
             GameManager.I.Cutscene(false);
-            yield return Say(new Line("hero", "Poison! The main road is blocked... I'll have to go around through the side lanes."));
-            yield return Say(new Line("elder", "The whole square is poisoned! Take the old west lane, past the well. It's the only way through!"));
+            yield return Say(new Line("hero", "He broke the bridge! And the creek is pure poison... I can't swim through that."));
+            yield return Say(new Line("elder", "Take the old west lane, past the well. The little footbridge there is the only way across!"));
             yield return Say(
                 new Line("elder", "Purrcival! At last you're here. The Gnawlings grabbed the Moonstone, and now they're tearing our village apart!"),
                 new Line("hero", "My sword is ready, Elder Moonwhisker. Not a single rat will leave with its tail intact."),
@@ -145,41 +147,54 @@ namespace KediSovalye
             Objective("Clear the rats from the village");
             yield return Fight(all, "Clear the rats from the village");   // görev oku en yakın kalan fareyi gösterir
 
-            // ---- BOSS: Captain Gnasher kuzey kapısını tutuyor
+            // ---- BOSS GİRİŞİ (köy haritasında): Kral kahramanın karşısına çıkar, yüz yüze konuşurlar,
+            // zehir şişesiyle kediyi sersemletir: kedi yıldızlarla yere düşer, kral dumanla kaçar. Sonra Gnasher arenası.
             yield return new WaitForSeconds(0.8f);
-            // Tripo zehir arenası varsa o (Resources/Props/GnasherArena), yoksa koddan köy meydanı
-            if (Resources.Load<GameObject>("Props/GnasherArena") != null) yield return EnterArena("GnasherArena", "Pawhaven", new Color(0.7f, 1f, 0.55f), 48f, 15f);
-            else yield return EnterArena("VillageSquare", "Pawhaven", new Color(1f, 0.8f, 0.55f), 60f, 15f);
-            // Kral meydanda bekliyor: zehir şişesiyle kahramanı sersemletir, Gnasher'ı üstümüze salıp kaçar
             GameManager.I.Cutscene(true);
-            var kingA = FleeingKing.Spawn(transform, AP(new Vector3(0, 0, 6), new Vector3(0, 0, 22)), 180);
-            Fx.Pillar(kingA.transform.position, new Color(0.7f, 0.3f, 1f), 10f, 0.8f, 1.2f);
-            yield return CineSay(kingA.transform, 1.4f, 7f,
+            var hp = hero.unit.Pos;
+            var kp = World.Resolve(hp + Vector3.forward * 5.5f, 0.6f);
+            var kingA = FleeingKing.Spawn(transform, kp, 180);
+            kingA.transform.rotation = Quaternion.LookRotation((hp - kp).Flat());
+            hero.unit.FaceInstant(kp - hp);
+            Fx.Pillar(kp, new Color(0.7f, 0.3f, 1f), 10f, 0.8f, 1.2f);
+            FleeingKing.SmokeBomb(kp);
+            // Kamera ikisini yandan kadrajlar
+            CameraRig.I.Orbit((hp + kp) / 2f + Vector3.up * 1.2f, 8.5f);
+            yield return new WaitForSeconds(0.8f);
+            yield return Say(
                 new Line("king", "Hehehe! You got past my poison, kitty? Impressive... but not impressive enough!"),
-                new Line("hero", "Gnawrath! Give back the Moonstone!"));
-            CameraRig.I.target = hero.transform;
-            yield return kingA.ThrowFlask(hero.unit.Pos, new Color(0.45f, 0.95f, 0.25f));
-            hero.unit.rig?.Play("hit", 1f);
+                new Line("hero", "Gnawrath! Give back the Moonstone!"),
+                new Line("king", "Come and take it... if you can still stand!"));
+            yield return kingA.ThrowFlask(hero.unit.Pos + Vector3.up * 0.5f, new Color(0.45f, 0.95f, 0.25f));
+            // Sersemletme: kedi yere düşer, başının üstünde yıldızlar döner, ekran sarsılır ve bulanıklaşır
+            hero.unit.rig?.Die();
+            var stars = StunStars.Attach(hero.transform, 1.1f);
             FloatingText.Show(hero.unit.Pos + Vector3.up * 2.4f, "STUNNED", new Color(1f, 0.95f, 0.5f), 1.1f);
-            var dizzy = Fx.Loop(hero.transform, Vector3.up * 2.1f, new Color(1f, 0.95f, 0.5f), 12, 0.5f, 0.12f, 0.8f, 0f, 0.35f, true);   // başın üstünde dönen yıldızlar
             PostFX.I?.Flash(0.6f);
-            yield return new WaitForSeconds(0.6f);
+            CameraRig.I.Shake(0.4f, 0.6f);
+            yield return new WaitForSeconds(0.9f);
             yield return Say(
                 new Line("hero", "Ugh... my head... the ground is spinning..."),
-                new Line("king", "Sleep tight, kitty! GNASHER! Take care of our guest while I carry the Moonstone home!"));
+                new Line("king", "Sleep tight, kitty! My captain Gnasher is waiting for you in the square. Hehehe!"));
+            // Kral kediyi yerde bırakıp kuzeye kaçar, dumanla kaybolur
+            yield return kingA.Escape(new[] { kp + Vector3.forward * 6f }, 8f, "Bye-bye, furball!");
+            yield return new WaitForSeconds(0.8f);
+            hero.unit.rig?.GetUp();
+            if (stars) Destroy(stars.gameObject);
+            CameraRig.I.EndOrbit();
+
+            // Gnasher arenası
+            if (Resources.Load<GameObject>("Props/GnasherArena") != null) yield return EnterArena("GnasherArena", "Pawhaven", new Color(0.7f, 1f, 0.55f), 48f, 15f);
+            else yield return EnterArena("VillageSquare", "Pawhaven", new Color(1f, 0.8f, 0.55f), 60f, 15f);
             var cap = (BossAI)EnemyAI.Spawn(Models.RatKind.Kaptan, AP(new Vector3(0, 0, 9), new Vector3(0, 0, 24)), 180, transform);
             Story.Entrance(cap.unit, new Color(1f, 0.4f, 0.2f));
             yield return new WaitForSeconds(0.8f);
-            FleeingKing.SmokeBomb(kingA.transform.position);
-            Destroy(kingA.gameObject);
-            yield return CineSay(cap.transform, 1.8f, 8f,
-                new Line("gnasher", "With pleasure, my king! Hehehe... wake up, kitty. Time to lose!"),
+            yield return CinematicSay(cap.transform.position, 9f,
+                new Line("gnasher", "Hehehe... still dizzy, kitty? The king told me to finish you off!"),
                 new Line("hero", "You first, captain. I'll tie a knot in your tail!"));
             CameraRig.I.target = hero.transform;
             CameraRig.I.SnapTo(hero.transform.position);
             GameManager.I.Cutscene(false);
-            hero.unit.Stun(1.5f);   // dövüş sersem başlar: ilk saniyeler kaç ya da dayan
-            if (dizzy != null) Destroy(dizzy.gameObject, 1.6f);
             UI.I.Toast("Tip: the Captain marks a red line on the ground before he charges. Step aside!");
             cap.onPhase = ph => UI.I.Toast("Gnasher called his crew!");
             yield return Story.BossFight(cap, "Defeat Captain Gnasher");

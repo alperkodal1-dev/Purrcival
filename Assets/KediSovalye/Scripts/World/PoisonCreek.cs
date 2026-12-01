@@ -1,0 +1,248 @@
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace KediSovalye
+{
+    /// <summary>
+    /// Köyü boydan boya kesen zehirli dere: akan parlak yeşil su (kayan doku), çamurlu kıyılar, kaya, saz, sis ve kabarcık.
+    /// Köprü olan yerler (gaps) geçilebilir; kıyıya çok yaklaşan zehir hasarı alır.
+    /// Tripo modelleri varsa kullanılır: Props/CreekRock, Props/SwampReeds, Props/DeadTree.
+    /// </summary>
+    public class PoisonCreek : MonoBehaviour
+    {
+        Vector3 a, b;
+        float width, tick;
+        readonly List<(float from, float to)> gaps = new List<(float, float)>();
+        Material water, foam;
+
+        /// <summary>a→b boyunca dere. gapsX: köprü merkezleri (x), gapW: köprü genişliği.</summary>
+        public static PoisonCreek Create(Transform parent, Vector3 a, Vector3 b, float width, float gapW, params float[] gapsX)
+        {
+            var go = new GameObject("ZehirliDere");
+            go.transform.SetParent(parent, false);
+            var c = go.AddComponent<PoisonCreek>();
+            c.a = a; c.b = b; c.width = width;
+            foreach (var gx in gapsX) c.gaps.Add((gx - gapW / 2f, gx + gapW / 2f));
+            c.Build(parent);
+            return c;
+        }
+
+        void Build(Transform parent)
+        {
+            var dir = (b - a).Flat().normalized;
+            var side = new Vector3(-dir.z, 0, dir.x);
+            float len = Vector3.Distance(a, b);
+            var mid = (a + b) / 2f;
+            float yaw = Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg;
+            var rot = Quaternion.Euler(0, yaw, 0);
+
+            // Akan su: tek uzun düzlem, akış yönünde kayan gürültü dokusu, içten parlayan zehir yeşili
+            var tex = FlowTex();
+            water = Mat.Lit(KS.Hex("3d7a16"), 0.25f, 0.92f, KS.Hex("7cff2a") * 0.7f);
+            water.mainTexture = tex; water.mainTextureScale = new Vector2(width / 4f, len / 4f);
+            if (water.HasProperty("_BaseMap")) { water.SetTexture("_BaseMap", tex); water.SetTextureScale("_BaseMap", water.mainTextureScale); }
+            if (water.HasProperty("_EmissionMap")) { water.SetTexture("_EmissionMap", tex); water.SetTextureScale("_EmissionMap", water.mainTextureScale); }
+            KS.Part(transform, KS.Quad, water, mid - parent.position + Vector3.up * -0.12f, new Vector3(width, len, 1), new Vector3(90, yaw, 0), shadows: false, name: "su");
+            // Köpük şeridi (daha hızlı akar)
+            foam = Mat.FxAdd(new Color(0.65f, 1f, 0.35f, 0.35f), tex);
+            foam.mainTextureScale = new Vector2(width / 6f, len / 3f);
+            KS.Part(transform, KS.Quad, foam, mid - parent.position + Vector3.up * -0.09f, new Vector3(width * 0.8f, len, 1), new Vector3(90, yaw, 0), shadows: false, name: "kopuk");
+
+            // Kıyılar: koyu çamur şeritleri (suyun zemin altında kalan kenarını örter)
+            var mud = Mat.Lit(KS.Hex("2a2416"), 0f, 0.15f);
+            foreach (var s in new[] { -1f, 1f })
+                KS.Part(transform, KS.Cube, mud, mid - parent.position + side * s * (width / 2f + 0.2f) + Vector3.up * -0.08f, new Vector3(0.9f, 0.2f, len), new Vector3(0, yaw, 0), shadows: false, name: "kiyi");
+
+            // Kıyı süsü: kaya, saz, ölü ağaç (Tripo varsa), yoksa basit şekiller
+            var r = new KS.Rng(733);
+            var reed = Mat.Lit(KS.Hex("5d6b2a"), 0f, 0.3f);
+            var rock = Mat.Lit(KS.Hex("4b4a44"), 0f, 0.2f);
+            for (float t = 1f; t < len - 1f; t += r.Range(1.6f, 2.8f))
+            {
+                var p0 = a + dir * t;
+                if (InGap(p0, 2.5f)) continue;
+                float s = r.Next() < 0.5f ? -1f : 1f;
+                var p = p0 + side * s * (width / 2f + r.Range(0.3f, 1.1f));
+                float pick = r.Next();
+                if (pick < 0.4f)
+                {
+                    if (Props.Fit("SwampReeds", transform, p, r.Range(0, 360), r.Range(0.9f, 1.4f)) == null)
+                        for (int k = 0; k < 5; k++)
+                            KS.Part(transform, KS.Cylinder, reed, p - parent.position + new Vector3(r.Range(-0.3f, 0.3f), 0.45f, r.Range(-0.3f, 0.3f)), new Vector3(0.05f, r.Range(0.4f, 0.7f), 0.05f), new Vector3(r.Range(-12, 12), 0, r.Range(-12, 12)));
+                }
+                else if (pick < 0.75f)
+                {
+                    if (Props.Fit("CreekRock", transform, p, r.Range(0, 360), r.Range(0.4f, 0.8f)) == null)
+                        KS.Part(transform, KS.Sphere, rock, p - parent.position + Vector3.up * 0.1f, new Vector3(r.Range(0.5f, 1f), r.Range(0.3f, 0.5f), r.Range(0.5f, 0.9f)));
+                }
+                else if (pick < 0.8f) Props.Fit("DeadTree", transform, p + side * s * 1.2f, r.Range(0, 360), r.Range(3.5f, 5f));
+            }
+
+            // Engel: köprü aralıkları hariç
+            float cur = 0f;
+            var cuts = new List<(float, float)>();
+            foreach (var g in gaps)
+            {
+                float t0 = Vector3.Dot(new Vector3(g.from, 0, 0) - a, dir), t1 = Vector3.Dot(new Vector3(g.to, 0, 0) - a, dir);
+                cuts.Add((Mathf.Min(t0, t1), Mathf.Max(t0, t1)));
+            }
+            cuts.Sort((x, y) => x.Item1.CompareTo(y.Item1));
+            foreach (var cu in cuts) { if (cu.Item1 > cur) World.AddLine(a + dir * cur, a + dir * cu.Item1, width / 2f + 0.3f, this); cur = cu.Item2; }
+            if (cur < len) World.AddLine(a + dir * cur, b, width / 2f + 0.3f, this);
+
+            // Sis + kabarcıklar + ışıklar
+            for (float t = 2f; t < len; t += 4f)
+            {
+                var p = a + dir * t - parent.position;
+                Fx.Loop(transform, p + Vector3.up * 0.3f, new Color(0.35f, 0.6f, 0.25f, 0.25f), 3, 0.35f, 1.4f, 3f, -0.1f, 1.2f, false);
+                Fx.Loop(transform, p + Vector3.up * 0.02f, new Color(0.6f, 0.95f, 0.35f, 0.8f), 3, 0.3f, 0.09f, 0.8f, -0.4f, 0.8f, true);
+            }
+            for (float t = len * 0.15f; t < len; t += len * 0.35f)
+            {
+                var l = new GameObject("dereIsigi").AddComponent<Light>();
+                l.transform.SetParent(transform, false); l.transform.position = a + dir * t + Vector3.up * 1.5f;
+                l.type = LightType.Point; l.color = new Color(0.45f, 0.9f, 0.3f); l.range = 9; l.intensity = 0.6f; l.shadows = LightShadows.None;
+            }
+        }
+
+        bool InGap(Vector3 p, float pad) { foreach (var g in gaps) if (p.x > g.from - pad && p.x < g.to + pad) return true; return false; }
+
+        /// <summary>Köprü yıkılınca o aralık da kapanır.</summary>
+        public void CloseGapAt(float x)
+        {
+            for (int i = 0; i < gaps.Count; i++)
+                if (x >= gaps[i].from && x <= gaps[i].to)
+                {
+                    var dir = (b - a).Flat().normalized;
+                    float t0 = Vector3.Dot(new Vector3(gaps[i].from, 0, 0) - a, dir), t1 = Vector3.Dot(new Vector3(gaps[i].to, 0, 0) - a, dir);
+                    World.AddLine(a + dir * (Mathf.Min(t0, t1) - 0.5f), a + dir * (Mathf.Max(t0, t1) + 0.5f), width / 2f + 0.3f, this);
+                    gaps.RemoveAt(i); return;
+                }
+        }
+
+        static Texture2D flowTex;
+        static Texture2D FlowTex()
+        {
+            if (flowTex) return flowTex;
+            const int N = 128;
+            flowTex = Tex.New(N, N);
+            var px = new Color[N * N];
+            for (int y = 0; y < N; y++)
+                for (int x = 0; x < N; x++)
+                {
+                    float u = x / (float)N, v = y / (float)N;
+                    // Periyodik gürültü (dikişsiz): akış yönünde uzatılmış damarlar
+                    float n = 0;
+                    for (int o = 0; o < 3; o++)
+                    {
+                        float f = 2 << o;
+                        n += (Mathf.Sin((u * f + Mathf.Sin(v * Mathf.PI * 2 * f) * 0.15f) * Mathf.PI * 2) * 0.5f + 0.5f) / (o + 1.5f);
+                    }
+                    float g = Mathf.Lerp(0.55f, 1.15f, n * 0.75f);
+                    px[y * N + x] = new Color(g, g, g, Mathf.Clamp01(n - 0.35f));
+                }
+            flowTex.SetPixels(px); flowTex.Apply();
+            return flowTex;
+        }
+
+        void Update()
+        {
+            // Akış: dokular yönünde kayar
+            if (water) { var o = new Vector2(0, -Time.time * 0.12f); water.mainTextureOffset = o; if (water.HasProperty("_BaseMap")) water.SetTextureOffset("_BaseMap", o); if (water.HasProperty("_EmissionMap")) water.SetTextureOffset("_EmissionMap", o); }
+            if (foam) foam.mainTextureOffset = new Vector2(Time.time * 0.02f, -Time.time * 0.3f);
+            var h = Hero.I;
+            if (h == null || h.unit.Dead) return;
+            var p = h.unit.Pos;
+            if (InGap(p, -0.2f)) return;   // köprü üstü güvenli
+            var ab = (b - a).Flat(); float t = Mathf.Clamp01(Vector3.Dot((p - a).Flat(), ab) / ab.sqrMagnitude);
+            float d = KS.FlatDist(p, a + ab * t);
+            tick -= Time.deltaTime;
+            if (d < width / 2f + 1.2f && tick <= 0)
+            {
+                tick = 0.6f;
+                h.unit.TakeDamage(6f, null);
+                FloatingText.Show(p + Vector3.up * 2.2f, "Poison!", new Color(0.5f, 1f, 0.3f), 0.8f);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Dere üstündeki tahta köprü. Tripo modeli varsa (Props/WoodBridge) o, yoksa koddan tahtalar + korkuluk.
+    /// Collapse(): tahtalar kırılıp zehirli dereye düşer ve batar, geçiş kapanır.
+    /// </summary>
+    public class CreekBridge : MonoBehaviour
+    {
+        PoisonCreek creek;
+        readonly List<Transform> pieces = new List<Transform>();
+
+        public static CreekBridge Create(Transform parent, PoisonCreek creek, Vector3 center, float length, float width, bool small = false)
+        {
+            var go = new GameObject(small ? "YayaKoprusu" : "Kopru");
+            go.transform.SetParent(parent, false);
+            go.transform.position = center;
+            var br = go.AddComponent<CreekBridge>(); br.creek = creek;
+            var model = Props.Fit(small ? "FootBridge" : "WoodBridge", go.transform, center, 0, small ? 1.2f : 1.8f);
+            if (model != null)
+            {
+                // Modeli dereye dik olacak şekilde boyutlandır: en uzun kenar = köprü boyu
+                var bb = Props.BoundsOf(model);
+                if (bb.size.x > bb.size.z) model.transform.rotation = Quaternion.Euler(0, 90, 0) * model.transform.rotation;
+                bb = Props.BoundsOf(model);
+                float s = length / Mathf.Max(0.01f, Mathf.Max(bb.size.x, bb.size.z));
+                model.transform.localScale *= s;
+                br.pieces.Add(model.transform);
+                return br;
+            }
+            var wood = Mat.Lit(KS.Hex("7a5434"), 0f, 0.25f);
+            var dark = Mat.Lit(KS.Hex("4a3020"), 0f, 0.2f);
+            int n = Mathf.CeilToInt(length / 0.45f);
+            for (int i = 0; i < n; i++)
+            {
+                float z = -length / 2f + (i + 0.5f) * length / n;
+                float arch = Mathf.Sin((i + 0.5f) / n * Mathf.PI) * 0.35f;
+                br.pieces.Add(KS.Part(go.transform, KS.Cube, i % 3 == 0 ? dark : wood, new Vector3(Random.Range(-0.05f, 0.05f), 0.12f + arch, z), new Vector3(width, 0.1f, length / n * 0.9f), new Vector3(0, Random.Range(-3f, 3f), 0)).transform);
+            }
+            foreach (var sx in new[] { -1f, 1f })
+            {
+                for (int i = 0; i <= 4; i++)
+                {
+                    float z = -length / 2f + i * length / 4f;
+                    float arch = Mathf.Sin(i / 4f * Mathf.PI) * 0.35f;
+                    br.pieces.Add(KS.Part(go.transform, KS.Cylinder, dark, new Vector3(sx * width / 2f, 0.55f + arch, z), new Vector3(0.12f, 0.45f, 0.12f)).transform);
+                }
+                br.pieces.Add(KS.Part(go.transform, KS.Cube, wood, new Vector3(sx * width / 2f, 1f + 0.25f, 0), new Vector3(0.1f, 0.1f, length), new Vector3(0, 0, 0)).transform);
+            }
+            return br;
+        }
+
+        /// <summary>Köprü çöker: parçalar savrulup dereye düşer ve batar, aralık engellenir.</summary>
+        public IEnumerator Collapse()
+        {
+            creek?.CloseGapAt(transform.position.x);
+            var green = new Color(0.5f, 1f, 0.3f);
+            Fx.Burst(transform.position + Vector3.up * 0.6f, KS.Hex("8a6a40"), 40, 6f, 0.25f, 1f, 3f, false, 0.6f);
+            Fx.Burst(transform.position + Vector3.up * 0.3f, green, 40, 5f, 0.3f, 0.9f, 2f, true, 0.4f);
+            CameraRig.I?.Shake(0.4f, 0.7f);
+            AudioFX.Play("slam", 0.9f);
+            var vel = new List<Vector3>(); var spin = new List<Vector3>();
+            foreach (var p in pieces) { vel.Add(new Vector3(Random.Range(-2f, 2f), Random.Range(2f, 5f), Random.Range(-2f, 2f))); spin.Add(Random.insideUnitSphere * 360f); }
+            float t = 0;
+            while (t < 2.2f)
+            {
+                t += Time.deltaTime;
+                for (int i = 0; i < pieces.Count; i++)
+                {
+                    if (!pieces[i]) continue;
+                    vel[i] += Vector3.down * 12f * Time.deltaTime;
+                    var pos = pieces[i].position + vel[i] * Time.deltaTime;
+                    if (pos.y < -0.15f) { vel[i] *= 0.2f; pos.y = Mathf.Max(pos.y, -1.5f); if (Random.value < 0.02f) Fx.Burst(pos, green, 6, 2f, 0.15f, 0.5f, 1f, true); }   // zehirde batar
+                    pieces[i].position = pos;
+                    pieces[i].Rotate(spin[i] * Time.deltaTime * (pos.y < 0 ? 0.2f : 1f), Space.World);
+                }
+                yield return null;
+            }
+            foreach (var p in pieces) if (p) p.gameObject.SetActive(p.position.y > -0.6f);   // batanlar kaybolur, kıyıda kalan kırık tahtalar durur
+        }
+    }
+}

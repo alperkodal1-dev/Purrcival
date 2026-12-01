@@ -99,6 +99,9 @@ namespace KediSovalye
 
         public void Die() { dead = true; deadT = 0f; action = ""; Trigger("Die"); }
 
+        /// <summary>Yere düşüp (Die klibi) sonra kalkma: animatörü baştan başlatır.</summary>
+        public void GetUp() { Revive(); if (animator) { animator.Rebind(); animator.Update(0f); } }
+
         public void Revive() { dead = false; model.localRotation = Quaternion.identity; model.localPosition = Vector3.zero; }
 
         void LateUpdate()
