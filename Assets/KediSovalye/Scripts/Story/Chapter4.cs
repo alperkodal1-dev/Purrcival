@@ -430,9 +430,12 @@ namespace KediSovalye
             LevelBuilder.ApplyTheme(LevelBuilder.TitleNight);
             PostFX.I?.SetEclipse(false);
             if (LevelBuilder.Sun) { LevelBuilder.Sun.intensity = 0.35f; LevelBuilder.Sun.color = KS.Hex("8fb4ff"); }
-            RenderSettings.ambientLight = KS.Hex("1a2233");
+            RenderSettings.ambientLight = KS.Hex("2a3650");
+            // Yarıktan görünen gök: koyu gece mavisi (prosedürel gökyüzü sarı/soluk görünüyordu)
+            RenderSettings.fog = true; RenderSettings.fogColor = KS.Hex("1c2c46");
+            var camC = CameraRig.I.GetComponentInChildren<Camera>(); if (camC) { camC.clearFlags = CameraClearFlags.SolidColor; camC.backgroundColor = KS.Hex("4a6c9e"); }
             // Yarığın kenarı: yarığı çevreleyen kaya halkası (aşağıdan bakınca tavanın kenarı, figürün bacaklarını örter)
-            var rockM = Mat.Lit(Color.white, 0.05f, 0.12f, default, Tex.Stone(77, KS.Hex("16131a"), KS.Hex("2c2632"), 0));
+            var rockM = Mat.Lit(Color.white, 0.05f, 0.12f, default, Tex.Stone(77, KS.Hex("2a2836"), KS.Hex("4a4660"), 0));
             var rng = new KS.Rng(7);
             for (int i = 0; i < 26; i++)
             {

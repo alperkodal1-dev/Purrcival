@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace KediSovalye
@@ -259,15 +260,14 @@ namespace KediSovalye
                 d.xp -= XpNext;
                 d.level++;
                 RecalcStats(true);
-                Fx.Pillar(unit.Pos, new Color(1f, 0.85f, 0.4f), 6f, 1f, 1.2f);
-                Fx.Burst(unit.Pos + Vector3.up, new Color(1f, 0.85f, 0.4f), 40, 4f, 0.3f, 1f, -0.5f, true);
+                // WC3: kısa, dar altın ışık sütunu; savaşı kapatan dev parıltı yok
+                Fx.Pillar(unit.Pos, new Color(1f, 0.85f, 0.4f), 4f, 0.45f, 0.9f);
                 FloatingText.Show(unit.Pos + Vector3.up * 2.6f, "LEVEL " + d.level + "!", new Color(1f, 0.85f, 0.3f), 1.6f);
                 AudioFX.Play("levelup", 0.8f, 0);
                 UI.I?.Toast(Loc.T("Level") + " " + d.level + "!  +48 " + Loc.T("health") + ", +4 " + Loc.T("damage"));
                 // Yetenek puanı ipucu sadece ilk seferde (her seviyede uzun yazı amatör duruyordu; "+" düğmeleri zaten parlıyor)
                 if (!isAldric && PlayerPrefs.GetInt("ks_hint_skillpoint", 0) == 0) { PlayerPrefs.SetInt("ks_hint_skillpoint", 1); UI.I?.Toast(Loc.T("Skill point gained! Tap + on an ability to learn or upgrade it.")); }
-                PackFx.Spawn("levelup", unit.Pos, 1f, 2.5f, transform);
-                PackFx.Spawn("levelup_stars", unit.Pos + Vector3.up * 3f, 1f, 3f);
+                PackFx.Spawn("levelup", unit.Pos, 0.6f, 2f, transform);
             }
         }
 
@@ -388,6 +388,7 @@ namespace KediSovalye
             if (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow)) k.y -= 1;
             if (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)) k.x -= 1;
             if (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow)) k.x += 1;
+            if (Input.GetMouseButton(0) && Input.GetMouseButton(1)) k.y = Mathf.Max(k.y, 1);   // WoW: iki fare tuşu = ileri koş
             kbFwd = k.y; kbSide = k.x;
             if (CameraRig.Chase) { if (!Joystick.Active) joystick = Vector2.zero; }   // arkadan kamerada klavye ayrı yoldan (dönüş/geri yürüme)
             else if (k != Vector2.zero) joystick = k.normalized;
@@ -400,6 +401,7 @@ namespace KediSovalye
             if (Input.GetKeyDown(KeyCode.R) || Input.GetKeyDown(KeyCode.Alpha5)) Cast(isAldric ? 3 : 4);
             if (Input.GetKeyDown(KeyCode.T) || Input.GetKeyDown(KeyCode.Alpha6)) Cast(5);
             if (Input.GetKeyDown(KeyCode.Space)) AttackNearest();
+            if (Input.GetKeyDown(KeyCode.Tab)) CycleTarget();
             if (Input.GetKeyDown(KeyCode.F) || Input.GetKeyDown(KeyCode.Return)) Interact();
             if (Input.GetKeyDown(KeyCode.H)) DrinkPotion();
             if (Input.GetKeyDown(KeyCode.J)) DrinkManaPotion();
@@ -443,6 +445,17 @@ namespace KediSovalye
             attackTarget = u; autoChase = true;
             moveTarget = null;
             ClickMarker.Show(u.Pos, new Color(1f, 0.3f, 0.3f));
+        }
+
+        /// <summary>WoW Tab: önde/yakında sıradaki düşmanı hedefler ve saldırır.</summary>
+        public void CycleTarget()
+        {
+            var list = new List<Unit>();
+            foreach (var u in Unit.All) if (u.team == Team.Enemy && !u.Dead && u.isActiveAndEnabled && KS.FlatDist(unit.Pos, u.Pos) < 22f) list.Add(u);
+            if (list.Count == 0) return;
+            list.Sort((a, b) => KS.FlatDist(unit.Pos, a.Pos).CompareTo(KS.FlatDist(unit.Pos, b.Pos)));
+            int i = attackTarget != null ? list.IndexOf(attackTarget) : -1;
+            CommandAttack(list[(i + 1) % list.Count]);
         }
 
         public void AttackNearest()

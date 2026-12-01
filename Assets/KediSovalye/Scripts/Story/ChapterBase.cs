@@ -286,7 +286,7 @@ namespace KediSovalye
                 yield return new WaitForSeconds(0.2f);
             }
             guideEnemies = null;
-            UI.I.SetObjective($"{label} ({total}/{total}) - Done");
+            UI.I.SetObjective($"{Loc.T(label)} ({total}/{total}) ✓");
         }
 
 

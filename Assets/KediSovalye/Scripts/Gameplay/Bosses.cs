@@ -320,7 +320,7 @@ namespace KediSovalye
             pp.disc = KS.Part(go.transform, MeshGen.Ground(r * 2.3f, r * 2.3f, 1), Mat.FxAlpha(new Color(0.12f, 0.3f, 0.04f, 0.75f), Tex.SoftDot()), Vector3.up * 0.04f, Vector3.one, shadows: false, name: "zehirSivi").transform;
             KS.Part(go.transform, MeshGen.Ground(r * 1.8f, r * 1.8f, 1), Mat.FxAdd(new Color(0.35f, 0.9f, 0.1f) * 0.55f, Tex.SoftDot()), Vector3.up * 0.05f, Vector3.one, shadows: false, name: "zehirParilti");
             Fx.Loop(go.transform, Vector3.up * 0.05f, new Color(0.6f, 0.95f, 0.35f, 0.8f), 6, 0.3f, 0.09f, 0.8f, -0.4f, r * 0.7f, true);   // kabarcıklar
-            if (PackFx.SpawnTinted("poison_cloud", p + Vector3.up * 0.2f, 0.4f * r / 1.8f, life, KS.Hex("7dff3a"), go.transform, 0.35f, 0.28f) == null)
+            if (PackFx.SpawnTinted("poison_cloud", p + Vector3.up * 0.2f, 0.3f * r / 1.8f, life, KS.Hex("7dff3a"), go.transform, 0.35f, 0.16f) == null)
                 Fx.Loop(go.transform, Vector3.up * 0.3f, new Color(0.35f, 0.6f, 0.2f, 0.3f), 4, 0.35f, 1.2f, 2.5f, -0.1f, r * 0.6f, false);   // zehir sisi
             // Yeşil zehir alevleri (yerde yanma)
             for (int i = 0; i < 2; i++)
@@ -430,7 +430,7 @@ namespace KediSovalye
             u.team = Team.Enemy;
             u.displayName = "Corrupted Guardian";
             u.maxHp = 1700; u.damage = 28; u.armor = 12; u.moveSpeed = 2.4f; u.attackRange = 2.6f; u.attackCooldown = 2f;
-            u.radius = 1.6f; u.isBoss = true; u.showHpBar = false; u.hpBarHeight = 6.6f; u.attackRange = 3.4f; u.aggroRange = 14f; u.xpReward = 400; u.goldReward = 90;
+            u.radius = 1.3f; u.isBoss = true; u.showHpBar = false; u.hpBarHeight = 5f; u.attackRange = 2.9f; u.aggroRange = 14f; u.xpReward = 400; u.goldReward = 90;
             var ai = go.AddComponent<GuardianAI>();
             ai.unit = u; ai.home = pos; ai.kind = Models.RatKind.Iri;
             // Özel model (Tripo → Tools/blender/auto_rig.py → Resources/Models/Guardian.fbx) varsa onu kullan
@@ -589,7 +589,7 @@ namespace KediSovalye
             u.team = Team.Enemy;
             u.displayName = "Shadewing, Guardian of Nyxmaw";
             u.maxHp = 2600; u.damage = 30; u.armor = 10; u.moveSpeed = 3.6f; u.attackRange = 2.4f; u.attackCooldown = 1.5f;
-            u.radius = 1.8f; u.isBoss = true; u.showHpBar = false; u.hpBarHeight = 7.2f; u.attackRange = 3.8f; u.aggroRange = 18f; u.xpReward = 600; u.goldReward = 120;
+            u.radius = 1.5f; u.isBoss = true; u.showHpBar = false; u.hpBarHeight = 5.6f; u.attackRange = 3.2f; u.aggroRange = 18f; u.xpReward = 600; u.goldReward = 120;
             var ai = go.AddComponent<ShadewingAI>();
             ai.unit = u; ai.home = pos; ai.kind = Models.RatKind.Iri; ai.leash = 60f;
             var rig = Models.Shadewing(go.transform);
@@ -705,7 +705,7 @@ namespace KediSovalye
         protected override Line[] EnrageLines() => new[] { new Line("nyxmaw", "I WILL SWALLOW THE LIGHT ITSELF!") };
         /// <summary>size: 1 = Ara Bölüm'ün genç Nyxmaw'ı; final (Tutulma Ejderi) WoW baskın boss'u gibi dev (varsayılan 1.8).</summary>
         public float size = 1f;
-        public static WyrmAI SpawnWyrm(Vector3 pos, Transform parent, float size = 2f)
+        public static WyrmAI SpawnWyrm(Vector3 pos, Transform parent, float size = 1.45f)
         {
             var go = new GameObject("Nyxmaw_Eclipse_Wyrm");
             go.transform.SetParent(parent, false);

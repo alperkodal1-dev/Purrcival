@@ -513,7 +513,7 @@ namespace KediSovalye
         public static Rig Rat(Transform parent, RatKind kind)
         {
             string mdl = kind == RatKind.Okcu ? "Rat_Archer" : kind == RatKind.Kalkan ? "Rat_Shield" : "Rat_" + (kind == RatKind.Buyucu ? RatKind.Sapanci : kind);
-            var custom = TryCustom(parent, mdl, kind == RatKind.Kral ? 3.9f : kind == RatKind.Kaptan ? 4.3f : kind == RatKind.Iri ? 1.7f : kind == RatKind.Kalkan ? 1.45f : kind == RatKind.Okcu ? 1.3f : 1.25f);
+            var custom = TryCustom(parent, mdl, kind == RatKind.Kral ? 3.0f : kind == RatKind.Kaptan ? 3.2f : kind == RatKind.Iri ? 1.7f : kind == RatKind.Kalkan ? 1.45f : kind == RatKind.Okcu ? 1.3f : 1.25f);
             if (custom != null)
             {
                 if (custom.weapon != null) RatWeapon(custom.weapon, kind);
@@ -683,12 +683,12 @@ namespace KediSovalye
         }
 
         /// <summary>Bozulmuş Muhafız (Bölüm II boss'u). Model yoksa null: taş kedi heykeli yedeği kullanılır.</summary>
-        public static Rig Guardian(Transform parent) => TryCustom(parent, "Guardian", 7.6f);   // boss: normallerden belirgin iri
+        public static Rig Guardian(Transform parent) => TryCustom(parent, "Guardian", 5.4f);   // boss: normallerden belirgin iri
 
         /// <summary>Shadewing: Nyxmaw'ın iki ayaklı ejderha muhafızı.</summary>
         public static Rig Shadewing(Transform parent)
         {
-            var custom = TryCustom(parent, "Shadewing", 6.2f);
+            var custom = TryCustom(parent, "Shadewing", 4.8f);
             if (custom != null) return custom;
             return DragonPlaceholder(parent, 1.6f, KS.Hex("2b1a52"), KS.Hex("9b6bff"));
         }

@@ -463,6 +463,8 @@ namespace KediSovalye
             }
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             // Geliştirici: ana menüde F2 = bölüm seçimi (sürüm yazısına 5 dokunuşun klavye karşılığı)
+            // PC: B / I çantayı açar-kapar (WoW)
+            if ((Input.GetKeyDown(KeyCode.B) || Input.GetKeyDown(KeyCode.I)) && bagButton != null && bagButton.gameObject.activeInHierarchy) bagButton.GetComponent<Button>()?.onClick.Invoke();
             if (Input.GetKeyDown(KeyCode.F2) && GameManager.I != null && GameManager.I.state == GameManager.State.Title) ShowChapterSelect();
 #endif
             if (hero == null || !hud.gameObject.activeSelf) return;
@@ -863,7 +865,9 @@ namespace KediSovalye
         public void ItemToast(string id)
         {
             var c = Loot.ColorOf(id);
-            IconToast(null, ItemIcons.Get(id), c, "NEW ITEM", bagButton);
+            var g = Gear.Get(id);
+            string head = g != null && g.rarity == Rarity.Efsanevi ? Loc.T("LEGENDARY") + "\n" + Loc.T(Loot.NameOf(id)) : Loc.T(Loot.NameOf(id));
+            IconToast(null, ItemIcons.Get(id), c, head, bagButton);
         }
 
         IEnumerator RunIconToasts()
@@ -875,7 +879,8 @@ namespace KediSovalye
 
         IEnumerator IconToastCo(Sprite sprite, Texture tex, Color glow, string header, RectTransform flyTo)
         {
-            const float S = 64f;   // küçük ve sade: ekranın ortasını kapatmasın
+            bool twoLine = header.Contains("\n");
+            float S = twoLine ? 104f : 64f;   // efsanevi eşya: büyük simge + ad   // küçük ve sade: ekranın ortasını kapatmasın
             var root = UISkin.Rect("SimgeBildirim", overlayLayer, new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(0, -150), new Vector2(S, S));
             var cg = root.gameObject.AddComponent<CanvasGroup>(); cg.blocksRaycasts = false; cg.interactable = false;
             // Koyu yumuşak zemin: renkli hale her arka planda (ör. turuncu lavda turuncu efsanevi) seçilsin
@@ -900,8 +905,8 @@ namespace KediSovalye
             else { var ri = iconRt.gameObject.AddComponent<RawImage>(); ri.texture = tex; ri.raycastTarget = false; }
             var flash = UISkin.Img(UISkin.Stretch("parilti", root, 0), UISkin.Square, new Color(1, 1, 1, 0.9f)); flash.raycastTarget = false;
             // Küçük başlık (WoW "New Spell" gibi); adı/açıklaması yok
-            var hdrRt = UISkin.Rect("baslik", root, new Vector2(0.5f, 1), new Vector2(0.5f, 0), new Vector2(0, 18), new Vector2(300, 28));
-            var hdr = UISkin.Label(hdrRt, Loc.T(header), 17, Color.Lerp(glow, Color.white, 0.3f), TextAnchor.MiddleCenter, true);
+            var hdrRt = UISkin.Rect("baslik", root, new Vector2(0.5f, 1), new Vector2(0.5f, 0), new Vector2(0, twoLine ? 32 : 18), new Vector2(420, twoLine ? 56 : 28));
+            var hdr = UISkin.Label(hdrRt, Loc.T(header), twoLine ? 21 : 17, Color.Lerp(glow, Color.white, 0.3f), TextAnchor.MiddleCenter, true);
             hdr.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.9f);
             var hcg = hdrRt.gameObject.AddComponent<CanvasGroup>();
             AudioFX.Play("magic", 0.35f, 0);
@@ -917,7 +922,7 @@ namespace KediSovalye
             }
             cg.alpha = 1; root.localScale = Vector3.one; root.anchoredPosition = basePos; flash.color = Color.clear;
             // Bekle: hale nefes alır
-            for (float t = 0; t < 0.9f; t += Time.unscaledDeltaTime)
+            for (float t = 0, hold = twoLine ? 2.6f : 0.9f; t < hold; t += Time.unscaledDeltaTime)
             {
                 halo.color = new Color(gl.r, gl.g, gl.b, 0.7f + 0.25f * Mathf.Sin(t * 5f));
                 yield return null;

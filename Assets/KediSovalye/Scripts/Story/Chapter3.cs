@@ -29,7 +29,7 @@ namespace KediSovalye
         public override void Build()
         {
             Props.Season = "";
-            size = 74;
+            size = 86;   // kamp haritanın güney kenarındaydı: kamera kenar ormanının içine giriyor, ekran kararıyordu
             heroSpawn = new Vector3(0, 0, -31);
             var th = LevelBuilder.Castle;
             LevelBuilder.ApplyTheme(th);
@@ -120,6 +120,8 @@ namespace KediSovalye
             // ---- Porsuk Klanı: Kral Bromgar karşılar, iki savaşçısını katar
             if (bromgar != null)
             {
+                yield return new WaitForSeconds(0.5f);
+                yield return UI.I.FadeTo(0f, 1f, Color.black);   // bölüm başlığı kararması kalkmadan konuşma siyah ekranda geçiyordu
                 yield return CinematicSay(bromgar.position, 6f,
                     new Line("bromgar", "Hold, little cat! You carry the Moonstone's light. Aldric's light."),
                     new Line("bromgar", "I am Bromgar, King of the Badger Clan. Our forges made his blade, three hundred years ago."),

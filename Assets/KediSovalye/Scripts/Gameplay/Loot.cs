@@ -43,8 +43,10 @@ namespace KediSovalye
             // 2) İki NADİR yüzük (ilk iki boss)
             A(new GearDef { id = "h_horned", name = "Berserker Wolfhelm", slot = GearSlot.Helm, rarity = Rarity.Efsanevi, tier = 3, hp = 120, armor = 7, crit = 0.06f, lore = "King Gnawrath's stolen war helm, forged in the shape of a snarling wolf with Nyxmaw's shed horns. Its red eyes burn in battle. Rats flee at the sight of it." });
             A(new GearDef { id = "a_oath", name = "Eclipse Wyrmplate", slot = GearSlot.Armor, rarity = Rarity.Efsanevi, tier = 4, hp = 150, armor = 11, lifesteal = 0.04f, lore = "Hammered from the scales of the Eclipse Wyrm. Aldric's oath glows on every plate." });
-            A(new GearDef { id = "r_swift", name = "Ring of Swift Paws", slot = GearSlot.Ring, rarity = Rarity.Nadir, tier = 0, speedPct = 0.08f, crit = 0.03f, lore = "Shadewing hoarded it in its nest, a trinket stolen from Pawhaven's fastest scout." });
-            A(new GearDef { id = "r_moon", name = "Moonbead Ring", slot = GearSlot.Ring, rarity = Rarity.Nadir, tier = 1, manaRegen = 2f, hp = 30, lore = "The temple guardian kept it beneath its stone heart. It hums when the moon is out." });
+            A(new GearDef { id = "r_swift", name = "Venomfang Signet", slot = GearSlot.Ring, rarity = Rarity.Efsanevi, tier = 0, speedPct = 0.08f, crit = 0.05f, dmgPct = 0.06f, lore = "Captain Gnasher wore it on his claw. A drop of the King's poison still glistens in the fang." });
+            A(new GearDef { id = "am_moon", name = "Heart of the Moon Temple", slot = GearSlot.Amulet, rarity = Rarity.Efsanevi, tier = 1, manaRegen = 2.5f, hp = 80, armor = 3, lore = "The temple guardian's stone heart, cleansed of corruption. It hums when the moon is out." });
+            A(new GearDef { id = "b_moonstride", name = "Shadewing Talonboots", slot = GearSlot.Boots, rarity = Rarity.Efsanevi, tier = 2, speedPct = 0.12f, armor = 4, hp = 60, lore = "Forged from the talons of Shadewing. The wearer's steps fall as light as a wingbeat." });
+            A(new GearDef { id = "r_moon", name = "Moonbead Ring", slot = GearSlot.Ring, rarity = Rarity.Nadir, tier = 1, manaRegen = 2f, hp = 30, lore = "An old temple trinket." });   // eski kayıtlar için, artık düşmez
         }
 
         public static GearDef Get(string id) => id != null && All.TryGetValue(id, out var g) ? g : null;
@@ -139,16 +141,15 @@ namespace KediSovalye
             // Ganimet sadece bossta: bölüm başına tek bir efsanevi eşya (yoksa destansı), cesedin yerinde beliren hazine sandığında
             if (GameManager.I != null && GameManager.I.Chapter != dropChapter) { dropChapter = GameManager.I.Chapter; dropsThisChapter = 0; legendThisChapter = false; }
             if (!u.isBoss || legendThisChapter) return;
-            // Sabit ganimet: kralların efsanevisi, ilk iki bossun nadir yüzüğü. Diğer bosslar eşya düşürmez.
+            // Her boss tek bir EFSANEVİ eşya bırakır (sandıktan, adı + simgesiyle). Kılıç vb. başka hiçbir şey düşmez.
             var ai = u.GetComponent<EnemyAI>();
-            // İlk ganimet: Gnasher → efsanevi lav kılıcı Emberheart. Muhafız ve Shadewing → nadir yüzükler.
-            string id = ai is RatKingAI ? "h_horned" : ai is WyrmAI ? "a_oath" : ai is CaptainAI ? "volkan" : ai is GuardianAI ? "r_moon" : ai is ShadewingAI ? "r_swift" : null;
-            if (id == null || SaveSystem.Data.gear.Contains(id) || SaveSystem.Data.swords.Contains(id)) return;
+            string id = ai is RatKingAI ? "h_horned" : ai is WyrmAI ? "a_oath" : ai is CaptainAI ? "r_swift" : ai is GuardianAI ? "am_moon" : ai is ShadewingAI ? "b_moonstride" : null;
+            if (id == null) return;
             if (ai is WyrmAI)
             {
                 if (((BossAI)ai).skipTier) return;   // ara bölümde Aldric'in mühürlediği genç Nyxmaw
-                // Final: sandık yerine doğrudan kuşanılır, kutlamada kahraman yeni zırhıyla görünür
-                Loot.Give(id); Gear.Equip(id); return;
+                // Final: kutlamada kahraman yeni zırhıyla görünsün diye doğrudan kuşanılır (yine de adı + simgesi gösterilir)
+                Loot.Give(id); Gear.Equip(id); UI.I?.ItemToast(id); return;
             }
             legendThisChapter = true; dropsThisChapter++;
             BossChest.Spawn(u.Pos, Hero.I.unit.Pos, id);
