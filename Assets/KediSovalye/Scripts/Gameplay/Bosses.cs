@@ -638,8 +638,70 @@ namespace KediSovalye
             if (phase >= 1 && (!didInferno || r < 0.22f)) { didInferno = true; return InfernoSpin(); }
             if (r < 0.3f) return Breath();
             if (r < 0.55f) return TailSweep();
-            if (r < 0.8f) return Meteors();
+            if (r < 0.72f) return Meteors();
+            if (r < 0.88f) return WingGale();
             return Bolts();
+        }
+
+        /// <summary>
+        /// Kanat Fırtınası: Nyxmaw şahlanır, kanatlarını ardına kadar açar ve öne doğru 3 kez sert çırpar.
+        /// Önündeki geniş alandaki herkes (kahraman ve Aldric) geriye savrulur, dizilişleri bozulur.
+        /// </summary>
+        IEnumerator WingGale()
+        {
+            busy = true;
+            var t = Target;
+            if (t != null) unit.FaceInstant(t.Pos - unit.Pos);
+            var fwd = transform.forward.Flat().normalized;
+            var wings = GetComponent<WingSpread>() ?? gameObject.AddComponent<WingSpread>();
+            UI.I.Toast("Nyxmaw spreads its wings! Brace yourself!");
+            AudioFX.Play("roar", 1f, 0);
+            // Uyarı: önündeki geniş yay
+            var c = new Color(0.75f, 0.6f, 1f, 0.55f);
+            for (int i = -2; i <= 2; i++)
+            {
+                var d = Quaternion.Euler(0, i * 22f, 0) * fwd;
+                Fx.Telegraph(unit.Pos + d * 7f, 3.2f, 1.3f, c);
+                Fx.Telegraph(unit.Pos + d * 12f, 3.6f, 1.3f, c);
+            }
+            unit.rig.Play("cast", 2.4f);
+            for (float k = 0; k < 1f; k += Time.deltaTime / 1.1f) { wings.open = k; yield return null; }   // kanatlar açılır
+            wings.open = 1f;
+            int flaps = phase >= 2 ? 4 : 3;
+            for (int f = 0; f < flaps; f++)
+            {
+                // Çırpış: kanatlar öne savrulur
+                for (float k = 0; k < 1f; k += Time.deltaTime / 0.22f) { wings.flap = Mathf.Sin(k * Mathf.PI); yield return null; }
+                wings.flap = 0;
+                CameraRig.I.Shake(0.35f, 0.4f);
+                AudioFX.Play("spin", 0.9f, 0.1f);
+                Fx.Shockwave(unit.Pos + fwd * 3f, new Color(0.8f, 0.7f, 1f), 10f, 0.5f);
+                for (int i = 0; i < 6; i++)
+                    Fx.Burst(unit.Pos + fwd * Random.Range(3f, 13f) + new Vector3(Random.Range(-5f, 5f), 0.4f, Random.Range(-5f, 5f)), new Color(0.85f, 0.8f, 0.95f, 0.6f), 8, 7f, 0.4f, 0.7f, 0.5f, false);
+                foreach (var u in Unit.InRadius(unit.Pos, 16f, Team.Player))
+                {
+                    var to = (u.Pos - unit.Pos).Flat();
+                    if (Vector3.Dot(to.normalized, fwd) < 0.15f) continue;   // sadece önündekiler
+                    u.TakeDamage(14, unit);
+                    u.Stun(0.35f);
+                    StartCoroutine(PushBack(u, (to.normalized * 0.6f + fwd * 0.4f).normalized, 4.5f, 0.45f));
+                }
+                yield return new WaitForSeconds(0.35f);
+            }
+            for (float k = 1; k > 0f; k -= Time.deltaTime / 0.6f) { wings.open = k; yield return null; }
+            wings.open = 0;
+            yield return new WaitForSeconds(0.6f);
+            busy = false;
+        }
+
+        static IEnumerator PushBack(Unit u, Vector3 dir, float dist, float dur)
+        {
+            for (float k = 0; k < 1f && u != null && !u.Dead; k += Time.deltaTime / dur)
+            {
+                float step = dist * (1f - k) * 2f * Time.deltaTime / dur;   // başta hızlı, sonra yavaşlar
+                u.transform.position = World.Resolve(u.Pos + dir * step, u.radius);
+                yield return null;
+            }
         }
 
         IEnumerator Breath()
@@ -738,6 +800,25 @@ namespace KediSovalye
             yield return new WaitForSeconds(1f);
             yield return SummonAdds(Models.RatKind.Iri, Models.RatKind.Iri, Models.RatKind.Sapanci, Models.RatKind.Sapanci);
             busy = false;
+        }
+    }
+}
+
+
+namespace KediSovalye
+{
+    /// <summary>Ejderha kanat kemiklerini (WingLeft/WingRight) animasyonun üstüne açar ve öne çırpar.</summary>
+    public class WingSpread : UnityEngine.MonoBehaviour
+    {
+        public float open, flap;
+        UnityEngine.Transform l, r;
+        void Start() { l = Models.FindDeep(transform, "WingLeft"); r = Models.FindDeep(transform, "WingRight"); }
+        void LateUpdate()
+        {
+            if (open <= 0.001f) return;
+            // Açılış: kanatlar yukarı ve yana; çırpış: öne doğru savrulur
+            if (l) l.localRotation *= UnityEngine.Quaternion.Euler(-35f * flap, 0, 45f * open);
+            if (r) r.localRotation *= UnityEngine.Quaternion.Euler(-35f * flap, 0, -45f * open);
         }
     }
 }
