@@ -43,11 +43,11 @@ namespace KediSovalye
             water.mainTexture = tex; water.mainTextureScale = new Vector2(width / 4f, len / 4f);
             if (water.HasProperty("_BaseMap")) { water.SetTexture("_BaseMap", tex); water.SetTextureScale("_BaseMap", water.mainTextureScale); }
             if (water.HasProperty("_EmissionMap")) { water.SetTexture("_EmissionMap", tex); water.SetTextureScale("_EmissionMap", water.mainTextureScale); }
-            KS.Part(transform, KS.Quad, water, mid - parent.position + Vector3.up * -0.12f, new Vector3(width, len, 1), new Vector3(90, yaw, 0), shadows: false, name: "su");
+            KS.Part(transform, KS.Quad, water, mid - parent.position + Vector3.up * 0.05f, new Vector3(width, len, 1), new Vector3(90, yaw, 0), shadows: false, name: "su");
             // Köpük şeridi (daha hızlı akar)
             foam = Mat.FxAdd(new Color(0.65f, 1f, 0.35f, 0.35f), tex);
             foam.mainTextureScale = new Vector2(width / 6f, len / 3f);
-            KS.Part(transform, KS.Quad, foam, mid - parent.position + Vector3.up * -0.09f, new Vector3(width * 0.8f, len, 1), new Vector3(90, yaw, 0), shadows: false, name: "kopuk");
+            KS.Part(transform, KS.Quad, foam, mid - parent.position + Vector3.up * 0.07f, new Vector3(width * 0.8f, len, 1), new Vector3(90, yaw, 0), shadows: false, name: "kopuk");
 
             // Tripo dere parçası varsa (Props/CreekSegment): akış boyunca uç uca dizilir (kıyılar, taşlar, saz modelin içinde)
             var segProto = Resources.Load<GameObject>("Props/CreekSegment");
@@ -233,6 +233,18 @@ namespace KediSovalye
             return br;
         }
 
+        /// <summary>Kırık tahtalar dere boyunca yüzer, ağır ağır akar ve sallanır.</summary>
+        void Debris(Vector3 c)
+        {
+            var wood = Mat.Lit(KS.Hex("6e4a2c"), 0f, 0.25f);
+            for (int i = 0; i < 9; i++)
+            {
+                var pl = KS.Part(transform.parent, KS.Cube, wood, c - transform.parent.position + new Vector3(Random.Range(-length / 2f, length / 2f), 0.08f, Random.Range(-1.2f, 1.2f)),
+                    new Vector3(Random.Range(0.7f, 1.4f), 0.08f, 0.28f), new Vector3(Random.Range(-8, 8), Random.Range(0, 360), Random.Range(-8, 8)));
+                pl.AddComponent<FloatingPlank>();
+            }
+        }
+
         /// <summary>Köprü çöker: parçalar savrulup dereye düşer ve batar, aralık engellenir.</summary>
         public IEnumerator Collapse()
         {
@@ -265,7 +277,12 @@ namespace KediSovalye
                     if (b2.size.x > b2.size.z) bk.transform.rotation = Quaternion.Euler(0, 90, 0) * bk.transform.rotation;
                     b2 = Props.BoundsOf(bk);
                     bk.transform.localScale *= length / Mathf.Max(0.01f, Mathf.Max(b2.size.x, b2.size.z));
+                    // Yıkık olduğu üstten de belli olsun: kalıntı zehre çökmüş, eğik
+                    bk.transform.position += Vector3.down * 0.7f;
+                    bk.transform.rotation = Quaternion.Euler(14f * tilt, 0, 8f * tilt) * bk.transform.rotation;
                 }
+                else m.gameObject.SetActive(false);
+                Debris(p0);
                 yield break;
             }
             var vel = new List<Vector3>(); var spin = new List<Vector3>();
@@ -297,6 +314,23 @@ namespace KediSovalye
                 broken.transform.localScale *= length / Mathf.Max(0.01f, Mathf.Max(bb.size.x, bb.size.z));
                 Fx.Burst(transform.position, green, 20, 3f, 0.25f, 0.8f, 1.5f, true);
             }
+        }
+    }
+}
+
+
+namespace KediSovalye
+{
+    public class FloatingPlank : UnityEngine.MonoBehaviour
+    {
+        float t, speed; UnityEngine.Vector3 home;
+        void Start() { home = transform.position; t = UnityEngine.Random.value * 10f; speed = UnityEngine.Random.Range(0.15f, 0.35f) * (UnityEngine.Random.value < 0.5f ? 1 : -1); }
+        void Update()
+        {
+            t += UnityEngine.Time.deltaTime;
+            float drift = UnityEngine.Mathf.PingPong(t * speed, 3f) - 1.5f;   // akıntıda gidip gelir (dere boyunca, x)
+            transform.position = home + new UnityEngine.Vector3(drift, UnityEngine.Mathf.Sin(t * 2f) * 0.04f, 0);
+            transform.Rotate(0, speed * 20f * UnityEngine.Time.deltaTime, 0, UnityEngine.Space.World);
         }
     }
 }
