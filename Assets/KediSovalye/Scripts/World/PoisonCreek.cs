@@ -252,6 +252,28 @@ namespace KediSovalye
             barObs = World.Add(transform.position, 1.4f, this);
         }
 
+        /// <summary>Kutsal ışık köprü çevresindeki zehri arındırır: dere üstünde parıldayan altın su, sıcak ışık, yükselen zerreler.</summary>
+        public void Purify(float radius)
+        {
+            var gold = new Color(1f, 0.85f, 0.4f);
+            var m = Mat.FxAdd(new Color(1f, 0.82f, 0.35f, 0.75f), Tex.SoftDot());
+            var patch = KS.Part(transform, KS.Quad, m, new Vector3(0, 0.12f, 0), new Vector3(radius * 2.4f, radius * 2f, 1), new Vector3(90, 0, 0), shadows: false, name: "altinSu");
+            patch.AddComponent<PurifyGlow>();
+            var l = new GameObject("kutsalIsik").AddComponent<Light>();
+            l.transform.SetParent(transform, false); l.transform.localPosition = Vector3.up * 2f;
+            l.type = LightType.Point; l.color = gold; l.range = radius * 2.5f; l.intensity = 2.2f; l.shadows = LightShadows.None;
+            Fx.Loop(transform, Vector3.up * 0.2f, gold, 16, radius * 0.6f, 0.1f, 1.8f, -0.8f, 1f, true);
+        }
+
+        /// <summary>Barikat altın ışıkta erir: parçalar küçülüp yükselir, kıvılcımlar saçar; engel kalkar.</summary>
+        public void DissolveBarricade()
+        {
+            if (barObs != null) World.Obstacles.Remove(barObs);
+            if (barricade == null) return;
+            foreach (Transform c in barricade.transform) c.gameObject.AddComponent<MeltAway>();
+            Destroy(barricade, 2.2f);
+        }
+
         /// <summary>Barikat parçalanır: parçalar savrulur, engel kalkar.</summary>
         public void BreakBarricade()
         {
@@ -358,6 +380,33 @@ namespace KediSovalye
 
 namespace KediSovalye
 {
+    public class MeltAway : UnityEngine.MonoBehaviour
+    {
+        float t; UnityEngine.Vector3 s0;
+        void Start() { s0 = transform.localScale; t = -UnityEngine.Random.value * 0.4f; }
+        void Update()
+        {
+            t += UnityEngine.Time.deltaTime;
+            if (t < 0) return;
+            float k = UnityEngine.Mathf.Clamp01(t / 1.4f);
+            transform.localScale = s0 * (1f - k);
+            transform.position += UnityEngine.Vector3.up * 0.8f * UnityEngine.Time.deltaTime;
+            if (UnityEngine.Random.value < 0.2f) Fx.Burst(transform.position, new UnityEngine.Color(1f, 0.85f, 0.4f), 3, 1.2f, 0.1f, 0.8f, -0.8f, true);
+        }
+    }
+
+    public class PurifyGlow : UnityEngine.MonoBehaviour
+    {
+        float t; UnityEngine.Vector3 s0;
+        void Start() { s0 = transform.localScale; transform.localScale = UnityEngine.Vector3.zero; }
+        void Update()
+        {
+            t += UnityEngine.Time.deltaTime;
+            float grow = UnityEngine.Mathf.Clamp01(t / 1.2f);
+            transform.localScale = s0 * grow * (1f + 0.04f * UnityEngine.Mathf.Sin(t * 2.5f));
+        }
+    }
+
     public class FlyAway : UnityEngine.MonoBehaviour
     {
         UnityEngine.Vector3 v, spin;

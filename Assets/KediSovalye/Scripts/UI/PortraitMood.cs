@@ -26,13 +26,6 @@ namespace KediSovalye
             redRing = UISkin.Img(UISkin.Stretch("kirmiziHalka", host, -10), UISkin.Ring, new Color(1f, 0.15f, 0.1f, 0f));
             redRing.raycastTarget = false;
             redRing.transform.SetParent(ringHost, true);
-            var browCol = new Color(0.16f, 0.08f, 0.04f, 1f);
-            browL = Mark(host, "kasSol", BrowL, new Vector2(0.17f, 0.045f), browCol);
-            browR = Mark(host, "kasSag", BrowR, new Vector2(0.17f, 0.045f), browCol);
-            browL.localRotation = Quaternion.Euler(0, 0, -24);   // iç uçlar aşağı: çatık
-            browR.localRotation = Quaternion.Euler(0, 0, 24);
-            smile = Mark(host, "gulumseme", Mouth, new Vector2(0.16f, 0.08f), new Color(0.25f, 0.1f, 0.06f, 0.85f));
-            var st = smile.gameObject.GetComponent<Image>(); st.sprite = SmileSprite();
         }
 
         static RectTransform Mark(RectTransform host, string n, Vector2 at, Vector2 size, Color c)
@@ -82,8 +75,6 @@ namespace KediSovalye
             float pulse = 0.5f + 0.5f * Mathf.Sin(t * 7f);
             if (redTint) redTint.color = new Color(1f, 0.1f, 0.05f, combat * (0.12f + 0.25f * pulse));
             if (redRing) redRing.color = new Color(1f, 0.15f, 0.1f, combat * (0.45f + 0.55f * pulse));
-            if (browL) { browL.localScale = Vector3.one * combat; browR.localScale = Vector3.one * combat; }
-            if (smile) smile.localScale = Vector3.one * (1f - combat);
         }
     }
 }

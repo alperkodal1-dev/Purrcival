@@ -195,14 +195,22 @@ namespace KediSovalye
             if (aura) aura.Stop();
             Fx.Pillar(unit.Pos, new Color(0.5f, 0.9f, 1f), 14f, 1.2f, 1.6f);
             Fx.Burst(unit.Pos + Vector3.up * 1.5f, new Color(0.6f, 0.95f, 1f), 60, 3f, 0.3f, 1.5f, -0.8f, true, 1f);
-            float t = 0;
-            var start = transform.localScale;
-            while (t < 0.8f)
+            // Yavaşça yükselir, ışık zerrelerine dağılarak küçülür, en sonda yumuşak bir parlama
+            float t = 0; const float Dur = 2.2f;
+            var start = transform.localScale; var p0 = transform.position;
+            var motes = Fx.Loop(transform, Vector3.up * 1.2f, new Color(0.65f, 0.95f, 1f), 30, 0.9f, 0.12f, 1.6f, -1.2f, 0.9f, true);
+            while (t < Dur)
             {
                 t += Time.deltaTime;
-                transform.localScale = new Vector3(start.x * (1 - t / 0.8f), start.y * (1 + t), start.z * (1 - t / 0.8f));
+                float k = t / Dur, e = k * k * (3 - 2 * k);
+                transform.position = p0 + Vector3.up * 1.4f * e;
+                float s = Mathf.Lerp(1f, 0.05f, Mathf.Clamp01((k - 0.35f) / 0.65f));
+                transform.localScale = new Vector3(start.x * s, start.y * Mathf.Lerp(1f, 1.15f, e) * Mathf.Max(s, 0.2f), start.z * s);
+                if (Random.value < 0.3f) Fx.Burst(transform.position + Vector3.up * Random.Range(0.5f, 2.5f), new Color(0.6f, 0.95f, 1f), 4, 1.5f, 0.12f, 1.2f, -1f, true);
                 yield return null;
             }
+            Fx.Burst(transform.position + Vector3.up * 1.2f, new Color(0.8f, 1f, 1f), 40, 2.5f, 0.2f, 1.4f, -1.2f, true, 0.6f);
+            AudioFX.Play("magic", 0.6f, 0);
             Destroy(gameObject);
         }
     }

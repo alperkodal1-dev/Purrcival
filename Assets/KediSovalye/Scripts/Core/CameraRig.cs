@@ -128,7 +128,7 @@ namespace KediSovalye
                 if (shakeT <= 0) shakeAmt = 0;
             }
             transform.SetPositionAndRotation(pos, rot);
-            if (!orbitMode && target) UpdateOccluders(pos, dt);
+            if (orbitMode && Hero.I != null) UpdateOccluders(pos, dt);   // sadece ara sahne kamerasında; oyunda ağaçlar kaybolmaz
             else if (hidden.Count > 0) ShowAll();
             if (minimapCam)
             {
@@ -164,8 +164,9 @@ namespace KediSovalye
             }
             if (occCheckT > 0f) return;
             occCheckT = 0.1f;
-            var head = target.position + Vector3.up * 1.1f;
-            var feet = target.position + Vector3.up * 0.3f;
+            var fp = orbitMode ? new Vector3(orbitCenter.x, 0, orbitCenter.z) : target.position;
+            var head = fp + Vector3.up * 1.1f;
+            var feet = fp + Vector3.up * 0.3f;
             tmp.Clear();
             foreach (var mr in occCands)
             {

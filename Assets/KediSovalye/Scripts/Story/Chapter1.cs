@@ -240,35 +240,39 @@ namespace KediSovalye
         /// Sinematik: Aldric'in ruhu mavi ışıkla belirir, kılıcını kaldırır, Aslan Darbesi ile barikatı paramparça eder,
         /// küçük şövalyeye seslenir ve kaybolur. Oyuncu Aldric'i ilk kez burada görür.
         /// </summary>
-        IEnumerator AldricBreaksBarricade(CreekBridge br)
+IEnumerator AldricBreaksBarricade(CreekBridge br)
         {
             GameManager.I.Cutscene(true);
             var bp = br.transform.position;
-            CameraRig.I.Orbit(bp + new Vector3(0, 1.2f, -2f), 9f);
-            var spot = World.Resolve(hero.unit.Pos + Vector3.left * 1.6f + Vector3.forward * 0.5f, 0.7f);
+            // Yüksek, sabit açı: kamera ağaçların arasına girmesin (yörüngede ağaçlar da gizlenir)
+            CameraRig.I.Showcase(bp + new Vector3(-1f, 1f, -2.5f), 10f, 38f);
+            var spot = World.Resolve(bp + new Vector3(-1.6f, 0, -3.2f), 0.7f);
             Fx.Pillar(spot, new Color(0.4f, 0.85f, 1f), 12f, 1f, 1.6f);
             AudioFX.Play("summon", 0.9f, 0);
             var al = ArslanAI.Spawn(spot, 0, hero);
             al.enabled = false;
             al.unit.FaceInstant(bp - spot);
-            yield return new WaitForSeconds(1.2f);
-            yield return Say(new Line("aldric", "Stand back, little knight. Let an old lion clear the way!"));
-            // Hücum + Aslan Darbesi
-            var hitPos = bp + Vector3.back * 1.6f;
-            for (float k = 0; k < 1f; k += Time.deltaTime / 0.45f) { al.transform.position = Vector3.Lerp(spot, hitPos, k * k); yield return null; }
-            al.unit.rig?.Play("slam", 0.9f);
-            yield return new WaitForSeconds(0.35f);
-            Fx.Shockwave(bp, new Color(0.45f, 0.85f, 1f), 7f, 0.6f);
-            Fx.Burst(bp + Vector3.up * 0.8f, new Color(0.5f, 0.9f, 1f), 50, 7f, 0.35f, 1f, 2f, true, 0.5f);
-            Fx.Pillar(bp, new Color(1f, 0.85f, 0.4f), 8f, 0.8f, 0.8f);
-            PostFX.I?.Flash(0.5f);
-            CameraRig.I.Shake(0.6f, 0.6f);
-            AudioFX.Play("slam", 1f, 0);
-            br.BreakBarricade();
-            yield return new WaitForSeconds(1.2f);
-            al.unit.FaceInstant(hero.unit.Pos - al.unit.Pos);
-            yield return Say(new Line("aldric", "Go on, Purrcival. When you need me, call on the seal. My oath still stands."),
+            yield return new WaitForSeconds(1.3f);
+            yield return Say(new Line("aldric", "Rats and their poison... This path was blessed long ago. Let me remind it."));
+            // Kılıcını yere saplar, diz çöker, dua eder (giriş ekranındaki Kneel klibi)
+            var kneel = al.gameObject.AddComponent<TitleKnight>(); kneel.kneel = true;
+            AudioFX.Play("magic", 0.8f, 0);
+            yield return new WaitForSeconds(0.9f);
+            // Kutsal ışık: altın sütun, yere yayılan halka, dere köprü çevresinde altına döner, barikat ışıkta erir
+            var gold = new Color(1f, 0.85f, 0.4f);
+            Fx.Pillar(spot, gold, 16f, 1.4f, 2.4f);
+            Fx.Shockwave(spot, gold, 9f, 1f);
+            PostFX.I?.Flash(0.35f);
+            yield return new WaitForSeconds(0.6f);
+            br.Purify(4.2f);
+            Fx.Pillar(bp, gold, 10f, 1.6f, 2f);
+            Fx.Burst(bp + Vector3.up * 0.8f, gold, 70, 4f, 0.25f, 1.6f, -1f, true, 0.8f);
+            AudioFX.Play("heal", 0.9f, 0);
+            br.DissolveBarricade();
+            yield return new WaitForSeconds(1.8f);
+            yield return Say(new Line("aldric", "The way is open. When you need me, call on the seal, little knight. My oath still stands."),
                              new Line("hero", "Aldric... the Undying. So the legends are true!"));
+            Destroy(kneel);
             yield return al.Vanish();
             CameraRig.I.EndOrbit();
             GameManager.I.Cutscene(false);
