@@ -313,6 +313,10 @@ namespace KediSovalye.EditorTools
             if (kp != null) bestPanel = kp;
             if (kb != null) bestButton = kb;
             links.uiSlot = ks;
+            links.uiNamePlate = AssetDatabase.LoadAssetAtPath<Texture2D>(GK + "slot-long.png");
+            links.uiDivider = AssetDatabase.LoadAssetAtPath<Texture2D>(GK + "devider.png");
+            links.iconHpPotion = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/RPG_inventory_icons/hp.png");
+            links.iconMpPotion = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/RPG_inventory_icons/mp.png");
             links.uiPanel = bestPanel; links.uiButton = bestButton;
             if (bestPanel != null) Debug.Log("[Arayüz] pencere: " + AssetDatabase.GetAssetPath(bestPanel));
             if (bestButton != null) Debug.Log("[Arayüz] düğme: " + AssetDatabase.GetAssetPath(bestButton));

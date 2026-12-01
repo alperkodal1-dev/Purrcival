@@ -12,6 +12,14 @@ namespace KediSovalye.EditorTools
     /// </summary>
     public static class AutoBuild
     {
+        /// <summary>Çıktı yolu: "-buildPath klasör" verilirse oraya (açık oyunun exe'si kilitliyken ayrı klasöre build), yoksa Builds/Auto.</summary>
+        static string BuildPath()
+        {
+            var args = System.Environment.GetCommandLineArgs();
+            for (int i = 0; i < args.Length - 1; i++) if (args[i] == "-buildPath") return System.IO.Path.Combine(args[i + 1], "Purrcival.exe");
+            return "Builds/Auto/Purrcival.exe";
+        }
+
         [MenuItem("Kedi Şövalye/Test Build (Windows)")]
         public static void Windows()
         {
@@ -33,7 +41,7 @@ namespace KediSovalye.EditorTools
             var opts = new BuildPlayerOptions
             {
                 scenes = new[] { "Assets/KediSovalye/Scenes/Main.unity" },
-                locationPathName = "Builds/Auto/Purrcival.exe",
+                locationPathName = BuildPath(),
                 target = BuildTarget.StandaloneWindows64,
                 options = BuildOptions.Development
             };

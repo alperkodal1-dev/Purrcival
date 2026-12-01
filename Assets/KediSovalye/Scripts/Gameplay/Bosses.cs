@@ -595,6 +595,7 @@ namespace KediSovalye
             var rig = Models.Shadewing(go.transform);
             u.Init(rig, new Color(1f, 0.25f, 0.25f), 2.2f);
             u.Died += ai.OnDied;
+            go.AddComponent<WingSpread>();   // uçarken kanat çırpar / süzülür
             return ai;
         }
 
@@ -711,6 +712,7 @@ namespace KediSovalye
             var rig = Models.Wyrm(go.transform);
             u.Init(rig, new Color(1f, 0.25f, 0.25f), 3f);
             u.Died += ai.OnDied;
+            go.AddComponent<WingSpread>();   // uçarken kanat çırpar / süzülür
             return ai;
         }
 
@@ -914,14 +916,59 @@ namespace KediSovalye
     public class WingSpread : UnityEngine.MonoBehaviour
     {
         public float open, flap;
-        UnityEngine.Transform l, r;
-        void Start() { l = Models.FindDeep(transform, "WingLeft"); r = Models.FindDeep(transform, "WingRight"); }
+        UnityEngine.Transform l1, l2, r1, r2, model;
+        float flyT, flyK, lastBob, prevStroke, sideL = 1f, sideR = -1f;
+        static UnityEngine.Transform Bone(UnityEngine.Transform root, string a, string b) => Models.FindDeep(root, a) ?? Models.FindDeep(root, b);
+        void Start()
+        {
+            // İskelet kemikleri: WingLeft1 (omuz) / WingLeft2 (uç) — eski kod "WingLeft" arıyordu, hiç bulunamıyordu
+            l1 = Bone(transform, "WingLeft1", "WingLeft"); l2 = Models.FindDeep(transform, "WingLeft2");
+            r1 = Bone(transform, "WingRight1", "WingRight"); r2 = Models.FindDeep(transform, "WingRight2");
+            var u = GetComponent<Unit>(); if (u != null && u.rig != null) model = u.rig.model;
+            // Yön: ön eksen etrafında + dönüş sağdaki (+X) kanadı kaldırır; kemiğin gerçek tarafına göre işaret seçilir
+            if (l1) sideL = UnityEngine.Vector3.Dot(l1.position - transform.position, transform.right) >= 0f ? 1f : -1f;
+            if (r1) sideR = UnityEngine.Vector3.Dot(r1.position - transform.position, transform.right) >= 0f ? 1f : -1f;
+        }
+
+        /// <summary>Kanadı dünya uzayında döndür: kaldırma = ejderin ön ekseni etrafında (sol/sağ ters), süpürme = yukarı ekseni etrafında.
+        /// Kemiklerin yerel eksenlerinden bağımsız (Blender → Unity eksen farkı kanadı bükmesin).</summary>
+        void Rot(UnityEngine.Transform b, float lift, float sweep, float side)
+        {
+            if (b == null) return;
+            var fwd = transform.forward; var up = transform.up;
+            b.rotation = UnityEngine.Quaternion.AngleAxis(lift * side, fwd) * UnityEngine.Quaternion.AngleAxis(sweep * side, up) * b.rotation;
+        }
+
         void LateUpdate()
         {
-            if (open <= 0.001f) return;
-            // Açılış: kanatlar yukarı ve yana; çırpış: öne doğru savrulur
-            if (l) l.localRotation *= UnityEngine.Quaternion.Euler(-35f * flap, 0, 45f * open);
-            if (r) r.localRotation *= UnityEngine.Quaternion.Euler(-35f * flap, 0, -45f * open);
+            float dt = UnityEngine.Time.deltaTime;
+            // Uçuş: yerden 1 m'den yüksekte kanatlar yukarı-aşağı çırpar; her 4 çırpışta bir kanatlar açık süzülür,
+            // gövde aşağı vuruşta hafifçe yükselir (Shadewing gökyüzü ateşi, Nyxmaw uçuş evresi ve mühre sıçrama).
+            float h = transform.position.y + (model ? model.localPosition.y - lastBob : 0f);
+            bool air = h > 1.0f;
+            flyK = UnityEngine.Mathf.MoveTowards(flyK, air ? 1f : 0f, dt * 2.5f);
+            float bob = 0f;
+            if (flyK > 0.001f)
+            {
+                flyT += dt;
+                const float beat = 0.55f;                       // bir çırpış
+                float cyc = flyT % (beat * 5f);                 // 4 çırpış + 1 süzülme
+                float stroke; bool glide = cyc >= beat * 4f;
+                stroke = glide ? 0.2f : UnityEngine.Mathf.Sin(cyc / beat * UnityEngine.Mathf.PI * 2f);   // +1 yukarı, -1 aşağı
+                float lag = glide ? 0.2f : UnityEngine.Mathf.Sin(cyc / beat * UnityEngine.Mathf.PI * 2f - 0.9f);   // uç kemiği geriden gelir
+                float lift = 38f * stroke * flyK, tip = 22f * lag * flyK;
+                float sweep = (glide ? -6f : 10f * UnityEngine.Mathf.Cos(cyc / beat * UnityEngine.Mathf.PI * 2f)) * flyK;
+                Rot(l1, lift, sweep, sideL); Rot(r1, lift, sweep, sideR);
+                Rot(l2, tip, 0f, sideL); Rot(r2, tip, 0f, sideR);
+                bob = (glide ? 0.08f : -0.25f * stroke) * flyK;
+                prevStroke = stroke;
+            }
+            else flyT = 0f;
+            if (model) { model.localPosition += UnityEngine.Vector3.up * (bob - lastBob); lastBob = bob; }
+            if (flyK > 0.5f || open <= 0.001f) return;
+            // Yerde yetenek (Kanat Fırtınası): kanatlar yukarı-yana açılır, çırpışta öne savrulur
+            Rot(l1, 45f * open, -35f * flap, sideL); Rot(r1, 45f * open, -35f * flap, sideR);
+            Rot(l2, 15f * open, 0f, sideL); Rot(r2, 15f * open, 0f, sideR);
         }
     }
 }

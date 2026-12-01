@@ -56,7 +56,7 @@ namespace KediSovalye
             Props.Wall(transform, new Vector3(3.3f, 0, 20), new Vector3(37, 0, 20), 2.6f, stoneM);
 
             // Rün meydanı
-            Props.Tablet(transform, new Vector3(-3.6f, 0, -21), 25);
+            Props.Tablet(transform, new Vector3(-3.6f, 0, -21), 180f);   // yazılı yüz kameraya (bize) dönük
             Props.CatStatue(transform, new Vector3(-9, 0, -12), 90, 1.6f);
             Props.CatStatue(transform, new Vector3(9, 0, -12), -90, 1.6f);
             var platePos = new[] { new Vector3(4.5f, 0, -15.5f), new Vector3(4.5f, 0, -8.5f), new Vector3(-4.5f, 0, -15.5f), new Vector3(-4.5f, 0, -8.5f) };
@@ -131,7 +131,7 @@ namespace KediSovalye
             // Tablet
             var tabletGo = new GameObject("tabletEtkilesim");
             tabletGo.transform.SetParent(transform, false);
-            tabletGo.transform.position = new Vector3(-3.6f, 0, -20);
+            tabletGo.transform.position = new Vector3(-3.6f, 0, -22.2f);   // tabletin önü (kameraya bakan yüz)
             Interactable.Add(tabletGo, "Read the Tablet", 2.4f, () => StartCoroutine(ReadTablet()));
             Objective("Read the stone tablet");
             var tb = Beacon(tabletGo.transform.position);

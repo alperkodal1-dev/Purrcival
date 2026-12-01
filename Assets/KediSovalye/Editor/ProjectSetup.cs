@@ -135,17 +135,42 @@ namespace KediSovalye.EditorTools
                 EditorUtility.SetDirty(mat); AssetDatabase.SaveAssets();
                 Debug.Log("[Kedi Şövalye] Siluet materyali: " + sh.name);
             }
-            foreach (var f in data.rendererFeatures) if (f != null && f.name == "HeroXRay") return;
+            // İki geçiş: önce HeroMask (görünen pikselleri şablona işaretle, shader geçişi 0), sonra HeroXRay (geçiş 1, işaretsiz yerde siluet)
+            RenderObjects mask = null, xray = null;
+            foreach (var f in data.rendererFeatures) { if (f is RenderObjects ro) { if (f.name == "HeroMask") mask = ro; if (f.name == "HeroXRay") xray = ro; } }
+            bool changed = false;
+            if (xray != null && xray.settings.overrideMaterialPassIndex != 1) { xray.settings.overrideMaterialPassIndex = 1; EditorUtility.SetDirty(xray); changed = true; }
+            if (mask == null)
+            {
+                mask = MakeRO("HeroMask", mat, 0, false);
+                AddFeature(data, mask, 0);   // listenin başına: XRay'den önce çalışsın
+                changed = true;
+            }
+            if (xray == null) { xray = MakeRO("HeroXRay", mat, 1, true); AddFeature(data, xray, -1); changed = true; }
+            if (!changed) return;
+            EditorUtility.SetDirty(data);
+            AssetDatabase.SaveAssets();
+            Debug.Log("[Kedi Şövalye] Kahraman siluet (HeroMask + HeroXRay) kuruldu.");
+        }
+
+        static RenderObjects MakeRO(string name, Material mat, int pass, bool greater)
+        {
             var feat = ScriptableObject.CreateInstance<RenderObjects>();
-            feat.name = "HeroXRay";
-            feat.settings.passTag = "HeroXRay";
+            feat.name = name;
+            feat.settings.passTag = name;
             feat.settings.Event = RenderPassEvent.AfterRenderingOpaques;
             feat.settings.filterSettings.RenderQueueType = RenderQueueType.Opaque;
             feat.settings.filterSettings.LayerMask = 1 << KS.LayerHeroXRay;
             feat.settings.overrideMaterial = mat;
-            feat.settings.overrideDepthState = true;
-            feat.settings.depthCompareFunction = CompareFunction.Greater;   // sadece bir şeyin arkasında kalan kısım
+            feat.settings.overrideMaterialPassIndex = pass;
+            feat.settings.overrideDepthState = greater;
+            feat.settings.depthCompareFunction = greater ? CompareFunction.Greater : CompareFunction.LessEqual;
             feat.settings.enableWrite = false;
+            return feat;
+        }
+
+        static void AddFeature(ScriptableRendererData data, ScriptableRendererFeature feat, int index)
+        {
             AssetDatabase.AddObjectToAsset(feat, data);
             var dso = new SerializedObject(data);
             var feats = dso.FindProperty("m_RendererFeatures");
@@ -153,10 +178,12 @@ namespace KediSovalye.EditorTools
             feats.arraySize++;
             feats.GetArrayElementAtIndex(feats.arraySize - 1).objectReferenceValue = feat;
             if (maps != null && AssetDatabase.TryGetGUIDAndLocalFileIdentifier(feat, out _, out long id)) { maps.arraySize++; maps.GetArrayElementAtIndex(maps.arraySize - 1).longValue = id; }
+            if (index >= 0 && index < feats.arraySize - 1)
+            {
+                feats.MoveArrayElement(feats.arraySize - 1, index);
+                if (maps != null && maps.arraySize == feats.arraySize) maps.MoveArrayElement(maps.arraySize - 1, index);
+            }
             dso.ApplyModifiedPropertiesWithoutUndo();
-            EditorUtility.SetDirty(data);
-            AssetDatabase.SaveAssets();
-            Debug.Log("[Kedi Şövalye] Kahraman siluet (HeroXRay) eklendi.");
         }
 
         /// <summary>Ekran-uzayı ortam kapatması (SSAO): köşelerde, temas noktalarında yumuşak gölge — sahneye derinlik verir.</summary>

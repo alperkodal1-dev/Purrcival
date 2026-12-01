@@ -104,6 +104,10 @@ namespace KediSovalye
         public static Sprite AbilityIcon(string id, Color c)
         {
             if (icons.TryGetValue(id, out var s)) return s;
+            // İksirler: paket simgesi (RPG inventory icons: kırmızı can, mavi mana şişesi)
+            var pk = PackLinks.I;
+            var pt = pk == null ? null : id == "potion" ? pk.iconHpPotion : id == "mana_potion" ? pk.iconMpPotion : null;
+            if (pt != null) { s = Sprite.Create(pt, new Rect(0, 0, pt.width, pt.height), new Vector2(0.5f, 0.5f)); icons[id] = s; return s; }
             // Önce el çizimi ikon (Resources/UI/Icons/{id}.png), yoksa koddan üretilen ikon
             var art = Resources.Load<Texture2D>("UI/Icons/" + id);
             if (art != null)

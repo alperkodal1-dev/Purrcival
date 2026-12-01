@@ -297,7 +297,7 @@ namespace KediSovalye
             if (input.sqrMagnitude > 0.02f)
             {
                 CancelSwing();
-                moveTarget = null;
+                moveTarget = null; pendingUse = null;
                 attackTarget = null;
                 if (lockT <= 0) unit.Move(CameraRig.I.ToWorldDir(input), dt, Mathf.Clamp01(input.magnitude * 1.3f));
                 return;
@@ -324,7 +324,10 @@ namespace KediSovalye
 
             if (moveTarget.HasValue)
             {
-                if (unit.MoveTo(moveTarget.Value, 0.15f, dt)) moveTarget = null;
+                // Dokunulan objenin menziline girince dur ve kullan
+                if (pendingUse != null && pendingUse.available && KS.FlatDist(unit.Pos, pendingUse.transform.position) <= pendingUse.range * 0.9f)
+                { moveTarget = null; var u2 = pendingUse; pendingUse = null; unit.Move(Vector3.zero, dt); u2.Use(); return; }
+                if (unit.MoveTo(moveTarget.Value, 0.15f, dt)) { moveTarget = null; if (pendingUse != null && pendingUse.available) pendingUse.Use(); pendingUse = null; }
                 return;
             }
 
@@ -368,9 +371,21 @@ namespace KediSovalye
             pendingHitT = -1; pendingHitTarget = null; attackTimer = 0f;
         }
 
+        Interactable pendingUse;   // dokunulan etkileşimli obje: yürü, varınca kullan
+
+        /// <summary>Etkileşimli objeye dokunuldu: menzildeyse hemen kullan, değilse ona yürü ve varınca kullan.</summary>
+        public void CommandInteract(Interactable it)
+        {
+            if (it == null || !it.available) return;
+            if (KS.FlatDist(unit.Pos, it.transform.position) <= it.range) { it.Use(); return; }
+            CommandMove(it.transform.position);
+            pendingUse = it;
+        }
+
         public void CommandMove(Vector3 p)
         {
             CancelSwing();
+            pendingUse = null;
             moveTarget = p;
             attackTarget = null;
             ClickMarker.Show(p, new Color(0.4f, 1f, 0.5f));
@@ -378,6 +393,7 @@ namespace KediSovalye
 
         public void CommandAttack(Unit u)
         {
+            pendingUse = null;
             attackTarget = u;
             moveTarget = null;
             ClickMarker.Show(u.Pos, new Color(1f, 0.3f, 0.3f));

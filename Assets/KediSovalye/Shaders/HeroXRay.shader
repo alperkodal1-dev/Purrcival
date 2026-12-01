@@ -13,6 +13,28 @@ Shader "KediSovalye/HeroXRay"
     SubShader
     {
         Tags { "RenderPipeline" = "UniversalPipeline" "Queue" = "Transparent" "RenderType" = "Transparent" }
+        // Geçiş 0 (HeroMask): kahramanın GÖRÜNEN pikselleri şablon (stencil) bit 64 ile işaretlenir, renk yazılmaz.
+        Pass
+        {
+            Name "HeroMask"
+            Tags { "LightMode" = "SRPDefaultUnlit" }
+            ColorMask 0
+            ZWrite Off
+            ZTest LEqual
+            Cull Back
+            Stencil { Ref 64 WriteMask 64 Comp Always Pass Replace }
+
+            HLSLPROGRAM
+            #pragma vertex vertM
+            #pragma fragment fragM
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            struct AttributesM { float4 positionOS : POSITION; };
+            float4 vertM(AttributesM v) : SV_POSITION { return TransformObjectToHClip(v.positionOS.xyz); }
+            half4 fragM() : SV_Target { return 0; }
+            ENDHLSL
+        }
+
+        // Geçiş 1 (HeroXRay): siluet sadece işaretli OLMAYAN yerde → kahraman kendi kolunun/kılıcının arkasında sarı leke çıkarmaz.
         Pass
         {
             Name "HeroXRay"
@@ -21,6 +43,7 @@ Shader "KediSovalye/HeroXRay"
             ZTest Greater
             Blend SrcAlpha OneMinusSrcAlpha
             Cull Back
+            Stencil { Ref 64 ReadMask 64 Comp NotEqual }
 
             HLSLPROGRAM
             #pragma vertex vert

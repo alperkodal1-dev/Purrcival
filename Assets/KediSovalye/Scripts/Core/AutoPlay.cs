@@ -181,6 +181,46 @@ namespace KediSovalye
             yield return new WaitForSecondsRealtime(1.0f); Shot("fx_toast_ability");
             yield return new WaitForSecondsRealtime(1.75f); Shot("fx_toast_fly");
             yield return new WaitForSecondsRealtime(1.3f); Shot("fx_toast_item");
+            // Diyalog kutusu görünümü (taş isim plakası + sarmaşıklı ayraç)
+            UI.AutoAdvance = false;
+            UI.I.Dialogue(new[] { new Line("aldric", "The tablet speaks of the old order: moon, stars, wind and sun.") }, null);
+            yield return new WaitForSecondsRealtime(1.6f); Shot("fx_dialogue");
+            UI.AutoAdvance = true;
+            yield return new WaitForSecondsRealtime(3f);
+            // "+" (yetenek öğren) gerçek arayüz ışın testiyle tıklanır: en üstteki nesne ve derece artışı kaydedilir
+            yield return new WaitForSecondsRealtime(1.5f);
+            foreach (var ab in UI.I.AbilityButtons)
+            {
+                var lr = ab.LearnRt;
+                if (lr == null || !lr.gameObject.activeInHierarchy) continue;
+                var a = h.abilities[ab.Index]; int before = a.Rank;
+                var es = UnityEngine.EventSystems.EventSystem.current;
+                Vector2 sp = RectTransformUtility.WorldToScreenPoint(null, lr.position);
+                var ped = new UnityEngine.EventSystems.PointerEventData(es) { position = sp, button = UnityEngine.EventSystems.PointerEventData.InputButton.Left };
+                var hits = new System.Collections.Generic.List<UnityEngine.EventSystems.RaycastResult>();
+                es.RaycastAll(ped, hits);
+                string top = hits.Count > 0 ? hits[0].gameObject.name : "(yok)";
+                if (hits.Count > 0)
+                {
+                    var go = UnityEngine.EventSystems.ExecuteEvents.GetEventHandler<UnityEngine.EventSystems.IPointerClickHandler>(hits[0].gameObject);
+                    ped.pointerPress = go; ped.rawPointerPress = hits[0].gameObject;
+                    UnityEngine.EventSystems.ExecuteEvents.Execute(go, ped, UnityEngine.EventSystems.ExecuteEvents.pointerClickHandler);
+                }
+                Note($"LEARN TEST {a.id}: top={top} rank {before} -> {a.Rank}");
+                yield return new WaitForSecondsRealtime(0.3f);
+            }
+            Shot("fx_learn");
+            // Ejder uçuşu: Shadewing kahramanın önünde havada (kanat çırpışı + süzülme)
+            var sw = Resources.FindObjectsOfTypeAll<ShadewingAI>();
+            if (sw.Length > 0 && sw[0] != null)
+            {
+                var s = sw[0]; s.gameObject.SetActive(true); s.enabled = false;
+                s.transform.position = h.unit.Pos + CameraRig.I.transform.forward.Flat().normalized * 9f;
+                s.transform.rotation = Quaternion.LookRotation(-CameraRig.I.transform.forward.Flat());
+                var m = s.unit.rig.model; if (m) m.localPosition = Vector3.up * 4f;
+                CameraRig.I.distance = CameraRig.I.maxDist;
+                for (int k = 0; k < 4; k++) { yield return new WaitForSeconds(0.33f); Shot("fx_fly" + k); }
+            }
             Note("FX TEST DONE");
             yield return new WaitForSeconds(1f);
             Application.Quit();

@@ -216,3 +216,21 @@ Oyunun tamamı bu repodadır (Unity 6000.0.32f1, URP). Hikaye: `HIKAYE.md`, Unit
 - **WoW tarzı simge bildirimleri:** `UI.IconToast/ItemToast` — üstte dönen ışınlar + hale + çerçeveli simge, küçük "YENİ YETENEK/YENİ EŞYA" başlığı, sonra eylem çubuğu yuvasına / Çanta'ya uçar (kuyruklu). Sandık ve boss sandığı pencereleri kaldırıldı (hikâye kılıçları ve kalıntılar pencereli kalır). Kaldırılan yazılar: yetenek öğrenme/kullanma adları ve replikleri (seslendirme varsa çalar), MOON & OATH!, FURY!, eşya adı uçan yazıları, boş "Kilitli:". Yetenek puanı ipucu sadece ilk seferde.
 - Bot: arenaya girişte uzak kameralı kuzey/güney kareleri (`AutoPlay.ArenaTour`), `-fxtest` bildirim kareleri. Son tam koşu run32 hatasız.
 - **Tripo/Meshy bekleyen:** CatStatue, Pillar, PillarBroken, VillageWall (yeni; gelince köy/tapınak duvarları `Props.Wall` → VillageWall'a bağlanacak). Meshy de olur: GLB, stylized/hand-painted, lisans (ücretsiz plan CC BY olabilir) kontrol.
+
+## 1.12 akşam — SON DURUM (yeni oturum buradan devam etsin)
+**Bu oturumda eklenenler (commit'lendi):**
+- **İksir simgeleri:** `Assets/RPG_inventory_icons/hp.png` (kırmızı can) ve `mp.png` (mavi mana) → `PackLinks.iconHpPotion/iconMpPotion`, `UISkin.AbilityIcon("potion"/"mana_potion")`. Eylem çubuğunda `UI.PotionSlot` (koyu yuva + hale + altın halka).
+- **Diyalog:** GUI Fantasy Kit `slot-long.png` taş isim plakası (9 dilim) + `devider.png` sarmaşıklı taş ayraç (`PackLinks.uiNamePlate/uiDivider`). İsim/metin biraz aşağı alındı (plaka -86, metin -128).
+- **"+" (yetenek öğren) dokunmatik:** yeteneğin ÜSTÜNDE, büyük görünmez dokunma alanı (%85 düğme) + parlayan "+"; öğrenilebilir kilitli yeteneğe dokunmak da öğretir. fxtest'te gerçek EventSystem ışın testiyle doğrulandı (`LEARN TEST ... rank 1 -> 2`).
+- **Dokunmatik boyutlar:** Çanta 160x72, duraklat 72x72, diyalog "Geç" 220x70.
+- **Dokunarak etkileşim:** `UI.HandleWorldTap` etkileşimli objeleri ekran mesafesiyle seçer (dik tabletin yüzüne dokunmak da sayılır); `Hero.CommandInteract` → menzilde değilse yürür, varınca kullanır.
+- **Tablet** (B2) kameraya dönük (yaw 180), etkileşim noktası önünde (z -22.2).
+- **Siluet sarı leke düzeltmesi:** shader iki geçiş: `HeroMask` (görünen pikselleri stencil 64 ile işaretler) + `HeroXRay` (işaretsiz yerde siluet). `ProjectSetup.AddHeroXRay` iki Render Objects özelliği kurar (Mask önce). Kahraman artık kendi kolunun/kılıcının arkasında sarı leke çıkarmıyor (run33 Muhafız dövüşünde doğrulandı).
+- **Ejder kanatları:** `WingSpread` yeniden yazıldı: kemikler `WingLeft1/2`, `WingRight1/2` (eski kod "WingLeft" arıyordu, Kanat Fırtınası hiç çalışmıyordu). Dönüş dünya uzayında (ejderin ön/yukarı ekseni), yön kemiğin gerçek tarafından. Yerden 1 m yüksekte otomatik uçuş: 4 çırpış + 1 süzülme, uç kemiği geriden gelir, gövde çırpışla iner-kalkar. Shadewing ve Nyxmaw doğuşta bileşeni alır. **Oyunda henüz görülmedi** (fxtest Shadewing'i ekrana getiremedi) → yeni oturumda kontrol: B4 Shadewing gökyüzü ateşi, Ara Bölüm Nyxmaw uçuş evresi; kanatlar ters/yanlış eksende çırpıyorsa `WingSpread.Rot` işaretini/eksenini değiştir.
+- **AutoBuild `-buildPath klasör`:** oyun açıkken exe kilitli olur; test build'i `Builds/Test`'e alınabilir.
+
+**Sıradaki işler:**
+1. Ejder kanat çırpışını oyunda doğrula (yukarıdaki not).
+2. Arena turu kareleri ara sahne kamerasında alınıyor (InOrbit iken bekle) — `AutoPlay.ArenaTour`'u `!CameraRig.I.InOrbit` olunca çalıştır.
+3. Tripo/Meshy modelleri gelince: CatStatue, Pillar, PillarBroken, VillageWall (`Props.Wall` köy/tapınak için VillageWall'a bağlanacak).
+4. Telefon: Android modülü (Hub) → cihazda dokunmatik test.
