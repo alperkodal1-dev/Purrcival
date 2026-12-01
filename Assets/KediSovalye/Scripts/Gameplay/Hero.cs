@@ -191,7 +191,7 @@ namespace KediSovalye
         public void AddXp(int xp)
         {
             var d = SaveSystem.Data;
-            d.xp += xp;
+            d.xp += Mathf.RoundToInt(xp * 1.6f);   // bölüm başına ~4 seviye: güçlenme oyun içinde hissedilsin
             while (d.xp >= XpNext)
             {
                 d.xp -= XpNext;
