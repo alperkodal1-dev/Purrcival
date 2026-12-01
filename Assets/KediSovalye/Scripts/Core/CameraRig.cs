@@ -204,7 +204,8 @@ namespace KediSovalye
             else
             {
                 if (target) focus = Vector3.Lerp(focus, target.position, dt <= 0 ? 1 : 1 - Mathf.Exp(-dt * 7f));
-                if (Chase && target && GameManager.I != null && GameManager.I.state != GameManager.State.Title)
+                bool cineFollow = GameManager.I != null && GameManager.I.state == GameManager.State.Cutscene;   // ara sahnede bir karakteri izlerken: geniş, yüksek açı
+                if (Chase && !cineFollow && target && GameManager.I != null && GameManager.I.state != GameManager.State.Title)
                 {
                     ChaseInput(dt);
                     // Kahramanın boyuna göre: iri Aldric (~2.3 m) kedinin mesafesinde ekranı kaplıyordu
@@ -217,7 +218,8 @@ namespace KediSovalye
                 else
                 {
                     center = focus + Vector3.up * 0.8f;
-                    rot = Quaternion.Euler(pitch + PitchLift(center, dt), yaw, 0);
+                    if (cineFollow) { camDist = Mathf.Max(distance, CineMinDist + 1f); rot = Quaternion.Euler(Mathf.Max(pitch, 45f) + PitchLift(center, dt), yaw, 0); }
+                    else rot = Quaternion.Euler(pitch + PitchLift(center, dt), yaw, 0);
                 }
             }
             var pos = center - rot * Vector3.forward * (camDist > 0f ? camDist : distance);

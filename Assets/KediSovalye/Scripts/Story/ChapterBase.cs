@@ -280,9 +280,27 @@ namespace KediSovalye
         {
             int total = g.Count;
             guideTarget = null; guideEnemies = g;
+            var farT = new Dictionary<EnemyAI, float>();
             while (!AllDead(g))
             {
                 UI.I.SetObjective($"{label} ({total - AliveCount(g)}/{total})");
+                // Ulaşılamayan düşman (ağaç sırasının ardı, engel arası) görevi kilitlemesin: 20 sn uzak kalırsa kahramanın yakınında belirir
+                if (hero != null && !hero.unit.Dead)
+                    foreach (var e in g)
+                    {
+                        if (e == null || e.unit.Dead) continue;
+                        bool far = KS.FlatDist(e.unit.Pos, hero.unit.Pos) > 15f;
+                        farT[e] = far ? (farT.TryGetValue(e, out var ft) ? ft : 0f) + 0.2f : 0f;
+                        if (farT[e] > 20f)
+                        {
+                            farT[e] = 0f;
+                            var p = World.Resolve(hero.unit.Pos + Quaternion.Euler(0, Random.Range(0f, 360f), 0) * Vector3.forward * 6f, e.unit.radius);
+                            Fx.Burst(e.unit.Pos + Vector3.up * 0.5f, new Color(0.3f, 0.3f, 0.35f, 0.8f), 14, 2f, 0.4f, 0.6f, -0.2f, false, 0.4f);
+                            e.transform.position = p;
+                            Fx.Burst(p + Vector3.up * 0.5f, new Color(0.3f, 0.3f, 0.35f, 0.8f), 14, 2f, 0.4f, 0.6f, -0.2f, false, 0.4f);
+                            e.Alert();
+                        }
+                    }
                 yield return new WaitForSeconds(0.2f);
             }
             guideEnemies = null;

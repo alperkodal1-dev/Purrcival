@@ -277,9 +277,17 @@ namespace KediSovalye
             // 5 dalga x 20 yavru = 100. Aynı anda en fazla ~25 yavru: önceki dalga azalınca yenisi çatlar.
             var alive = new List<EnemyAI>();
             int spawned = 0, total = 100;
-            float fireT = 2.5f, waveT = 1f;
+            float fireT = 2.5f, waveT = 1f, flightT = 0f;
             while (spawned < total || alive.Exists(e => e != null && !e.unit.Dead))
             {
+                // Üst süre: yumurta/yavru yığının arasına sıkışıp evre bitmiyordu (bölüm kilitleniyordu)
+                flightT += Time.deltaTime;
+                if (flightT > 75f)
+                {
+                    foreach (var e in alive) if (e != null && !e.unit.Dead) { Fx.Burst(e.unit.Pos + Vector3.up * 0.4f, new Color(0.55f, 0.25f, 0.9f), 8, 2f, 0.2f, 0.4f, 0.3f, true); Destroy(e.gameObject); }
+                    UI.I.Toast("The hatchlings scatter into the dark!");
+                    break;
+                }
                 alive.RemoveAll(e => e == null || e.unit.Dead);
                 waveT -= Time.deltaTime; fireT -= Time.deltaTime;
                 if (spawned < total && waveT <= 0 && alive.Count < 25)
@@ -291,10 +299,14 @@ namespace KediSovalye
                     eggs.RemoveAll(x => x == null);
                     for (int i = 0; i < n; i++)
                     {
-                        if (eggs.Count == 0) break;
-                        var egg = eggs[Random.Range(0, eggs.Count)];
-                        if (i % 5 == 0) StartCoroutine(CrackEgg(egg));
-                        var ep = egg.position;
+                        Vector3 ep;
+                        if (eggs.Count > 0)
+                        {
+                            var egg = eggs[Random.Range(0, eggs.Count)];
+                            if (i % 5 == 0) StartCoroutine(CrackEgg(egg));
+                            ep = egg.position;
+                        }
+                        else ep = World.ArenaCenter.HasValue ? World.ClampArena(World.ArenaCenter.Value + Random.insideUnitSphere.Flat() * 8f, 1f) : hero.unit.Pos + Random.insideUnitSphere.Flat() * 6f;   // yumurta kalmadı: sayaç yine ilerlesin
                         Fx.Burst(ep + Vector3.up * 0.5f, new Color(0.55f, 0.25f, 0.9f), 8, 3f, 0.2f, 0.5f, 0.3f, true);
                         var w = EnemyAI.SpawnCustom("Nyxmaw Hatchling", World.Resolve(ep + new Vector3(Random.Range(-0.8f, 0.8f), 0, Random.Range(-0.8f, 0.8f)), 0.3f), transform, Models.Whelp, 26f, 3.5f, 4.6f, 1.1f, 0.35f, 6, 1.0f);
                         w.transform.localScale = Vector3.one * 0.55f;   // küçük yavru
