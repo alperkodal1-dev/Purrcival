@@ -138,7 +138,7 @@ namespace KediSovalye
             if (tb) Destroy(tb);
 
             Objective("Step on the rune plates in the right order (0/4)");
-            guideTarget = new Vector3(0, 0, -12);   // rün plakalarının ortası (sırayı ele vermez)
+            guideTarget = NextPlate();   // ok sıradaki doğru plakayı gösterir
             while (!runesSolved) yield return null;
             guideTarget = null;
             yield return new WaitForSeconds(0.4f);
@@ -262,6 +262,12 @@ namespace KediSovalye
             tabletRead = true;
         }
 
+        Vector3? NextPlate()
+        {
+            foreach (var q in plates) if (q.index == runeProgress) return q.transform.position;
+            return null;
+        }
+
         void OnPlate(RunePlate p)
         {
             if (runesSolved || !tabletRead) return;
@@ -270,6 +276,7 @@ namespace KediSovalye
             {
                 p.SetLit(true);
                 runeProgress++;
+                guideTarget = runeProgress < 4 ? NextPlate() : (Vector3?)null;
                 AudioFX.Play("correct", 0.7f, 0);
                 UI.I.SetObjective($"Step on the rune plates in the right order ({runeProgress}/4)");
                 if (runeProgress >= 4) { runesSolved = true; AudioFX.Play("levelup", 0.7f, 0); }
@@ -280,6 +287,7 @@ namespace KediSovalye
                 UI.I.Toast("Wrong order! The runes went dark. Remember the tablet.");
                 foreach (var q in plates) if (q.lit) q.SetLit(false);
                 runeProgress = 0;
+                guideTarget = NextPlate();
                 UI.I.SetObjective("Step on the rune plates in the right order (0/4)");
                 CameraRig.I.Shake(0.08f, 0.2f);
             }
