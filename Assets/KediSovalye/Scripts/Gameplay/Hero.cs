@@ -58,7 +58,7 @@ namespace KediSovalye
         }
 
         public int Level => SaveSystem.Data.level;
-        public int XpNext => 100 + (Level - 1) * 60;
+        public int XpNext => 150 + (Level - 1) * 110;   // her seviye belirgin şekilde daha fazla XP ister (hızlı seviye atlanmasın)
 
         /// <summary>Bölümlerin hedef seviyesi: I → 1, II → 5, Ara → (Aldric), III → 9, IV → 13. Altındaysa bölüm başında yükseltilir.</summary>
         public static readonly int[] ChapterMinLevel = { 1, 5, 5, 9, 13 };
@@ -192,7 +192,7 @@ namespace KediSovalye
         public void AddXp(int xp)
         {
             var d = SaveSystem.Data;
-            d.xp += Mathf.RoundToInt(xp * 1.6f);   // bölüm başına ~4 seviye: güçlenme oyun içinde hissedilsin
+            d.xp += xp;
             while (d.xp >= XpNext)
             {
                 d.xp -= XpNext;

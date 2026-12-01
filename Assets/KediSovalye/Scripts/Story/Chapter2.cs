@@ -78,7 +78,9 @@ namespace KediSovalye
                 var b = Brazier.Spawn(transform, new Vector3(-6 + i * 4, 0, 14));
                 b.SetLit(start[i], false);
                 braziers.Add(b);
-                Interactable.Add(b.gameObject, "Touch the Torch", 2f, () => ToggleFire(idx));
+                Interactable.Add(b.gameObject, "Touch the Fire", 2f, () => ToggleFire(idx));
+                // Yerde komşu ateşleri birbirine bağlayan oyma çizgi (hangi ateşlerin bağlı olduğu görünsün)
+                if (i < 3) KS.Part(transform, KS.Cube, Mat.Lit(KS.Hex("ffb35a"), 0, 0.4f, KS.Hex("ff8a2a") * 0.6f), new Vector3(-4 + i * 4, 0.03f, 14), new Vector3(3.2f, 0.03f, 0.12f), shadows: false);
                 b.GetComponent<Interactable>().available = false;
             }
 
@@ -162,8 +164,9 @@ namespace KediSovalye
             yield return Fight(amb, "Fight off the ambush");
 
             yield return Say(
-                new Line("aldric", "The second door opens with four sacred fires. But take care..."),
-                new Line("aldric", "Each fire wakes or snuffs out its neighbours too. All four must burn at once.")
+                new Line("aldric", "The second door opens only when all four sacred fires burn at once."),
+                new Line("aldric", "But these fires are linked. Touch one, and it changes together with the fires right beside it."),
+                new Line("aldric", "A burning fire goes out, a cold one catches flame. Watch the sparks jump, and think before you touch.")
             );
             foreach (var b in braziers) b.GetComponent<Interactable>().available = true;
             Objective("Light all four torches");
@@ -306,11 +309,44 @@ namespace KediSovalye
             }
         }
 
+        int fireTouches; bool fireHint;
+
+        /// <summary>Bu durumdan çözüme götüren ilk dokunuş (4 ateş: 16 olasılık denenir). Yoksa -1.</summary>
+        int FireHint()
+        {
+            for (int m = 1; m < 16; m++)
+            {
+                var st = new bool[4]; for (int i = 0; i < 4; i++) st[i] = braziers[i].lit;
+                for (int i = 0; i < 4; i++) if ((m & (1 << i)) != 0) for (int k = i - 1; k <= i + 1; k++) if (k >= 0 && k < 4) st[k] = !st[k];
+                if (st[0] && st[1] && st[2] && st[3]) { for (int i = 0; i < 4; i++) if ((m & (1 << i)) != 0) return i; }
+            }
+            return -1;
+        }
+
+        /// <summary>Dokunulan ateşten yanındaki ateşlere kıvılcım sıçrar (neden-sonuç görünsün).</summary>
+        IEnumerator FireJump(Vector3 from, Vector3 to)
+        {
+            var c = new Color(1f, 0.6f, 0.2f);
+            for (float k = 0; k < 1f; k += Time.deltaTime / 0.35f)
+            {
+                var p = Vector3.Lerp(from, to, k) + Vector3.up * (1.5f + Mathf.Sin(k * Mathf.PI) * 1.4f);
+                Fx.Burst(p, c, 3, 0.6f, 0.18f, 0.3f, 0f, true);
+                yield return null;
+            }
+        }
+
         void ToggleFire(int i)
         {
             if (firesSolved) return;
             for (int k = i - 1; k <= i + 1; k++)
-                if (k >= 0 && k < braziers.Count) braziers[k].SetLit(!braziers[k].lit);
+                if (k >= 0 && k < braziers.Count)
+                {
+                    braziers[k].SetLit(!braziers[k].lit);
+                    if (k != i) StartCoroutine(FireJump(braziers[i].transform.position, braziers[k].transform.position));
+                }
+            fireTouches++;
+            // 5 denemeden sonra Aldric ipucu verir; ok sıradaki doğru ateşi gösterir
+            if (!fireHint && fireTouches >= 5) { fireHint = true; UI.I.Toast("Aldric: Let me help. Follow the arrow, it shows which fire to touch next."); }
             AudioFX.Play("magic", 0.4f);
             bool all = true;
             foreach (var b in braziers) all &= b.lit;
@@ -318,6 +354,7 @@ namespace KediSovalye
             foreach (var b in braziers) if (b.lit) litCount++;
             UI.I.SetObjective($"Light all four torches ({litCount}/4)");
             if (all) { firesSolved = true; AudioFX.Play("levelup", 0.7f, 0); }
+            else if (fireHint) { int h = FireHint(); guideTarget = h >= 0 ? braziers[h].transform.position : (Vector3?)new Vector3(0, 0, 11); }
         }
 
         void TakeSword()
