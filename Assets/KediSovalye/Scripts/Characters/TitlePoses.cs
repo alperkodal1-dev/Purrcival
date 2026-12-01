@@ -217,4 +217,29 @@ namespace KediSovalye
 
         void OnDestroy() { if (graph.IsValid()) graph.Destroy(); }
     }
+
+    /// <summary>Pozun en alçak noktası (ayak, parmak, diz) zemine oturur: diz çökme gibi kliplerde karakter havada süzülmez.</summary>
+    [DefaultExecutionOrder(200)]
+    public class GroundSnap : MonoBehaviour
+    {
+        Transform model; readonly System.Collections.Generic.List<Transform> low = new System.Collections.Generic.List<Transform>();
+        float off;
+        void Start()
+        {
+            var rig = GetComponent<Rig>() ?? GetComponentInChildren<Rig>();
+            model = rig != null && rig.model != null ? rig.model : transform.Find("Model");
+            foreach (var b in GetComponentsInChildren<Transform>())
+                if (b.name.Contains("Foot") || b.name.Contains("Toe") || b.name.Contains("Leg")) low.Add(b);
+        }
+        void LateUpdate()
+        {
+            if (model == null || low.Count == 0) return;
+            float min = float.MaxValue;
+            foreach (var b in low) if (b) min = Mathf.Min(min, b.position.y);
+            float ground = transform.position.y + 0.04f;
+            off = Mathf.Lerp(off, off - (min - ground), 0.5f);
+            model.localPosition = new Vector3(model.localPosition.x, off, model.localPosition.z);
+        }
+        void OnDestroy() { if (model) model.localPosition = new Vector3(model.localPosition.x, 0, model.localPosition.z); }
+    }
 }

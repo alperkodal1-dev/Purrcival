@@ -265,7 +265,18 @@ namespace KediSovalye
         /// Sinematik: Aldric'in ruhu mavi ışıkla belirir, kılıcını kaldırır, Aslan Darbesi ile barikatı paramparça eder,
         /// küçük şövalyeye seslenir ve kaybolur. Oyuncu Aldric'i ilk kez burada görür.
         /// </summary>
-IEnumerator AldricBreaksBarricade(CreekBridge br)
+        /// <summary>Aldric'in etrafında kutsal ışık: yerde altın halka + yumuşak hale, yükselen altın zerreler, sıcak ışık.</summary>
+        static void HolyAura(Transform t)
+        {
+            var gold = new Color(1f, 0.85f, 0.45f);
+            var aura = new GameObject("KutsalIsik").transform; aura.SetParent(t, false);
+            KS.Part(aura, MeshGen.Ring(1.4f, 1.6f, 48), Mat.FxAdd(new Color(gold.r, gold.g, gold.b, 0.8f)), Vector3.up * 0.05f, Vector3.one, new Vector3(90, 0, 0), shadows: false);
+            KS.Part(aura, KS.Quad, Mat.FxAdd(new Color(gold.r, gold.g, gold.b, 0.45f), Tex.SoftDot()), Vector3.up * 0.06f, Vector3.one * 4f, new Vector3(90, 0, 0), shadows: false);
+            Fx.Loop(aura, Vector3.up * 0.2f, gold, 24, 1.2f, 0.12f, 1.6f, -1f, 1.3f, true);
+            var l = aura.gameObject.AddComponent<Light>(); l.type = LightType.Point; l.color = gold; l.range = 6f; l.intensity = 2.2f; l.shadows = LightShadows.None;
+        }
+
+        IEnumerator AldricBreaksBarricade(CreekBridge br)
         {
             GameManager.I.Cutscene(true);
             var bp = br.transform.position;
@@ -277,10 +288,12 @@ IEnumerator AldricBreaksBarricade(CreekBridge br)
             var al = ArslanAI.Spawn(spot, 0, hero);
             al.enabled = false;
             al.unit.FaceInstant(bp - spot);
+            // Diz çökmüş halde belirir (havada süzülmez: dizler/ayaklar zemine oturtulur), etrafında kutsal ışık
+            var kneel = al.gameObject.AddComponent<TitleKnight>(); kneel.kneel = true;
+            al.gameObject.AddComponent<GroundSnap>();
+            HolyAura(al.transform);
             yield return new WaitForSeconds(1.3f);
             yield return Say(new Line("aldric", "Rats and their poison... This path was blessed long ago. Let me remind it."));
-            // Kılıcını yere saplar, diz çöker, dua eder (giriş ekranındaki Kneel klibi)
-            var kneel = al.gameObject.AddComponent<TitleKnight>(); kneel.kneel = true;
             AudioFX.Play("magic", 0.8f, 0);
             yield return new WaitForSeconds(0.9f);
             // Kutsal ışık: altın sütun, yere yayılan halka, dere köprü çevresinde altına döner, barikat ışıkta erir
