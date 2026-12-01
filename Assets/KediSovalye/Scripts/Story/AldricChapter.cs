@@ -107,26 +107,81 @@ namespace KediSovalye
             yield return Say(
                 new Line("aldric", "I cannot defeat it... but I can stop it."),
                 new Line("aldric", "Moonstone! Take my soul, and seal this darkness within you!"));
-            var center = AP(new Vector3(0, 0, 12), new Vector3(0, 0, 34));
-            Fx.Pillar(center, KS.Hex("8fd0ff"), 30f, 3f, 4f);
+            // Mühürleme: zirvedeki Ay Taşı sunağından ışık zincirleri ejderhaya uzanır, ejderha çırpınır, mor bir duman
+            // girdabına dönüşüp zincirler boyunca taşa çekilir; taş içine hapsolan karanlıkla mor parlar, sonra maviye döner.
+            var stoneP = AP(new Vector3(0, 1.9f, 18.5f), new Vector3(0, 1.9f, 40));
+            var moon = KS.Hex("8fd0ff"); var dark = new Color(0.6f, 0.2f, 1f);
+            var nyxP = nyx.transform.position + Vector3.up * 2.5f;
+            var mid = (stoneP + nyxP) / 2f; var across = Vector3.Cross(Vector3.up, (stoneP - nyxP).Flat().normalized);
+            CameraRig.I.Shot(mid + across * 14f + Vector3.up * 5f, mid + across * 12f + Vector3.up * 4.5f, mid, 9f);
+            Fx.Pillar(stoneP, moon, 30f, 2f, 3f);
             Fx.Pillar(hero.unit.Pos, KS.Hex("ffd56b"), 20f, 3f, 2f);
-            CameraRig.I.Shake(0.5f, 3f);
             AudioFX.Play("summon", 1f, 0);
-            PostFX.I?.Flash(2f);
-            float t = 0;
+            PostFX.I?.Flash(1f);
+            // Işık zincirleri
+            var chains = new List<Transform>();
+            var chainM = Mat.FxAdd(new Color(moon.r, moon.g, moon.b, 0.9f));
+            for (int i = 0; i < 5; i++)
+            {
+                var ch = KS.Part(transform, KS.Cube, chainM, Vector3.zero, Vector3.one, shadows: false, name: "IsikZinciri").transform;
+                chains.Add(ch);
+            }
             var model = nyx.unit.rig.model;
             var startPos = nyx.transform.position;
-            while (t < 2.5f)
+            float t = 0;
+            // 1) Zincirler sarar, ejderha çırpınır
+            while (t < 2f)
             {
                 t += Time.deltaTime;
-                float k = t / 2.5f;
-                if (model) model.localScale = Vector3.one * Mathf.Lerp(1f, 0.05f, k * k);
-                nyx.transform.position = Vector3.Lerp(startPos, center + Vector3.up, k);
-                if (Random.value < 0.6f) Fx.Burst(nyx.transform.position + Vector3.up * 2f, new Color(0.6f, 0.2f, 1f), 6, 4f, 0.4f, 0.6f, 0, true, 1f);
+                var np = nyx.transform.position + Vector3.up * 2.5f;
+                nyx.transform.position = startPos + new Vector3(Mathf.Sin(t * 23f), 0, Mathf.Cos(t * 19f)) * 0.15f;
+                for (int i = 0; i < chains.Count; i++)
+                {
+                    var off = Quaternion.Euler(0, i * 72f, 0) * Vector3.forward * 1.2f + Vector3.up * (i % 2) * 0.8f;
+                    var end = Vector3.Lerp(stoneP, np + off, Mathf.Clamp01(t / 0.6f));
+                    chains[i].position = (stoneP + end) / 2f;
+                    chains[i].rotation = Quaternion.LookRotation(end - stoneP);
+                    chains[i].localScale = new Vector3(0.12f, 0.12f, Vector3.Distance(stoneP, end));
+                }
+                if (Random.value < 0.08f) { AudioFX.Play("roar", 0.7f, 0.2f); CameraRig.I.Shake(0.3f, 0.3f); }
+                yield return null;
+            }
+            // 2) Ejderha mor duman girdabına dönüşür ve zincirler boyunca taşa çekilir
+            t = 0;
+            AudioFX.Play("roar", 1f, 0);
+            while (t < 2.6f)
+            {
+                t += Time.deltaTime;
+                float k = t / 2.6f, e = k * k;
+                if (model) model.localScale = Vector3.one * Mathf.Lerp(1f, 0.02f, e);
+                nyx.transform.position = Vector3.Lerp(startPos, stoneP - Vector3.up * 1.5f, e);
+                var np = nyx.transform.position + Vector3.up * 2.5f * (1f - e);
+                for (int i = 0; i < chains.Count; i++)
+                {
+                    chains[i].position = (stoneP + np) / 2f;
+                    chains[i].rotation = Quaternion.LookRotation(np - stoneP + Vector3.up * 0.001f);
+                    chains[i].localScale = new Vector3(0.12f, 0.12f, Vector3.Distance(stoneP, np));
+                }
+                // girdap: ejderhanın etrafında dönen mor duman
+                float ang = t * 720f * Mathf.Deg2Rad;
+                Fx.Burst(np + new Vector3(Mathf.Cos(ang), 0.5f, Mathf.Sin(ang)) * (2f * (1f - k) + 0.3f), dark, 4, 1.5f, 0.35f, 0.6f, -0.2f, true, 0.6f);
+                if (Random.value < 0.3f) Fx.Burst(Vector3.Lerp(np, stoneP, Random.value), dark, 3, 1f, 0.25f, 0.4f, 0, true);
                 yield return null;
             }
             Destroy(nyx.gameObject);
+            foreach (var ch in chains) Destroy(ch.gameObject);
+            // 3) Taş karanlığı yutar: mor parlama, şok dalgası, sonra mavi ışığa döner
+            Fx.Burst(stoneP, dark, 80, 6f, 0.4f, 1f, 0, true, 0.6f);
+            Fx.Shockwave(stoneP - Vector3.up * 1.8f, moon, 16f, 1f);
+            Fx.Pillar(stoneP - Vector3.up * 1.9f, dark, 25f, 1.6f, 1.2f);
+            PostFX.I?.Flash(1.5f);
+            CameraRig.I.Shake(0.7f, 1f);
+            AudioFX.Play("slam", 1f, 0);
+            yield return new WaitForSeconds(0.6f);
+            Fx.Pillar(stoneP - Vector3.up * 1.9f, moon, 30f, 2f, 2.5f);
+            var center = stoneP;
             Fx.Shockwave(center, KS.Hex("8fd0ff"), 14f, 1f);
+            CameraRig.I.Shot(hero.unit.Pos + new Vector3(3.5f, 2.2f, -3.5f), hero.unit.Pos + new Vector3(2.6f, 1.8f, -2.6f), hero.unit.Pos + Vector3.up * 0.8f, 5f);   // Aldric'in son anı yakın çekim
             hero.unit.rig.Play("cast", 2f);
             yield return new WaitForSeconds(1f);
             hero.unit.rig.Die();
