@@ -96,8 +96,56 @@ namespace KediSovalye
                 g.ring.raycastTarget = false;
             }
 
+            RectTransform tip = null, tipAnchor = null;
+            // WoW ipucu: tıklanan eşyanın hemen yanında açılır; simge ipucunun sol üst köşesine sabitli, sağında bilgiler
+            void ShowTip(string text, string btn, bool active, System.Action act, string iconId)
+            {
+                if (tip != null) Destroy(tip.gameObject);
+                if (tipAnchor == null) return;
+                Vector3 wp = tipAnchor.TransformPoint(tipAnchor.rect.center);
+                Vector2 lp = panel.InverseTransformPoint(wp);
+                bool toLeft = lp.x > 150;   // sağ yarıdaysa ipucu sola açılır
+                const float TW = 430;
+                tip = UISkin.Rect("ipucu", panel, new Vector2(0.5f, 0.5f), new Vector2(toLeft ? 1 : 0, 1), Vector2.zero, new Vector2(TW, 200));
+                float half = tipAnchor.rect.width / 2f + 10f;
+                tip.anchoredPosition = lp + new Vector2(toLeft ? -half : half + 96, tipAnchor.rect.height / 2f);
+                var bg = UISkin.Img(tip, UISkin.Square, new Color(0.03f, 0.03f, 0.06f, 0.96f)); bg.raycastTarget = true;
+                UISkin.Img(UISkin.Stretch("cerceve", tip, -2), UISkin.GoldSlot, new Color(1, 1, 1, 0.9f)).type = Image.Type.Sliced;
+                foreach (Transform c in tip) c.SetAsFirstSibling();
+                var t = UISkin.Label(UISkin.Rect("yazi", tip, new Vector2(0, 1), new Vector2(0, 1), new Vector2(16, -12), new Vector2(TW - 32, 10)), text, 19, UISkin.Parchment, TextAnchor.UpperLeft);
+                t.horizontalOverflow = HorizontalWrapMode.Wrap; t.verticalOverflow = VerticalWrapMode.Overflow;
+                float th = t.preferredHeight;
+                ((RectTransform)t.transform.parent).sizeDelta = new Vector2(TW - 32, th);
+                float h = th + 28 + (btn != null ? 70 : 0);
+                tip.sizeDelta = new Vector2(TW, h);
+                // Simge: ipucunun sol üstüne yapışık (WoW gibi)
+                var ib = UISkin.Rect("simge", tip, new Vector2(toLeft ? 1 : 0, 1), new Vector2(toLeft ? 0 : 1, 1), new Vector2(toLeft ? 6 : -6, 0), new Vector2(84, 84));
+                UISkin.Img(ib, UISkin.GoldSlot, Color.white).type = Image.Type.Sliced;
+                var ri = UISkin.Stretch("i", ib, 5).gameObject.AddComponent<RawImage>(); ri.texture = ItemIcons.Get(iconId); ri.raycastTarget = false;
+                if (btn != null)
+                {
+                    var b = UISkin.Button(tip, btn, new Vector2(0.5f, 0), new Vector2(0, 40), new Vector2(200, 56), () => act?.Invoke(), 24);
+                    b.interactable = active;
+                }
+                // Panel dışına taşmasın
+                var pr = panel.rect; var tp = tip.anchoredPosition;
+                tp.y = Mathf.Clamp(tp.y, pr.yMin + h, pr.yMax);
+                tip.anchoredPosition = tp;
+                tip.gameObject.AddComponent<PopIn>();
+            }
+
             void ShowInfo(string text, string btn, bool active, System.Action act, string iconId = null)
             {
+                if (iconId != null && tipAnchor != null)
+                {
+                    // Eşya: WoW ipucu, alt kart sadece ipucu yazısı
+                    ShowTip(text, btn, active, act, iconId);
+                    info.text = Loc.T("Drag the item onto your hero, or use the button in its tooltip.");
+                    cardIconBox.gameObject.SetActive(false);
+                    equipBtn.gameObject.SetActive(false);
+                    return;
+                }
+                if (tip != null) Destroy(tip.gameObject);
                 info.text = text;
                 // Seçilen eşyanın simgesi bilgi kartında da görünür (kaybolmaz)
                 cardIconBox.gameObject.SetActive(iconId != null);
@@ -148,6 +196,7 @@ namespace KediSovalye
                 bt.transition = Selectable.Transition.None;
                 bt.onClick.AddListener(() =>
                 {
+                    tipAnchor = sc;
                     AudioFX.Play("click", 0.5f);
                     Glow(null);
                     if (!has) { ShowInfo($"<size=24><b>{Loc.T(slotName)}</b></size>\n" + Loc.T("Empty. Items that fit here glow when you pick them in the bag."), null, false, null); return; }
@@ -227,6 +276,7 @@ namespace KediSovalye
                 {
                     AudioFX.Play("click", 0.5f);
                     invSelected = id;
+                    tipAnchor = cell;
                     Glow(target);
                     ShowInfo(Detail(id), "Equip", true, () => Equip(id), id);
                 });
@@ -238,10 +288,10 @@ namespace KediSovalye
                 if (id == tutorialId)
                 {
                     // Rehber: eşyanın üstünde zıplayan ok, hedef yuva parlıyor
-                    var tip = UISkin.Label(UISkin.Rect("rehberOk", cell, new Vector2(0.5f, 1), new Vector2(0.5f, 0), new Vector2(0, 4), new Vector2(80, 60)), "▼", 48, new Color(0.4f, 1f, 0.45f), TextAnchor.LowerCenter, true);
-                    tip.gameObject.AddComponent<Outline>().effectColor = Color.black;
-                    tip.gameObject.AddComponent<UIBob>();
-                    tip.raycastTarget = false;
+                    var arrowTip = UISkin.Label(UISkin.Rect("rehberOk", cell, new Vector2(0.5f, 1), new Vector2(0.5f, 0), new Vector2(0, 4), new Vector2(80, 60)), "▼", 48, new Color(0.4f, 1f, 0.45f), TextAnchor.LowerCenter, true);
+                    arrowTip.gameObject.AddComponent<Outline>().effectColor = Color.black;
+                    arrowTip.gameObject.AddComponent<UIBob>();
+                    arrowTip.raycastTarget = false;
                 }
             }
             if (pages > 1)
@@ -271,6 +321,8 @@ namespace KediSovalye
             {
                 var gd = Gear.Get(tutorialId);
                 Glow(gd != null ? gd.SlotName : "Sword");
+                var ti = items.IndexOf(tutorialId) % BagPage;
+                tipAnchor = (RectTransform)right.Find("hucre" + ti);
                 ShowInfo("<color=#66ff70><b>" + Loc.T("New loot!") + "</b></color> " + Loc.T("Drag it onto your hero, or press Equip. It goes into the glowing slot.") + "\n\n" + Detail(tutorialId),
                     "Equip", true, () => Equip(tutorialId), tutorialId);
             }
