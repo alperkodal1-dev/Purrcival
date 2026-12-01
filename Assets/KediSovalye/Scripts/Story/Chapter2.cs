@@ -9,6 +9,9 @@ namespace KediSovalye
     {
         public override string Title => "Chapter II";
         public override string Subtitle => "The Whispering Woods Temple";
+        protected override Line[] OutroLines => new[] {
+            new Line("", "With the Moonlight Blade in his paws, Purrcival heard the old knight's voice clearly for the first time."),
+            new Line("aldric", "To understand what Gnawrath truly wants, you must see what I saw... three hundred years ago.") };
         public override string Music => "temple";
         public override string Ambience => "night";
         public override string Sky => "dusk";

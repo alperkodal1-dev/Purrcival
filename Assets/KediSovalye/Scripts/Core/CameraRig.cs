@@ -157,6 +157,7 @@ namespace KediSovalye
                     var b = mr.bounds;
                     if (b.max.y < 2.2f || b.extents.x > 12f || b.extents.z > 12f) continue;      // alçak süs / zemin değil
                     if (mr.GetComponentInParent<Unit>() != null) continue;                      // karakterler hariç
+                    if (mr.GetComponentInParent<Props.Foliage>() == null) continue;            // sadece ağaçlar (evler kaybolup duruyordu)
                     occCands.Add(mr);
                 }
             }

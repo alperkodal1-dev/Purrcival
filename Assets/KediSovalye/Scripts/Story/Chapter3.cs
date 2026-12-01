@@ -12,6 +12,9 @@ namespace KediSovalye
     {
         public override string Title => "Chapter III";
         public override string Subtitle => "Gnawrath's Castle";
+        protected override Line[] OutroLines => new[] {
+            new Line("", "The last seal was broken. Above the castle towers, the moon slowly began to darken..."),
+            new Line("", "Purrcival and Aldric's spirit crossed the moonstone bridge toward the burning mountain. The final battle was waiting.") };
         public override string Music => "castle";
         public override string Ambience => "castle";
         public override string Sky => "dark";
@@ -121,19 +124,7 @@ namespace KediSovalye
                 new Line("king", "Fine! You've cornered me... but a cornered rat bites!"),
                 new Line("hero", "Give back the Moonstone, Gnawrath. Last chance."),
                 new Line("king", "Never! SKREEEE!"));
-            bool fled = false;
-            boss.onPhase = ph =>
-            {
-                if (!fled && ph >= 1)
-                {
-                    fled = true;
-                    // Sinsi numara: duman bombası atıp taht odasının diğer ucunda belirir
-                    FleeingKing.SmokeBomb(boss.unit.Pos);
-                    boss.transform.position = World.Resolve(AP(new Vector3(Random.value < 0.5f ? -10 : 10, 0, 6), new Vector3(Random.value < 0.5f ? -10 : 10, 0, 22)), boss.unit.radius);
-                    FleeingKing.SmokeBomb(boss.unit.Pos);
-                    FloatingText.Show(boss.unit.Pos + Vector3.up * 3.6f, "Not over here! Hehehe!", KS.Hex("d59cff"), 1.1f);
-                }
-            };
+            // Yarı canda zehir atıp kaçma: RatKingAI.PoisonFlee
             yield return Story.BossFight(boss, "Defeat King Gnawrath");
 
             // ---- Ödül: Moonstone Oathblade + mühür kırılıyor

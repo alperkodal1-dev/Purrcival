@@ -156,7 +156,8 @@ namespace KediSovalye
                 float pick = r.Range(0, total);
                 var item = avail[0];
                 foreach (var it in avail) { pick -= it.weight; if (pick <= 0) { item = it; break; } }
-                Fit(item.name, parent, p, r.Range(0, 360), item.height * r.Range(0.85f, 1.15f));
+                var dg = Fit(item.name, parent, p, r.Range(0, 360), item.height * r.Range(0.85f, 1.15f));
+                if (dg != null && (item.name.Contains("Tree") || item.name.Contains("Pine"))) dg.AddComponent<Foliage>();
                 if (item.block > 0) World.Add(p, item.block);
                 placed.Add(p);
             }
@@ -283,7 +284,17 @@ namespace KediSovalye
             return go;
         }
 
+        /// <summary>Kamera önüne girince gizlenebilen obje (sadece ağaçlar; evler/kayalar gizlenmez).</summary>
+        public class Foliage : MonoBehaviour { }
+
         public static void Tree(Transform parent, Vector3 pos, KS.Rng r, bool pine = false, Color? leafTint = null)
+        {
+            int n0 = parent.childCount;
+            TreeInner(parent, pos, r, pine, leafTint);
+            for (int i = n0; i < parent.childCount; i++) parent.GetChild(i).gameObject.AddComponent<Foliage>();
+        }
+
+        static void TreeInner(Transform parent, Vector3 pos, KS.Rng r, bool pine, Color? leafTint)
         {
             float s = r.Range(0.85f, 1.35f);
             World.Add(pos, 0.45f * s);

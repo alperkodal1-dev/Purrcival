@@ -207,10 +207,68 @@ namespace KediSovalye
         protected override int Tier => 3;
         protected override float SkillInterval() => phase >= 2 ? 3f : 4.2f;
 
+        protected override Line[] PhaseLines(int ph) => ph == 1
+            ? new[] { new Line("king", "Guards! GUARDS! Protect your king!") }
+            : new[] { new Line("king", "You think you've won? My whole army is coming, kitty!") };
+        protected override Line[] EnrageLines() => new[] { new Line("king", "ENOUGH! I'll make a rug out of you, kitty!") };
+
+        bool poisoned;
+
         protected override void CheckPhases()
         {
-            if (phase == 0 && HpPct < 0.7f) { phase = 1; onPhase?.Invoke(1); StartCoroutine(SummonAdds(Models.RatKind.Asker, Models.RatKind.Sapanci, Models.RatKind.Asker)); }
-            else if (phase == 1 && HpPct < 0.4f) { phase = 2; onPhase?.Invoke(2); StartCoroutine(SummonAdds(Models.RatKind.Iri, Models.RatKind.Sapanci, Models.RatKind.Asker, Models.RatKind.Sapanci)); }
+            // Yarı canda: zehir şişesi fırlatır (kahraman sersemler + zehirlenir), duman bombasıyla salonun öbür ucuna kaçar
+            if (!poisoned && HpPct < 0.5f) { poisoned = true; StartCoroutine(PoisonFlee()); return; }
+            if (phase == 0 && HpPct < 0.7f) { phase = 1; onPhase?.Invoke(1); StartCoroutine(PhaseTalk(1, SummonAdds(Models.RatKind.Asker, Models.RatKind.Sapanci, Models.RatKind.Asker))); }
+            else if (phase == 1 && HpPct < 0.4f) { phase = 2; onPhase?.Invoke(2); StartCoroutine(PhaseTalk(2, SummonAdds(Models.RatKind.Iri, Models.RatKind.Sapanci, Models.RatKind.Asker, Models.RatKind.Sapanci))); }
+        }
+
+        IEnumerator PoisonFlee()
+        {
+            busy = true;
+            yield return Talk(new[] { new Line("king", "Hehehe! Half my fur for your whole hide? Never! Taste THIS!") });
+            var t = Target;
+            if (t != null)
+            {
+                var green = new Color(0.45f, 0.95f, 0.25f);
+                unit.FaceInstant(t.Pos - unit.Pos);
+                unit.rig.Play("attack", 0.7f);
+                AudioFX.Play("swing", 0.7f);
+                yield return new WaitForSeconds(0.25f);
+                // Kavisli uçan şişe; düşeceği yer yeşil uyarıyla önceden görünür (kaçmak için kısa süre)
+                var land = t.Pos;
+                Fx.Telegraph(land, 3f, 0.9f, new Color(green.r, green.g, green.b, 0.7f));
+                var flask = KS.Node("ZehirSisesi", transform.parent, unit.Pos + Vector3.up * 2.2f);
+                KS.Part(flask, KS.Sphere, Mat.Lit(green, 0.2f, 0.8f, green * 1.5f), Vector3.zero, Vector3.one * 0.4f);
+                KS.Part(flask, KS.Cylinder, Mat.Lit(KS.Hex("7a5a3a"), 0, 0.3f), new Vector3(0, 0.25f, 0), new Vector3(0.14f, 0.09f, 0.14f));
+                var from = flask.position; float k = 0;
+                while (k < 1f)
+                {
+                    k += Time.deltaTime / 0.9f;
+                    flask.position = Vector3.Lerp(from, land, k) + Vector3.up * Mathf.Sin(k * Mathf.PI) * 4f;
+                    flask.Rotate(400 * Time.deltaTime, 200 * Time.deltaTime, 0);
+                    yield return null;
+                }
+                Destroy(flask.gameObject);
+                Fx.Burst(land + Vector3.up * 0.3f, green, 60, 6f, 0.4f, 1f, 2f, true, 0.5f);
+                Fx.Shockwave(land, green, 4f, 0.6f);
+                AudioFX.Play("slam", 0.8f);
+                foreach (var u in Unit.InRadius(land, 3f, Team.Player))
+                {
+                    u.Stun(2.2f);
+                    u.SetBurn(10f, 4f, unit);
+                    FloatingText.Show(u.Pos + Vector3.up * 2.6f, "POISONED!", green, 1.1f);
+                }
+                yield return new WaitForSeconds(0.5f);
+            }
+            // Kaçış: duman bombası, kahramandan uzak tarafta belirir, muhafız çağırır
+            FleeingKing.SmokeBomb(unit.Pos);
+            var away = t != null ? (unit.Pos - t.Pos).Flat() : Vector3.forward;
+            if (away.sqrMagnitude < 0.01f) away = Vector3.forward;
+            transform.position = World.Resolve(home + away.normalized * 9f, unit.radius);
+            FleeingKing.SmokeBomb(unit.Pos);
+            FloatingText.Show(unit.Pos + Vector3.up * 3.6f, "Catch me if you can! Hehehe!", KS.Hex("d59cff"), 1.1f);
+            yield return SummonAdds(Models.RatKind.Asker, Models.RatKind.Sapanci);
+            busy = false;
         }
 
         protected override IEnumerator UseSkill()

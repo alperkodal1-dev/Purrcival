@@ -49,12 +49,37 @@ namespace KediSovalye
         }
 
         protected virtual float SkillInterval() => 4f;
+
+        // ---------------------------------------------------------------- Dövüş içi diyaloglar
+        // Evre geçişinde, öfkede ve yenilince kısa konuşma (dövüş o sırada durur). null = konuşma yok.
+        protected virtual Line[] PhaseLines(int ph) => null;
+        protected virtual Line[] EnrageLines() => null;
+        public virtual Line[] DefeatLines() => null;
+
+        /// <summary>Kısa diyalog oynat (dövüşü bekletir). Ara bölümdeki (skipTier) dövüşte konuşma yok.</summary>
+        protected IEnumerator Talk(Line[] lines)
+        {
+            if (lines == null || lines.Length == 0 || skipTier || UI.I == null) yield break;
+            bool done = false;
+            UI.I.Dialogue(lines, () => done = true);
+            while (!done) yield return null;
+        }
+
+        /// <summary>Evre değişimi: önce konuşma, sonra evre olayı.</summary>
+        protected IEnumerator PhaseTalk(int ph, IEnumerator then)
+        {
+            busy = true;
+            yield return Talk(PhaseLines(ph));
+            busy = false;
+            if (then != null) yield return StartCoroutine(then);
+        }
         protected virtual void CheckPhases() { }
         protected abstract IEnumerator UseSkill();
 
         protected virtual IEnumerator Enrage()
         {
             busy = true;
+            yield return Talk(EnrageLines());
             unit.moveSpeed *= 1.3f;
             unit.attackCooldown *= 0.7f;
             unit.damage *= 1.25f;
@@ -121,12 +146,20 @@ namespace KediSovalye
             {
                 phase = 1; step = 0;
                 onPhase?.Invoke(1);
-                StartCoroutine(SummonAdds(Models.RatKind.Asker, Models.RatKind.Asker, Models.RatKind.Sapanci));
+                StartCoroutine(PhaseTalk(1, SummonAdds(Models.RatKind.Asker, Models.RatKind.Asker, Models.RatKind.Sapanci)));
             }
         }
 
         // Sabit sıra (oyuncu öğrenip karşılık verebilsin): Hücum → Yer Sarsma → Hücum → Üçlü Darbe ...
         // İkinci evrede (asker çağırdıktan sonra) sıra sıklaşır: Hücum → Üçlü Darbe → Yer Sarsma.
+        protected override Line[] PhaseLines(int ph) => new[] {
+            new Line("gnasher", "Lads! To me! Stick that kitty full of holes!"),
+            new Line("hero", "More rats? I'll sweep you all out of Pawhaven!") };
+        protected override Line[] EnrageLines() => new[] { new Line("gnasher", "MY TAIL! Nobody bites Gnasher's tail! Now you're finished!") };
+        public override Line[] DefeatLines() => new[] {
+            new Line("gnasher", "Ugh... the king... will make you pay for this... kitty..."),
+            new Line("hero", "Tell him I'm coming for the Moonstone.") };
+
         static readonly int[] Rotation1 = { 0, 1, 0, 2 };
         static readonly int[] Rotation2 = { 0, 2, 1 };
         int step;
@@ -245,9 +278,17 @@ namespace KediSovalye
             {
                 phase = 1;
                 onPhase?.Invoke(1);
-                StartCoroutine(SummonAdds(Models.RatKind.Sapanci, Models.RatKind.Sapanci, Models.RatKind.Asker));
+                StartCoroutine(PhaseTalk(1, SummonAdds(Models.RatKind.Sapanci, Models.RatKind.Sapanci, Models.RatKind.Asker)));
             }
         }
+
+        protected override Line[] PhaseLines(int ph) => new[] {
+            new Line("guardian", "INTRUDER... THE OATH... IS... BROKEN..."),
+            new Line("aldric", "That is Gnawrath's magic speaking, not the guardian! Break the spell, Purrcival!") };
+        protected override Line[] EnrageLines() => new[] { new Line("guardian", "PURGE... THE... UNWORTHY!") };
+        public override Line[] DefeatLines() => new[] {
+            new Line("guardian", "The light... returns... Guard it well... knight..."),
+            new Line("aldric", "Rest now, old friend. Your watch is over.") };
 
         protected override IEnumerator UseSkill()
         {
@@ -303,6 +344,9 @@ namespace KediSovalye
     public class ShadewingAI : BossAI
     {
         protected override int Tier => 2;
+        protected override Line[] PhaseLines(int ph) => new[] { new Line("shadewing", "You cannot reach the sky, oathbound knight! BURN!") };
+        protected override Line[] EnrageLines() => new[] { new Line("shadewing", "My master will feast on your soul, Aldric!") };
+        public override Line[] DefeatLines() => skipTier ? null : new[] { new Line("shadewing", "Nyxmaw... avenge... me...") };
         bool flew;
 
         public static ShadewingAI SpawnShadewing(Vector3 pos, Transform parent, Team hostileTo = Team.Player)
@@ -328,7 +372,7 @@ namespace KediSovalye
 
         protected override void CheckPhases()
         {
-            if (!flew && HpPct < 0.5f) { flew = true; phase = 1; onPhase?.Invoke(1); StartCoroutine(SkyFire()); }
+            if (!flew && HpPct < 0.5f) { flew = true; phase = 1; onPhase?.Invoke(1); StartCoroutine(PhaseTalk(1, SkyFire())); }
         }
 
         protected override IEnumerator UseSkill()
@@ -417,6 +461,10 @@ namespace KediSovalye
     public class WyrmAI : BossAI
     {
         protected override int Tier => 4;
+        protected override Line[] PhaseLines(int ph) => ph == 1
+            ? new[] { new Line("nyxmaw", "Little cat... you carry his stench. Aldric's oath dies with you!"), new Line("aldric", "Not while I stand beside him, wyrm!") }
+            : new[] { new Line("nyxmaw", "THE MOON IS MINE! KNEEL BEFORE THE ECLIPSE!") };
+        protected override Line[] EnrageLines() => new[] { new Line("nyxmaw", "I WILL SWALLOW THE LIGHT ITSELF!") };
         public static WyrmAI SpawnWyrm(Vector3 pos, Transform parent)
         {
             var go = new GameObject("Nyxmaw_Eclipse_Wyrm");
@@ -444,13 +492,13 @@ namespace KediSovalye
             {
                 phase = 1;
                 onPhase?.Invoke(1);
-                StartCoroutine(SummonAdds(Models.RatKind.Iri, Models.RatKind.Asker, Models.RatKind.Asker, Models.RatKind.Sapanci));
+                StartCoroutine(PhaseTalk(1, SummonAdds(Models.RatKind.Iri, Models.RatKind.Asker, Models.RatKind.Asker, Models.RatKind.Sapanci)));
             }
             else if (phase == 1 && HpPct < 0.4f)
             {
                 phase = 2;
                 onPhase?.Invoke(2);
-                StartCoroutine(Eclipse());
+                StartCoroutine(PhaseTalk(2, Eclipse()));
             }
         }
 

@@ -379,6 +379,7 @@ namespace KediSovalye
                 d.currentChapter = Mathf.Min(next, ChapterOrder.Length - 1);
                 SaveSystem.Save();
             }
+            if (current != null) yield return current.Outro();   // bölüm sonu ara sahnesi
             AudioFX.Play("levelup", 0.9f, 0);
             bool last = next >= ChapterOrder.Length;
             bool done = false;

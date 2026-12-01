@@ -119,6 +119,9 @@ namespace KediSovalye
             Time.timeScale = 0.35f;
             yield return new WaitForSecondsRealtime(1.2f);
             Time.timeScale = 1f;
+            // Boss'un son sözleri
+            var dl = boss != null ? boss.DefeatLines() : null;
+            if (dl != null && UI.I != null) { bool dd = false; UI.I.Dialogue(dl, () => dd = true); while (!dd) yield return null; }
             // Zafer: boss müziği söner, bölümün kendi müziğine dönülür (son bölümün finali kendi müziğini seçer)
             if (!string.IsNullOrEmpty(prevMusic) && prevMusic != "boss" && prevMusic != "final") AudioFX.PlayMusic(prevMusic);
         }

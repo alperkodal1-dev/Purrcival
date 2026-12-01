@@ -9,6 +9,9 @@ namespace KediSovalye
     {
         public override string Title => "Chapter I";
         public override string Subtitle => "The Siege of Pawhaven";
+        protected override Line[] OutroLines => new[] {
+            new Line("", "Pawhaven was saved. But the Moonstone was gone, and with it the light that had guarded the village for centuries."),
+            new Line("", "That night, for the first time in his life, Purrcival left home, following the rats' trail north into the Whispering Woods...") };
         public override string Music => "village";
 
         List<Vector2[]> paths;

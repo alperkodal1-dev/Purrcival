@@ -20,6 +20,9 @@ namespace KediSovalye
             "aldric" => "Aldric the Undying",
             "nyxmaw" => "Nyxmaw",
             "rat" => "Gnawling",
+            "gnasher" => "Captain Gnasher",
+            "guardian" => "Corrupted Guardian",
+            "shadewing" => "Shadewing",
             _ => ""
         };
 
@@ -31,6 +34,9 @@ namespace KediSovalye
             "aldric" => KS.Hex("8fe9ff"),
             "nyxmaw" => KS.Hex("c08aff"),
             "rat" => KS.Hex("ff9a8a"),
+            "gnasher" => KS.Hex("ff7a5a"),
+            "guardian" => KS.Hex("c79bff"),
+            "shadewing" => KS.Hex("9b8bff"),
             _ => KS.Hex("e2bd6a")
         };
     }
@@ -540,6 +546,32 @@ namespace KediSovalye
         }
 
         protected void Complete() => GameManager.I.CompleteChapter();
+
+        // ---------------------------------------------------------------- Bölüm sonu ara sahnesi
+        /// <summary>Bölümün kapanış anlatımı (null = ara sahne yok, ör. finalin kendi sinematiği var).</summary>
+        protected virtual Line[] OutroLines => null;
+
+        /// <summary>
+        /// Bölüm bitince: sinema bantları, kamera kahramanın etrafında yavaşça döner, altın ışık, kapanış anlatımı;
+        /// kısa kararma ile sonuç ekranına geçilir (kamera dönmeye devam eder, sonuç paneli sahnenin üstünde).
+        /// </summary>
+        public IEnumerator Outro()
+        {
+            var lines = OutroLines;
+            if (lines == null || hero == null || hero.unit == null || hero.unit.Dead) yield break;
+            GameManager.I.Cutscene(true);
+            yield return UI.I.FadeTo(1f, 0.6f, Color.black);
+            hero.unit.FaceInstant(Vector3.back);
+            CameraRig.I.Orbit(hero.unit.Pos + Vector3.up * 1.1f, 6.5f);
+            yield return UI.I.FadeTo(0f, 0.9f, Color.black);
+            Fx.Pillar(hero.unit.Pos, KS.Hex("ffd56b"), 12f, 1.2f, 2.5f);
+            AudioFX.Play("levelup", 0.6f, 0);
+            if (!(this is AldricChapter)) hero.unit.rig?.Play("cast", 1.2f);   // ara bölümde genç Aldric yerde yatıyor
+            yield return new WaitForSeconds(1.4f);
+            yield return Say(lines);
+            yield return new WaitForSeconds(0.4f);
+            GameManager.I.Cutscene(false);
+        }
     }
 
     /// <summary>Minimap'te hedef noktası gösterir.</summary>

@@ -214,6 +214,7 @@ namespace KediSovalye
             FindInteractable();
             UpdateSheath();
             if (!GameManager.CanControl) { unit.Move(Vector3.zero, dt); return; }
+            if (unit.stunTime > 0) { moveTarget = null; unit.Move(Vector3.zero, dt); return; }   // sersem: hareket/saldırı yok
 
             ReadKeyboard();
 

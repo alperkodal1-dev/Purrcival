@@ -12,6 +12,8 @@ namespace KediSovalye
     {
         public override string Title => "Interlude";
         public override string Subtitle => "Aldric's Oath";
+        protected override Line[] OutroLines => new[] {
+            new Line("", "The memory faded like mist. Aldric's spirit fell silent, and the long road to Gnawrath's castle opened before them.") };
         public override string Music => "mountain";
         public override string Ambience => "wind";
         public override string Sky => "day";
