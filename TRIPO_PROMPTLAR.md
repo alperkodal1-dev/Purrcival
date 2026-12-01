@@ -126,6 +126,8 @@ Dere koddan çiziliyor (akan parlak yeşil su, çamurlu kıyı, sis, kabarcık: 
 | Dosya | Prompt (stil eki: `stylized hand-painted fantasy game asset, Warcraft-like, single object, no base, no background`) | Nerede |
 |---|---|---|
 | `WoodBridge` | `sturdy arched wooden plank bridge over a small creek, about 6 meters long and 3 meters wide, thick oak planks, rope-wrapped wooden railings, iron nails, mossy stone footings at both ends, cat village style` | Ana yoldaki köprü (Kral yıkar). Hedef ~8k üçgen |
+| `BrokenBridge` | `the same arched wooden plank bridge destroyed in the middle: two broken halves hanging from mossy stone footings at both ends, snapped splintered planks, torn rope railings dangling, the center collapsed down, cat village style` | Kral yıktıktan sonra kalan kalıntı. ~8k üçgen |
+| `CreekSegment` | `straight section of a narrow poisoned creek, about 8 meters long and 3.5 meters wide channel, glowing toxic green water flowing between muddy low banks, wet slimy stones and green moss along the edges, a few cattail reeds, both ends cut straight so pieces can be tiled end to end, flat top-down friendly` | Dere boyunca uç uca dizilir (dere tamamen Tripo görünür). ~10k üçgen, doku 2K |
 | `FootBridge` | `narrow old wooden footbridge, single row of weathered planks with one rope handrail, small and rickety, mossy` | Batıdaki kuyu yanı geçiş. ~4k üçgen |
 | `CreekRock` | `cluster of smooth wet riverbank stones with green slime and moss, low and flat` | Kıyı süsü. ~2k üçgen |
 | `SwampReeds` | `clump of tall swamp reeds and cattails with a few sickly yellow-green leaves` | Kıyı süsü. ~2k üçgen |

@@ -49,6 +49,18 @@ namespace KediSovalye
             foam.mainTextureScale = new Vector2(width / 6f, len / 3f);
             KS.Part(transform, KS.Quad, foam, mid - parent.position + Vector3.up * -0.09f, new Vector3(width * 0.8f, len, 1), new Vector3(90, yaw, 0), shadows: false, name: "kopuk");
 
+            // Tripo dere parçası varsa (Props/CreekSegment): akış boyunca uç uca dizilir (kıyılar, taşlar, saz modelin içinde)
+            var segProto = Resources.Load<GameObject>("Props/CreekSegment");
+            if (segProto != null)
+            {
+                const float segLen = 8f;
+                for (float t = segLen / 2f; t < len + segLen / 2f; t += segLen)
+                {
+                    var p = a + dir * Mathf.Min(t, len - segLen / 2f);
+                    var seg = Props.Decor("CreekSegment", transform, p, yaw + ((int)(t / segLen) % 2 == 0 ? 0 : 180), segLen);
+                    if (seg != null) foreach (var c in seg.GetComponentsInChildren<Collider>()) Destroy(c);
+                }
+            }
             // Kıyılar: koyu çamur şeritleri (suyun zemin altında kalan kenarını örter)
             var mud = Mat.Lit(KS.Hex("2a2416"), 0f, 0.15f);
             foreach (var s in new[] { -1f, 1f })
@@ -58,7 +70,7 @@ namespace KediSovalye
             var r = new KS.Rng(733);
             var reed = Mat.Lit(KS.Hex("5d6b2a"), 0f, 0.3f);
             var rock = Mat.Lit(KS.Hex("4b4a44"), 0f, 0.2f);
-            for (float t = 1f; t < len - 1f; t += r.Range(1.6f, 2.8f))
+            for (float t = 1f; segProto == null && t < len - 1f; t += r.Range(1.6f, 2.8f))
             {
                 var p0 = a + dir * t;
                 if (InGap(p0, 2.5f)) continue;
@@ -174,6 +186,7 @@ namespace KediSovalye
     public class CreekBridge : MonoBehaviour
     {
         PoisonCreek creek;
+        float length;
         readonly List<Transform> pieces = new List<Transform>();
 
         public static CreekBridge Create(Transform parent, PoisonCreek creek, Vector3 center, float length, float width, bool small = false)
@@ -181,7 +194,7 @@ namespace KediSovalye
             var go = new GameObject(small ? "YayaKoprusu" : "Kopru");
             go.transform.SetParent(parent, false);
             go.transform.position = center;
-            var br = go.AddComponent<CreekBridge>(); br.creek = creek;
+            var br = go.AddComponent<CreekBridge>(); br.creek = creek; br.length = length;
             var model = Props.Fit(small ? "FootBridge" : "WoodBridge", go.transform, center, 0, small ? 1.2f : 1.8f);
             if (model != null)
             {
@@ -243,6 +256,17 @@ namespace KediSovalye
                 yield return null;
             }
             foreach (var p in pieces) if (p) p.gameObject.SetActive(p.position.y > -0.6f);   // batanlar kaybolur, kıyıda kalan kırık tahtalar durur
+            // Tripo kırık köprü kalıntısı varsa (Props/BrokenBridge): iki kıyıda kopuk uçlar, ortası dereye çökmüş
+            var broken = Props.Fit("BrokenBridge", transform.parent, transform.position, 0, 1.6f);
+            if (broken != null)
+            {
+                foreach (var p in pieces) if (p) p.gameObject.SetActive(false);
+                var bb = Props.BoundsOf(broken);
+                if (bb.size.x > bb.size.z) broken.transform.rotation = Quaternion.Euler(0, 90, 0) * broken.transform.rotation;
+                bb = Props.BoundsOf(broken);
+                broken.transform.localScale *= length / Mathf.Max(0.01f, Mathf.Max(bb.size.x, bb.size.z));
+                Fx.Burst(transform.position, green, 20, 3f, 0.25f, 0.8f, 1.5f, true);
+            }
         }
     }
 }
