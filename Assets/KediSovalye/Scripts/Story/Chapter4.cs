@@ -145,57 +145,191 @@ namespace KediSovalye
             if (nyx != null) { nyx.unit.invulnerable = 999f; nyx.enabled = false; nyx.unit.rig?.Play("hit", 2f); }
             foreach (var u in new List<Unit>(Unit.All)) if (u != null && u.team == Team.Enemy && !u.Dead && (nyx == null || u != nyx.unit)) u.TakeDamage(99999f, hero.unit);
 
-            // ---- Final sinematiği
+            // ---- Final sinematiği: son konuşma → ortak son darbe (ağır çekim) → Nyxmaw ışık çatlaklarıyla parçalanır,
+            // küle dönüp aya savrulur → Ay Taşı yükselir, tutulma biter → Aldric'in vedası → Pawhaven'da kurtuluş kutlaması
             GameManager.I.Cutscene(true);
-            UI.I.Letterbox(true);
             AudioFX.PlayMusic("farewell");
             CameraRig.I.Shake(0.5f, 1.5f);
             AudioFX.Play("roar", 0.8f, 0);
             Fx.Burst(nyxPos + Vector3.up, new Color(0.3f, 0.25f, 0.3f, 0.8f), 60, 4f, 1f, 1.5f, -0.2f, false, 2f);
-            yield return new WaitForSeconds(1.5f);
+            var hp = hero.unit.Pos;
+            var toNyx = (nyxPos - hp).Flat().normalized; var side = Vector3.Cross(Vector3.up, toNyx);
+            hero.unit.FaceInstant(toNyx);
+            if (ald != null) { ald.enabled = false; ald.transform.position = World.Resolve(hp + side * 2.2f - toNyx * 0.5f, 0.8f); ald.unit.FaceInstant(toNyx); }
             var aldT = ald != null ? ald.transform : hero.transform;
-            yield return CineSay(nyxT, 3.5f, 9f,
+            // Omuz üstünden ejderhaya (yavaş yaklaşma)
+            CameraRig.I.Shot(hp - toNyx * 5f - side * 1.5f + Vector3.up * 2.6f, hp - toNyx * 3.5f - side * 1.2f + Vector3.up * 2.2f, nyxPos + Vector3.up * 3.5f, 8f);
+            yield return new WaitForSeconds(1.2f);
+            yield return Say(
                 new Line("nyxmaw", "Little cat... and the undying knight. Three hundred years I waited in the dark..."),
                 new Line("nyxmaw", "...and you STILL stand against me."));
-            yield return CineSay(aldT, 2.2f, 5f,
-                new Line("aldric", "And I always will. Your darkness ends tonight, Nyxmaw."));
-            yield return CineSay(nyxT, 3.5f, 8f,
-                new Line("nyxmaw", "Fools... the eclipse is not mine alone. Wherever a moon rises, a shadow follows."));
-            yield return CineSay(hero.transform, 1.3f, 4f,
-                new Line("hero", "Then wherever the shadow rises, I'll be there. Sword in paw."));
-            yield return CineSay(nyxT, 3.5f, 9f,
-                new Line("nyxmaw", "Hah... hahaha... Then guard your moon well... little knight..."));
-            // Nyxmaw karanlık bir girdap halinde Ay Taşı'na çekilir
-            AudioFX.Play("roar", 1f, 0);
-            for (int i = 0; i < 6; i++) { Fx.Burst(nyxPos + Vector3.up * (1 + i * 0.6f), new Color(0.55f, 0.2f, 1f), 40, 5f, 0.4f, 1f, -1f, true, 1.2f); yield return new WaitForSeconds(0.2f); }
-            Fx.Pillar(nyxPos, new Color(0.6f, 0.25f, 1f), 30f, 3f, 2f);
-            CameraRig.I.Shake(0.7f, 1.2f);
-            if (nyx != null) Destroy(nyx.gameObject);
-            yield return new WaitForSeconds(1.0f);
+            // Karşı çekim: ejderhanın gözünden ikiliye
+            CameraRig.I.Shot(nyxPos + toNyx * 1.5f + side * 3f + Vector3.up * 5f, nyxPos - toNyx * 1f + side * 3.5f + Vector3.up * 4.5f, (hp + aldT.position) / 2f + Vector3.up * 1.2f, 6f);
+            yield return Say(
+                new Line("aldric", "And I always will. Your darkness ends tonight, Nyxmaw."),
+                new Line("hero", "Together, Sir Aldric. Moon and Oath!"));
 
-            // ---- Tutulma biter
+            // Ortak son darbe: ikisi koşar, ağır çekim, altın + mavi çapraz kesik, beyaz parlama
+            CameraRig.I.Shot(hp + side * 6f + Vector3.up * 2f - toNyx * 1f, hp + side * 5f + toNyx * 3f + Vector3.up * 2.4f, nyxPos + Vector3.up * 2f, 2.2f);
+            AudioFX.Play("swing", 1f, 0);
+            hero.unit.rig?.Play("attack", 0.6f); if (ald != null) ald.unit.rig?.Play("slam", 0.8f);
+            var hFrom = hero.transform.position; var aFrom = aldT.position;
+            var hTo = World.Resolve(nyxPos - toNyx * 3f - side * 0.8f, 0.5f); var aTo = World.Resolve(nyxPos - toNyx * 3f + side * 1.2f, 0.8f);
+            for (float k = 0; k < 1f; k += Time.deltaTime / 0.55f)
+            {
+                float e = k * k;
+                hero.transform.position = Vector3.Lerp(hFrom, hTo, e) + Vector3.up * Mathf.Sin(k * Mathf.PI) * 1.2f;
+                if (ald != null) aldT.position = Vector3.Lerp(aFrom, aTo, e);
+                if (Random.value < 0.6f) Fx.Burst(hero.transform.position + Vector3.up, new Color(1f, 0.85f, 0.4f), 4, 1f, 0.15f, 0.4f, 0f, true);
+                yield return null;
+            }
+            Time.timeScale = 0.25f;   // ağır çekim
+            Fx.Shockwave(nyxPos, new Color(1f, 0.85f, 0.4f), 12f, 0.8f);
+            Fx.Shockwave(nyxPos + Vector3.up * 0.2f, new Color(0.45f, 0.85f, 1f), 10f, 0.8f);
+            Fx.Pillar(nyxPos, new Color(1f, 0.9f, 0.55f), 30f, 2.5f, 1.5f);
+            Fx.Pillar(nyxPos, new Color(0.5f, 0.9f, 1f), 30f, 1.6f, 1.5f);
+            PostFX.I?.Flash(1f);
+            AudioFX.Play("crit", 1f, 0); AudioFX.Play("slam", 1f, 0);
+            CameraRig.I.Shake(0.9f, 1.4f);
+            yield return new WaitForSecondsRealtime(1.6f);
+            Time.timeScale = 1f;
+
+            // Nyxmaw parçalanır: gövdesinden ışık çatlakları fışkırır, kükrer, çöker, küle dönüp göğe savrulur
+            CameraRig.I.Shot(nyxPos - toNyx * 9f + side * 4f + Vector3.up * 3f, nyxPos - toNyx * 8f + side * 3f + Vector3.up * 4.5f, nyxPos + Vector3.up * 3f, 5f);
+            if (nyx != null) nyx.unit.rig?.Play("hit", 2f);
+            for (int i = 0; i < 8; i++)
+            {
+                var c = nyxPos + new Vector3(Random.Range(-2f, 2f), Random.Range(1f, 4.5f), Random.Range(-2f, 2f));
+                Fx.Pillar(c, i % 2 == 0 ? new Color(1f, 0.95f, 0.8f) : new Color(0.7f, 0.5f, 1f), 6f, 0.25f, 1.2f);
+                Fx.Burst(c, new Color(1f, 0.9f, 0.7f), 20, 4f, 0.2f, 0.6f, 0f, true, 0.3f);
+                AudioFX.Play("magic", 0.5f, 0.15f);
+                CameraRig.I.Shake(0.2f + i * 0.05f, 0.3f);
+                yield return new WaitForSeconds(0.22f);
+            }
+            AudioFX.Play("roar", 1f, 0);
+            yield return Say(new Line("nyxmaw", "Hah... hahaha... Wherever a moon rises, a shadow follows... Guard your moon well... little knight..."));
+            if (nyx != null) nyx.unit.rig?.Die();
+            CameraRig.I.Shake(0.8f, 1.2f);
+            Fx.Shockwave(nyxPos, new Color(0.5f, 0.25f, 0.8f), 14f, 0.8f);
+            yield return new WaitForSeconds(1.2f);
+            // Kül: gövde yere gömülürken mor kül zerreleri yükselip dağılır
+            if (nyxT != null)
+            {
+                var ash = Fx.Loop(nyxT, Vector3.up * 1.5f, new Color(0.45f, 0.3f, 0.6f), 40, 3f, 0.25f, 2.5f, -1.6f, 2f, false);
+                var p0 = nyxT.position; var s0 = nyxT.localScale;
+                for (float k = 0; k < 1f; k += Time.deltaTime / 3f)
+                {
+                    nyxT.position = p0 + Vector3.down * 2.5f * k * k;
+                    nyxT.localScale = s0 * Mathf.Lerp(1f, 0.6f, k);
+                    if (Random.value < 0.35f) Fx.Burst(p0 + new Vector3(Random.Range(-3f, 3f), Random.Range(0.5f, 4f), Random.Range(-3f, 3f)), new Color(0.5f, 0.35f, 0.7f, 0.7f), 6, 2f, 0.25f, 1.5f, -1.5f, false);
+                    yield return null;
+                }
+            }
+            if (nyx != null) Destroy(nyx.gameObject);
+
+            // Ay Taşı yükselir, tutulma biter: gökten ay ışığı iner
+            var stone = KS.Node("AyTasi", transform, nyxPos + Vector3.up * 0.5f);
+            KS.Part(stone, KS.Sphere, Mat.Lit(KS.Hex("bfe8ff"), 0.3f, 0.95f, KS.Hex("9fdcff") * 3f), Vector3.zero, new Vector3(0.7f, 0.9f, 0.7f));
+            var sl = stone.gameObject.AddComponent<Light>(); sl.type = LightType.Point; sl.color = KS.Hex("bfe8ff"); sl.range = 14f; sl.intensity = 3f;
+            CameraRig.I.Shot(nyxPos - toNyx * 6f + Vector3.up * 1.5f, nyxPos - toNyx * 4.5f + Vector3.up * 1.2f, nyxPos + Vector3.up * 2.5f, 4f);
+            for (float k = 0; k < 1f; k += Time.deltaTime / 2.5f) { stone.position = nyxPos + Vector3.up * Mathf.Lerp(0.5f, 2.6f, k * (2 - k)); stone.Rotate(0, 90 * Time.deltaTime, 0); yield return null; }
             PostFX.I?.SetEclipse(false);
             if (LevelBuilder.Sun) LevelBuilder.Sun.intensity = 1.2f;
-            Fx.Pillar(new Vector3(0, 0, 6), KS.Hex("cfe8ff"), 40f, 3f, 5f);
-            yield return CineSay(hero.transform, 1.5f, 7f,
-                new Line("", "The eclipse has ended. The Moonstone shines once more."));
-            yield return CineSay(aldT, 2.2f, 5f,
-                new Line("aldric", "My oath... is finally fulfilled. Now I can rest."));
-            yield return CineSay(hero.transform, 1.3f, 4f,
+            Fx.Pillar(nyxPos, KS.Hex("cfe8ff"), 40f, 3f, 5f);
+            Fx.Shockwave(nyxPos, KS.Hex("cfe8ff"), 18f, 1.2f);
+            AudioFX.Play("levelup", 0.9f, 0);
+            yield return Say(new Line("", "The eclipse has ended. The Moonstone shines once more."));
+
+            // Aldric'in vedası
+            hero.transform.position = World.Resolve(nyxPos - toNyx * 4f - side * 1f, 0.5f);
+            hero.unit.FaceInstant(side);
+            if (ald != null) { aldT.position = World.Resolve(nyxPos - toNyx * 4f + side * 1.5f, 0.8f); ald.unit.FaceInstant(-side); }
+            CameraRig.I.Shot(nyxPos - toNyx * 9.5f + Vector3.up * 2.2f, nyxPos - toNyx * 8f + Vector3.up * 2f, nyxPos - toNyx * 4f + Vector3.up * 1.3f, 9f);
+            yield return Say(
+                new Line("aldric", "My oath... is finally fulfilled. Now I can rest."),
                 new Line("hero", "Don't go, Sir Aldric! We were going to return to Pawhaven together..."));
-            if (ald != null) Fx.Loop(ald.transform, new Vector3(0, 1.5f, 0), KS.Hex("bfe8ff"), 30, 1f, 0.2f, 1.5f, -0.8f, 1f, true);
-            yield return CineSay(aldT, 2.2f, 5f,
-                new Line("aldric", "I will always be in the seal of your sword, little knight. One day you will call me again."));
-            if (ald != null) { Fx.Pillar(ald.transform.position, KS.Hex("bfe8ff"), 25f, 1.5f, 2f); Destroy(ald.gameObject, 0.1f); }
-            yield return new WaitForSeconds(1.2f);
-            yield return CineSay(hero.transform, 1.3f, 6f,
-                new Line("elder", "Purrcival! The Moonstone is back! All of Pawhaven is waiting for you!"),
-                new Line("hero", "We're going home."));
-            UI.I.Letterbox(false);
+            if (ald != null) Fx.Loop(aldT, new Vector3(0, 1.5f, 0), KS.Hex("bfe8ff"), 30, 1f, 0.2f, 1.5f, -0.8f, 1f, true);
+            yield return Say(new Line("aldric", "I will always be in the seal of your sword, little knight. One day you will call me again."));
+            if (ald != null) yield return ald.Vanish();
+            yield return new WaitForSeconds(0.8f);
+            yield return Say(new Line("hero", "Thank you... Aldric the Undying."));
+
+            // ---- Pawhaven'da kurtuluş kutlaması
+            yield return UI.I.FadeTo(1f, 1.2f, Color.black);
+            yield return Celebration(stone);
+            CameraRig.I.EndOrbit();
             CameraRig.I.SnapTo(hero.unit.Pos);
             CameraRig.I.target = hero.transform;
             GameManager.I.Cutscene(false);
             Complete();
+        }
+
+        /// <summary>
+        /// Final: sabah güneşinde Pawhaven meydanı. Ay Taşı kedi heykelinin üstündeki yerine konur, köylü kediler zıplayarak sevinir,
+        /// havai fişekler ve konfeti, kahraman kılıcını kaldırır, kamera meydanın etrafında süzülür; Yaşlı Moonwhisker ve köylüler konuşur.
+        /// </summary>
+        IEnumerator Celebration(Transform stone)
+        {
+            AudioFX.PlayMusic("ending");
+            yield return EnterArena("VillageSquare", "Pawhaven", new Color(1f, 0.85f, 0.6f), 60f, 15f, true);
+            var c = arena ?? Vector3.zero;
+            PostFX.I?.SetEclipse(false);
+            if (LevelBuilder.Sun) { LevelBuilder.Sun.intensity = 1.35f; LevelBuilder.Sun.color = KS.Hex("ffe2b8"); }
+            RenderSettings.ambientLight = KS.Hex("8a8070");
+            // Ay Taşı meydanın ortasında, kaide üstünde
+            var altarPos = c + new Vector3(0, 0, 4f);
+            KS.Part(transform, KS.Cylinder, Mat.Lit(KS.Hex("bdb3a3"), 0f, 0.2f), altarPos + Vector3.up * 0.6f, new Vector3(1.2f, 0.6f, 1.2f));
+            if (stone != null) stone.position = altarPos + Vector3.up * 1.9f; else stone = KS.Node("AyTasi", transform, altarPos + Vector3.up * 1.9f);
+            stone.gameObject.AddComponent<StoneFloat>();
+            // Kahraman meydanın ortasında
+            hero.transform.position = c + new Vector3(0, 0, 0.5f);
+            hero.unit.FaceInstant(Vector3.back);
+            // Köylüler: Yaşlı Moonwhisker + farklı tüy renklerinde kediler, kahramanın etrafında yarım halka
+            var villagers = new List<Transform>();
+            Color[] furs = { KS.Hex("e08a3c"), KS.Hex("8a8a8a"), KS.Hex("f2e6cc"), KS.Hex("3a3a3a"), KS.Hex("c96a2a"), KS.Hex("d9b48a"), KS.Hex("6b5a4a") };
+            for (int i = 0; i < 9; i++)
+            {
+                float ang = Mathf.Lerp(-150f, -30f, i / 8f) * Mathf.Deg2Rad;
+                var p = c + new Vector3(Mathf.Cos(ang) * 4.5f, 0, Mathf.Sin(ang) * 4.5f + 0.5f);
+                var go = new GameObject(i == 4 ? "Yasli" : "Koylu" + i); go.transform.SetParent(transform, false); go.transform.position = p;
+                var rig = Models.CatKnight(go.transform, new Models.CatOpts { elder = i == 4, fur = i == 4 ? KS.Hex("c9c4bd") : furs[i % furs.Length] });
+                if (rig != null && rig.weapon != null && i != 4) rig.weapon.gameObject.SetActive(false);   // köylüler silahsız
+                if (i != 4) go.transform.localScale = Vector3.one * Random.Range(0.8f, 0.95f);
+                go.transform.rotation = Quaternion.LookRotation((hero.transform.position - p).Flat());
+                go.AddComponent<Cheer>().delay = Random.Range(0f, 0.6f);
+                villagers.Add(go.transform);
+            }
+            // Sabah: kamera önce Ay Taşı'na, sonra kalabalığa
+            CameraRig.I.Shot(altarPos + new Vector3(3f, 2.5f, 5f), altarPos + new Vector3(2f, 2.2f, 3.5f), stone.position, 5f);
+            yield return UI.I.FadeTo(0f, 1.6f, Color.black);
+            Fx.Pillar(altarPos, KS.Hex("cfe8ff"), 25f, 1.6f, 3f);
+            AudioFX.Play("levelup", 0.9f, 0);
+            yield return Say(new Line("", "Morning in Pawhaven. The Moonstone is back where it belongs."));
+            // Havai fişek + konfeti başlar
+            var fw = gameObject.AddComponent<Fireworks>(); fw.center = c + Vector3.up * 8f;
+            CameraRig.I.Shot(c + new Vector3(-7f, 3f, -7f), c + new Vector3(7f, 3.5f, -7f), hero.transform.position + Vector3.up * 1.2f, 10f);
+            hero.unit.rig?.Play("victory", 3f);
+            yield return Say(
+                new Line("elder", "Purrcival! You brought back the Moonstone, and the light with it!"),
+                new Line("hero", "I didn't do it alone, Elder. Aldric stood with me until the very end."),
+                new Line("elder", "Then Pawhaven will sing of both of you. The knight who never died, and the cat who never gave up!"));
+            CameraRig.I.Shot(hero.transform.position + new Vector3(0, 1.4f, -3.2f), hero.transform.position + new Vector3(0, 1.3f, -2.4f), hero.transform.position + Vector3.up * 1.1f, 6f);
+            hero.unit.rig?.Play("victory", 3f);
+            yield return Say(
+                new Line("hero", "Pawhaven is safe. And wherever a shadow rises..."),
+                new Line("hero", "...this cat's sword will be there!"));
+            Fx.Burst(hero.transform.position + Vector3.up * 2f, new Color(1f, 0.85f, 0.4f), 80, 6f, 0.3f, 1.2f, -0.5f, true, 1f);
+            CameraRig.I.Shot(c + new Vector3(0, 6f, -12f), c + new Vector3(0, 12f, -16f), c + Vector3.up * 1f, 7f);
+            yield return new WaitForSeconds(4f);
+            yield return BigTitle("PAWHAVEN IS SAVED", 3f);
+            yield return UI.I.FadeTo(1f, 1.5f, Color.black);
+            Destroy(fw);
+        }
+
+        IEnumerator BigTitle(string text, float dur)
+        {
+            UI.I.Toast(text);
+            yield return new WaitForSeconds(dur);
         }
 
         IEnumerator ReviveAldric()
@@ -207,6 +341,67 @@ namespace KediSovalye
             ald.permanent = true;
             hero.summon = ald;
             ald.unit.Died += (u, k) => StartCoroutine(ReviveAldric());
+        }
+    }
+
+    /// <summary>Köylü sevinci: farklı zamanlarda zıplar, kollarını kaldırır (victory), hafifçe sallanır.</summary>
+    public class Cheer : MonoBehaviour
+    {
+        public float delay;
+        float t; Vector3 home; Transform model; Rig rig; float nextV;
+        void Start() { home = transform.position; rig = GetComponentInChildren<Rig>(); model = transform.childCount > 0 ? transform.GetChild(0) : transform; }
+        void Update()
+        {
+            t += Time.deltaTime;
+            if (t < delay) return;
+            float ph = (t - delay) * 3.2f;
+            float jump = Mathf.Max(0f, Mathf.Sin(ph)) * 0.45f;
+            transform.position = home + Vector3.up * jump;
+            transform.rotation *= Quaternion.Euler(0, Mathf.Sin(ph * 0.5f) * 20f * Time.deltaTime, 0);
+            if (rig != null && Time.time > nextV) { rig.Play("victory", 2.5f); nextV = Time.time + Random.Range(2.5f, 4f); }
+        }
+    }
+
+    /// <summary>Ay Taşı kaidesinin üstünde süzülüp döner.</summary>
+    public class StoneFloat : MonoBehaviour
+    {
+        Vector3 home; float t;
+        void Start() { home = transform.position; }
+        void Update() { t += Time.deltaTime; transform.position = home + Vector3.up * Mathf.Sin(t * 1.5f) * 0.15f; transform.Rotate(0, 40 * Time.deltaTime, 0); }
+    }
+
+    /// <summary>Kutlama: rastgele renkli havai fişekler (yükselen iz + patlama) ve yere süzülen konfeti.</summary>
+    public class Fireworks : MonoBehaviour
+    {
+        public Vector3 center;
+        float next, conf;
+        static readonly Color[] Cols = { new Color(1f, 0.85f, 0.35f), new Color(0.45f, 0.85f, 1f), new Color(1f, 0.4f, 0.4f), new Color(0.6f, 1f, 0.5f), new Color(0.9f, 0.5f, 1f) };
+        void Update()
+        {
+            if (Time.time > next)
+            {
+                next = Time.time + Random.Range(0.35f, 0.9f);
+                StartCoroutine(Shell(center + new Vector3(Random.Range(-10f, 10f), Random.Range(2f, 6f), Random.Range(-4f, 10f)), Cols[Random.Range(0, Cols.Length)]));
+            }
+            conf -= Time.deltaTime;
+            if (conf <= 0)
+            {
+                conf = 0.12f;
+                Fx.Burst(center + new Vector3(Random.Range(-8f, 8f), Random.Range(-1f, 3f), Random.Range(-6f, 6f)), Cols[Random.Range(0, Cols.Length)], 6, 1.2f, 0.12f, 2.2f, 1.2f, false);
+            }
+        }
+        System.Collections.IEnumerator Shell(Vector3 top, Color c)
+        {
+            var from = new Vector3(top.x, 0.5f, top.z);
+            for (float k = 0; k < 1f; k += Time.deltaTime / 0.7f)
+            {
+                var p = Vector3.Lerp(from, top, k * (2 - k));
+                Fx.Burst(p, new Color(1f, 0.9f, 0.7f, 0.8f), 1, 0.2f, 0.08f, 0.35f, 0f, true);
+                yield return null;
+            }
+            Fx.Burst(top, c, 60, 7f, 0.22f, 1.3f, 0.6f, true, 0.4f);
+            Fx.Burst(top, Color.white, 15, 3f, 0.15f, 0.5f, 0f, true);
+            AudioFX.Play("crit", 0.25f, 0.2f);
         }
     }
 }
