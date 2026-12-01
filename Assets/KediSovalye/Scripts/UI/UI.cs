@@ -86,11 +86,6 @@ namespace KediSovalye
             BuildAbilities();
             BuildBossBar();
             if (Application.isMobilePlatform || Input.touchSupported) Joystick.Build(hud);
-            else
-            {
-                var hint = UISkin.Rect("klavye", hud, new Vector2(0, 0), new Vector2(0, 0), new Vector2(30, 24), new Vector2(560, 60));
-                UISkin.Label(hint, "WASD: move · Mouse: click to move/attack · Q E C Shift R T: abilities · F: interact · H: potion", 20, new Color(1, 1, 1, 0.55f), TextAnchor.LowerLeft);
-            }
             BuildToast();
         }
 
@@ -115,14 +110,14 @@ namespace KediSovalye
         }
 
         /// <summary>Kahraman çerçevesinin (portre + can/mana) ekrandaki boyutu.</summary>
-        const float HeroFrameScale = 0.7f;
+        const float HeroFrameScale = 0.5f;
 
         void BuildHeroFrame()
         {
             var art = Resources.Load<Texture2D>("UI/HeroFrame");
             if (art != null)
             {
-                var fr = UISkin.Rect("KahramanCercevesi", hud, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-170, 6), new Vector2(780, 390));
+                var fr = UISkin.Rect("KahramanCercevesi", hud, new Vector2(0, 1), new Vector2(0, 1), new Vector2(12, -8), new Vector2(780, 390));
                 fr.localScale = Vector3.one * HeroFrameScale;
                 var apr = Norm("portre", fr, 110, 195, 590, 675);
                 apr.gameObject.AddComponent<Image>().sprite = UISkin.Round;
@@ -143,7 +138,7 @@ namespace KediSovalye
                 levelText = UISkin.Label(alv, "1", 26, UISkin.Gold, TextAnchor.MiddleCenter, true);
                 return;
             }
-            var frame = UISkin.Rect("KahramanCercevesi", hud, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-190, 10), new Vector2(660, 190));
+            var frame = UISkin.Rect("KahramanCercevesi", hud, new Vector2(0, 1), new Vector2(0, 1), new Vector2(16, -16), new Vector2(660, 190));
             frame.localScale = Vector3.one * HeroFrameScale;
             UISkin.Img(frame, UISkin.Panel, Color.white);
             var pr = UISkin.Rect("portre", frame, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(14, 0), new Vector2(162, 162));
@@ -181,19 +176,21 @@ namespace KediSovalye
 
         void BuildTopLeft()
         {
-            var box = UISkin.Rect("Hedef", hud, new Vector2(0, 1), new Vector2(0, 1), new Vector2(24, -24), new Vector2(700, 130));
-            UISkin.Img(box, UISkin.Panel, new Color(1, 1, 1, 0.92f));
-            objectiveText = UISkin.Label(UISkin.Stretch("t", box, 22), "", 28, UISkin.Parchment, TextAnchor.MiddleLeft);
-            objectiveBox = box.gameObject; objectiveBox.SetActive(false);   // görev gelene kadar boş kutu görünmesin
-            // Çanta (envanter) ve duraklatma
-            var bag = UISkin.Button(hud, "Bag", new Vector2(0, 1), new Vector2(120, -212), new Vector2(190, 80), ShowInventory, 30);
+            // WoW görev takipçisi: sağda mini haritanın altında, yarı saydam şerit, altın başlık + beyaz metin
+            var box = UISkin.Rect("Hedef", hud, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-20, -330), new Vector2(440, 110));
+            UISkin.Img(box, UISkin.Square, new Color(0, 0, 0, 0.38f)).raycastTarget = false;
+            objectiveText = UISkin.Label(UISkin.Stretch("t", box, 14), "", 23, Color.white, TextAnchor.UpperLeft);
+            objectiveText.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.8f);
+            objectiveBox = box.gameObject; objectiveBox.SetActive(false);
+            // Çanta ve menü: kahraman çerçevesinin altında küçük düğmeler
+            var bag = UISkin.Button(hud, "Bag", new Vector2(0, 1), new Vector2(86, -232), new Vector2(140, 56), ShowInventory, 24);
             bagButton = (RectTransform)bag.transform;
-            var pause = UISkin.Button(hud, "II", new Vector2(0, 1), new Vector2(240, -200), new Vector2(70, 70), () => GameManager.I.Pause(true), 28);
+            UISkin.Button(hud, "II", new Vector2(0, 1), new Vector2(194, -232), new Vector2(56, 56), () => GameManager.I.Pause(true), 22);
         }
 
         void BuildMinimap()
         {
-            var mm = UISkin.Rect("Minimap", hud, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-24, -24), new Vector2(280, 280));
+            var mm = UISkin.Rect("Minimap", hud, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-20, -16), new Vector2(240, 240));
             UISkin.Img(mm, UISkin.Round, UISkin.Gold);
             var inner = UISkin.Stretch("ic", mm, 8);
             inner.gameObject.AddComponent<Image>().sprite = UISkin.Round;
@@ -202,43 +199,46 @@ namespace KediSovalye
             minimap.texture = CameraRig.I.minimapRT;
             minimap.raycastTarget = false;
             UISkin.Img(UISkin.Stretch("halka", mm, 2), UISkin.Ring, UISkin.GoldDark);
-            var res = UISkin.Rect("Kaynaklar", hud, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-24, -316), new Vector2(330, 56));
-            UISkin.Img(res, UISkin.Panel, Color.white);
-            goldText = UISkin.Label(UISkin.Rect("altin", res, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(16, 0), new Vector2(150, 52)), "", 26, UISkin.Gold, TextAnchor.MiddleLeft, true);
+            // Altın / iksir: mini haritanın altında tek satır, panelsiz
+            var res = UISkin.Rect("Kaynaklar", hud, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-20, -264), new Vector2(300, 40));
+            goldText = UISkin.Label(UISkin.Rect("altin", res, new Vector2(0, 0.5f), new Vector2(0, 0.5f), Vector2.zero, new Vector2(150, 40)), "", 22, UISkin.Gold, TextAnchor.MiddleLeft, true);
             goldText.horizontalOverflow = HorizontalWrapMode.Overflow;
-            potionText = UISkin.Label(UISkin.Rect("iksir", res, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-16, 0), new Vector2(160, 52)), "", 26, KS.Hex("ff8a9a"), TextAnchor.MiddleRight, true);
-            potionText.horizontalOverflow = HorizontalWrapMode.Overflow;   // "2 POTIONS" satıra bölünmesin
+            goldText.gameObject.AddComponent<Outline>().effectColor = Color.black;
+            potionText = UISkin.Label(UISkin.Rect("iksir", res, new Vector2(1, 0.5f), new Vector2(1, 0.5f), Vector2.zero, new Vector2(150, 40)), "", 22, KS.Hex("ff8a9a"), TextAnchor.MiddleRight, true);
+            potionText.horizontalOverflow = HorizontalWrapMode.Overflow;
+            potionText.gameObject.AddComponent<Outline>().effectColor = Color.black;
         }
 
         void BuildAbilities()
         {
-            var area = UISkin.Rect("Yetenekler", hud, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-24, 24), new Vector2(560, 470));
-            // Büyük saldırı düğmesi
-            var atk = new AbilityButton(area, -1, "attack", KS.Hex("e2bd6a"), new Vector2(-130, 130), 220, "Attack", hero);
-            abilityButtons.Add(atk);
-            Vector2[] slots = { new Vector2(-330, 90), new Vector2(-310, 250), new Vector2(-200, 360), new Vector2(-75, 395), new Vector2(-420, 230), new Vector2(-460, 380) };
-            for (int i = 0; i < hero.abilities.Length && i < slots.Length; i++)
+            // WoW eylem çubuğu: altta ortada eşit boy kareler (tuşu köşede) + iksir; sağ altta büyük saldırı
+            int n = Mathf.Min(hero.abilities.Length, 6);
+            const float S = 100, G = 12;
+            float W = (n + 1) * (S + G) - G;
+            var bar = UISkin.Rect("EylemCubugu", hud, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 18), new Vector2(W + 28, S + 28));
+            UISkin.Img(bar, UISkin.Square, new Color(0, 0, 0, 0.42f)).raycastTarget = false;
+            for (int i = 0; i < n; i++)
             {
                 var a = hero.abilities[i];
-                abilityButtons.Add(new AbilityButton(area, i, a.id, a.color, slots[i], i == 4 || a.id == "combo" ? 150 : 130, a.key, hero));
+                abilityButtons.Add(new AbilityButton(bar, i, a.id, a.color, new Vector2(-W - 14 + S / 2 + i * (S + G), S / 2 + 14), S, a.key, hero));
             }
-            // İksir
-            var pot = UISkin.Rect("iksirBtn", area, new Vector2(1, 0), new Vector2(0.5f, 0.5f), new Vector2(-470, 70), new Vector2(100, 100));
+            var pot = UISkin.Rect("iksirBtn", bar, new Vector2(1, 0), new Vector2(0.5f, 0.5f), new Vector2(-14 - S / 2, S / 2 + 14), new Vector2(S, S));
             var pi = pot.gameObject.AddComponent<Image>(); pi.sprite = UISkin.AbilityIcon("potion", KS.Hex("e2405a"));
-            var ring = Resources.Load<Texture2D>("UI/SlotRing");
-            if (ring != null)
+            if (!Input.touchSupported)
             {
-                var rr = UISkin.Stretch("halka", pot, -14).gameObject.AddComponent<Image>();
-                rr.sprite = Sprite.Create(ring, new Rect(0, 0, ring.width, ring.height), new Vector2(0.5f, 0.5f)); rr.raycastTarget = false;
+                var pk = UISkin.Rect("tus", pot, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-4, 4), new Vector2(34, 26));
+                UISkin.Label(pk, "H", 18, Color.white, TextAnchor.LowerRight, true).gameObject.AddComponent<Outline>().effectColor = Color.black;
             }
             pot.gameObject.AddComponent<Button>().onClick.AddListener(() => hero.DrinkPotion());
             pot.gameObject.AddComponent<ButtonPop>();
-            // Etkileşim düğmesi (yakında bir şey varsa görünür)
-            interactBtn = UISkin.Rect("etkilesim", hud, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-300, 520), new Vector2(300, 84));
-            UISkin.Img(interactBtn, UISkin.PanelLight, Color.white).raycastTarget = true;
+            var atkArea = UISkin.Rect("Saldiri", hud, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-24, 24), new Vector2(210, 210));
+            abilityButtons.Add(new AbilityButton(atkArea, -1, "attack", KS.Hex("e2bd6a"), new Vector2(-105, 105), 190, "Attack", hero));
+            // Etkileşim: eylem çubuğunun hemen üstünde ortada küçük şerit ("F   Meşaleyi yak")
+            interactBtn = UISkin.Rect("etkilesim", hud, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, S + 62), new Vector2(440, 60));
+            UISkin.Img(interactBtn, UISkin.Square, new Color(0, 0, 0, 0.6f)).raycastTarget = true;
             interactBtn.gameObject.AddComponent<Button>().onClick.AddListener(() => hero.Interact());
             interactBtn.gameObject.AddComponent<ButtonPop>();
-            interactText = UISkin.Label(interactBtn, "", 28, UISkin.Gold, TextAnchor.MiddleCenter, true);
+            interactText = UISkin.Label(interactBtn, "", 24, Color.white, TextAnchor.MiddleCenter, true);
             interactBtn.gameObject.SetActive(false);
         }
 
@@ -257,9 +257,9 @@ namespace KediSovalye
         void BuildToast()
         {
             if (toastBox != null) Destroy(toastBox.gameObject);
-            toastBox = UISkin.Rect("Toast", overlayLayer, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -140), new Vector2(1100, 70));
+            toastBox = UISkin.Rect("Toast", overlayLayer, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -130), new Vector2(900, 56));
             UISkin.Img(toastBox, UISkin.Panel, Color.white);
-            toastText = UISkin.Label(toastBox, "", 28, UISkin.Parchment);
+            toastText = UISkin.Label(toastBox, "", 23, UISkin.Parchment);
             toastBox.gameObject.SetActive(false);
         }
 
@@ -295,7 +295,7 @@ namespace KediSovalye
             if (!objectiveText) return;
             bool on = !string.IsNullOrEmpty(text);
             if (objectiveBox) objectiveBox.SetActive(on);
-            objectiveText.text = on ? "<color=#e2bd6a>" + Loc.T("Quest:") + "</color> " + Loc.T(text) : "";
+            objectiveText.text = on ? "<size=19><color=#e2bd6a>" + Loc.T("Quest:").TrimEnd(':').ToUpper() + "</color></size>\n" + Loc.T(text) : "";
         }
 
         public void Toast(string text)
@@ -335,7 +335,7 @@ namespace KediSovalye
             foreach (var b in abilityButtons) b.Refresh();
             bool near = hero.nearInteract != null && GameManager.CanControl;
             interactBtn.gameObject.SetActive(near);
-            if (near) interactText.text = Loc.T(hero.nearInteract.label) + "  (F)";
+            if (near) interactText.text = (Input.touchSupported ? "" : "<color=#e2bd6a>F</color>   ") + Loc.T(hero.nearInteract.label);
             if (boss != null)
             {
                 bossFill.fillAmount = Mathf.Lerp(bossFill.fillAmount, boss.hp / boss.maxHp, Time.unscaledDeltaTime * 6f);
@@ -571,7 +571,7 @@ namespace KediSovalye
         /// <summary>Çanta açıkken karartma HUD'daki Bag düğmesini örter: aynı yere aynı düğme konur, tekrar basınca çanta kapanır.</summary>
         void BagToggle(RectTransform dim, System.Action close)
         {
-            var b = UISkin.Button(dim, "Bag", new Vector2(0, 1), new Vector2(120, -212), new Vector2(190, 80), () => close(), 30);
+            var b = UISkin.Button(dim, "Bag", new Vector2(0, 1), new Vector2(86, -232), new Vector2(140, 56), () => close(), 24);
             b.transform.SetAsLastSibling();
         }
 
@@ -1025,11 +1025,11 @@ namespace KediSovalye
             cdText = UISkin.Label(rt, "", (int)(size * 0.3f), Color.white, TextAnchor.MiddleCenter, true);
             lockImg = UISkin.Img(rt, UISkin.Round, new Color(0.05f, 0.05f, 0.08f, 0.82f), "kilit");
             UISkin.Label(lockImg.transform, "Locked", (int)(size * 0.16f), new Color(1, 1, 1, 0.7f), TextAnchor.MiddleCenter, true);
-            var keyBadge = UISkin.Rect("tus", rt, new Vector2(1, 0), new Vector2(1, 0), new Vector2(6, -6), new Vector2(index < 0 ? 0 : 54, 40));
-            if (index >= 0)
+            if (index >= 0 && !Input.touchSupported)
             {
-                UISkin.Img(keyBadge, UISkin.Panel, Color.white);
-                UISkin.Label(keyBadge, key, 20, UISkin.Gold, TextAnchor.MiddleCenter, true);
+                var keyBadge = UISkin.Rect("tus", rt, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-4, 4), new Vector2(size * 0.8f, 26));
+                var kt = UISkin.Label(keyBadge, key == "Shift" ? "Sh" : key, 18, Color.white, TextAnchor.LowerRight, true);
+                kt.gameObject.AddComponent<Outline>().effectColor = Color.black;
             }
         }
 

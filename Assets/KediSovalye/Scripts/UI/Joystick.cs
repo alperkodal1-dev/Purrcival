@@ -13,7 +13,7 @@ namespace KediSovalye
 
         public static void Build(RectTransform parent)
         {
-            var area = UISkin.Rect("JoystickAlani", parent, new Vector2(0, 0), new Vector2(0, 0), new Vector2(0, 0), new Vector2(720, 560));
+            var area = UISkin.Rect("JoystickAlani", parent, new Vector2(0, 0), new Vector2(0, 0), new Vector2(0, 0), new Vector2(520, 520));
             var hit = area.gameObject.AddComponent<Image>(); hit.color = new Color(0, 0, 0, 0); hit.raycastTarget = true;
             var j = area.gameObject.AddComponent<Joystick>();
             j.area = area;

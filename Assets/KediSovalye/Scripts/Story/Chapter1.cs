@@ -147,7 +147,9 @@ namespace KediSovalye
 
             // ---- BOSS: Captain Gnasher kuzey kapısını tutuyor
             yield return new WaitForSeconds(0.8f);
-            yield return EnterArena("VillageSquare", "Pawhaven", new Color(1f, 0.8f, 0.55f), 60f, 15f);   // koddan köy meydanı
+            // Tripo zehir arenası varsa o (Resources/Props/GnasherArena), yoksa koddan köy meydanı
+            if (Resources.Load<GameObject>("Props/GnasherArena") != null) yield return EnterArena("GnasherArena", "Pawhaven", new Color(0.7f, 1f, 0.55f), 48f, 15f);
+            else yield return EnterArena("VillageSquare", "Pawhaven", new Color(1f, 0.8f, 0.55f), 60f, 15f);
             // Kral meydanda bekliyor: zehir şişesiyle kahramanı sersemletir, Gnasher'ı üstümüze salıp kaçar
             GameManager.I.Cutscene(true);
             var kingA = FleeingKing.Spawn(transform, AP(new Vector3(0, 0, 6), new Vector3(0, 0, 22)), 180);
