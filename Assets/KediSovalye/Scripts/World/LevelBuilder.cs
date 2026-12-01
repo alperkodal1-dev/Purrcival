@@ -398,6 +398,49 @@ namespace KediSovalye
                 var p = P(a, ringR + 3.2f);
                 Props.Barrel(t, p, r); Props.Barrel(t, p + new Vector3(0.9f, 0, 0.3f), r); Props.Crate(t, p + new Vector3(-0.8f, 0, 0.6f), r, 0.9f);
             }
+            // Fare çetesinin zehir atölyesi: kaynayan kazanlar, iksir tezgâhları, devrilmiş zehir fıçıları, birikintiler
+            var green = KS.Hex("7dff3a");
+            foreach (var a in new[] { 70f, 200f, 290f })
+            {
+                var p = P(a, ringR + 2.6f);
+                KS.Part(t, KS.Cylinder, Mat.Lit(KS.Hex("2a2a2e"), 0.7f, 0.5f), p + Vector3.up * 0.55f, new Vector3(1.5f, 0.55f, 1.5f));          // kazan
+                KS.Part(t, MeshGen.Torus(0.75f, 0.09f), Mat.Lit(KS.Hex("1c1c20"), 0.8f, 0.5f), p + Vector3.up * 1.1f, Vector3.one);
+                KS.Part(t, KS.Cylinder, Mat.Lit(green, 0f, 0.9f, green * 1.6f), p + Vector3.up * 1.06f, new Vector3(1.3f, 0.02f, 1.3f), shadows: false);   // kaynayan zehir
+                Fx.Loop(t, p + Vector3.up * 1.1f, new Color(0.6f, 1f, 0.35f, 0.9f), 10, 0.35f, 0.12f, 0.9f, -0.5f, 0.5f, true);
+                Fx.Loop(t, p + Vector3.up * 1.4f, new Color(0.4f, 0.7f, 0.25f, 0.35f), 5, 0.5f, 1.1f, 2.5f, -0.25f, 0.4f, false);
+                for (int k = 0; k < 5; k++) KS.Part(t, KS.Cylinder, Mat.Lit(KS.Hex("5a3a24"), 0, 0.2f), p + new Vector3(Mathf.Cos(k * 1.25f), 0.06f, Mathf.Sin(k * 1.25f)) * 0.75f, new Vector3(0.12f, 0.06f, 0.5f), new Vector3(90, k * 72f, 0));   // odun
+                var gl = new GameObject("kazanIsigi").AddComponent<Light>(); gl.transform.SetParent(t, false); gl.transform.position = p + Vector3.up * 1.8f;
+                gl.type = LightType.Point; gl.color = green; gl.range = 7; gl.intensity = 1.8f; gl.shadows = LightShadows.None;
+                World.Add(p, 0.9f);
+            }
+            // İksir tezgâhları: sandıkların üstünde renkli şişeler (zehir yeşili ağırlıkta)
+            Color[] potion = { green, green, KS.Hex("b35cff"), KS.Hex("ff5a5a"), KS.Hex("ffd23a") };
+            foreach (var a in new[] { 110f, 245f, 335f })
+            {
+                var p = P(a, ringR + 3.4f);
+                Props.Crate(t, p, r, 1.1f);
+                Props.Crate(t, p + new Vector3(1.1f, 0, 0.2f), r, 0.9f);
+                for (int k = 0; k < 6; k++)
+                {
+                    var bp = p + new Vector3(r.Range(-0.35f, 1.4f), 1.12f, r.Range(-0.35f, 0.45f));
+                    var pc = potion[k % potion.Length];
+                    float s = r.Range(0.7f, 1.15f);
+                    KS.Part(t, KS.Sphere, Mat.Lit(pc, 0.1f, 0.95f, pc * 1.1f), bp + Vector3.up * 0.13f * s, Vector3.one * 0.26f * s, shadows: false);
+                    KS.Part(t, KS.Cylinder, Mat.Lit(KS.Hex("cfe0d0"), 0.1f, 0.9f), bp + Vector3.up * 0.3f * s, new Vector3(0.08f, 0.07f, 0.08f) * s, shadows: false);
+                    KS.Part(t, KS.Cylinder, Mat.Lit(KS.Hex("8a6a44"), 0, 0.3f), bp + Vector3.up * 0.38f * s, new Vector3(0.07f, 0.03f, 0.07f) * s, shadows: false);
+                }
+            }
+            // Devrilmiş zehir fıçıları ve sızıntı birikintileri (dekor, hasar vermez)
+            foreach (var a in new[] { 35f, 155f, 225f, 315f })
+            {
+                var p = P(a, ringR + 1.2f + r.Range(0f, 1.5f));
+                Props.Barrel(t, p, r);
+                KS.Part(t, KS.Cylinder, Mat.Lit(KS.Hex("2f4a14"), 0.2f, 0.95f, KS.Hex("5bd11a") * 0.55f), p + Vector3.up * 0.03f + new Vector3(0.8f, 0, 0.3f), new Vector3(1.8f, 0.02f, 1.3f), new Vector3(0, r.Range(0f, 180f), 0), shadows: false);
+                Fx.Loop(t, p + new Vector3(0.8f, 0.05f, 0.3f), new Color(0.6f, 0.95f, 0.35f, 0.8f), 3, 0.3f, 0.08f, 0.8f, -0.4f, 0.5f, true);
+            }
+            // Meydanın üstünde hafif zehir sisi
+            Fx.Loop(t, c + Vector3.up * 0.6f, new Color(0.45f, 0.7f, 0.3f, 0.18f), 14, 0.3f, 2.5f, 6f, -0.05f, ringR + 4f, false);
+
             // Güneydeki giriş: kuyu ve kedi heykeli (Pawhaven'ın simgesi)
             Props.Well(t, P(200f, ringR + 4f));
             Props.CatStatue(t, P(160f, ringR + 4.5f), Face(160f), 1.4f);

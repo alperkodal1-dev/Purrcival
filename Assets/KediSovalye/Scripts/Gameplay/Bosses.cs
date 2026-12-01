@@ -160,15 +160,65 @@ namespace KediSovalye
             new Line("gnasher", "Ugh... the king... will make you pay for this... kitty..."),
             new Line("hero", "Tell him I'm coming for the Moonstone.") };
 
-        static readonly int[] Rotation1 = { 0, 1, 0, 2 };
-        static readonly int[] Rotation2 = { 0, 2, 1 };
+        // 0 Hücum, 1 Yer Sarsma, 2 Üçlü Darbe, 3 Zehir Şişesi Yağmuru (Gnasher'a özel)
+        static readonly int[] Rotation1 = { 0, 1, 3, 0, 2 };
+        static readonly int[] Rotation2 = { 0, 3, 2, 1, 3 };
         int step;
 
         protected override IEnumerator UseSkill()
         {
             var rot = phase >= 1 ? Rotation2 : Rotation1;
             int s = rot[step++ % rot.Length];
-            return s == 0 ? Charge() : s == 1 ? Slam() : TripleSlam();
+            return s == 0 ? Charge() : s == 1 ? Slam() : s == 2 ? TripleSlam() : PoisonBarrage();
+        }
+
+        /// <summary>
+        /// Zehir Şişesi Yağmuru: kemerindeki iksirleri kahramanın olduğu yere ve önüne fırlatır (evre 2'de 5 şişe).
+        /// Düştükleri yerde 6 saniye kalan zehir gölcükleri oluşur; içinde duran zehirlenir. Alan daralır, hareket şart.
+        /// </summary>
+        IEnumerator PoisonBarrage()
+        {
+            busy = true;
+            var t = Target; if (t == null) { busy = false; yield break; }
+            unit.FaceInstant(t.Pos - unit.Pos);
+            AudioFX.Play("roar", 0.7f, 0);
+            FloatingText.Show(unit.Pos + Vector3.up * (unit.hpBarHeight + 0.6f), "Drink up, kitty!", KS.Hex("8dff5a"), 1.1f);
+            int n = phase >= 1 ? 5 : 3;
+            for (int i = 0; i < n; i++)
+            {
+                t = Target; if (t == null) break;
+                unit.rig.Play("attack", 0.6f);
+                AudioFX.Play("swing", 0.6f);
+                // İlk şişe tam üstüne, diğerleri gittiği yöne ve yanlara
+                var lead = t.transform.forward.Flat() * (i == 0 ? 0f : 2.2f) + new Vector3(Random.Range(-2f, 2f), 0, Random.Range(-2f, 2f)) * (i == 0 ? 0f : 1f);
+                var land = World.Resolve(t.Pos + lead, 0.3f);
+                StartCoroutine(ThrowPoison(land));
+                yield return new WaitForSeconds(0.35f);
+            }
+            yield return new WaitForSeconds(0.9f);
+            busy = false;
+        }
+
+        IEnumerator ThrowPoison(Vector3 land)
+        {
+            var green = KS.Hex("7dff3a");
+            Fx.Telegraph(land, 2.2f, 0.85f, new Color(green.r, green.g, green.b, 0.6f));
+            var flask = KS.Node("ZehirIksiri", transform.parent, unit.Pos + Vector3.up * 2.4f);
+            KS.Part(flask, KS.Sphere, Mat.Lit(green, 0.2f, 0.9f, green * 1.4f), Vector3.zero, Vector3.one * 0.32f);
+            KS.Part(flask, KS.Cylinder, Mat.Lit(KS.Hex("c9d6c0"), 0.1f, 0.8f), new Vector3(0, 0.2f, 0), new Vector3(0.1f, 0.1f, 0.1f));
+            var from = flask.position; float k = 0;
+            while (k < 1f)
+            {
+                k += Time.deltaTime / 0.85f;
+                flask.position = Vector3.Lerp(from, land, k) + Vector3.up * Mathf.Sin(k * Mathf.PI) * 3.5f;
+                flask.Rotate(500 * Time.deltaTime, 250 * Time.deltaTime, 0);
+                yield return null;
+            }
+            Destroy(flask.gameObject);
+            Fx.Burst(land + Vector3.up * 0.3f, green, 30, 4.5f, 0.3f, 0.8f, 1.5f, true, 0.3f);
+            AudioFX.Play("slam", 0.45f);
+            foreach (var u in Unit.InRadius(land, 1.6f, Team.Player)) u.TakeDamage(18, unit);
+            PoisonPuddle.Spawn(land, 2.2f, 6f, 9f, unit);
         }
 
         IEnumerator Charge()
@@ -223,6 +273,42 @@ namespace KediSovalye
                 yield return CircleStrike(t.Pos, 2.6f, 0.8f, 30, new Color(1f, 0.4f, 0.2f));
             }
             busy = false;
+        }
+    }
+
+    /// <summary>Yerde kalan zehir gölcüğü: içinde duran oyuncu her yarım saniyede hasar alır, süre bitince kurur.</summary>
+    public class PoisonPuddle : MonoBehaviour
+    {
+        float r, life, dps, tick, t;
+        Unit src;
+        Transform disc;
+
+        public static void Spawn(Vector3 p, float r, float life, float dps, Unit src)
+        {
+            var go = new GameObject("ZehirGolcugu");
+            go.transform.position = p;
+            var pp = go.AddComponent<PoisonPuddle>();
+            pp.r = r; pp.life = life; pp.dps = dps; pp.src = src;
+            var green = KS.Hex("5bd11a");
+            pp.disc = KS.Part(go.transform, KS.Cylinder, Mat.Lit(KS.Hex("2f4a14"), 0.2f, 0.95f, green * 0.6f), p + Vector3.up * 0.04f, new Vector3(r * 2f, 0.02f, r * 2f), shadows: false).transform;
+            KS.Part(go.transform, KS.Cylinder, Mat.Lit(KS.Hex("9be03c"), 0f, 0.6f, KS.Hex("9be03c") * 0.5f), p + Vector3.up * 0.05f + new Vector3(0.3f, 0, -0.2f), new Vector3(r * 0.9f, 0.01f, r * 0.7f), shadows: false);
+            Fx.Loop(go.transform, p + Vector3.up * 0.05f, new Color(0.6f, 0.95f, 0.35f, 0.8f), 6, 0.3f, 0.09f, 0.8f, -0.4f, r * 0.7f, true);   // kabarcıklar
+            Fx.Loop(go.transform, p + Vector3.up * 0.3f, new Color(0.35f, 0.6f, 0.2f, 0.3f), 4, 0.35f, 1.2f, 2.5f, -0.1f, r * 0.6f, false);   // zehir sisi
+        }
+
+        void Update()
+        {
+            t += Time.deltaTime; tick -= Time.deltaTime;
+            float k = Mathf.Clamp01((life - t) / 0.8f);   // son 0.8 sn'de kurur
+            if (disc) disc.localScale = new Vector3(r * 2f * Mathf.Max(0.05f, k), 0.02f, r * 2f * Mathf.Max(0.05f, k));
+            if (t >= life) { Destroy(gameObject); return; }
+            if (tick > 0) return;
+            tick = 0.5f;
+            foreach (var u in Unit.InRadius(transform.position, r * k, Team.Player))
+            {
+                u.TakeDamage(dps * 0.5f, src, false, false, true);
+                FloatingText.Show(u.Pos + Vector3.up * 2.2f, "Poison!", new Color(0.5f, 1f, 0.3f), 0.7f);
+            }
         }
     }
 

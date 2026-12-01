@@ -98,12 +98,19 @@ for v in mesh.data.vertices:
     for w,n in ws: G[n].add([v.index],w/tot,'REPLACE')
 mod=mesh.modifiers.new("Armature",'ARMATURE'); mod.object=arm; mesh.parent=arm
 # ---- Animasyon aktarımı
-before=set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=ual)
+# Kaynak: UAL GLB (DEF- kemikleri) ya da projedeki Mixamo adlı bir FBX (ör. Aldric.fbx; aksiyon adları "Armature|Armature|Idle")
+FBX_SRC=ual.lower().endswith(".fbx")
+before=set(bpy.data.objects)
+if FBX_SRC: bpy.ops.import_scene.fbx(filepath=ual)
+else: bpy.ops.import_scene.gltf(filepath=ual)
 src=[o for o in bpy.data.objects if o not in before and o.type=='ARMATURE'][0]; junk=[o for o in bpy.data.objects if o not in before]
 MAP={"Hips":"DEF-hips","Spine":"DEF-spine.001","Spine1":"DEF-spine.002","Spine2":"DEF-spine.003","Neck":"DEF-neck","Head":"DEF-head"}
 for side,sx in (("Left","L"),("Right","R")):
     MAP.update({side+"Shoulder":"DEF-shoulder."+sx,side+"Arm":"DEF-upper_arm."+sx,side+"ForeArm":"DEF-forearm."+sx,side+"Hand":"DEF-hand."+sx,
                 side+"UpLeg":"DEF-thigh."+sx,side+"Leg":"DEF-shin."+sx,side+"Foot":"DEF-foot."+sx,side+"ToeBase":"DEF-toe."+sx})
+if FBX_SRC:
+    MAP={k:"mixamorig:"+k for k in MAP if "mixamorig:"+k in src.data.bones}
+HIPS=MAP["Hips"]
 SW=src.matrix_world.to_quaternion().to_matrix()
 order=[]
 def walk(b):
@@ -117,14 +124,14 @@ for tb in order:
         sb=src.data.bones[MAP[n]]
         sd=(SW@(sb.tail_local-sb.head_local)).normalized(); td=(tb.tail_local-tb.head_local).normalized()
         ALIGN[n]=td.rotation_difference(sd).to_matrix()
-ratio=hipsZ/(src.matrix_world@src.data.bones["DEF-hips"].head_local).z
+ratio=hipsZ/(src.matrix_world@src.data.bones[HIPS].head_local).z
 arm.animation_data_create()
 for b in arm.pose.bones: b.rotation_mode='QUATERNION'
 def retarget(name,sa,speed=1.0,in_place=True):
     src.animation_data_create(); src.animation_data.action=bpy.data.actions[sa]
     act=bpy.data.actions.new(name); arm.animation_data.action=act
     f0,f1=bpy.data.actions[sa].frame_range; f=f0; tf=1
-    rest_h=src.matrix_world@src.data.bones["DEF-hips"].head_local
+    rest_h=src.matrix_world@src.data.bones[HIPS].head_local
     while f<=f1+0.001:
         bpy.context.scene.frame_set(int(f),subframe=f-int(f))
         des={}
@@ -144,7 +151,7 @@ def retarget(name,sa,speed=1.0,in_place=True):
                 basis=rr.inverted()@des[tb.parent.name].inverted()@D
             else: basis=Rt.inverted()@D
             pb=arm.pose.bones[tb.name]; pb.rotation_quaternion=basis.to_quaternion(); pb.keyframe_insert("rotation_quaternion",frame=tf)
-        dp=(src.matrix_world@src.pose.bones["DEF-hips"].head-rest_h)*ratio
+        dp=(src.matrix_world@src.pose.bones[HIPS].head-rest_h)*ratio
         if in_place: dp.x=0; dp.y=0
         hb=arm.data.bones[P+"Hips"]; arm.pose.bones[P+"Hips"].location=hb.matrix_local.to_3x3().inverted()@dp
         arm.pose.bones[P+"Hips"].keyframe_insert("location",frame=tf)
@@ -170,6 +177,7 @@ for b in arm.pose.bones: b.rotation_quaternion=(1,0,0,0); b.location=(0,0,0)
 for o in junk: bpy.data.objects.remove(o,do_unlink=True)
 for a in list(bpy.data.actions):
     if a.name.endswith("_Rig"): bpy.data.actions.remove(a)
+    elif FBX_SRC and "|" in a.name: bpy.data.actions.remove(a)   # kaynak FBX'in kendi klipleri dışa aktarılmasın
 bpy.ops.object.select_all(action='DESELECT'); arm.select_set(True); mesh.select_set(True)
 bpy.ops.export_scene.fbx(filepath=out_fbx,use_selection=True,object_types={'ARMATURE','MESH'},add_leaf_bones=False,
     bake_anim=True,bake_anim_use_all_actions=True,bake_anim_use_nla_strips=False,bake_anim_force_startend_keying=True,bake_anim_simplify_factor=0.0,

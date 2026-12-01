@@ -148,11 +148,36 @@ namespace KediSovalye
             // ---- BOSS: Captain Gnasher kuzey kapısını tutuyor
             yield return new WaitForSeconds(0.8f);
             yield return EnterArena("VillageSquare", "Pawhaven", new Color(1f, 0.8f, 0.55f), 60f, 15f);   // koddan köy meydanı
-            var cap = (BossAI)EnemyAI.Spawn(Models.RatKind.Kaptan, AP(new Vector3(0, 0, 8), new Vector3(0, 0, 24)), 180, transform);
-            Story.Entrance(cap.unit, new Color(1f, 0.4f, 0.2f));
+            // Kral meydanda bekliyor: zehir şişesiyle kahramanı sersemletir, Gnasher'ı üstümüze salıp kaçar
+            GameManager.I.Cutscene(true);
+            var kingA = FleeingKing.Spawn(transform, AP(new Vector3(0, 0, 6), new Vector3(0, 0, 22)), 180);
+            Fx.Pillar(kingA.transform.position, new Color(0.7f, 0.3f, 1f), 10f, 0.8f, 1.2f);
+            yield return CineSay(kingA.transform, 1.4f, 7f,
+                new Line("king", "Hehehe! You got past my poison, kitty? Impressive... but not impressive enough!"),
+                new Line("hero", "Gnawrath! Give back the Moonstone!"));
+            CameraRig.I.target = hero.transform;
+            yield return kingA.ThrowFlask(hero.unit.Pos, new Color(0.45f, 0.95f, 0.25f));
+            hero.unit.rig?.Play("hit", 1f);
+            FloatingText.Show(hero.unit.Pos + Vector3.up * 2.4f, "STUNNED", new Color(1f, 0.95f, 0.5f), 1.1f);
+            var dizzy = Fx.Loop(hero.transform, Vector3.up * 2.1f, new Color(1f, 0.95f, 0.5f), 12, 0.5f, 0.12f, 0.8f, 0f, 0.35f, true);   // başın üstünde dönen yıldızlar
+            PostFX.I?.Flash(0.6f);
+            yield return new WaitForSeconds(0.6f);
             yield return Say(
-                new Line("rat", "Captain Gnasher is here! I cover the king's escape, kitty!"),
-                new Line("hero", "Then I'll tie a knot in your tail first, captain."));
+                new Line("hero", "Ugh... my head... the ground is spinning..."),
+                new Line("king", "Sleep tight, kitty! GNASHER! Take care of our guest while I carry the Moonstone home!"));
+            var cap = (BossAI)EnemyAI.Spawn(Models.RatKind.Kaptan, AP(new Vector3(0, 0, 9), new Vector3(0, 0, 24)), 180, transform);
+            Story.Entrance(cap.unit, new Color(1f, 0.4f, 0.2f));
+            yield return new WaitForSeconds(0.8f);
+            FleeingKing.SmokeBomb(kingA.transform.position);
+            Destroy(kingA.gameObject);
+            yield return CineSay(cap.transform, 1.8f, 8f,
+                new Line("gnasher", "With pleasure, my king! Hehehe... wake up, kitty. Time to lose!"),
+                new Line("hero", "You first, captain. I'll tie a knot in your tail!"));
+            CameraRig.I.target = hero.transform;
+            CameraRig.I.SnapTo(hero.transform.position);
+            GameManager.I.Cutscene(false);
+            hero.unit.Stun(1.5f);   // dövüş sersem başlar: ilk saniyeler kaç ya da dayan
+            if (dizzy != null) Destroy(dizzy.gameObject, 1.6f);
             UI.I.Toast("Tip: the Captain marks a red line on the ground before he charges. Step aside!");
             cap.onPhase = ph => UI.I.Toast("Gnasher called his crew!");
             yield return Story.BossFight(cap, "Defeat Captain Gnasher");

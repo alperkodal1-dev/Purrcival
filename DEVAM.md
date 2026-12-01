@@ -139,3 +139,13 @@ Oyunun tamamı bu repodadır (Unity 6000.0.32f1, URP). Hikaye: `HIKAYE.md`, Unit
 - **Muhafız arenası** artık koddan Ay Tapınağı avlusu (`LevelBuilder.MoonTempleArena`, `EnterArena("MoonTemple", ..., 60, 15)`): yosunlu taş meydan, parlayan hilal mühür + mor bozulma çatlakları, kırık sütun halkası, yıkık duvarlar, mavi alevli mangallar, mor kristaller, sunak + iki kedi heykeli. TempleArena kullanılmıyor.
 - **Muhafız Yer Sarsıntısı:** 7.5 m alan, 5 sn geri sayım, sonunda alanda kalan ölür (Ay Adımı ile kurtulunur); her 4. yetenek, 2. evrede her 3.
 - Bu iki madde de oyunda denenmedi.
+
+## 1.12 sabah — son eklenenler (hiçbiri oyunda denenmedi)
+- **Corrupted Guardian modeli** (kullanıcının Tripo GLB'si) → `Resources/Models/Guardian.fbx` + `Models/Tex/Guardian_Base|_Normal.jpg`. İskelet: `Tools/blender/auto_rig.py` artık animasyon kaynağı olarak Mixamo adlı FBX de alır (Aldric.fbx klipleri: Idle, Run, Attack, Cast, Hit, Death). Komut: `blender -b --python Tools/blender/auto_rig.py -- <glb> Assets/KediSovalye/Resources/Models/Aldric.fbx <Guardian.fbx> <önizleme> "Idle=Armature|Armature|Idle:0.8,Run=...:0.8,Attack=...:0.85,Cast=...,Hit=...,Death=..."`. Unity'de: import sonrası `Kedi Şövalye → Karakter Animasyonlarını Yenile` gerekebilir; boy 5.2 m (`Models.Guardian`).
+- **B1 boss girişi:** meydanda Kral bekler, konuşur, zehir şişesiyle kahramanı sersemletir, Gnasher'ı çağırıp duman bombasıyla kaçar; Gnasher konuşur, dövüş kahraman 1.5 sn sersemken başlar.
+- **Gnasher'a özel yetenek:** Zehir Şişesi Yağmuru (3 şişe, evre 2'de 5), düştüğü yerde 6 sn zehir gölcüğü (`PoisonPuddle`). Sabit sıra: evre 1 Hücum→Sarsma→Zehir→Hücum→Üçlü, evre 2 Hücum→Zehir→Üçlü→Sarsma→Zehir.
+- **Gnasher arenası zehir temalı:** kaynayan yeşil kazanlar, iksir tezgâhları (renkli şişeler), devrilmiş zehir fıçıları + birikintiler, yeşil sis.
+
+## SIRADAKİ (kullanıcı istedi, başlanmadı)
+- **Ganimet ve çanta (WoW tarzı):** yere düşen eşya RPG eşya simgesi olarak görünsün; çantada her eşyanın yerleşeceği yuva belli olsun; ilk ganimette oyuncuya yerleştirmeyi gösteren rehber (ok + vurgu); çanta arayüzü daha sade, daha küçük simgeler, World of Warcraft tarzı karakter/ekipman sayfası (solda/sağda yuvalar, ortada karakter, altta çanta ızgarası). İlgili kod: `UI.ShowInventoryArt`, `LootDrop`, `Gear`, `PackLinks.Icon`.
+- Unity kapalıyken botla tüm oyunu doğrula (`AutoBuild` + `Purrcival.exe -autoplay`).
