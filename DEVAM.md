@@ -154,3 +154,11 @@ Oyunun tamamı bu repodadır (Unity 6000.0.32f1, URP). Hikaye: `HIKAYE.md`, Unit
 - `UI/CharacterSheet.cs` (`UI` artık partial): solda karakter sayfası (Miğfer/Kolye/Zırh sol, Yüzük/Çizme/Kalıntı sağ, Silah altta, ortada 3D kahraman, statlar), sağda 5x4 küçük simgeli çanta ızgarası + bilgi kartı. Kuşanılan eşya çantada durmaz. Eşya seçilince/sürüklenince gideceği yuva yeşil parlar (`SlotGlow`). Eski `ShowInventoryArt` kodu duruyor ama kullanılmıyor.
 - `UI/ItemIcons.cs`: paket simgesi yoksa koddan WoW tarzı simge (nadirlik çerçevesi + yuva silueti); boş yuvalarda soluk siluet. Yerdeki ganimet de artık hep bu simge.
 - İlk ganimet rehberi (`SaveData.lootTutorialDone`): HUD Bag düğmesi nabız atar, çantada yeni eşyanın üstünde zıplayan ok + hedef yuva parlar; kuşanınca biter.
+
+## 1.12 öğle — kullanıcı testine verildi (hiçbiri oyunda denenmedi)
+- Ara sahneler: `GameManager.Cutscene` artık sinema bantlarını da açar; `ChapterBase.CinematicSay(focus, dist, lines)`. Muhafız avlunun kuzey kapısında belirir → sinematik diyalog.
+- Sakin müzikler CC0 akustik/ambient (Meadow Thoughts, Forest Ambience, Rising Moon, Dark Shrine Loop, Lament for a Warrior's Soul); eskiler `AudioArchive/`. Gnasher boss müziği aynı.
+- Ganimet azaltıldı: Bölüm I en fazla 2 silah, bölüm başı sınır 3/4; efsanevi sadece bosstan, en fazla 2. Destansı/efsanevi ekipman takıldığı kemikte parlar (`GearVisuals.Aura`).
+- WoW tarzı HUD: sol üst birim çerçevesi + Çanta/menü, sağda mini harita + altın/iksir + görev takipçisi, altta ortada eylem çubuğu, sağ altta saldırı, etkileşim şeridi çubuğun üstünde.
+- Gnasher arenası: kullanıcının Tripo GLB'si `Resources/Props/GnasherArena.glb` (ölçek 48, halka 15 — tahmini, ekranda kontrol edilmeli).
+- "Free Epic Fantasy Music Pack" aslında Free Music 01 ile aynı içerik çıktı.
