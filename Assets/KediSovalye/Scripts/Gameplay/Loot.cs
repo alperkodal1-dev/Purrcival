@@ -145,21 +145,13 @@ namespace KediSovalye
         {
             if (Hero.I == null || u.team != Team.Enemy) return;
             int tier = GameManager.I != null ? Mathf.Clamp(GameManager.I.Chapter, 0, 4) : 0;
-            // Az ve anlamlı ganimet: sıradan düşman hiç düşürmez; elit bölümde en fazla 1 eşya (%30);
-            // boss her zaman 1 eşya: Bölüm I'de silah, sonraki bölümlerde bölüm başına 1 efsanevi (yoksa destansı).
+            // Ganimet sadece bossta: bölüm başına tek bir efsanevi eşya (yoksa destansı), cesedin yerinde beliren hazine sandığında
             if (GameManager.I != null && GameManager.I.Chapter != dropChapter) { dropChapter = GameManager.I.Chapter; dropsThisChapter = 0; legendThisChapter = false; }
-            if (!u.isBoss && !u.isElite) return;
-            if (!u.isBoss && (dropsThisChapter >= 1 || Random.value > 0.3f)) return;
-            Rarity min = u.isBoss ? (tier == 0 ? Rarity.Nadir : legendThisChapter ? Rarity.Destansi : Rarity.Efsanevi) : Rarity.Siradan;
-            var id = Roll(tier, min, u.isBoss);
-            if (id == null && u.isBoss && min == Rarity.Efsanevi) id = Roll(tier, Rarity.Destansi, true);   // efsanevi kalmadıysa destansı
-            if (id != null && (Gear.Get(id)?.rarity == Rarity.Efsanevi || (Gear.Get(id) == null && Items.Get(id).rarity == Rarity.Efsanevi))) legendThisChapter = true;
-            // Ganimet cesedin içine değil, ekranda sağ yana fırlayıp yere düşer (boss'ta daha uzağa)
-            var cam = CameraRig.I != null ? CameraRig.I.cam.transform : null;
-            var side = cam != null ? cam.right.Flat().normalized : Vector3.right;
-            var back = cam != null ? -cam.forward.Flat().normalized : Vector3.back;
-            float far = u.isBoss ? u.radius + 3.2f : u.radius + 1.6f;
-            if (id != null) { dropsThisChapter++; LootDrop.Spawn(u.Pos, World.Resolve(u.Pos + side * far + back * 0.8f, 0.6f), id, u.isBoss); }
+            if (!u.isBoss || legendThisChapter) return;
+            var id = Roll(tier, Rarity.Efsanevi, true) ?? Roll(tier, Rarity.Destansi, true);
+            if (id == null) return;
+            legendThisChapter = true; dropsThisChapter++;
+            BossChest.Spawn(u.Pos, Hero.I.unit.Pos, id);
         }
 
         /// <summary>Henüz sahip olunmayan, bölüme uygun bir eşya seçer (kılıç ya da ekipman). Hepsi varsa null.</summary>

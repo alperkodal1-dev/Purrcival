@@ -149,6 +149,7 @@ namespace KediSovalye
         // ---------------------------------------------------------------- Görev yönlendirici
         // Kahramanın etrafında, görevin hedefine dönen altın ok. Hedef: gidilecek nokta / alınacak eşya / en yakın kalan düşman.
         protected Vector3? guideTarget;
+        public void SetGuide(Vector3? p) => guideTarget = p;
         protected List<EnemyAI> guideEnemies;
         public Vector3? GuideTarget => guideTarget;   // Otomatik test botu için
         /// <summary>Geliştirici/test botu: bölümün o anki bulmacasını çözülmüş say.</summary>

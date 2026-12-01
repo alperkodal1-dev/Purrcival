@@ -634,6 +634,30 @@ namespace KediSovalye
             UISkin.Button(panel, "OK", new Vector2(0.5f, 0), new Vector2(swordId != null && newSword ? 170 : 0, 70), new Vector2(300, 80), () => CloseModal(panel));
         }
 
+        /// <summary>Sandıktan çıkan eşya: büyük simge (nadirlik halesi + altın çerçeve), ad, nadirlik, özellikler; Kuşan / Çantaya Koy.</summary>
+        public void ShowItemLoot(string id, System.Action done)
+        {
+            var gd = Gear.Get(id); var sw = gd == null ? Items.Get(id) : null;
+            Color rc = Loot.ColorOf(id);
+            var panel = Modal("Treasure!", 900, 560);
+            var box = UISkin.Rect("simge", panel, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -100), new Vector2(150, 150));
+            UISkin.Img(UISkin.Stretch("hale", box, -40), UISkin.Radial, new Color(rc.r, rc.g, rc.b, 0.7f)).raycastTarget = false;
+            UISkin.Img(box, UISkin.GoldSlot, Color.white).type = Image.Type.Sliced;
+            var ri = UISkin.Stretch("i", box, 8).gameObject.AddComponent<RawImage>(); ri.texture = ItemIcons.Get(id); ri.raycastTarget = false;
+            box.gameObject.AddComponent<UIPulse>();
+            string rarity = gd != null ? Items.RarityName(gd.rarity) : sw.RarityName;
+            string stats = gd != null ? gd.StatLine() : $"+{sw.bonusDamage} {Loc.T("damage")}, +{Mathf.RoundToInt(sw.bonusCrit * 100)}% {Loc.T("crit")}";
+            string lore = Loc.T(gd != null ? gd.lore : sw.lore);
+            var t = UISkin.Label(UISkin.Rect("m", panel, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -60), new Vector2(800, 190)),
+                $"<size=38><color=#{ColorUtility.ToHtmlStringRGB(rc)}>{Loc.T(Loot.NameOf(id))}</color></size>\n<size=22><color=#{ColorUtility.ToHtmlStringRGB(rc)}>{Loc.T(rarity)}</color> · {Loc.T(gd != null ? gd.SlotName : "Sword")}</size>\n{stats}\n<size=20><i><color=#d8c890>\"{lore}\"</color></i></size>", 26, UISkin.Parchment);
+            UISkin.WowButton(panel, "Equip", new Vector2(0.5f, 0), new Vector2(-170, 66), new Vector2(300, 78), () =>
+            {
+                if (gd != null) Gear.Equip(id); else hero?.Equip(id);
+                CloseModal(panel); done?.Invoke();
+            }, 30);
+            UISkin.Button(panel, "To Bag", new Vector2(0.5f, 0), new Vector2(170, 66), new Vector2(300, 78), () => { CloseModal(panel); done?.Invoke(); }, 28);
+        }
+
         public void ShowRelic(RelicDef r)
         {
             var panel = Modal("New Power!", 900, 480);

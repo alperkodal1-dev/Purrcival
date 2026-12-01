@@ -123,6 +123,16 @@ namespace KediSovalye
             // Boss'un son sözleri
             var dl = boss != null ? boss.DefeatLines() : null;
             if (dl != null && UI.I != null) { bool dd = false; UI.I.Dialogue(dl, () => dd = true); while (!dd) yield return null; }
+            // Hazine sandığı: açılıp ganimet alınana kadar bekle (yön oku sandığı gösterir)
+            var chest = BossChest.Last;
+            if (chest != null && !chest.taken)
+            {
+                UI.I.SetObjective("Open the treasure chest");
+                GameManager.I.current?.SetGuide(chest.transform.position);
+                while (chest != null && !chest.taken) yield return null;
+                GameManager.I.current?.SetGuide(null);
+                BossChest.Last = null;
+            }
             // Zafer: boss müziği söner, bölümün kendi müziğine dönülür (son bölümün finali kendi müziğini seçer)
             if (!string.IsNullOrEmpty(prevMusic) && prevMusic != "boss" && prevMusic != "final") AudioFX.PlayMusic(prevMusic);
         }
