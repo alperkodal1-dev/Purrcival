@@ -97,6 +97,13 @@ namespace KediSovalye
             var sd = Models.AldricSword;
             sd.glow *= 0.18f;   // menüde gövdeyi örtmesin: hafif parıltı
             float s = Mathf.Max(0.2f, (grip.y - sole) / (0.13f + sd.bladeLength));   // ucu tam yere değsin
+            // Eller topuzda: kılıç, kabzanın ucu (topuz) avuçlara gelecek kadar aşağı iner; boy buna göre yeniden ölçülür
+            for (int i = 0; i < 2; i++)
+            {
+                var g2 = grip - Vector3.up * (sd.modelHiltLength * 0.45f * s);
+                s = Mathf.Max(0.2f, (g2.y - sole) / (0.13f + sd.bladeLength));
+                if (i == 1) grip = g2;
+            }
             planted = new GameObject("YereSapliKilic").transform;
             planted.SetParent(transform, false);
             planted.SetPositionAndRotation(grip, Quaternion.LookRotation(transform.forward, Vector3.down));   // ağız aşağı
@@ -112,15 +119,14 @@ namespace KediSovalye
         /// </summary>
         public IEnumerator Action()
         {
+            // Poz hiç değişmez (kollar bozulmasın): Aldric kılıcı önünde yere saplı, iki eli kabzanın topuzunda durur.
+            // Sadece gözleri parlar ve kılıçtan mavi güç dalgası yükselir.
             if (planted != null)
-                Fx.Burst(new Vector3(planted.position.x, transform.position.y + 0.05f, planted.position.z), new Color(0.55f, 0.45f, 0.35f, 0.8f), 24, 1.8f, 0.22f, 0.7f, -0.6f, false, 0.3f);
-            var anim = rig != null ? rig.animator : GetComponentInChildren<Animator>();
-            if (graph.IsValid()) graph.Destroy();
-            bool ok = TitleClip.Play(this, anim, "titleraise", "Assets/KediSovalye/Resources/Models/Aldric.fbx", out graph, false);
-            if (!ok) TitleClip.Play(this, anim, "titlestand", "Assets/KediSovalye/Resources/Models/Aldric.fbx", out graph);   // klip yoksa duruş sürsün (bozulmasın)
-            hL = Models.FindDeep(transform, "mixamorig:LeftHand"); hR = Models.FindDeep(transform, "mixamorig:RightHand");
-            raising = ok && planted != null && hL != null && hR != null;
-            AudioFX.Play("swing", 0.45f, 0);
+            {
+                Fx.Burst(new Vector3(planted.position.x, transform.position.y + 0.05f, planted.position.z), new Color(0.45f, 0.85f, 1f), 30, 2.2f, 0.2f, 0.7f, -0.4f, true, 0.3f);
+                Fx.Shockwave(new Vector3(planted.position.x, transform.position.y + 0.05f, planted.position.z), new Color(0.45f, 0.85f, 1f), 3f, 0.5f);
+            }
+            AudioFX.Play("magic", 0.45f, 0);
             foreach (var l in GetComponentsInChildren<Light>()) if (l.name == "GozIsigi") { l.intensity *= 3f; l.range *= 1.8f; }
             yield return new WaitForSecondsRealtime(0.6f);
             if (planted != null) Fx.Burst(planted.position + Vector3.up * 0.8f, new Color(0.45f, 0.85f, 1f), 55, 4f, 0.2f, 0.7f, 0f, true, 0.3f);

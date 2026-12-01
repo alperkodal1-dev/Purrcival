@@ -240,7 +240,7 @@ namespace KediSovalye
         /// Tripo arena modelini ana haritadan uzakta kurar, zemin yüksekliğini ışın atarak bulur,
         /// ekranı karartıp kahramanı (ve yakındaki dostları) arenaya taşır.
         /// </summary>
-        protected IEnumerator EnterArena(string prop, string backdrop, Color lightColor, float scale = 60f, float ringR = 21f)
+        protected IEnumerator EnterArena(string prop, string backdrop, Color lightColor, float scale = 60f, float ringR = 21f, bool stayDark = false)
         {
             var origin = new Vector3(600f, 0, 0);
             // "VillageSquare": koddan kurulan köy meydanı (Tripo VillageGate sadece tabansız çit halkasıydı)
@@ -292,7 +292,7 @@ namespace KediSovalye
             CameraRig.I.SnapTo(hero.transform.position);
             arena = origin;
             yield return new WaitForSeconds(0.2f);
-            yield return UI.I.FadeTo(0f, 0.6f, Color.black);
+            if (!stayDark) yield return UI.I.FadeTo(0f, 0.6f, Color.black);
         }
 
         /// <summary>Arena içindeki konum (arena yoksa verilen yedek konum).</summary>

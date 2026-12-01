@@ -194,15 +194,29 @@ namespace KediSovalye
                 new Line("king", "Sleep tight, kitty! My captain Gnasher is waiting for you in the square. Hehehe!"));
             // Kral kediyi yerde bırakıp kuzeye kaçar, dumanla kaybolur
             yield return kingA.Escape(new[] { kp + Vector3.forward * 6f }, 8f, "Bye-bye, furball!");
-            yield return new WaitForSeconds(0.8f);
-            hero.unit.rig?.GetUp();
+            // Zehir etkisini gösterir: görüntü yavaşça kararır, kedi bayılır; fareler onu meydana sürükler
+            yield return new WaitForSeconds(0.6f);
+            yield return Say(new Line("hero", "I can't... keep my eyes... open..."));
+            yield return UI.I.FadeTo(1f, 1.6f, Color.black);
+            yield return Say(new Line("", "The dazed knight collapses. Laughing rats drag him through the streets to the village square..."));
             if (stars) Destroy(stars.gameObject);
             CameraRig.I.EndOrbit();
 
             // Gnasher arenası
-            if (Resources.Load<GameObject>("Props/GnasherArena") != null) yield return EnterArena("GnasherArena", "Pawhaven", new Color(0.7f, 1f, 0.55f), 48f, 15f);
-            else yield return EnterArena("VillageSquare", "Pawhaven", new Color(1f, 0.8f, 0.55f), 60f, 15f);
-            var cap = (BossAI)EnemyAI.Spawn(Models.RatKind.Kaptan, AP(new Vector3(0, 0, 9), new Vector3(0, 0, 24)), 180, transform);
+            if (Resources.Load<GameObject>("Props/GnasherArena") != null) yield return EnterArena("GnasherArena", "Pawhaven", new Color(0.7f, 1f, 0.55f), 48f, 15f, true);
+            else yield return EnterArena("VillageSquare", "Pawhaven", new Color(1f, 0.8f, 0.55f), 60f, 15f, true);
+            // Meydanda uyanış: kedi yerde, başında yıldızlar; Gnasher tepesinde dikilir, sonra kedi doğrulur
+            hero.unit.rig?.Die();
+            var stars2 = StunStars.Attach(hero.transform, 1.1f);
+            var cap = (BossAI)EnemyAI.Spawn(Models.RatKind.Kaptan, World.Resolve(hero.unit.Pos + Vector3.forward * 4.5f, 1f), 180, transform);
+            cap.unit.FaceInstant(hero.unit.Pos - cap.unit.Pos);
+            GameManager.I.Cutscene(true);
+            CameraRig.I.Showcase((hero.unit.Pos + cap.unit.Pos) / 2f + Vector3.up * 1f, 9f, 40f);
+            yield return UI.I.FadeTo(0f, 1.4f, Color.black);
+            yield return Say(new Line("gnasher", "Wakey wakey, kitty! Welcome to MY square!"));
+            hero.unit.rig?.GetUp();
+            yield return new WaitForSeconds(0.6f);
+            if (stars2) Destroy(stars2.gameObject);
             Story.Entrance(cap.unit, new Color(1f, 0.4f, 0.2f));
             yield return new WaitForSeconds(0.8f);
             yield return CinematicSay(cap.transform.position, 9f,
