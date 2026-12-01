@@ -230,7 +230,6 @@ namespace KediSovalye
             // Ay Taşı yükselir, tutulma biter: gökten ay ışığı iner
             var stone = KS.Node("AyTasi", transform, nyxPos + Vector3.up * 0.5f);
             MoonCrystal(stone);
-            var sl = stone.gameObject.AddComponent<Light>(); sl.type = LightType.Point; sl.color = KS.Hex("bfe8ff"); sl.range = 14f; sl.intensity = 3f;
             CameraRig.I.Shot(nyxPos - toNyx * 6f + Vector3.up * 1.5f, nyxPos - toNyx * 4.5f + Vector3.up * 1.2f, nyxPos + Vector3.up * 2.5f, 4f);
             for (float k = 0; k < 1f; k += Time.deltaTime / 2.5f) { stone.position = nyxPos + Vector3.up * Mathf.Lerp(0.5f, 2.6f, k * (2 - k)); stone.Rotate(0, 90 * Time.deltaTime, 0); yield return null; }
             PostFX.I?.SetEclipse(false);
@@ -350,7 +349,7 @@ namespace KediSovalye
             {
                 var sh = KS.Part(t, KS.Sphere, glass, new Vector3(Mathf.Cos(i * 2.1f) * 0.6f, 0.3f + i * 0.12f, Mathf.Sin(i * 2.1f) * 0.6f), new Vector3(0.08f, 0.14f, 0.08f));
             }
-            var l = t.GetComponent<Light>() ?? t.gameObject.AddComponent<Light>();
+            var l = t.GetComponent<Light>(); if (l == null) l = t.gameObject.AddComponent<Light>();
             l.type = LightType.Point; l.color = KS.Hex("9fdcff"); l.range = 12f; l.intensity = 3.2f; l.shadows = LightShadows.None;
             Fx.Loop(t, new Vector3(0, 0.3f, 0), KS.Hex("bfe8ff"), 10, 0.5f, 0.08f, 1.4f, -0.4f, 0.6f, true);
         }
