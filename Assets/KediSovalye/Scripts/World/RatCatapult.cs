@@ -15,6 +15,7 @@ namespace KediSovalye
         Transform arm;
         float fireT = 3f;
         bool silenced;
+        public Unit unit;   // mancınığın kendisi: saldırılıp yıkılabilir
 
         public static RatCatapult Spawn(Transform parent, Vector3 pos, float yaw, List<EnemyAI> crewOut)
         {
@@ -34,6 +35,16 @@ namespace KediSovalye
                 KS.Part(c.arm, KS.Cube, wood, new Vector3(0, 0.1f, -1.2f), new Vector3(0.22f, 0.22f, 2.6f));
                 KS.Part(c.arm, KS.Sphere, Mat.Lit(KS.Hex("6e6a66"), 0, 0.2f), new Vector3(0, 0.35f, -2.4f), Vector3.one * 0.5f);
             }
+            // Kendi canı olan, kımıldamayan düşman birimi: kahraman (ve Aldric) mancınığı da yıkabilir
+            var u = root.gameObject.AddComponent<Unit>();
+            float chap = GameManager.I != null ? GameManager.I.Chapter : 0;
+            u.team = Team.Enemy; u.displayName = "Rat Catapult"; u.immovable = true;
+            u.maxHp = u.hp = 320f * (1f + chap * 0.35f); u.armor = 6; u.damage = 0; u.attackRange = 0; u.moveSpeed = 0;
+            u.radius = 1.35f; u.hpBarHeight = 3.1f; u.showHpBar = true; u.xpReward = 60; u.goldReward = 8; u.isElite = true;
+            u.Init(null, new Color(1f, 0.45f, 0.2f), 1.4f);
+            u.maxHp = 320f * (1f + chap * 0.35f); u.hp = u.maxHp;
+            u.Died += c.OnDestroyed;
+            c.unit = u;
             for (int i = 0; i < 2; i++)
             {
                 var side = root.right * (i == 0 ? -1.6f : 1.6f) - root.forward * 0.6f;
@@ -47,7 +58,8 @@ namespace KediSovalye
         void Update()
         {
             if (silenced) return;
-            if (crew.TrueForAll(e => e == null || e.unit.Dead)) { StartCoroutine(Burn()); silenced = true; return; }
+            // Mürettebatı ölen mancınık susar ve yıkılır
+            if (crew.TrueForAll(e => e == null || e.unit.Dead)) { if (unit != null && !unit.Dead) unit.TakeDamage(unit.hp + 9999f, Hero.I != null ? Hero.I.unit : null, false, false); else { StartCoroutine(Burn()); silenced = true; } return; }
             if (!GameManager.CanControl || Hero.I == null || Hero.I.unit.Dead) return;
             var hp = Hero.I.unit.Pos;
             float d = KS.FlatDist(transform.position, hp);
@@ -95,6 +107,20 @@ namespace KediSovalye
             foreach (var u in Unit.InRadius(to, 2.3f, Team.Player)) u.TakeDamage(28, null);
             yield return new WaitForSeconds(0.6f);
             if (arm) for (float t = 0; t < 0.8f; t += Time.deltaTime) { arm.localRotation = Quaternion.Euler(Mathf.Lerp(70f, 0f, t / 0.8f), 0, 0); yield return null; }
+        }
+
+        void OnDestroyed(Unit self, Unit killer)
+        {
+            if (silenced) return;
+            silenced = true;
+            if (Hero.I != null) { Hero.I.AddXp(unit.xpReward); SaveSystem.Data.gold += unit.goldReward; }
+            FloatingText.Show(transform.position + Vector3.up * 3.2f, "Catapult destroyed!", new Color(1f, 0.75f, 0.3f), 1.1f);
+            CameraRig.I?.Shake(0.15f, 0.25f);
+            foreach (var e in crew) if (e != null && !e.unit.Dead) e.Alert();
+            StartCoroutine(Burn());
+            // Yıkılınca kol ve gövde çöker
+            if (arm) arm.localRotation = Quaternion.Euler(25f, 0, 15f);
+            transform.rotation *= Quaternion.Euler(0, 0, 8f);
         }
 
         IEnumerator Burn()

@@ -44,8 +44,9 @@ namespace KediSovalye
             if (!enraged && HpPct < EnrageAt) { enraged = true; StartCoroutine(Enrage()); return; }
             CheckPhases();
             if (busy) return;
-            skillT -= Time.deltaTime * (enraged ? 1.5f : 1f);
-            if (skillT <= 0) { skillT = SkillInterval() * Pace; var sk = UseSkill(); Announce(SkillName(sk)); StartCoroutine(sk); }
+            RollNext();   // DBM: sıradaki yetenek önceden belli (zamanlayıcı çubuğu)
+            skillT -= Time.deltaTime * (enraged ? 1.3f : 1f);
+            if (skillT <= 0) { ResetSkillTimer(); var sk = TakeNext(); Announce(SkillName(sk), 1.6f); StartCoroutine(sk); RollNext(); }
         }
 
         protected virtual float SkillInterval() => 4f;
@@ -61,9 +62,11 @@ namespace KediSovalye
             { "DiveClaw", "Dive Claw" }, { "WingGust", "Wing Gust" }, { "Fireballs", "Fireballs" }, { "SkyFire", "Sky Fire" },
             { "Breath", "Flame Breath" }, { "InfernoSpin", "Inferno Vortex" }, { "TailSweep", "Tail Sweep" }, { "Meteors", "Meteor Rain" },
             { "Bolts", "Shadow Bolts" }, { "WingGale", "Wing Storm" }, { "Eclipse", "Eclipse" }, { "MoonRain", "Moon Rain" },
+            { "CleavingSwipe", "Cleaving Swipe" }, { "LunarEclipse", "Lunar Eclipse" }, { "FlameCone", "Flame Breath" }, { "SearingBrand", "Searing Brand" },
+            { "DarkMending", "Dark Mending" }, { "PlagueMark", "Plague Mark" }, { "UmbralCollapse", "Umbral Collapse" },
         };
         /// <summary>Yetenek coroutine'inin adı (derleyicinin ürettiği "&lt;Breath&gt;d__12" sınıf adından).</summary>
-        static string SkillName(IEnumerator e)
+        protected static string SkillName(IEnumerator e)
         {
             if (e == null) return null;
             var n = e.GetType().Name; int a = n.IndexOf('<'), b = n.IndexOf('>');
@@ -71,7 +74,7 @@ namespace KediSovalye
             var key = n.Substring(a + 1, b - a - 1);
             return SkillNames.TryGetValue(key, out var v) ? v : key;
         }
-        public void Announce(string name) { if (string.IsNullOrEmpty(name)) return; castName = name; castStart = Time.time; }
+        public void Announce(string name) => Announce(name, 1.6f);
 
         // ---------------------------------------------------------------- Dövüş içi diyaloglar
         // Evre geçişinde, öfkede ve yenilince kısa konuşma (dövüş o sırada durur). null = konuşma yok.
@@ -120,6 +123,7 @@ namespace KediSovalye
         /// <param name="burn">0'dan büyükse vuruş yerinde bu kadar saniye yanan alev alanı kalır (GroundFire).</param>
         protected IEnumerator CircleStrike(Vector3 pos, float r, float delay, float dmg, Color c, bool waitHere = true, float burn = 0f)
         {
+            delay *= TelegraphMul;   // acelesiz: uyarılar daha uzun
             Fx.Telegraph(pos, r, delay, new Color(c.r, c.g, c.b, 0.75f));
             if (waitHere) yield return new WaitForSeconds(delay);
             else { StartCoroutine(DelayedStrike(pos, r, delay, dmg, c, burn)); yield break; }
@@ -186,15 +190,21 @@ namespace KediSovalye
             new Line("hero", "Tell him I'm coming for the Moonstone.") };
 
         // 0 Hücum, 1 Yer Sarsma, 2 Üçlü Darbe, 3 Zehir Şişesi Yağmuru (Gnasher'a özel)
-        static readonly int[] Rotation1 = { 0, 1, 3, 0, 2 };
-        static readonly int[] Rotation2 = { 0, 3, 2, 1, 3 };
+        // 4 Yaran Savuruş (önden koni, heroic): arkasına/yanına geç
+        static readonly int[] Rotation1 = { 0, 4, 1, 3, 0, 2 };
+        static readonly int[] Rotation2 = { 0, 3, 4, 2, 1, 3 };
         int step;
 
         protected override IEnumerator UseSkill()
         {
             var rot = phase >= 1 ? Rotation2 : Rotation1;
             int s = rot[step++ % rot.Length];
-            return s == 0 ? Charge() : s == 1 ? Slam() : s == 2 ? TripleSlam() : PoisonBarrage();
+            return s == 0 ? Charge() : s == 1 ? Slam() : s == 2 ? TripleSlam() : s == 4 ? CleavingSwipe() : PoisonBarrage();
+        }
+
+        IEnumerator CleavingSwipe()
+        {
+            yield return FrontalCone("Cleaving Swipe", 100f, 6.5f, 1.6f, 42f, new Color(1f, 0.35f, 0.15f));
         }
 
         /// <summary>
@@ -486,6 +496,7 @@ namespace KediSovalye
             // Her dördüncü yetenek: ölümcül Yer Sarsıntısı (ikinci evrede her üçüncü)
             skillCount++;
             if (skillCount % (phase >= 1 ? 3 : 4) == 0) return Earthquake();
+            if (skillCount % 5 == 3) return LunarEclipse();   // heroic: ay ışığı halkalarında dur
             float r = Random.value;
             if (r < 0.35f) return RockThrow();
             if (r < 0.75f) return SpikeField();
@@ -526,6 +537,12 @@ namespace KediSovalye
                 u.TakeDamage(u.maxHp * 10f, unit);
             yield return new WaitForSeconds(1.6f);   // ağır hareketin ardından yorulur: saldırı fırsatı
             busy = false;
+        }
+
+        /// <summary>Ay Tutulması: avlu kararır, üç ay ışığı halkası belirir; halka dışında kalan ağır hasar alır.</summary>
+        IEnumerator LunarEclipse()
+        {
+            yield return SafeZones("Lunar Eclipse", phase >= 1 ? 2 : 3, 2.4f, 4f, 0.6f, new Color(0.45f, 0.15f, 0.75f), new Color(0.75f, 0.9f, 1f));
         }
 
         IEnumerator RockThrow()
@@ -610,9 +627,23 @@ namespace KediSovalye
         protected override IEnumerator UseSkill()
         {
             float r = Random.value;
-            if (r < 0.4f) return DiveClaw();
-            if (r < 0.7f) return WingGust();
+            swSkill++;
+            if (swSkill % 5 == 3) return SearingBrand();   // heroic: damgayı kenara taşı
+            if (r < 0.3f) return DiveClaw();
+            if (r < 0.5f) return WingGust();
+            if (r < 0.75f) return FlameCone();
             return Fireballs();
+        }
+        int swSkill;
+
+        IEnumerator FlameCone()
+        {
+            yield return FrontalCone("Flame Breath", 70f, 9f * Mathf.Max(0.8f, unit.radius / 1.15f), 1.8f, 48f, new Color(1f, 0.45f, 0.1f), "cast");
+        }
+
+        IEnumerator SearingBrand()
+        {
+            yield return MarkTarget("Searing Brand", 5f, 3f, 40f, new Color(1f, 0.4f, 0.1f), 12f, false);
         }
 
         IEnumerator DiveClaw()
@@ -751,6 +782,8 @@ namespace KediSovalye
             float r = Random.value;
             // Faz 1'den itibaren: ortadaki mührün üstüne uçup dönerek alev püskürtür
             if (phase >= 1 && (!didInferno || r < 0.22f)) { didInferno = true; return InfernoSpin(); }
+            nyxSkill++;
+            if (phase >= 1 && nyxSkill % 6 == 3) return UmbralCollapse();   // heroic: gölge çöküşü, ışık halkalarına koş
             if (r < 0.3f) return Breath();
             if (r < 0.55f) return TailSweep();
             if (r < 0.72f) return Meteors();
@@ -865,6 +898,12 @@ namespace KediSovalye
                 new Color(1f, 0.45f, 0.12f), 0f, spin);
             yield return new WaitForSeconds(1.2f); // Yorulur: saldırı fırsatı
             busy = false;
+        }
+
+        int nyxSkill;
+        IEnumerator UmbralCollapse()
+        {
+            yield return SafeZones("Umbral Collapse", 2, 2.8f * Mathf.Sqrt(size), 4.5f, 0.65f, new Color(0.35f, 0.05f, 0.6f), new Color(0.85f, 0.95f, 1f));
         }
 
         IEnumerator TailSweep()

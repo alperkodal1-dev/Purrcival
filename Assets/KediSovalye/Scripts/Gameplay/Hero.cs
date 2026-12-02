@@ -120,16 +120,52 @@ namespace KediSovalye
 
         /// <summary>Bölümlerin hedef seviyesi: I → 1, II → 5, Ara → (Aldric), III → 9, IV → 13. Altındaysa bölüm başında yükseltilir.</summary>
         public static readonly int[] ChapterMinLevel = { 1, 4, 4, 7, 10 };
+        /// <summary>Bölüm seviye tavanı: yetenekler bölüm bölüm açılsın (Bölüm I'de en çok Q/E/C). Tavanda XP birikmez.</summary>
+        public static readonly int[] ChapterMaxLevel = { 3, 6, 6, 9, 13 };
+        /// <summary>Bölüm başında sahip olunabilecek kalıntılar (önceki bölümlerde kazanılanlar).</summary>
+        static readonly string[][] ChapterRelics =
+        {
+            new string[0],
+            new[] { Relics.MoonCloak },
+            new[] { Relics.MoonCloak, Relics.OathSigil },
+            new[] { Relics.MoonCloak, Relics.OathSigil },
+            new[] { Relics.MoonCloak, Relics.OathSigil },
+        };
+        public static int MaxLevelFor(int chapter) => ChapterMaxLevel[Mathf.Clamp(chapter, 0, ChapterMaxLevel.Length - 1)];
+
+        /// <summary>
+        /// Bölüm başı: seviye bölümün aralığına çekilir (eski test kayıtlarında Bölüm I'de seviye 13 → bütün yetenekler açılıyordu).
+        /// Tavan aşılmışsa dereceler sıfırlanır (puan geri verilir), henüz kazanılmamış kalıntılar geri alınır.
+        /// </summary>
         public static void EnsureChapterLevel(int chapter)
         {
             var d = SaveSystem.Data;
-            int min = ChapterMinLevel[Mathf.Clamp(chapter, 0, ChapterMinLevel.Length - 1)];
-            if (d.level < min) { d.level = min; d.xp = 0; SaveSystem.Save(); }
+            int c = Mathf.Clamp(chapter, 0, ChapterMinLevel.Length - 1);
+            bool changed = false;
+            if (d.level < ChapterMinLevel[c]) { d.level = ChapterMinLevel[c]; d.xp = 0; changed = true; }
+            if (d.level > ChapterMaxLevel[c]) { d.level = ChapterMaxLevel[c]; d.xp = 0; changed = true; }
+            int removed = d.relics.RemoveAll(r => (r == Relics.MoonCloak || r == Relics.OathSigil || r == Relics.Bond) && System.Array.IndexOf(ChapterRelics[c], r) < 0);
+            if (removed > 0) changed = true;
+            // Dereceler seviyeye sığmıyorsa ya da kalıntısı/seviyesi olmayan yetenek öğrenilmişse: baştan (puanlar iade)
+            int spent = 0; bool bad = false;
+            foreach (var s in d.skillRanks)
+            {
+                int k = s.IndexOf(':'); if (k <= 0 || s.StartsWith("combo:")) continue;
+                int r = int.Parse(s.Substring(k + 1)); spent += r;
+                string id = s.Substring(0, k);
+                if ((id == "dash" && !d.relics.Contains(Relics.MoonCloak)) || (id == "ulti" && !d.relics.Contains(Relics.OathSigil))) bad = true;
+                int req = id == "spin" ? 2 : id == "light" ? 3 : id == "dash" ? 4 : id == "ulti" ? 8 : id == "shadow" ? 10 : 1;
+                if (d.level < req || (r > 1 && d.level < 1 + (r - 1) * 3)) bad = true;
+            }
+            if (spent > d.level || bad) { d.skillRanks.Clear(); d.skillRanks.Add("cleave:1"); changed = true; }
+            if (changed) SaveSystem.Save();
         }
 
         public float BaseDamage => 16 + Level * 4 + sword.bonusDamage;   // her seviye belirgin güç
 
         public bool isAldric;   // Ara bölüm: oyuncu genç Aldric'i yönetir
+        /// <summary>Yetenek kullanıldıktan sonraki kısa pencere: bu sürede kahramanın vuruşu kesilebilir büyüleri keser.</summary>
+        public static float AbilityHitUntil;
 
         public static Hero Spawn(Vector3 pos, float yaw, bool asAldric = false)
         {
@@ -159,9 +195,9 @@ namespace KediSovalye
             h.abilities = new[]
             {
                 new Ability { id = "cleave", key = "Q", name = "Sword Sweep", desc = "Swings in a wide arc, dealing 2x damage to every enemy in front of you.", cooldown = 4f, manaCost = 15, color = KS.Hex("ffd27a") },
-                new Ability { id = "spin", key = "E", name = "Storm Spin", desc = "Spins with the sword, hitting all nearby enemies 3 times.", cooldown = 9f, manaCost = 30, color = KS.Hex("7ad7ff") },
-                new Ability { id = "light", key = "C", name = "Holy Light", desc = "Restores 35% of your health and halves damage taken for 6 s.", cooldown = 14f, manaCost = 25, color = KS.Hex("fff1a8") },
-                new Ability { id = "dash", key = "Shift", name = "Moon Step", desc = "Power of the Moon Cloak: dash forward, take no damage while dashing, and slam into enemies in your path.", cooldown = 5f, manaCost = 10, color = KS.Hex("6f9bff"), requiresRelic = Relics.MoonCloak },
+                new Ability { id = "spin", key = "E", reqLevel = 2, name = "Storm Spin", desc = "Spins with the sword, hitting all nearby enemies 3 times.", cooldown = 9f, manaCost = 30, color = KS.Hex("7ad7ff") },
+                new Ability { id = "light", key = "C", reqLevel = 3, name = "Holy Light", desc = "Restores 35% of your health and halves damage taken for 6 s.", cooldown = 14f, manaCost = 25, color = KS.Hex("fff1a8") },
+                new Ability { id = "dash", key = "Shift", reqLevel = 4, name = "Moon Step", desc = "Power of the Moon Cloak: dash forward, take no damage while dashing, and slam into enemies in your path.", cooldown = 5f, manaCost = 10, color = KS.Hex("6f9bff"), requiresRelic = Relics.MoonCloak },
                 new Ability { id = "ulti", ult = true, requiresRelic = Relics.OathSigil, key = "R", name = "Aldric's Call", desc = "ULTIMATE: Summons the legendary Aldric the Undying to your side for 25 seconds. His arrival sends out a shockwave.", cooldown = 60f, manaCost = 60, color = KS.Hex("ff9a2e") },
                 new Ability { id = "shadow", key = "V", name = "Shadowstep Execution", reqLevel = 10, desc = "Vanish into shadow, reappear behind a nearby enemy and execute it with both daggers. Does not work on bosses.", cooldown = 18f, manaCost = 35, color = KS.Hex("6fb0ff") },
                 new Ability { id = "combo", ult = true, free = true, requiresRelic = Relics.Bond, key = "T", name = "Moon & Oath Strike", desc = "COMBO: Purrcival leaps into the air as Aldric slams his sword down. Huge area damage and stun. Usable while Aldric is with you.", cooldown = 25f, manaCost = 50, color = KS.Hex("bfe8ff") },
@@ -256,7 +292,9 @@ namespace KediSovalye
         {
             var d = SaveSystem.Data;
             d.xp += xp;
-            while (d.xp >= XpNext)
+            int cap = GameManager.I != null ? MaxLevelFor(GameManager.I.Chapter) : 99;
+            if (d.level >= cap) { d.xp = Mathf.Min(d.xp, XpNext - 1); return; }   // bölüm tavanı: sonraki bölümde devam
+            while (d.xp >= XpNext && d.level < cap)
             {
                 d.xp -= XpNext;
                 d.level++;
@@ -592,6 +630,7 @@ namespace KediSovalye
             if (target != null) unit.FaceInstant(target.Pos - unit.Pos);
 
             Barks.Hero(unit, a.id);
+            AbilityHitUntil = Time.time + (a.id == "spin" ? 1.8f : 1.1f);   // bu sürede yetenek vuruşu büyü keser (WoW kick)
             switch (a.id)
             {
                 case "cleave": StartCoroutine(DoCleave()); break;

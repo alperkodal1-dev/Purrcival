@@ -493,6 +493,7 @@ namespace KediSovalye
             int ch = GameManager.I != null ? GameManager.I.Chapter : -1;
             string model = crenel ? "WallSegment" : ch == 0 ? "VillageWall" : ch == 1 ? "TempleWall" : "WallSegment";
             if (Segmented(model, parent, a, b, h + (crenel ? 0.7f : 0f))) return;
+            if (model == "WallSegment") { CastleKit.Wall(parent, a, b, h, crenel); return; }   // kale duvarı modeli yok: koddan detaylı sur
             float len = KS.FlatDist(a, b);
             var dir = (b - a).Flat().normalized;
             float yaw = Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg;
@@ -507,10 +508,13 @@ namespace KediSovalye
         {
             World.Add(pos, 2f);
             if (Fit("Tower", parent, pos, 0, h + 3.2f) != null) return;
+            CastleKit.Tower(parent, pos, h, roof); return;   // koddan detaylı kule (eski basit silindir aşağıda kalsın diye)
+#pragma warning disable CS0162
             var t = Root("Kule", parent, pos, 0);
             KS.Part(t, KS.Cylinder, m, new Vector3(0, h / 2, 0), new Vector3(3.6f, h / 2, 3.6f));
             KS.Part(t, MeshGen.Cone(12, 2.3f, 3.2f), Mat.Lit(roof, 0, 0.3f), new Vector3(0, h, 0), Vector3.one);
             KS.Part(t, KS.Cube, Mat.Lit(KS.Hex("ffb347"), 0, 0.5f, KS.Hex("ff7a1a") * 2f), new Vector3(0, h * 0.7f, 1.78f), new Vector3(0.4f, 0.7f, 0.1f), shadows: false);
+#pragma warning restore CS0162
         }
 
         public static void Banner(Transform parent, Vector3 pos, float yaw, Color c, string model = "Banner")

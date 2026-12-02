@@ -165,6 +165,21 @@ namespace KediSovalye.EditorTools
             ("Sword",  new[] { "sword", "blade", "saber", "sabre", "dagger", "katana", "weapon", "cleaver" }),
         };
 
+        const string CCS = "Assets/CaptainCatSparrow/ArmorAndJewelry/Icons/", RPG = "Assets/RPG_inventory_icons/";
+        static readonly (string id, string path)[] IconPicks =
+        {
+            ("h_horned",     CCS + "Helmets/Helmet_10.png"),       // Berserker Wolfhelm: koyu çelik miğfer
+            ("a_oath",       CCS + "BodyArmor/BodyArmor_5.png"),   // Eclipse Wyrmplate: süslü mavi-altın göğüslük
+            ("b_moonstride", CCS + "Boots/Boots_5.png"),           // Shadewing Talonboots: koyu kızıl çizme
+            ("am_moon",      CCS + "Necklaces/Necklace_9.png"),    // Ay Tapınağının Kalbi: açık mavi damla kolye
+            ("r_swift",      CCS + "Rings/Ring_2.png"),            // Venomfang Signet: zehir yeşili taşlı yüzük
+            ("r_moon",       CCS + "Rings/Ring_8.png"),            // Moonbead Ring
+            ("cloak_hero",   RPG + "cloaks.PNG"),                  // kedinin pelerini (çanta yuvası)
+            ("relic_" + Relics.MoonCloak, RPG + "cloaks.PNG"),     // Ay Pelerini
+            ("relic_" + Relics.OathSigil, RPG + "rings.PNG"),      // Yemin Mührü (mühür yüzüğü)
+            ("relic_" + Relics.Bond, RPG + "gem.png"),             // Yemin Bağı
+        };
+
         static int LinkIcons(PackLinks links, bool log)
         {
             links.icons.Clear();
@@ -202,8 +217,16 @@ namespace KediSovalye.EditorTools
             }
             var counters = new System.Collections.Generic.Dictionary<string, int>();
             int Next(string slot) { counters.TryGetValue(slot, out var c); counters[slot] = c + 1; return c; }
-            foreach (var g in Gear.All.Values) Give(g.id, g.SlotName, Next(g.SlotName));
-            foreach (var s in Items.Swords.Values) Give(s.id, "Sword", Next("Sword"));
+            // Elle seçilmiş simgeler (eşyanın adına/rengine uygun); listede olmayanlar sıradaki simgeyi alır
+            var picked = new System.Collections.Generic.HashSet<string>();
+            foreach (var (id, path) in IconPicks)
+            {
+                var t = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+                if (t == null) continue;
+                links.icons.Add(new PackLinks.IconLink { key = id, tex = t }); picked.Add(id); found++;
+            }
+            foreach (var g in Gear.All.Values) if (!picked.Contains(g.id)) Give(g.id, g.SlotName, Next(g.SlotName));
+            foreach (var s in Items.Swords.Values) if (!picked.Contains(s.id)) Give(s.id, "Sword", Next("Sword"));
             if (log) foreach (var kv in buckets) Debug.Log($"[Simge] {kv.Key}: {kv.Value.Count} resim");
             return found;
         }

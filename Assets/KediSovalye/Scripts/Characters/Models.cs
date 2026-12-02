@@ -86,8 +86,8 @@ namespace KediSovalye
                         var t = new GameObject(side > 0 ? "SagSirt" : "SolSirt").transform;
                         // Üst sırtta çapraz, kabza omzun üstünde; zırhın/gövdenin içine gömülmesin diye sırttan boşluklu
                         // (yakın çekimde bıçak işlemesi ve kabza görünsün)
-                        t.position = hips.position - parent.forward * (h * 0.1f + CatBackGap) + parent.up * h * 0.07f;
-                        t.rotation = parent.rotation * Quaternion.Euler(8f, 0, 180f + side * 40f);
+                        t.position = hips.position - parent.forward * (h * 0.1f + CatBackGap) + parent.up * 0.24f + parent.right * 0.17f * side;   // kabza sağ omzun üstünde dışarıda (bel hizasına sarkıyordu, bacaklarda kayboluyordu)
+                        t.rotation = parent.rotation * Quaternion.Euler(10f, 0, 180f - side * 42f);   // bıçak sırtın üstünden sol aşağıya çapraz
                         t.SetParent(hips, true); t.localScale = Vector3.one * sc(hips);
                         return t;
                     }
@@ -446,7 +446,7 @@ namespace KediSovalye
         /// <summary>Aldric'in kılıcı (elde, sırtta ve giriş ekranında yere saplı hali aynı).</summary>
         /// <summary>Aldric'in taşıdığı kılıç: çantadan verilen efsanevi kılıç, yoksa kendi alevli iblis kılıcı.</summary>
         public static SwordDef AldricWeapon => !string.IsNullOrEmpty(SaveSystem.Data.aldricSword) && Items.Swords.ContainsKey(SaveSystem.Data.aldricSword) ? Items.Get(SaveSystem.Data.aldricSword) : AldricSword;
-        public const float CatBackGap = 0.12f;      // kedinin sırt hançeri ile sırt arası (m)
+        public const float CatBackGap = 0.25f;      // kedinin sırt hançeri ile sırt arası (m)
         public const float AldricCapeGap = 0.24f;   // sırt soketi ile pelerin arası (m)
         public const float AldricSwordScale = 1.15f;   // Aldric'in boyuna göre (1.55 fazla iriydi, garip tutuyordu)
         public static SwordDef AldricSword => new SwordDef { id = "aldric", bladeColor = KS.Hex("ffb070"), glow = KS.Hex("ff3a00") * 2.0f, guardColor = Pal.Gold, bladeLength = 1.35f, flame = KS.Hex("ff5a14") };

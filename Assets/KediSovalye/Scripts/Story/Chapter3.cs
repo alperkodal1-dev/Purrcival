@@ -62,6 +62,10 @@ namespace KediSovalye
             Props.Wall(transform, new Vector3(-24, 0, 0), new Vector3(-6, 0, 0), 3f, castleStone);
             Props.Wall(transform, new Vector3(6, 0, 2), new Vector3(24, 0, 2), 3f, castleStone);
             Props.Wall(transform, new Vector3(-10, 0, 18), new Vector3(10, 0, 18), 3f, castleStone);
+            // Sur içi mancınıklar (mürettebatlı, yıkılabilir): avlulara taş yağdırır
+            RatCatapult.Spawn(transform, new Vector3(-21f, 0, -12f), 90f, null);
+            RatCatapult.Spawn(transform, new Vector3(21f, 0, -7f), 270f, null);
+            RatCatapult.Spawn(transform, new Vector3(-20f, 0, 23f), 135f, null);
             for (int i = 0; i < 10; i++)
             {
                 var p = new Vector3(rng.Range(-26, 26), 0, rng.Range(-26, 26));

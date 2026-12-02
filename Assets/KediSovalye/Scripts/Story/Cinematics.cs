@@ -115,7 +115,7 @@ namespace KediSovalye
             string prevMusic = AudioFX.BaseTheme;
             AudioFX.PlayMusic(GameManager.I != null && GameManager.I.Chapter >= GameManager.ChapterNames.Length - 1 ? "final" : "boss");
             while (boss != null && !boss.unit.Dead) yield return null;
-            CameraRig.BossFocus = null;
+            CameraRig.BossFocus = null; BossAI.SafeSpots.Clear(); BossAI.MarkOn = false;   // yarıda kalan mekanik kalmasın
             UI.I.SetBoss(null);
             CameraRig.I.HitStop(0.2f);
             PostFX.I?.Flash(1.5f);

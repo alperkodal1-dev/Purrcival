@@ -496,13 +496,21 @@ namespace KediSovalye
                 if (castBar != null)
                 {
                     float ct = bossAI != null && !string.IsNullOrEmpty(bossAI.castName) ? Time.time - bossAI.castStart : 99f;
-                    bool show = ct < 2.2f;
+                    float cd = bossAI != null ? bossAI.castDur : 1.6f;
+                    bool show = ct < cd + 0.6f;
                     castBar.gameObject.SetActive(show);
-                    if (show) { castFill.fillAmount = Mathf.Clamp01(ct / 1.6f); castText.text = Loc.T(bossAI.castName); castFill.color = ct < 1.6f ? KS.Hex("e0a02a") : KS.Hex("ff5a3a"); }
+                    if (show)
+                    {
+                        castFill.fillAmount = Mathf.Clamp01(ct / cd);
+                        // WoW: kesilebilir büyü mor (kalkansız), diğerleri turuncu; bitince kızıl
+                        castText.text = Loc.T(bossAI.castName) + (ct < cd ? "  " + (cd - ct).ToString("0.0") : "");
+                        castFill.color = ct >= cd ? KS.Hex("ff5a3a") : bossAI.castInterruptible ? KS.Hex("b45cff") : KS.Hex("e0a02a");
+                    }
                 }
                 if (bp < 0.25f) bossPortraitBox.localScale = Vector3.one * (1f + 0.05f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 6f)));   // can azalınca portre nabız atar
                 if (boss.Dead) SetBoss(null);
             }
+            UpdateBossTimer();
             UpdateEnemyBars();
             HandleWorldTap();
         }
@@ -514,7 +522,7 @@ namespace KediSovalye
             var cam = CameraRig.I.cam;
             foreach (var e in Unit.All)
             {
-                if (e.Dead || !e.showHpBar || e.team != Team.Enemy || (e.hp >= e.maxHp && !e.isElite)) continue;
+                if (e.Dead || !e.showHpBar || e.team != Team.Enemy || (e.hp >= e.maxHp && !e.isElite && !e.Casting)) continue;
                 var sp = cam.WorldToScreenPoint(e.Pos + Vector3.up * e.hpBarHeight);
                 if (sp.z < 0) continue;
                 if (n >= enemyBars.Count)
@@ -526,6 +534,14 @@ namespace KediSovalye
                     enemyBars.Add(f);
                     var crown = UISkin.Rect("elit", bg, new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(-2, 0), new Vector2(30, 30));
                     crown.gameObject.AddComponent<Image>().sprite = UISkin.AbilityIcon("elite", UISkin.Gold);
+                    // WoW isim çubuğu büyüsü: can barının altında dolan çubuk + büyü adı (kesilebilir = mor)
+                    var cb = UISkin.Rect("buyu", bg, new Vector2(0.5f, 0), new Vector2(0.5f, 1), new Vector2(0, -3), new Vector2(110, 12));
+                    UISkin.Img(cb, UISkin.Bar, new Color(0, 0, 0, 0.8f)).raycastTarget = false;
+                    var cf = UISkin.Stretch("f", cb, 2).gameObject.AddComponent<Image>();
+                    cf.sprite = UISkin.Bar; cf.type = Image.Type.Filled; cf.fillMethod = Image.FillMethod.Horizontal; cf.raycastTarget = false;
+                    var ct = UISkin.Label(UISkin.Rect("ad", cb, new Vector2(0.5f, 0), new Vector2(0.5f, 1), new Vector2(0, -1), new Vector2(200, 22)), "", 15, Color.white, TextAnchor.UpperCenter, false);
+                    ct.gameObject.AddComponent<Outline>().effectColor = Color.black;
+                    cb.gameObject.SetActive(false);
                 }
                 var bar = enemyBars[n++];
                 var brt = (RectTransform)bar.transform.parent;
@@ -540,6 +556,19 @@ namespace KediSovalye
                 brt.Find("elit").gameObject.SetActive(e.isElite);
                 bar.color = e.isElite ? KS.Hex("ff9a2e") : KS.Hex("e0383a");
                 brt.GetChild(0).GetComponent<Image>().color = e.isElite ? UISkin.Gold : new Color(0, 0, 0, 0.75f);
+                var castT = brt.Find("buyu");
+                if (castT != null)
+                {
+                    bool casting = e.Casting;
+                    castT.gameObject.SetActive(casting);
+                    if (casting)
+                    {
+                        var cfi = castT.Find("f").GetComponent<Image>();
+                        cfi.fillAmount = e.CastPct;
+                        cfi.color = e.castInterruptible ? KS.Hex("b45cff") : KS.Hex("e0a02a");
+                        castT.Find("ad").GetComponentInChildren<Text>().text = Loc.T(e.castName);
+                    }
+                }
             }
             for (int i = n; i < enemyBars.Count; i++) enemyBars[i].transform.parent.gameObject.SetActive(false);
         }

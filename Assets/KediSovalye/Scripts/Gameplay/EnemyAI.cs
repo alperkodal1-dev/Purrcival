@@ -178,12 +178,21 @@ namespace KediSovalye
                 unit.Move(Vector3.zero, dt);
                 unit.Face(target.Pos - unit.Pos, dt, 10f);
                 // PvP hissi: rolüne göre okunaklı (uyarılı) özel yetenek
-                if (!unit.isBoss && specialT <= Time.time && (kind == Models.RatKind.Kalkan || kind == Models.RatKind.Iri))
+                if (!unit.isBoss && specialT <= Time.time)
                 {
-                    specialT = Time.time + (kind == Models.RatKind.Kalkan ? 8f : 9f) + Random.Range(0f, 2f);
-                    StartCoroutine(kind == Models.RatKind.Kalkan ? ShieldBash(target) : BruteSmash(target));
-                    return;
+                    IEnumerator sp = null; float next = 9f;
+                    switch (kind)
+                    {
+                        case Models.RatKind.Kalkan: sp = ShieldBash(target); next = 9f; break;
+                        case Models.RatKind.Iri: sp = BruteSmash(target); next = 10f; break;
+                        case Models.RatKind.Asker: sp = Rend(target); next = 10f; break;
+                        case Models.RatKind.Okcu: sp = Volley(target); next = 11f; break;
+                        case Models.RatKind.Sapanci: sp = AimedShot(target); next = 10f; break;
+                    }
+                    specialT = Time.time + next + Random.Range(0f, 3f);
+                    if (sp != null) { StartCoroutine(sp); return; }
                 }
+                if (kind == Models.RatKind.Iri && !frenzied && unit.hp < unit.maxHp * 0.3f) Frenzy();
                 if (attackTimer <= 0) StartCoroutine(Attack(target));
             }
         }
@@ -215,10 +224,11 @@ namespace KediSovalye
             var red = new Color(1f, 0.35f, 0.2f);
             var dir = (t.Pos - unit.Pos).Flat().normalized;
             var hitPos = unit.Pos + dir * 1.6f;
-            Fx.Telegraph(hitPos, 1.3f, 0.7f, new Color(red.r, red.g, red.b, 0.7f));
+            Fx.Telegraph(hitPos, 1.3f, 1.0f, new Color(red.r, red.g, red.b, 0.7f));
+            unit.BeginCast("Shield Bash", 1.0f, false);
             FloatingText.Show(unit.Pos + Vector3.up * (unit.hpBarHeight + 0.3f), "!", red, 1.2f);
-            unit.rig.Play("cast", 0.7f);
-            yield return new WaitForSeconds(0.7f);
+            unit.rig.Play("cast", 1.0f);
+            yield return new WaitForSeconds(1.0f);
             if (unit.Dead || unit.stunTime > 0) { busy = false; yield break; }
             unit.rig.Play("attack", 0.5f);
             transform.position = World.Resolve(unit.Pos + dir * 0.8f, unit.radius);
@@ -239,10 +249,11 @@ namespace KediSovalye
             busy = true;
             var orange = new Color(1f, 0.55f, 0.15f);
             var p = t.Pos;
-            Fx.Telegraph(p, 1.9f, 1f, new Color(orange.r, orange.g, orange.b, 0.7f));
+            Fx.Telegraph(p, 1.9f, 1.4f, new Color(orange.r, orange.g, orange.b, 0.7f));
+            unit.BeginCast("Crushing Blow", 1.4f, false);
             unit.FaceInstant(p - unit.Pos);
-            unit.rig.Play("slam", 1.1f);
-            yield return new WaitForSeconds(1f);
+            unit.rig.Play("slam", 1.5f);
+            yield return new WaitForSeconds(1.4f);
             if (unit.Dead || unit.stunTime > 0) { busy = false; yield break; }
             Fx.Shockwave(p, orange, 1.9f, 0.35f);
             Fx.Burst(p + Vector3.up * 0.2f, new Color(0.6f, 0.5f, 0.4f), 18, 3f, 0.3f, 0.6f, 0.8f, false, 0.6f);
@@ -251,6 +262,87 @@ namespace KediSovalye
             foreach (var u in Unit.InRadius(p, 1.9f, Team.Player)) u.TakeDamage(unit.damage * 1.7f, unit);
             yield return new WaitForSeconds(0.6f);
             busy = false;
+        }
+
+        // ---------------------------------------------------------------- WoW tarzı büyü (isim çubuğunda)
+        bool frenzied;
+        /// <summary>Büyü yap: isim çubuğunun altında dolan çubuk; kesilebilirse kahramanın yeteneği keser.</summary>
+        protected IEnumerator CastFor(string name, float dur, bool interruptible, Unit face)
+        {
+            unit.BeginCast(name, dur, interruptible);
+            unit.rig.Play("cast", dur);
+            while (unit.Casting && !unit.Dead)
+            {
+                if (face != null && !face.Dead) unit.Face(face.Pos - unit.Pos, Time.deltaTime, 6f);
+                yield return null;
+            }
+        }
+        protected bool CastOk => !unit.Dead && !unit.castInterrupted;
+
+        /// <summary>Asker: Yarık — kısa hazırlık, isabet ederse 6 sn kanama.</summary>
+        IEnumerator Rend(Unit t)
+        {
+            if (t == null || KS.FlatDist(unit.Pos, t.Pos) > unit.attackRange + t.radius + 0.4f) yield break;
+            busy = true;
+            yield return CastFor("Rend", 0.7f, false, t);
+            if (CastOk && t != null && !t.Dead && KS.FlatDist(unit.Pos, t.Pos) <= unit.attackRange + t.radius + 0.6f)
+            {
+                unit.rig.Play("attack", 0.5f);
+                t.TakeDamage(unit.damage * 0.8f, unit);
+                t.SetBurn(unit.damage * 0.18f, 6f, unit);
+                FloatingText.Show(t.Pos + Vector3.up * (t.hpBarHeight + 0.2f), "Bleeding", new Color(0.9f, 0.15f, 0.15f), 0.9f);
+                Fx.Burst(t.Pos + Vector3.up * 0.9f, new Color(0.7f, 0.05f, 0.05f), 16, 2.5f, 0.15f, 0.5f, 3f, false, 0.2f);
+                AudioFX.Play("claw", 0.7f);
+            }
+            yield return new WaitForSeconds(0.4f);
+            busy = false;
+        }
+
+        /// <summary>Okçu: Ok Yağmuru — hedefin olduğu yere uzun uyarılı ok yağdırır (kaçılabilir).</summary>
+        IEnumerator Volley(Unit t)
+        {
+            if (t == null) yield break;
+            busy = true;
+            var p = t.Pos; var col = new Color(0.95f, 0.75f, 0.3f);
+            Fx.Telegraph(p, 2.6f, 2.4f, new Color(col.r, col.g, col.b, 0.65f));
+            yield return CastFor("Volley", 1.8f, false, t);
+            if (CastOk)
+            {
+                unit.rig.Play("attack", 0.5f);
+                AudioFX.Play("swing", 0.5f);
+                yield return new WaitForSeconds(0.6f);
+                for (int i = 0; i < 7; i++) Fx.Burst(p + new Vector3(Random.Range(-2f, 2f), 0.2f, Random.Range(-2f, 2f)), new Color(0.6f, 0.45f, 0.3f), 6, 2f, 0.12f, 0.3f, 2f);
+                Fx.Shockwave(p, col, 2.6f, 0.3f);
+                foreach (var u in Unit.InRadius(p, 2.6f, Team.Player)) u.TakeDamage(unit.damage * 1.6f, unit);
+            }
+            yield return new WaitForSeconds(0.3f);
+            busy = false;
+        }
+
+        /// <summary>Sapancı: Nişanlı Atış — uzun, kesilebilir nişan; tamamlanırsa ağır taş.</summary>
+        IEnumerator AimedShot(Unit t)
+        {
+            if (t == null) yield break;
+            busy = true;
+            yield return CastFor("Aimed Shot", 2f, true, t);
+            if (CastOk && t != null && !t.Dead)
+            {
+                unit.rig.Play("attack", 0.5f);
+                Projectile.Fire(unit, unit.Pos + Vector3.up * 1f + transform.forward * 0.4f, t, 16f, unit.damage * 2.2f, new Color(0.85f, 0.7f, 0.5f), false);
+                AudioFX.Play("swing", 0.6f);
+            }
+            yield return new WaitForSeconds(0.3f);
+            busy = false;
+        }
+
+        /// <summary>İri fare: canı %30'un altına inince Çılgınlık — daha hızlı vurur, kızıl hale.</summary>
+        void Frenzy()
+        {
+            frenzied = true;
+            unit.attackCooldown *= 0.7f; unit.moveSpeed *= 1.15f;
+            FloatingText.Show(unit.Pos + Vector3.up * (unit.hpBarHeight + 0.4f), "Frenzy!", new Color(1f, 0.25f, 0.15f), 1.2f);
+            Fx.Loop(transform, Vector3.up * 0.8f, new Color(1f, 0.2f, 0.1f), 14, 0.6f, 0.25f, 0.8f, -0.4f, unit.radius, true);
+            AudioFX.Play("roar", 0.5f);
         }
 
         Unit HurtAlly(float range)
@@ -271,10 +363,12 @@ namespace KediSovalye
         {
             busy = true;
             unit.FaceInstant(ally.Pos - unit.Pos);
-            unit.rig.Play("attack", 0.5f);
             var green = new Color(0.45f, 1f, 0.3f);
             Fx.Burst(unit.Pos + Vector3.up * 1.4f, green, 12, 1.5f, 0.15f, 0.5f, 0.5f, true);
-            yield return new WaitForSeconds(0.45f);
+            // WoW: uzun, kesilebilir şifa büyüsü (yetenekle vur -> kesilir)
+            yield return CastFor("Healing Wave", 2.2f, true, ally);
+            if (!CastOk) { busy = false; yield break; }
+            unit.rig.Play("attack", 0.5f);
             if (!unit.Dead && ally != null && !ally.Dead)
             {
                 ally.Heal(ally.maxHp * 0.3f);
@@ -290,6 +384,11 @@ namespace KediSovalye
         {
             busy = true;
             attackTimer = unit.attackCooldown * Random.Range(0.9f, 1.15f);
+            if (kind == Models.RatKind.Buyucu)
+            {
+                yield return CastFor("Venom Bolt", 1.4f, true, t);
+                if (!CastOk) { busy = false; yield break; }
+            }
             unit.rig.Play(kind == Models.RatKind.Iri ? "slam" : "attack", kind == Models.RatKind.Iri ? 0.9f : 0.6f);
             AudioFX.Play("enemy_swing", 0.35f);
             Barks.Rat(unit, 0.2f);
@@ -394,12 +493,33 @@ namespace KediSovalye
             busy = false;
         }
 
+        int kingSkill;
         protected override IEnumerator UseSkill()
         {
+            kingSkill++;
+            // heroic: Karanlık Onarım (kes yoksa iyileşir) ve Veba İşareti (kenara taşı)
+            if (kingSkill % 4 == 0) return DarkMending();
+            if (kingSkill % 4 == 2) return PlagueMark();
             float r = Random.value;
             if (r < 0.4f) return Slam();
             if (r < 0.75f) return Bolts();
             return MoonRain();
+        }
+
+        IEnumerator DarkMending()
+        {
+            var c = new Color(0.6f, 0.25f, 1f);
+            yield return InterruptibleCast("Dark Mending", 3f, () =>
+            {
+                unit.Heal(unit.maxHp * 0.1f);
+                Fx.Burst(unit.Pos + Vector3.up * 1.5f, c, 40, 3f, 0.3f, 0.9f, -1f, true, 1f);
+                UI.I?.RaidWarning(Loc.T("The king mends his wounds!"), c, 2.2f);
+            }, c);
+        }
+
+        IEnumerator PlagueMark()
+        {
+            yield return MarkTarget("Plague Mark", 5f, 2.8f, 36f, new Color(0.5f, 1f, 0.25f), 14f, true);
         }
 
         IEnumerator Slam()

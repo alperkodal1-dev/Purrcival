@@ -12,9 +12,16 @@ namespace KediSovalye
         static readonly Dictionary<string, Texture2D> cache = new Dictionary<string, Texture2D>();
         static readonly Dictionary<string, Texture2D> slotCache = new Dictionary<string, Texture2D>();
         const int N = 96;
+        static readonly Dictionary<string, Texture2D> custom = new Dictionary<string, Texture2D>();
 
         public static Texture2D Get(string id)
         {
+            // Özel çizim (ChatGPT ile üretilen efsanevi simgeler): Resources/UI/Icons/item_{id}.png
+            if (id != null)
+            {
+                if (!custom.TryGetValue(id, out var ct)) { ct = Resources.Load<Texture2D>("UI/Icons/item_" + id); custom[id] = ct; }
+                if (ct != null) return ct;
+            }
             var pack = PackLinks.Icon(id);
             if (pack != null) return pack;
             if (id == null) return null;
@@ -41,6 +48,7 @@ namespace KediSovalye
         public static Texture2D Cloak(Color c)
         {
             const string key = "cloak_hero";
+            var pk = PackLinks.Icon(key); if (pk != null) return pk;   // paket simgesi (My Assets)
             if (cache.TryGetValue(key, out var t) && t) return t;
             t = Draw("Cloak", c, true, 7); cache[key] = t; return t;
         }
@@ -48,6 +56,7 @@ namespace KediSovalye
         public static Texture2D Relic(RelicDef r)
         {
             string key = "relic_" + r.id;
+            var pk = PackLinks.Icon(key); if (pk != null) return pk;
             if (cache.TryGetValue(key, out var t) && t) return t;
             string shape = r.id == Relics.MoonCloak ? "Cloak" : r.id == Relics.OathSigil ? "Amulet" : "Relic";
             t = Draw(shape, r.color, true, r.id.GetHashCode());

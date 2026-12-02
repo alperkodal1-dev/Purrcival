@@ -28,7 +28,9 @@ namespace KediSovalye
             if (System.Array.IndexOf(args, "-autoplay") < 0) return;
             Active = true;
             Application.runInBackground = true;
-            Unit.BotDamageMul = 8f;   // bot hızlı öldürsün: testler dövüşte zaman kaybetmesin   // pencere odağı kaybedince oyun durmasın (bot gözetimsiz koşar)
+            // Kullanıcı: bot normal oyuncu gibi, acelesiz oynasın (hasar x1, mana normal). Eski hızlı test: -fast
+            FastBot = System.Array.IndexOf(args, "-fast") >= 0;
+            Unit.BotDamageMul = FastBot ? 8f : 1f;
             // Bot kendi kaydıyla sıfırdan başlar (eski koşulardan kalan seviye 36 / binlerce altın WC3 testini bozuyordu)
             PlayerPrefs.DeleteKey(SaveSystem.BotKey);
             SaveSystem.Load();
@@ -272,6 +274,25 @@ namespace KediSovalye
                     CameraRig.I.Shot(c, c, h.unit.Pos + Vector3.up * 0.55f, 0.01f);
                     yield return new WaitForSeconds(0.18f); Shot("sk_walk_front_" + i);
                 }
+                // Sırttaki hançer: düşmansız 5 sn → kınına girer; oyun kamerası açısından ve yakından arkadan
+                yield return new WaitForSeconds(5f);
+                Note("SHEATH cat sheathed=" + (h.unit.rig != null && h.unit.rig.sheathed));
+                if (h.unit.rig != null && h.unit.rig.weapon != null)
+                {
+                    var sw = h.unit.rig.weapon; var rel = h.transform.InverseTransformPoint(sw.position);
+                    var rs = sw.GetComponentsInChildren<Renderer>(true);
+                    string rb = ""; foreach (var r in rs) rb += $" [{r.name} en={r.enabled} act={r.gameObject.activeInHierarchy} b={r.bounds.size} c={h.transform.InverseTransformPoint(r.bounds.center)}]";
+                    Note($"SHEATH weapon parent={sw.parent?.name} rel={rel} lossy={sw.lossyScale} active={sw.gameObject.activeInHierarchy} renderers={rs.Length}{rb}");
+                    var bs = h.unit.rig.backSocket; if (bs != null) Note($"SHEATH backSocket parent={bs.parent?.name} rel={h.transform.InverseTransformPoint(bs.position)} lossy={bs.lossyScale}");
+                    var hr = h.GetComponentsInChildren<SkinnedMeshRenderer>(); foreach (var r in hr) Note($"SHEATH body {r.name} bounds={r.bounds.size} c={h.transform.InverseTransformPoint(r.bounds.center)}");
+                }
+                var bf = h.transform.forward.Flat().normalized;
+                foreach (var (nm, back, up, side) in new[] { ("sk_backdagger_game", 6.8f, 3.2f, 0f), ("sk_backdagger_close", 2.6f, 1.5f, 0.8f), ("sk_backdagger_side", 2.4f, 1.3f, 2f) })
+                {
+                    var c = h.unit.Pos - bf * back + Vector3.Cross(Vector3.up, bf) * side + Vector3.up * up;
+                    CameraRig.I.Shot(c, c, h.unit.Pos + Vector3.up * 0.9f, 0.01f);
+                    yield return new WaitForSeconds(0.35f); Shot(nm);
+                }
                 // Aldric iki elli savuruş: sabit hedef, yandan, bir savuruş boyunca sık kare
                 var alS = FindFirstObjectByType<ArslanAI>(FindObjectsInactive.Include);
                 if (alS != null)
@@ -283,17 +304,20 @@ namespace KediSovalye
                     alS.unit.FaceInstant(dummy.unit.Pos - ap);
                     for (int s = 0; s < 2; s++)
                     {
+                        if (alS == null || alS.unit == null || alS.unit.Dead) break;
                         float tw = Time.time + 4f;
-                        yield return new WaitUntil(() => alS.unit.rig.ActionProgress >= 0f || Time.time > tw);
+                        yield return new WaitUntil(() => alS == null || alS.unit.rig.ActionProgress >= 0f || Time.time > tw);
+                        if (alS == null) break;
                         string a = alS.unit.rig.action;
                         for (int i = 0; i < 12; i++)
                         {
+                            if (alS == null || alS.unit == null || alS.unit.Dead) break;   // Aldric'in süresi dolup kaybolabilir
                             var sideC = alS.unit.Pos + alS.transform.right * 6f + alS.transform.forward * 1.2f + Vector3.up * 2f;
                             CameraRig.I.Shot(sideC, sideC, alS.unit.Pos + alS.transform.forward * 1f + Vector3.up * 1.6f, 0.01f);
                             Shot("sk_swing" + s + "_" + a + "_" + i.ToString("00"));
                             yield return new WaitForSeconds(0.085f);
                         }
-                        float tw2 = Time.time + 3f; yield return new WaitUntil(() => alS.unit.rig.ActionProgress < 0f || Time.time > tw2);
+                        float tw2 = Time.time + 3f; yield return new WaitUntil(() => alS == null || alS.unit.rig.ActionProgress < 0f || Time.time > tw2);
                     }
                     // Kalabalık: 6 fare Aldric ve kediye saldırır → iç içe giriyor mu, menzilden mi vuruyorlar
                     dummy.enabled = true;
@@ -657,7 +681,7 @@ namespace KediSovalye
                 if (h != null && h.unit != null && !h.unit.Dead)
                 {
                     h.unit.invulnerable = Mathf.Max(h.unit.invulnerable, 1f);
-                    h.mana = h.maxMana;
+                    if (FastBot) h.mana = h.maxMana;   // normal koşuda mana gerçek: yetenekler mana yettikçe
                     if (GameManager.CanControl) Drive(h, gm.current);
                     // Takılma tespiti
                     if (KS.FlatDist(h.unit.Pos, lastPos) > 1f || Unit.Nearest(h.unit.Pos, Team.Enemy, 6f) != null) { lastPos = h.unit.Pos; lastMove = Time.time; }   // yerinde dövüşmek takılma değil
@@ -683,12 +707,34 @@ namespace KediSovalye
         }
 
         float actT, castT;
+        public static bool FastBot;
         int fpsN; float fpsT;
 
         void Drive(Hero h, ChapterBase ch)
         {
             if (Hero.SkillPoints > 0) h.AutoLearn();
             actT -= Time.deltaTime; castT -= Time.deltaTime;
+            // 0) Raid mekanikleri: güvenli halkaya koş, işareti kenara taşı, kesilebilir büyüyü kes
+            if (BossAI.SafeSpots.Count > 0)
+            {
+                Vector3 best = BossAI.SafeSpots[0]; foreach (var p in BossAI.SafeSpots) if (KS.FlatDist(h.unit.Pos, p) < KS.FlatDist(h.unit.Pos, best)) best = p;
+                if (KS.FlatDist(h.unit.Pos, best) > BossAI.SafeRadius * 0.45f) { if (actT <= 0) { actT = 0.3f; h.CommandMove(best); } return; }
+                return;   // halkada bekle
+            }
+            if (BossAI.MarkOn && World.ArenaCenter.HasValue)
+            {
+                var c0 = World.ArenaCenter.Value; var away = (h.unit.Pos - c0).Flat(); if (away.sqrMagnitude < 0.1f) away = Vector3.forward;
+                var edge = c0 + away.normalized * Mathf.Max(2f, World.ArenaRadius - 1.5f);
+                if (KS.FlatDist(h.unit.Pos, edge) > 1.2f) { if (actT <= 0) { actT = 0.3f; h.CommandMove(edge); } return; }
+            }
+            Unit caster = null;
+            foreach (var u in Unit.All) if (!u.Dead && u.team == Team.Enemy && u.Casting && u.castInterruptible && KS.FlatDist(h.unit.Pos, u.Pos) < 9f) { caster = u; break; }
+            if (caster != null)
+            {
+                if (actT <= 0) { actT = 0.4f; h.CommandAttack(caster); }
+                if (KS.FlatDist(h.unit.Pos, caster.Pos) < h.unit.attackRange + caster.radius + 1.5f && castT <= 0) { castT = 1.2f; if (!h.Cast(0)) h.Cast(1); }
+                return;
+            }
             // 1) Etkileşim (sandık, eşya, kaide, kapı...)
             if (h.nearInteract != null && h.nearInteract.available && actT <= 0) { actT = 1f; h.Interact(); return; }
             // 2) Yakında uyanık düşman varsa dövüş

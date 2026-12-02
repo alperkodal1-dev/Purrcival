@@ -17,6 +17,8 @@ namespace KediSovalye
         public float attackRange = 1.5f, attackCooldown = 1.2f, moveSpeed = 3.5f, radius = 0.45f, critChance = 0.05f;
         public float aggroRange = 8f;
         public float frontBlock;
+        /// <summary>Kımıldamaz (mancınık, totem): itilmez, diğerleri ondan tamamen ayrılır.</summary>
+        public bool immovable;
         /// <summary>Sadece otomatik testte (AutoPlay): oyuncu tarafının verdiği hasar çarpanı.</summary>
         public static float BotDamageMul = 1f;   // 0..1: önden gelen hasar kesintisi (kalkanlı fare)
         public int xpReward = 20, goldReward = 2;
@@ -35,6 +37,23 @@ namespace KediSovalye
         float stuckT;
 
         public bool Dead => hp <= 0;
+
+        // ---- Büyü (WoW): isim çubuğunun altında gösterilir; kesilebilirse kahramanın yeteneği keser, sersemletme de keser
+        public string castName; public float castT, castDur; public bool castInterruptible, castInterrupted;
+        public bool Casting => castDur > 0f && castT < castDur;
+        public float CastPct => castDur > 0f ? Mathf.Clamp01(castT / castDur) : 0f;
+        public void BeginCast(string n, float d, bool interruptible) { castName = n; castDur = Mathf.Max(0.1f, d); castT = 0f; castInterruptible = interruptible; castInterrupted = false; }
+        public void EndCast() { castDur = 0f; }
+        /// <summary>Kesilebilir büyüyü keser ("Kesildi!"); başarılıysa true.</summary>
+        public bool Interrupt(Unit src)
+        {
+            if (!Casting || !castInterruptible) return false;
+            castInterrupted = true; castDur = 0f;
+            FloatingText.Show(Pos + Vector3.up * (hpBarHeight + 0.4f), "Interrupted!", new Color(0.75f, 0.85f, 1f), 1.2f);
+            Fx.Burst(Pos + Vector3.up * 1.2f, new Color(0.7f, 0.85f, 1f), 18, 3f, 0.2f, 0.4f, 0f, true, 0.3f);
+            AudioFX.Play("crit", 0.6f);
+            return true;
+        }
         public Vector3 Pos => transform.position;
 
         public event Action<Unit, Unit> Died;           // (ölen, öldüren)
@@ -80,7 +99,7 @@ namespace KediSovalye
         /// </summary>
         void Separate()
         {
-            if (!BlockActive) return;
+            if (!BlockActive || immovable) return;
             float myW = isBoss ? 0.15f : 1f;
             Vector3 push = Vector3.zero; var p = transform.position;
             foreach (var o in All)
@@ -90,7 +109,7 @@ namespace KediSovalye
                 float min = radius + o.radius, dist = d.magnitude;
                 if (dist >= min) continue;
                 if (dist < 0.001f) d = new Vector3(Mathf.Sin(GetInstanceID()), 0, Mathf.Cos(GetInstanceID()));
-                float otherW = o.isBoss ? 0.15f : 1f;
+                float otherW = o.immovable ? 0f : o.isBoss ? 0.15f : 1f;
                 float share = myW / Mathf.Max(0.01f, myW + otherW);
                 push += d.normalized * (min - dist) * share;
             }
@@ -140,6 +159,7 @@ namespace KediSovalye
             if (shieldTime > 0) shieldTime -= dt;
             if (invulnerable > 0) invulnerable -= dt;
             if (stunTime > 0) stunTime -= dt;
+            if (castDur > 0f && castT < castDur) castT += dt;
             if (burnTime > 0)
             {
                 burnTime -= dt;
@@ -200,6 +220,7 @@ namespace KediSovalye
             }
             reduced = Mathf.Max(1f, Mathf.Round(reduced));
             hp -= reduced;
+            if (Casting && castInterruptible && src != null && Hero.I != null && src == Hero.I.unit && Time.time < Hero.AbilityHitUntil) Interrupt(src);
             if (!isBurn && rig) rig.Hit();
             Damaged?.Invoke(reduced, src);
             if (showNumber)
@@ -219,6 +240,7 @@ namespace KediSovalye
         {
             if (Dead) return;
             stunTime = Mathf.Max(stunTime, isBoss ? dur * 0.4f : dur);
+            if (Casting) { castInterrupted = true; castDur = 0f; }   // sersemletme büyüyü bozar
             FloatingText.Show(Pos + Vector3.up * (hpBarHeight + 0.2f), "STUNNED", new Color(1f, 0.95f, 0.5f), 0.9f);
         }
 
