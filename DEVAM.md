@@ -372,3 +372,21 @@ Oyunun tamamı bu repodadır (Unity 6000.0.32f1, URP). Hikaye: `HIKAYE.md`, Unit
 - **Stealth (V, eski Gölge Adımı İnfazı):** hedef seçili olmalı; 1. basış 10 sn gizlilik (`Unit.stealthed`, düşmanlar hedef alamaz, %55 hız, şeffaf titreşen gölge, `Rig.sneak` çok alçak sinsi yürüyüş, otomatik saldırı yok, başka yetenek bozar); gizliyken 2. basış: arkada belirip ağır çekim infaz. Bekleme gizlilik bitince başlar.
 - **Oyun hızı:** `GameManager.Speed` = 0.85 (tüm `Time.timeScale = 1` yerine).
 - **Bilinen/sırada:** Gnasher/Muhafız yeni mekanikleri bot hızlı öldürdüğü için her koşuda görünmeyebilir; çok sayıda üst üste hasar sayısı (dönüş vuruşu) sadeleştirilebilir; kale duvarları koddan, Tripo/Meshy surları gelirse daha iyi olur.
+
+## 2.12 öğleden sonra — SON DURUM (yeni oturum buradan devam etsin)
+**Yapılanlar (hepsi commit'li):**
+- Kedi yetenekleri sade: Q Kılıç Savuruşu, E Fırtına Dönüşü, Shift Ay Adımı (Sv 3), V Stealth (Sv 10), R ulti (Aldric'in Çağrısı, Sv 8). Kutsal Işık (can basma) ve Kombo (T) kaldırıldı; eski kayıtta "light:" puanları iade. Tuşlar kimlikle (`Hero.CastId`), Aldric (Ara Bölüm) eski düzende.
+- Stealth: hedef şart; 1. basış 10 sn gizlilik (%55 hız, şeffaf titreşen gölge, `Rig.sneak` alçak sinsi yürüyüş, düşmanlar hedef alamaz, otomatik saldırı yok); gizliyken 2. basış arkadan ağır çekim infaz.
+- Oyun hızı `GameManager.Speed = 0.85`.
+- **Zorluk ayarı (ölümlü bot mort1 sonucu: B1 kamplarında 4 ölüm, Muhafız/Nyxmaw/Kral ~30 sn'de öldürüyordu):** kedi canı 300 + 55/sv (eski 220 + 48); WoW tarzı can yenilenmesi (5 sn hasarsız %5/sn, dövüşte %0.6/sn); `EnemyAI.TrashDamageScale = 0.65`; `BossAI.BossDamageScale = 0.75` (Unit.TakeDamage'de boss kaynaklı hasar); güvenli bölge cezası %45/%50; her bölüm başında en az 3 can iksiri (`EnsureChapterLevel`).
+
+**Bot test modları (`Core/AutoPlay.cs`):**
+- Normal: `Builds/Test6/Purrcival.exe -autoplay -autoplayOut Builds/runN -shotEvery 3 -autoplayChapterTime 1500` (ölümsüz, normal hız; son: run74 19.5 dk 0 hata).
+- **Ölümlü (zorluk ölçümü):** `-mortal` ekle → ölümsüzlük yok, can %40 altında iksir, uyarı daireleri/konilerden kaçar (`TelegraphFx.Active`, `ConeFx.Active`), boss'ta ulti; ölünce bölümü yeniden başlatır (bölüm başına 4 ölümde vazgeçer). Logda: `BOSS START/END ... minHp`, `HERO DIED ...`, `CHAPTER n COMPLETE ... deaths= minHp= potionsUsed=`.
+- `-skilltest` (yetenek/sırt/yürüyüş kareleri), `-fast` (eski hızlı mod).
+- Build: Unity kapalıyken `Unity.exe -batchmode -quit -projectPath . -executeMethod KediSovalye.EditorTools.AutoBuild.Windows -buildPath Builds/Test6 -logFile Builds/b.log` (yeni .cs eklenince iki kez). Exe açıkken aynı klasöre build alınamaz.
+
+**SIRADAKİ:**
+1. `mort2` (yeni dengeyle ölümlü koşu) sonucuna bak: `Builds/mort2/log.txt` içinde `HERO DIED|BOSS END|COMPLETE`. Hedef: sıradan dövüşte ölüm yok, boss'ta minHp %15-40 (zor ama kazanılabilir), bölüm başına 0-1 ölüm. Gerekirse `TrashDamageScale`, `BossDamageScale`, kedi canı, iksir ayarla ve tekrar koş.
+2. Gnasher Yaran Savuruş / Shadewing damgası karede görülmedi (yavaş boss testi).
+3. Dönüş vuruşunda üst üste çok hasar sayısı (sadeleştir), kale surları için gerçek model (Meshy kredisi).

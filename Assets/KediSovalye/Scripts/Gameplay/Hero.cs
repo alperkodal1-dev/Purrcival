@@ -54,7 +54,7 @@ namespace KediSovalye
         public Interactable nearInteract;
         public Vector2 joystick;
         public ArslanAI summon;
-        float lastCombat = -99f;
+        float lastCombat = -99f, lastHurt = -99f;
 
         /// <summary>Savaş başladı: büyük kılıç sırttan çekilir.</summary>
         void EnterCombat()
@@ -144,6 +144,7 @@ namespace KediSovalye
             bool changed = false;
             if (d.level < ChapterMinLevel[c]) { d.level = ChapterMinLevel[c]; d.xp = 0; changed = true; }
             if (d.level > ChapterMaxLevel[c]) { d.level = ChapterMaxLevel[c]; d.xp = 0; changed = true; }
+            if (d.potions < 3) { d.potions = 3; changed = true; }   // denge: her bölüme en az 3 can iksiriyle başla
             int removed = d.relics.RemoveAll(r => (r == Relics.MoonCloak || r == Relics.OathSigil || r == Relics.Bond) && System.Array.IndexOf(ChapterRelics[c], r) < 0);
             if (removed > 0) changed = true;
             // Dereceler seviyeye sığmıyorsa ya da kalıntısı/seviyesi olmayan yetenek öğrenilmişse: baştan (puanlar iade)
@@ -191,7 +192,7 @@ namespace KediSovalye
             u.Init(rig, new Color(0.3f, 1f, 0.4f), 1.3f);
             go.AddComponent<XRayLayer>();   // engel arkasında altın siluet
             h.RecalcStats(true);
-            u.Damaged += (dmg, src) => h.lastCombat = Time.time;
+            u.Damaged += (dmg, src) => { h.lastCombat = Time.time; h.lastHurt = Time.time; };
             h.ApplyRelicVisuals();
             h.abilities = new[]
             {
@@ -247,7 +248,7 @@ namespace KediSovalye
                 if (full) { unit.hp = unit.maxHp; mana = maxMana; }
                 return;
             }
-            unit.maxHp = 220 + (Level - 1) * 48 + (Relics.Has(Relics.MoonCloak) ? 60 : 0);
+            unit.maxHp = 300 + (Level - 1) * 55 + (Relics.Has(Relics.MoonCloak) ? 60 : 0);   // denge (ölümlü bot): can basma kalkınca 220+48 çok kırılgandı
             unit.moveSpeed = 5.2f * (Relics.Has(Relics.MoonCloak) ? 1.15f : 1f);
             unit.armor = 3 + Level;
             unit.damage = BaseDamage * (Relics.Has(Relics.OathSigil) ? 1.1f : 1f);
@@ -314,6 +315,8 @@ namespace KediSovalye
             if (unit.Dead) return;
             float dt = Time.deltaTime;
             mana = Mathf.Min(maxMana, mana + manaRegen * dt);
+            // WoW: 5 sn hasar almayınca hızlı can yenilenmesi (%5/sn), dövüşte yavaş (%0.6/sn) — can basma yeteneği yok
+            if (!unit.Dead && unit.hp < unit.maxHp) unit.hp = Mathf.Min(unit.maxHp, unit.hp + unit.maxHp * (Time.time - lastHurt > 5f ? 0.05f : 0.006f) * dt);
             if (Stealthed && Time.time > stealthEnd) BreakStealth();   // 10 sn doldu: gizlilik biter, bekleme başlar
             if (Stealthed && stealthMat != null) Mat.SetFxColor(stealthMat, new Color(0.3f, 0.42f, 0.8f, 0.32f + 0.06f * Mathf.Sin(Time.time * 4.5f)));   // şeffaf ama şekli okunur (WoW gizliliği)   // gölge titreşimi
             foreach (var a in abilities) if (a.cd > 0 && !(Stealthed && a == shadowAbility)) a.cd -= dt;

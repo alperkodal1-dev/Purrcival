@@ -8,6 +8,8 @@ namespace KediSovalye
     {
         public Unit unit;
         public Models.RatKind kind;
+        /// <summary>Denge: sıradan düşman hasarı (ölümlü bot testinde kamplar Bölüm I'de 4 kez öldürdü).</summary>
+        public const float TrashDamageScale = 0.65f;
         public Vector3 home;
         public bool alerted;
         public float leash = 20f;
@@ -60,7 +62,7 @@ namespace KediSovalye
             }
             // Bölüm ilerledikçe biraz güçlensinler
             float chap = GameManager.I != null ? GameManager.I.Chapter : 0;
-            if (!u.isBoss) { u.maxHp *= 1f + chap * 0.25f; u.damage *= 1f + chap * 0.2f; }
+            if (!u.isBoss) { u.maxHp *= 1f + chap * 0.25f; u.damage *= (1f + chap * 0.2f) * TrashDamageScale; }
             // Elit: Brute Rat her zaman, diğer fareler %15 ihtimalle
             if (!u.isBoss && (kind == Models.RatKind.Iri || Random.value < 0.15f))
             {

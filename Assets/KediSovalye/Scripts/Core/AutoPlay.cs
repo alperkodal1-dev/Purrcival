@@ -30,6 +30,7 @@ namespace KediSovalye
             Application.runInBackground = true;
             // Kullanıcı: bot normal oyuncu gibi, acelesiz oynasın (hasar x1, mana normal). Eski hızlı test: -fast
             FastBot = System.Array.IndexOf(args, "-fast") >= 0;
+            Mortal = System.Array.IndexOf(args, "-mortal") >= 0;   // gerçek oyuncu gibi: ölümsüzlük yok, iksir içer, alanlardan kaçar
             Unit.BotDamageMul = FastBot ? 8f : 1f;
             if (FastBot) GameManager.Speed = 1f;
             // Bot kendi kaydıyla sıfırdan başlar (eski koşulardan kalan seviye 36 / binlerce altın WC3 testini bozuyordu)
@@ -157,7 +158,7 @@ namespace KediSovalye
             int n = GameManager.ChapterNames.Length;
             for (int c = startFrom; c < n; c++)
             {
-                Note("=== CHAPTER " + c + " " + GameManager.ChapterNames[c]);
+                Note("=== CHAPTER " + c + " " + GameManager.ChapterNames[c]); chapterDeaths = 0;
                 GameManager.I.StartChapter(c, true);
                 yield return PlayChapter(c);
             }
@@ -623,6 +624,17 @@ namespace KediSovalye
             Application.Quit();
         }
 
+        /// <summary>Ölümlü modda boss başına süre, en düşük can, iksir; bölüm sonunda özet.</summary>
+        void TrackDifficulty(Hero h, int c)
+        {
+            float pct = h.unit.hp / h.unit.maxHp;
+            minHpPct = Mathf.Min(minHpPct, pct);
+            var b = CameraRig.BossFocus;
+            if (b != null && bossName == null) { bossName = b.displayName; bossT0 = Time.time; bossMinHp = 1f; Note($"BOSS START {bossName} heroLv={SaveSystem.Data.level} heroHp={h.unit.maxHp:0} dmg={h.unit.damage:0} bossHp={b.maxHp:0} potions={SaveSystem.Data.potions}"); }
+            if (bossName != null) bossMinHp = Mathf.Min(bossMinHp, pct);
+            if (b == null && bossName != null) { Note($"BOSS END {bossName} time={Time.time - bossT0:0}s minHp={bossMinHp * 100f:0}% potionsLeft={SaveSystem.Data.potions}"); bossName = null; }
+        }
+
         IEnumerator DriveFor(float sec)
         {
             float t = 0;
@@ -674,12 +686,24 @@ namespace KediSovalye
                 if (gm.Chapter != c && gm.current != null) { Note("chapter auto-advanced"); yield break; }
                 if (gm.state == GameManager.State.Results)
                 {
-                    Note($"CHAPTER {c} COMPLETE in {Time.time - t0:0}s");
+                    Note($"CHAPTER {c} COMPLETE in {Time.time - t0:0}s" + (Mortal ? $" deaths={chapterDeaths} minHp={minHpPct * 100f:0}% potionsUsed={potionsUsed} lv={SaveSystem.Data.level}" : ""));
+                    minHpPct = 1f; potionsUsed = 0;
                     yield return new WaitForSeconds(1.5f);
                     Shot($"c{c}_results");
                     yield break;
                 }
-                if (gm.state == GameManager.State.GameOver) { Note("HERO DIED"); Shot($"c{c}_died"); yield break; }
+                if (gm.state == GameManager.State.GameOver)
+                {
+                    deaths++; chapterDeaths++;
+                    Note($"HERO DIED chapter {c} t={Time.time - t0:0}s boss={(bossName ?? "-")} objective='{Objective()}' deaths={chapterDeaths}");
+                    Shot($"c{c}_died{chapterDeaths}");
+                    if (!Mortal || chapterDeaths >= 4) { if (Mortal) Note($"GAVE UP chapter {c} after {chapterDeaths} deaths"); yield break; }
+                    float w1 = Time.realtimeSinceStartup; while (Time.realtimeSinceStartup - w1 < 3f) yield return null;
+                    bossName = null; bossMinHp = 1f;
+                    gm.RetryChapter(); t0 = Time.time;
+                    yield return new WaitForSeconds(1f);
+                    continue;
+                }
                 if (Time.time - t0 > chapterLimit) { Note($"TIMEOUT chapter {c} (objective: {Objective()})"); Shot($"c{c}_timeout"); yield break; }
                 // Arena turu: her arenaya girişte uzak kamerayla kuzey/güney kenardan birer kare (dış zemin denetimi)
                 if (World.ArenaCenter.HasValue && arenaShot != World.ArenaCenter && GameManager.CanControl && h != null)
@@ -707,7 +731,8 @@ namespace KediSovalye
 
                 if (h != null && h.unit != null && !h.unit.Dead)
                 {
-                    h.unit.invulnerable = Mathf.Max(h.unit.invulnerable, 1f);
+                    if (!Mortal) h.unit.invulnerable = Mathf.Max(h.unit.invulnerable, 1f);
+                    else TrackDifficulty(h, c);
                     if (FastBot) h.mana = h.maxMana;   // normal koşuda mana gerçek: yetenekler mana yettikçe
                     if (GameManager.CanControl) Drive(h, gm.current);
                     // Takılma tespiti
@@ -736,13 +761,42 @@ namespace KediSovalye
         float actT, castT;
         readonly System.Collections.Generic.Dictionary<Unit, float> ignoreUntil = new System.Collections.Generic.Dictionary<Unit, float>();
         Unit chaseUnit; float chaseBest, chaseT;
-        public static bool FastBot;
+        public static bool FastBot, Mortal;
+        // Zorluk ölçümü (ölümlü mod)
+        int deaths, chapterDeaths, potionsUsed; float minHpPct = 1f, bossMinHp = 1f, bossT0; string bossName; float potT, dodgeT;
         int fpsN; float fpsT;
 
         void Drive(Hero h, ChapterBase ch)
         {
             if (Hero.SkillPoints > 0) h.AutoLearn();
-            actT -= Time.deltaTime; castT -= Time.deltaTime;
+            actT -= Time.deltaTime; castT -= Time.deltaTime; potT -= Time.deltaTime; dodgeT -= Time.deltaTime;
+            if (Mortal)
+            {
+                // İksir: can %40 altı (oyuncu gibi), mana %25 altı
+                if (potT <= 0 && h.unit.hp < h.unit.maxHp * 0.4f && SaveSystem.Data.potions > 0) { potT = 4f; potionsUsed++; h.DrinkPotion(); Note($"POTION hp={h.unit.hp / h.unit.maxHp * 100f:0}% left={SaveSystem.Data.potions}"); }
+                if (potT <= 0 && h.mana < h.maxMana * 0.25f && SaveSystem.Data.manaPotions > 0) { potT = 4f; h.DrinkManaPotion(); }
+                // Uyarı alanından kaç (yetkin oyuncu): içindeysen kenarın dışına adım at
+                Vector3? flee = null;
+                foreach (var tg in TelegraphFx.Active)
+                {
+                    if (tg == null) continue;
+                    var cpos = tg.transform.position; float r = tg.Radius;
+                    var d = (h.unit.Pos - cpos).Flat(); if (d.magnitude > r + 0.4f || r > 12f) continue;   // arena geneli (güvenli bölge) ayrı
+                    var dir = d.sqrMagnitude > 0.01f ? d.normalized : h.transform.right;
+                    flee = cpos + dir * (r + 1.3f); break;
+                }
+                if (flee == null)
+                    foreach (var cf in ConeFx.Active)
+                    {
+                        if (cf == null) continue;
+                        var o = cf.transform.position; var to = (h.unit.Pos - o).Flat();
+                        if (to.magnitude > cf.range + 0.5f || Vector3.Angle(cf.transform.forward, to) > cf.angle * 0.5f + 8f) continue;
+                        flee = h.unit.Pos + Vector3.Cross(Vector3.up, cf.transform.forward).normalized * 4f * (Vector3.Dot(to, cf.transform.right) >= 0 ? 1f : -1f); break;
+                    }
+                if (flee.HasValue) { if (dodgeT <= 0) { dodgeT = 0.25f; h.CommandMove(World.Resolve(flee.Value, h.unit.radius)); } return; }
+                // Boss dövüşünde ulti (Aldric'i çağır)
+                if (CameraRig.BossFocus != null && castT <= 0 && h.CastId("ulti")) castT = 1f;
+            }
             // 0) Raid mekanikleri: güvenli halkaya koş, işareti kenara taşı, kesilebilir büyüyü kes
             if (BossAI.SafeSpots.Count > 0)
             {

@@ -160,7 +160,7 @@ namespace KediSovalye
             var bg = KS.Part(go.transform, Fan(range, angle), Mat.FxAlpha(new Color(c.r, c.g, c.b, 0.22f)), Vector3.zero, Vector3.one, shadows: false);
             var edge = KS.Part(go.transform, FanEdge(range, angle), Mat.FxAlpha(new Color(c.r, c.g, c.b, 0.9f)), new Vector3(0, 0.004f, 0), Vector3.one, shadows: false);
             var fill = KS.Part(go.transform, Fan(range, angle), Mat.FxAlpha(new Color(c.r, c.g, c.b, 0.42f)), new Vector3(0, 0.002f, 0), Vector3.zero, shadows: false);
-            go.AddComponent<ConeFx>().Init(fill.transform, dur);
+            var cf = go.AddComponent<ConeFx>(); cf.range = range; cf.angle = angle; cf.Init(fill.transform, dur);
             return go;
         }
 
@@ -271,8 +271,11 @@ namespace KediSovalye
     /// <summary>Koni uyarısı: iç dolgu merkezden dışa doğru dolar; dolunca vurur.</summary>
     public class ConeFx : MonoBehaviour
     {
+        public static readonly System.Collections.Generic.List<ConeFx> Active = new System.Collections.Generic.List<ConeFx>();
+        public float range, angle;
         Transform fill; float dur, t;
-        public void Init(Transform f, float d) { fill = f; dur = d; }
+        public void Init(Transform f, float d) { fill = f; dur = d; Active.Add(this); }
+        void OnDestroy() { Active.Remove(this); }
         void Update()
         {
             t += Time.deltaTime; float k = Mathf.Clamp01(t / dur);

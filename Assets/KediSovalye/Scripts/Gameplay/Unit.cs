@@ -209,6 +209,7 @@ namespace KediSovalye
             if (Dead || amount <= 0) return;
             if (BotDamageMul > 1f && src != null && src.team == Team.Player && team == Team.Enemy) amount *= BotDamageMul;   // bot testi: dövüşler kısa sürsün
             if (invulnerable > 0) return;   // dokunulmazken (Ay Adımı, ara sahne) yazı yok
+            if (src != null && src.isBoss && team == Team.Player) amount *= BossAI.BossDamageScale;   // denge
             // Gerçek kaçınma: kahraman yakın dövüş vuruşlarının bir kısmından yana kayarak kaçar (görünür kaçış hareketi)
             if (team == Team.Player && src != null && !isBurn && dodgeChance > 0 && UnityEngine.Random.value < dodgeChance) { StartCoroutine(DodgeStep(src)); return; }
             float reduced = amount * 100f / (100f + armor * 6f);

@@ -154,6 +154,7 @@ namespace KediSovalye
             var edge = Child("kenar", MeshGen.Ring(0.86f, 1f, 64, false), 0.004f);
             var fill = Child("dolgu", MeshGen.Ring(0.0f, 1f, 48, true), 0.002f);
             go.AddComponent<TelegraphFx>().Init(mr.sharedMaterial, c, dur, radius, edge, fill);
+            TelegraphFx.Active.Add(go.GetComponent<TelegraphFx>());
             return go;
         }
     }
@@ -192,6 +193,9 @@ namespace KediSovalye
 
     public class TelegraphFx : MonoBehaviour
     {
+        /// <summary>Etkin uyarı daireleri (bot kaçınması için).</summary>
+        public static readonly System.Collections.Generic.List<TelegraphFx> Active = new System.Collections.Generic.List<TelegraphFx>();
+        public float Radius => r;
         Material m, edge, fill; Color c; float dur, t, r; Transform fillT;
         public void Init(Material mat, Color col, float d, float radius, Material edgeMat = null, Material fillMat = null)
         {
@@ -214,7 +218,7 @@ namespace KediSovalye
             }
             if (t >= dur) Destroy(gameObject);
         }
-        void OnDestroy() { if (m) Destroy(m); if (edge) Destroy(edge); if (fill) Destroy(fill); }
+        void OnDestroy() { Active.Remove(this); if (m) Destroy(m); if (edge) Destroy(edge); if (fill) Destroy(fill); }
     }
 
     /// <summary>Kamera sarsıntısı vb. için küçük koroutin yardımcıları.</summary>

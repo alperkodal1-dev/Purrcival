@@ -32,8 +32,12 @@ namespace KediSovalye
             if (skipTier) return;
             float hpMul = 1f + 0.12f * Tier, dmgMul = 1f + 0.10f * Tier;
             unit.maxHp *= hpMul; unit.hp *= hpMul; unit.damage *= dmgMul;
+            DamageScaleApplied = true;
         }
         protected Unit Target => Unit.Nearest(unit.Pos, Team.Player, 60f);
+        /// <summary>Denge: boss'un verdiği bütün hasar bu çarpanla (ölümlü bot: Muhafız/Kral ~30 sn'de öldürüyordu).</summary>
+        public const float BossDamageScale = 0.75f;
+        bool DamageScaleApplied;
 
         protected override void Update()
         {
@@ -542,7 +546,7 @@ namespace KediSovalye
         /// <summary>Ay Tutulması: avlu kararır, üç ay ışığı halkası belirir; halka dışında kalan ağır hasar alır.</summary>
         IEnumerator LunarEclipse()
         {
-            yield return SafeZones("Lunar Eclipse", phase >= 1 ? 2 : 3, 2.4f, 4f, 0.6f, new Color(0.45f, 0.15f, 0.75f), new Color(0.75f, 0.9f, 1f));
+            yield return SafeZones("Lunar Eclipse", phase >= 1 ? 2 : 3, 2.4f, 4f, 0.45f, new Color(0.45f, 0.15f, 0.75f), new Color(0.75f, 0.9f, 1f));
         }
 
         IEnumerator RockThrow()
@@ -903,7 +907,7 @@ namespace KediSovalye
         int nyxSkill;
         IEnumerator UmbralCollapse()
         {
-            yield return SafeZones("Umbral Collapse", 2, 2.8f * Mathf.Sqrt(size), 4.5f, 0.65f, new Color(0.35f, 0.05f, 0.6f), new Color(0.85f, 0.95f, 1f));
+            yield return SafeZones("Umbral Collapse", 2, 2.8f * Mathf.Sqrt(size), 4.5f, 0.5f, new Color(0.35f, 0.05f, 0.6f), new Color(0.85f, 0.95f, 1f));
         }
 
         IEnumerator TailSweep()
