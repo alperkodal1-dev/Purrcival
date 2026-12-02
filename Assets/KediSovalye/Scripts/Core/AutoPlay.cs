@@ -278,6 +278,17 @@ namespace KediSovalye
                     CameraRig.I.Shot(c, c, h.unit.Pos + Vector3.up * 0.55f, 0.01f);
                     yield return new WaitForSeconds(0.18f); Shot("sk_walk_front_" + i);
                 }
+                // Gizlilikte sinsi yürüyüş (yandan)
+                h.DebugStealth(10f);
+                var sneakFrom = h.unit.Pos;
+                h.CommandMove(World.Resolve(sneakFrom + h.transform.forward.Flat().normalized * 8f, h.unit.radius));
+                for (int i = 0; i < 10; i++)
+                {
+                    var f3 = h.transform.forward.Flat().normalized;
+                    var c3 = h.unit.Pos + Vector3.Cross(Vector3.up, f3) * 3.8f + Vector3.up * 1.1f;
+                    CameraRig.I.Shot(c3, c3, h.unit.Pos + Vector3.up * 0.5f, 0.01f);
+                    yield return new WaitForSeconds(0.25f); Shot("sk_sneak_" + i);
+                }
                 // Sırttaki hançer: düşmansız 5 sn → kınına girer; oyun kamerası açısından ve yakından arkadan
                 yield return new WaitForSeconds(5f);
                 Note("SHEATH cat sheathed=" + (h.unit.rig != null && h.unit.rig.sheathed));

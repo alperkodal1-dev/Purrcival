@@ -201,6 +201,8 @@ namespace KediSovalye
         // de alçak, tetikte bekleyiş; kınındayken ve ara sahnede dik duruş. Koşu klibinin üstüne eklenir.
         Transform hipsB, upLegL, upLegR, legLB, legRB, footL, footR; bool legTried; float legLen;
         float crouchCur;
+        /// <summary>Gizlilik yürüyüşü: çok alçak, ağır ve uzun sinsi adımlar.</summary>
+        public bool sneak;
         public const float RogueStride = 1.18f;   // çömelik adım kısa: koşu klibi bu kadar hızlı oynar
 
         void RogueGait(float dt)
@@ -218,12 +220,12 @@ namespace KediSovalye
             float run = Mathf.Clamp01(speed01);
             roguePose = Mathf.Lerp(roguePose, cine ? 0f : run, 1f - Mathf.Exp(-dt * 6f));
             // Çömelme açısı: yürürken 22°, savaşta dururken 14°, kınında dururken 0
-            float wantC = cine || airY > 0.05f ? 0f : Mathf.Max(22f * run, sheathed ? 0f : 14f);
+            float wantC = cine || airY > 0.05f ? 0f : sneak ? 30f + 8f * run : Mathf.Max(22f * run, sheathed ? 0f : 14f);
             crouchCur = Mathf.Lerp(crouchCur, wantC, 1f - Mathf.Exp(-dt * 7f));
             var right = transform.right; var up = Vector3.up;
 
             // Gövde: öne eğik (çömelince denge için daha çok)
-            float lean = (cine ? 0f : 3f) + 12f * roguePose + crouchCur * 0.35f;
+            float lean = (cine ? 0f : 3f) + 12f * roguePose + crouchCur * 0.35f + (sneak ? 10f : 0f);
             for (int i = 0; i < spineChain.Length; i++)
                 if (spineChain[i]) spineChain[i].rotation = Quaternion.AngleAxis(lean * SpineW[i] / 0.6f, right) * spineChain[i].rotation;
 
@@ -247,8 +249,8 @@ namespace KediSovalye
             // Kollar: hançerler aşağıda, biraz geride ve yana açık (vururken saldırı klibi oynar)
             if (action == "")
             {
-                float back = 22f * roguePose + (sheathed ? 0f : 6f);
-                float outA = (sheathed ? 4f : 14f) + 6f * roguePose;
+                float back = sneak ? -18f : 22f * roguePose + (sheathed ? 0f : 6f);   // sinsice: hançerler önde, hazır
+                float outA = sneak ? 22f : (sheathed ? 4f : 14f) + 6f * roguePose;
                 var fwd = transform.forward;
                 if (armLB) armLB.rotation = Quaternion.AngleAxis(-outA, fwd) * Quaternion.AngleAxis(back, right) * armLB.rotation;
                 if (armRB) armRB.rotation = Quaternion.AngleAxis(outA, fwd) * Quaternion.AngleAxis(back, right) * armRB.rotation;
@@ -398,7 +400,7 @@ namespace KediSovalye
                 // Ayak kaymasın: koşarken animasyon hızı gerçek hıza bağlı (yavaş yürürken adım da yavaş);
                 // vuruş/büyü gibi eylemlerde normal hız
                 if (!dead)
-                    animator.speed = action == "" && speed01 > 0.3f ? Mathf.Clamp(speed01 / strideRef, 0.7f, 1.25f) * (dualWield ? RogueStride : 1f) : 1f;
+                    animator.speed = action == "" && speed01 > 0.3f ? Mathf.Clamp(speed01 / strideRef, 0.7f, 1.25f) * (dualWield ? (sneak ? 0.78f : RogueStride) : 1f) : 1f;   // sinsice: ağır, uzun adımlar
 
                 // Gövde dinamiği: dönüş hızına göre viraja eğilme, ivmeye göre öne/arkaya yaslanma (yaylı, yumuşak)
                 float yaw = transform.eulerAngles.y;

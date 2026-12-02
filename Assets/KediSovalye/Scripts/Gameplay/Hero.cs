@@ -199,7 +199,7 @@ namespace KediSovalye
                 new Ability { id = "light", key = "C", reqLevel = 3, name = "Holy Light", desc = "Restores 35% of your health and halves damage taken for 6 s.", cooldown = 14f, manaCost = 25, color = KS.Hex("fff1a8") },
                 new Ability { id = "dash", key = "Shift", reqLevel = 4, name = "Moon Step", desc = "Power of the Moon Cloak: dash forward, take no damage while dashing, and slam into enemies in your path.", cooldown = 5f, manaCost = 10, color = KS.Hex("6f9bff"), requiresRelic = Relics.MoonCloak },
                 new Ability { id = "ulti", ult = true, requiresRelic = Relics.OathSigil, key = "R", name = "Aldric's Call", desc = "ULTIMATE: Summons the legendary Aldric the Undying to your side for 25 seconds. His arrival sends out a shockwave.", cooldown = 60f, manaCost = 60, color = KS.Hex("ff9a2e") },
-                new Ability { id = "shadow", key = "V", name = "Shadowstep Execution", reqLevel = 10, desc = "Select a target first. Press once: vanish into stealth for 10 s (enemies lose you). Press again while hidden: appear behind your target and execute it with both daggers. Does not work on bosses.", cooldown = 18f, manaCost = 35, color = KS.Hex("6fb0ff") },
+                new Ability { id = "shadow", key = "V", name = "Stealth", reqLevel = 10, desc = "Select a target first. Press once: vanish into stealth for 10 s (enemies lose you). Press again while hidden: appear behind your target and execute it with both daggers. Does not work on bosses.", cooldown = 18f, manaCost = 35, color = KS.Hex("6fb0ff") },
                 new Ability { id = "combo", ult = true, free = true, requiresRelic = Relics.Bond, key = "T", name = "Moon & Oath Strike", desc = "COMBO: Purrcival leaps into the air as Aldric slams his sword down. Huge area damage and stun. Usable while Aldric is with you.", cooldown = 25f, manaCost = 50, color = KS.Hex("bfe8ff") },
             };
             I = h;
@@ -316,6 +316,7 @@ namespace KediSovalye
             float dt = Time.deltaTime;
             mana = Mathf.Min(maxMana, mana + manaRegen * dt);
             if (Stealthed && Time.time > stealthEnd) BreakStealth();   // 10 sn doldu: gizlilik biter, bekleme başlar
+            if (Stealthed && stealthMat != null) Mat.SetFxColor(stealthMat, new Color(0.3f, 0.42f, 0.8f, 0.32f + 0.06f * Mathf.Sin(Time.time * 4.5f)));   // şeffaf ama şekli okunur (WoW gizliliği)   // gölge titreşimi
             foreach (var a in abilities) if (a.cd > 0 && !(Stealthed && a == shadowAbility)) a.cd -= dt;
             if (attackTimer > 0) attackTimer -= dt;
             if (lockT > 0) lockT -= dt;
@@ -661,6 +662,7 @@ namespace KediSovalye
         // 2. basış (gizliyken): seçili hedefin arkasında belirir, ağır çekimde iki hançerle saplar. Saldırmak gizliliği bozar.
         public bool Stealthed => stealthEnd > 0f;
         float stealthEnd; Ability shadowAbility;
+        const float StealthSpeed = 0.55f;
         Renderer[] stealthR; Material[][] stealthOrig; static Material stealthMat;
 
         bool CastShadow(Ability a)
@@ -685,10 +687,13 @@ namespace KediSovalye
             return true;
         }
 
+        /// <summary>Test botu: hedef aramadan gizliliğe gir.</summary>
+        public void DebugStealth(float dur) => EnterStealth(dur);
+
         void EnterStealth(float dur)
         {
             stealthEnd = Time.time + dur;
-            unit.stealthed = true; unit.moveSpeed *= 0.7f;   // gizlice yürüyüş (WoW)
+            unit.stealthed = true; unit.moveSpeed *= StealthSpeed; if (unit.rig) unit.rig.sneak = true;   // gizlice, yavaş yürüyüş (WoW)
             CancelSwing(); attackTimer = 0.2f;
             var blue = KS.Hex("6fb0ff");
             Fx.Burst(unit.Pos + Vector3.up * 0.8f, new Color(0.08f, 0.14f, 0.32f, 0.85f), 30, 1.6f, 0.5f, 0.9f, -0.2f, false, 0.6f);
@@ -696,7 +701,7 @@ namespace KediSovalye
             AudioFX.Play("magic", 0.6f, 0);
             FloatingText.Show(unit.Pos + Vector3.up * 2.4f, "Stealth", blue, 1f);
             // Yarı saydam gölge görünüm (oyuncu kendini görsün, düşman göremesin)
-            if (stealthMat == null) stealthMat = Mat.FxAlpha(new Color(0.25f, 0.38f, 0.75f, 0.32f));
+            if (stealthMat == null) { stealthMat = new Material(Mat.FxAlpha(new Color(0.22f, 0.34f, 0.7f, 0.2f))); }   // daha şeffaf; Update'te hafif titreşir
             stealthR = unit.rig != null && unit.rig.model != null ? unit.rig.model.GetComponentsInChildren<Renderer>() : new Renderer[0];
             stealthOrig = new Material[stealthR.Length][];
             for (int i = 0; i < stealthR.Length; i++)
@@ -712,7 +717,7 @@ namespace KediSovalye
         void BreakStealth(bool startCooldown = true)
         {
             if (!Stealthed) return;
-            stealthEnd = 0f; unit.stealthed = false; unit.moveSpeed /= 0.7f;
+            stealthEnd = 0f; unit.stealthed = false; unit.moveSpeed /= StealthSpeed; if (unit.rig) unit.rig.sneak = false;
             if (stealthR != null)
                 for (int i = 0; i < stealthR.Length; i++) if (stealthR[i] != null) stealthR[i].sharedMaterials = stealthOrig[i];
             stealthR = null;

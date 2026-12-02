@@ -239,7 +239,7 @@ namespace KediSovalye
             float pulse = 0.5f + 0.5f * Mathf.Sin(Time.time * 5f);
             guideArrow.position = hero.unit.Pos + dir * (2.1f + pulse * 0.3f) + Vector3.up * 0.08f;
             guideArrow.rotation = Quaternion.LookRotation(dir);
-            Mat.SetFxColor(guideMat, new Color(1f, 0.78f, 0.3f, 0.45f + 0.45f * pulse));
+            Mat.SetFxColor(guideMat, new Color(1f, 0.86f, 0.42f, 0.75f + 0.25f * pulse));
         }
 
         void SetArrow(bool on) { if (guideArrow != null && guideArrow.gameObject.activeSelf != on) guideArrow.gameObject.SetActive(on); }
@@ -265,7 +265,7 @@ namespace KediSovalye
             }
             var go = new GameObject("GorevOku");
             go.transform.SetParent(transform, false);
-            var rim = KS.Part(go.transform, Chevrons(0.07f), Mat.FxAlpha(new Color(0.25f, 0.12f, 0.02f, 0.75f)), new Vector3(0, -0.005f, 0), Vector3.one, shadows: false);
+            var rim = KS.Part(go.transform, Chevrons(0.07f), Mat.FxAlpha(new Color(0.3f, 0.15f, 0.02f, 0.45f)), new Vector3(0, -0.005f, 0), Vector3.one, shadows: false);
             guideMat = new Material(Mat.FxAdd(Pal.UIGold));
             KS.Part(go.transform, Chevrons(0f), guideMat, Vector3.zero, Vector3.one, shadows: false);
             go.transform.localScale = Vector3.one * 0.95f;
