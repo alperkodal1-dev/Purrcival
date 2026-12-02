@@ -207,7 +207,7 @@ namespace KediSovalye
             ald.permanent = true;
             hero.summon = ald;
             ald.unit.Died += (u, k) => StartCoroutine(ReviveAldric());
-            UI.I.Toast("New COMBO: Moon & Oath Strike (T)! R is now Aldric's Fury.");
+            UI.I.Toast("Aldric fights at your side for good. R is now Aldric's Fury.");
 
             // ---- Shadewing
             // Final dövüşleri volkan kraterinde (Tripo VolcanoArena, ~30 m); Aldric kahramanla birlikte gelir

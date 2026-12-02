@@ -154,7 +154,7 @@ namespace KediSovalye
                 int r = int.Parse(s.Substring(k + 1)); spent += r;
                 string id = s.Substring(0, k);
                 if ((id == "dash" && !d.relics.Contains(Relics.MoonCloak)) || (id == "ulti" && !d.relics.Contains(Relics.OathSigil))) bad = true;
-                int req = id == "spin" ? 2 : id == "light" ? 3 : id == "dash" ? 4 : id == "ulti" ? 8 : id == "shadow" ? 10 : 1;
+                int req = id == "spin" ? 2 : id == "dash" ? 3 : id == "ulti" ? 8 : id == "shadow" ? 10 : 1;
                 if (d.level < req || (r > 1 && d.level < 1 + (r - 1) * 3)) bad = true;
             }
             if (spent > d.level || bad) { d.skillRanks.Clear(); d.skillRanks.Add("cleave:1"); changed = true; }
@@ -170,6 +170,7 @@ namespace KediSovalye
         public static Hero Spawn(Vector3 pos, float yaw, bool asAldric = false)
         {
             if (asAldric) return SpawnAldric(pos, yaw);
+            if (SaveSystem.Data.skillRanks.RemoveAll(x => x.StartsWith("light:")) > 0) SaveSystem.Save();   // Kutsal Işık kaldırıldı: puanlar iade
             if (SaveSystem.Data.skillRanks.Count == 0) { SaveSystem.Data.skillRanks.Add("cleave:1"); SaveSystem.Save(); }   // ilk yetenek hazır
             var go = new GameObject("Hero_Purrcival");
             go.transform.position = pos;
@@ -196,11 +197,9 @@ namespace KediSovalye
             {
                 new Ability { id = "cleave", key = "Q", name = "Sword Sweep", desc = "Swings in a wide arc, dealing 2x damage to every enemy in front of you.", cooldown = 4f, manaCost = 15, color = KS.Hex("ffd27a") },
                 new Ability { id = "spin", key = "E", reqLevel = 2, name = "Storm Spin", desc = "Spins with the sword, hitting all nearby enemies 3 times.", cooldown = 9f, manaCost = 30, color = KS.Hex("7ad7ff") },
-                new Ability { id = "light", key = "C", reqLevel = 3, name = "Holy Light", desc = "Restores 35% of your health and halves damage taken for 6 s.", cooldown = 14f, manaCost = 25, color = KS.Hex("fff1a8") },
-                new Ability { id = "dash", key = "Shift", reqLevel = 4, name = "Moon Step", desc = "Power of the Moon Cloak: dash forward, take no damage while dashing, and slam into enemies in your path.", cooldown = 5f, manaCost = 10, color = KS.Hex("6f9bff"), requiresRelic = Relics.MoonCloak },
-                new Ability { id = "ulti", ult = true, requiresRelic = Relics.OathSigil, key = "R", name = "Aldric's Call", desc = "ULTIMATE: Summons the legendary Aldric the Undying to your side for 25 seconds. His arrival sends out a shockwave.", cooldown = 60f, manaCost = 60, color = KS.Hex("ff9a2e") },
+                new Ability { id = "dash", key = "Shift", reqLevel = 3, name = "Moon Step", desc = "Power of the Moon Cloak: dash forward, take no damage while dashing, and slam into enemies in your path.", cooldown = 5f, manaCost = 10, color = KS.Hex("6f9bff"), requiresRelic = Relics.MoonCloak },
                 new Ability { id = "shadow", key = "V", name = "Stealth", reqLevel = 10, desc = "Select a target first. Press once: vanish into stealth for 10 s (enemies lose you). Press again while hidden: appear behind your target and execute it with both daggers. Does not work on bosses.", cooldown = 18f, manaCost = 35, color = KS.Hex("6fb0ff") },
-                new Ability { id = "combo", ult = true, free = true, requiresRelic = Relics.Bond, key = "T", name = "Moon & Oath Strike", desc = "COMBO: Purrcival leaps into the air as Aldric slams his sword down. Huge area damage and stun. Usable while Aldric is with you.", cooldown = 25f, manaCost = 50, color = KS.Hex("bfe8ff") },
+                new Ability { id = "ulti", ult = true, requiresRelic = Relics.OathSigil, key = "R", name = "Aldric's Call", desc = "ULTIMATE: Summons the legendary Aldric the Undying to your side for 25 seconds. His arrival sends out a shockwave.", cooldown = 60f, manaCost = 60, color = KS.Hex("ff9a2e") },
             };
             I = h;
             return h;
@@ -436,13 +435,23 @@ namespace KediSovalye
             else if (k != Vector2.zero) joystick = k.normalized;
             else if (!Joystick.Active) joystick = Vector2.zero;
 
-            if (Input.GetKeyDown(KeyCode.Q) || Input.GetKeyDown(KeyCode.Alpha1)) Cast(0);
-            if (Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.Alpha2)) Cast(1);
-            if (Input.GetKeyDown(KeyCode.C) || Input.GetKeyDown(KeyCode.Alpha3)) Cast(2);
-            if (Input.GetKeyDown(KeyCode.LeftShift) || Input.GetKeyDown(KeyCode.Alpha4)) Cast(3);
-            if (Input.GetKeyDown(KeyCode.R) || Input.GetKeyDown(KeyCode.Alpha5)) Cast(isAldric ? 3 : 4);
-            if (Input.GetKeyDown(KeyCode.T) || Input.GetKeyDown(KeyCode.Alpha6)) Cast(isAldric ? 5 : 6);
-            if (!isAldric && (Input.GetKeyDown(KeyCode.V) || Input.GetKeyDown(KeyCode.Alpha7))) Cast(5);
+            if (isAldric)
+            {
+                if (Input.GetKeyDown(KeyCode.Q) || Input.GetKeyDown(KeyCode.Alpha1)) Cast(0);
+                if (Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.Alpha2)) Cast(1);
+                if (Input.GetKeyDown(KeyCode.C) || Input.GetKeyDown(KeyCode.Alpha3)) Cast(2);
+                if (Input.GetKeyDown(KeyCode.R) || Input.GetKeyDown(KeyCode.Alpha4)) Cast(3);
+                if (Input.GetKeyDown(KeyCode.T) || Input.GetKeyDown(KeyCode.Alpha5)) Cast(5);
+            }
+            else
+            {
+                // Kedi: sade 4 yetenek + ulti (Q, E, Shift, V + R)
+                if (Input.GetKeyDown(KeyCode.Q) || Input.GetKeyDown(KeyCode.Alpha1)) CastId("cleave");
+                if (Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.Alpha2)) CastId("spin");
+                if (Input.GetKeyDown(KeyCode.LeftShift) || Input.GetKeyDown(KeyCode.Alpha3)) CastId("dash");
+                if (Input.GetKeyDown(KeyCode.V) || Input.GetKeyDown(KeyCode.Alpha4)) CastId("shadow");
+                if (Input.GetKeyDown(KeyCode.R) || Input.GetKeyDown(KeyCode.Alpha5)) CastId("ulti");
+            }
             if (Input.GetKeyDown(KeyCode.Space)) AttackNearest();
             if (Input.GetKeyDown(KeyCode.Tab)) CycleTarget();
             if (Input.GetKeyDown(KeyCode.F) || Input.GetKeyDown(KeyCode.Return)) Interact();
@@ -601,6 +610,8 @@ namespace KediSovalye
         }
 
         // ---------------------------------------------------------------- Yetenekler
+        public int AbilityIndex(string id) { for (int i = 0; i < abilities.Length; i++) if (abilities[i].id == id) return i; return -1; }
+        public bool CastId(string id) { int i = AbilityIndex(id); return i >= 0 && Cast(i); }
         public bool Cast(int i)
         {
             if (!GameManager.CanControl || unit.Dead || i < 0 || i >= abilities.Length) return false;
@@ -848,7 +859,7 @@ namespace KediSovalye
         {
             lockT = 0.4f;
             unit.rig.Play("cast", 0.6f);
-            unit.Heal(unit.maxHp * 0.35f * abilities[2].Power);   // derece: iyileştirme +%35
+            unit.Heal(unit.maxHp * 0.35f);   // derece: iyileştirme +%35
             unit.shieldTime = 6f;
             Fx.Pillar(unit.Pos, KS.Hex("fff1a8"), 7f, 0.8f, 1.6f);
             Fx.Burst(unit.Pos + Vector3.up, KS.Hex("fff1a8"), 40, 2.5f, 0.3f, 1.2f, -0.4f, true, 0.6f);

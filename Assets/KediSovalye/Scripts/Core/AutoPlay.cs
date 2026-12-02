@@ -189,7 +189,7 @@ namespace KediSovalye
             d.aldricSword = "volkan";   // Gnasher ganimeti Kor Yürek Aldric'te görünsün
             var h = Hero.I; h.unit.invulnerable = 999f; h.mana = h.maxMana;
             foreach (var a in h.abilities) a.cd = 0f;
-            Note("SKILLTEST ready canControl=" + GameManager.CanControl + " ulti unlocked=" + h.abilities[4].Unlocked + " shadow unlocked=" + h.abilities[5].Unlocked);
+            Note("SKILLTEST ready canControl=" + GameManager.CanControl + " ulti unlocked=" + h.abilities[h.AbilityIndex("ulti")].Unlocked + " shadow unlocked=" + h.abilities[h.AbilityIndex("shadow")].Unlocked);
             foreach (var u in Unit.All.ToArray()) if (u.team == Team.Enemy) u.gameObject.SetActive(false);
             var p = h.unit.Pos; var f = h.transform.forward.Flat().normalized;
             var e1 = EnemyAI.Spawn(Models.RatKind.Asker, World.Resolve(p + f * 7f, 0.4f), 180, GameManager.I.current.transform);
@@ -197,7 +197,7 @@ namespace KediSovalye
             var e3 = EnemyAI.Spawn(Models.RatKind.Iri, World.Resolve(p + f * 6f - Vector3.Cross(Vector3.up, f) * 3f, 0.4f), 180, GameManager.I.current.transform);
             foreach (var e in new[] { e1, e2, e3 }) { e.unit.maxHp = e.unit.hp = 5000; }
             yield return new WaitForSeconds(0.5f);
-            Note("SKILLTEST ulti cast=" + h.Cast(4));
+            Note("SKILLTEST ulti cast=" + h.CastId("ulti"));
             for (int i = 0; i < 12; i++) { yield return new WaitForSeconds(0.3f); Shot("sk_ulti_" + i.ToString("00")); }
             yield return new WaitForSeconds(2f); Shot("sk_aldric_fight");
             // Aldric'e ekipman: miğfer/zırh/çizme onun üstünde görünüyor mu + çanta Aldric sekmesi
@@ -226,9 +226,9 @@ namespace KediSovalye
             h.mana = h.maxMana; if (e1 == null || e1.unit.Dead) { e1 = EnemyAI.Spawn(Models.RatKind.Asker, World.Resolve(h.unit.Pos + h.transform.forward * 6f, 0.4f), 180, GameManager.I.current.transform); e1.unit.maxHp = e1.unit.hp = 5000; yield return new WaitForSeconds(0.3f); }
             h.CommandAttack(e1.unit);
             yield return new WaitForSeconds(0.3f);
-            Note("SKILLTEST shadow stealth=" + h.Cast(5) + " stealthed=" + h.Stealthed);
+            Note("SKILLTEST shadow stealth=" + h.CastId("shadow") + " stealthed=" + h.Stealthed);
             for (int i = 0; i < 6; i++) { yield return new WaitForSeconds(0.3f); Shot("sk_stealth_" + i.ToString("00")); }
-            Note("SKILLTEST shadow execute=" + h.Cast(5));
+            Note("SKILLTEST shadow execute=" + h.CastId("shadow"));
             for (int i = 0; i < 12; i++) { yield return new WaitForSecondsRealtime(0.15f); Shot("sk_shadow_" + i.ToString("00")); }
             Note("SKILLTEST e1 dead=" + e1.unit.Dead);
             // Sırt görünümü: düşmanlar yokken kılıçlar sırta takılır; kedi ve Aldric arkadan
@@ -761,7 +761,7 @@ namespace KediSovalye
             if (caster != null)
             {
                 if (actT <= 0) { actT = 0.4f; h.CommandAttack(caster); }
-                if (KS.FlatDist(h.unit.Pos, caster.Pos) < h.unit.attackRange + caster.radius + 1.5f && castT <= 0) { castT = 1.2f; if (!h.Cast(0)) h.Cast(1); }
+                if (KS.FlatDist(h.unit.Pos, caster.Pos) < h.unit.attackRange + caster.radius + 1.5f && castT <= 0) { castT = 1.2f; if (!h.CastId("cleave")) h.CastId("spin"); }
                 return;
             }
             // 1) Etkileşim (sandık, eşya, kaide, kapı...)
@@ -784,7 +784,7 @@ namespace KediSovalye
             if (enemy != null)
             {
                 if (actT <= 0) { actT = 0.5f; h.CommandAttack(enemy); }
-                if (castT <= 0) { castT = 2.5f; h.Cast(Random.Range(0, 3)); }
+                if (castT <= 0) { castT = 2.5f; h.Cast(Random.Range(0, 2)); }
                 return;
             }
             // 3) Görev hedefi

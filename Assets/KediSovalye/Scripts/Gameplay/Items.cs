@@ -57,7 +57,7 @@ namespace KediSovalye
                 power = "ULTIMATE UNLOCKED: Aldric's Call (R). The ancient knight Aldric fights by your side for 25 seconds. +10% damage.",
                 lore = "The seal of Aldric's undying oath. His spirit answers the call of whoever bears it." },
             new RelicDef { id = Bond, name = "Bond of the Ancient Oath", color = KS.Hex("8fe9ff"),
-                power = "Aldric now fights at your side for good. New COMBO: Moon & Oath Strike (T): together you deliver a mighty blow that stuns enemies. R: Aldric's Fury (Aldric deals 2x damage).",
+                power = "Aldric now fights at your side for good. R: Aldric's Fury (Aldric deals 2x damage).",
                 lore = "A cat's courage and a deathless knight's oath, now one soul." },
         };
 

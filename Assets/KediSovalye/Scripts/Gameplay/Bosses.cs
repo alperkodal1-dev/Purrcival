@@ -949,7 +949,7 @@ namespace KediSovalye
         IEnumerator Eclipse()
         {
             busy = true;
-            UI.I.Toast("ECLIPSE! The sky has gone dark. Use your Combo ability (T)!");
+            UI.I.Toast("ECLIPSE! The sky has gone dark. Unleash Aldric's Fury (R)!");
             AudioFX.Play("roar", 1f, 0);
             if (LevelBuilder.Sun) LevelBuilder.Sun.intensity *= 0.7f;
             RenderSettings.ambientSkyColor *= 0.8f;
