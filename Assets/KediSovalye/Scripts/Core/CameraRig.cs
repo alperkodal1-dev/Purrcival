@@ -204,7 +204,7 @@ namespace KediSovalye
             else
             {
                 if (target) focus = Vector3.Lerp(focus, target.position, dt <= 0 ? 1 : 1 - Mathf.Exp(-dt * 7f));
-                bool cineFollow = GameManager.I != null && GameManager.I.state == GameManager.State.Cutscene;   // ara sahnede bir karakteri izlerken: geniş, yüksek açı
+                bool cineFollow = GameManager.I != null && GameManager.I.state == GameManager.State.Cutscene && target != null && (Hero.I == null || target != Hero.I.transform);   // ara sahnede bir karakteri izlerken: geniş, yüksek açı
                 if (Chase && !cineFollow && target && GameManager.I != null && GameManager.I.state != GameManager.State.Title)
                 {
                     ChaseInput(dt);
@@ -269,14 +269,17 @@ namespace KediSovalye
                 var hp = Hero.I.unit.Pos + Vector3.up * Mathf.Clamp(Hero.I.unit.hpBarHeight * 0.55f, 0.8f, 2f);
                 var dir = pos - hp; float dl = dir.magnitude;
                 const int mask = 1 << Solidify.CamLayer;
-                if (dl > 1.3f && Physics.SphereCast(hp, 0.2f, dir / dl, out var hh, dl - 0.2f, mask, QueryTriggerInteraction.Ignore))
+                RaycastHit hh = default;
+                bool blocked = dl > 1.3f && Physics.SphereCast(hp, 0.2f, dir / dl, out hh, dl - 0.2f, mask, QueryTriggerInteraction.Ignore);
+                if (!blocked && dl > 1.3f && SolidBetween(hp, pos, out float sd)) { blocked = true; hh.distance = sd; }   // çalı/çit gibi kaba kutulu objeler
+                if (blocked)
                 {
                     // Önce yüksel (üstten bak): ancak yükselmek yetmezse yaklaş, o zaman da kahramana en fazla 3.5 m sokul
                     Vector3 safe = pos; bool found = false;
                     for (float up = 2f; up <= 12f; up += 2f)
                     {
                         var c = pos + Vector3.up * up; var cd = c - hp;
-                        if (!Physics.SphereCast(hp, 0.2f, cd.normalized, out _, cd.magnitude - 0.2f, mask, QueryTriggerInteraction.Ignore)) { safe = c; found = true; break; }
+                        if (!Physics.SphereCast(hp, 0.2f, cd.normalized, out _, cd.magnitude - 0.2f, mask, QueryTriggerInteraction.Ignore) && !SolidBetween(hp, c, out _)) { safe = c; found = true; break; }
                     }
                     if (!found) safe = hp + dir / dl * Mathf.Max(3.5f, hh.distance - 0.25f) + Vector3.up * 2f;
                     losSafe = Vector3.Lerp(losSafe == Vector3.zero ? pos : losSafe, safe, 1f - Mathf.Exp(-(dt <= 0 ? 60f : dt * 6f)));
@@ -426,6 +429,20 @@ namespace KediSovalye
             return clipCur;
         }
         float camDist = -1f, clipCur; Vector3 losSafe;
+
+        /// <summary>Kahraman → kamera doğrusu Solidify kutularından birini (kahramanın içinde olmadığı) kesiyor mu.</summary>
+        static bool SolidBetween(Vector3 from, Vector3 to, out float dist)
+        {
+            dist = 0f; var d = to - from; float len = d.magnitude; if (len < 0.01f) return false;
+            var ray = new Ray(from, d / len);
+            foreach (var b in Solidify.Solids)
+            {
+                if (b.Contains(from)) continue;
+                var s = b; s.extents *= 0.85f;
+                if (s.IntersectRay(ray, out float t) && t > 0.3f && t < len - 0.3f) { dist = t; return true; }
+            }
+            return false;
+        }
 
         /// <summary>Arkadan kamera: omuz → kamera doğrusu kapalıysa kamera 0–30° yükselerek açık bir açı arar.</summary>
         float ChaseLift(Vector3 center, float dt)

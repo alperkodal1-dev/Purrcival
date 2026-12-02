@@ -97,10 +97,15 @@ namespace KediSovalye
             var rock = Mat.Lit(Color.white, 0.05f, 0.15f, default, Tex.Stone(61, KS.Hex("5a554f"), KS.Hex("8a837a"), 0));
             var wood = Mat.Lit(Color.white, 0, 0.25f, default, Tex.Wood());
             var iron = Mat.Lit(KS.Hex("3a3a40"), 0.8f, 0.45f);
+            // Kemer: gerçek kaya modelleri (Tripo Rock); model yoksa eski küreler
             for (int i = 0; i < 7; i++)
             {
                 float a = i / 6f * Mathf.PI;
-                KS.Part(root, KS.Sphere, rock, new Vector3(Mathf.Cos(a) * 2.6f, Mathf.Sin(a) * 2.6f + 0.4f, 0.6f), Vector3.one * (1.6f + (i % 2) * 0.5f));
+                var lp = new Vector3(Mathf.Cos(a) * 2.7f, Mathf.Sin(a) * 2.5f + 0.2f, 0.6f);
+                var wp = root.TransformPoint(lp);
+                var rk = Props.Fit("Rock", root, wp, i * 47f, 1.7f + (i % 2) * 0.5f);
+                if (rk != null) { rk.transform.position = wp + Vector3.down * 0.5f; continue; }
+                KS.Part(root, KS.Sphere, rock, lp, Vector3.one * (1.6f + (i % 2) * 0.5f));
             }
             KS.Part(root, KS.Sphere, Mat.Lit(KS.Hex("0c0a0a"), 0, 0), new Vector3(0, 1.2f, 0.9f), new Vector3(2.8f, 2.6f, 0.6f), shadows: false);   // karanlık ağız
             foreach (var sx in new[] { -1.4f, 1.4f }) KS.Part(root, KS.Cube, wood, new Vector3(sx, 1.25f, 0.2f), new Vector3(0.28f, 2.5f, 0.28f));

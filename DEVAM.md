@@ -309,3 +309,11 @@ Oyunun tamamı bu repodadır (Unity 6000.0.32f1, URP). Hikaye: `HIKAYE.md`, Unit
 - **PC:** Tab hedef döngüsü, B/I çanta, iki fare tuşu ileri.
 - **Diğer:** B3 harita 86 (kamp kenar ormanındaydı → siyah başlangıç), B3 kılıç arena ortasında sandıktan ≥4 m, çıkış eşyası sandıktan uzak, Ara Bölüm iniş sonrası `rig.airY=0`, durum yazıları 1.5 sn içinde tekrar etmez, gövde eğilmesi ≤5° ve ara sahnede 0, seviye efekti küçük, çim/gölge mesafesi arttı, son sahne gökyüzü mavi, B2/B3/B4 geçiş anlatımları.
 - **Sıradaki:** run61 tam koşu karelerini incele; NPC dövüşleri için daha fazla PvP (sersemletme kırma, kaçış), diğer yetenek simgeleri için ChatGPT istemleri (kullanıcı isterse), Android testi.
+
+## 2.12 sabaha karşı — devam (run65/66/67 tam koşu hatasız, run68 B3–B4)
+- **Ara Bölüm uçuş evresi:** yumurta bitince sayaç duruyordu (sonsuz döngü) → yumurtasız da arena içinde yavru doğar; 75 sn üst süre (`AldricChapter.FlightPhase`).
+- **Boss sandığı kilidi:** `BossChest.ForceOpen`, `Story.BossFight` sandığı 4.5 m'de ya da 30 sn'de açar; `Loot`: Aldric oynanırken ganimet yok; sandık `World.Resolve(pos, 2f)`.
+- **Fight görevi kilidi:** `ChapterBase.Fight` 20 sn boyunca 15 m'den uzak kalan düşmanı kahramanın 6 m yakınına (duman efektiyle) getirir.
+- **Kamera:** ara sahnede kamera NPC izliyorsa (`cineFollow`, hedef kahraman değilse) klasik ≥14 m / ≥45°; kahraman görünürlük kontrolü artık Solidify kutularını da tarar (`SolidBetween`); ChaseClip en az mesafenin %55'i; `Solidify.Inside` önce yukarı iter.
+- **B3 maden kemeri** Tripo `Rock` modelleri (küreler yerine).
+- **Bilinen (sadece bot):** B1 ~30. sn'de bot "batı sokağı" yolunda bir çamın içine takılıyor (~25 sn), kahraman çam gövde engelinin içinde kaldığı için kamera kontrolü onu kapsamıyor; oyuncu etkilenmez görünüyor. B2 bulmacalarını bot çözemiyor (DevSkipPuzzle). Gölge Adımı ve PvP düşman yetenekleri (Kalkan Darbesi, Ezici Darbe) karelerde henüz görülmedi → elle dene (V tuşu).
