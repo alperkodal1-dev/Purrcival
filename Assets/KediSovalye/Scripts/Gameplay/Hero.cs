@@ -668,7 +668,8 @@ namespace KediSovalye
             {
                 Fx.Slash(unit.Pos, transform.eulerAngles.y, purple, 2.2f, 120f, 0.35f);
                 Fx.Burst(t.Pos + Vector3.up * 0.9f, purple, 36, 3.5f, 0.2f, 0.7f, 0.5f, true, 0.3f);
-                t.TakeDamage(t.hp + unit.damage, unit, true);
+                t.hp = Mathf.Min(t.hp, 1f);   // infaz: dev "CRIT 19883" sayısı yerine normal kritik vuruş görünsün
+                t.TakeDamage(unit.damage * 2f, unit, true);
                 FloatingText.Show(t.Pos + Vector3.up * (t.hpBarHeight + 0.6f), "EXECUTED!", purple, 1.3f);
                 AudioFX.Play("crit", 1f, 0);
                 CameraRig.I.HitStop(0.1f); CameraRig.I.Shake(0.2f, 0.25f);
@@ -865,9 +866,9 @@ namespace KediSovalye
             unit.rig.Play("cast", 1.2f);
             AudioFX.Play("summon", 1f, 0);
             var spawnPos = World.Resolve(unit.Pos + transform.forward * 2.2f + transform.right * 1.2f, 0.8f);
-            PackFx.Spawn("summon", spawnPos + Vector3.up * 1.5f, 1.6f, 3f);
-            PackFx.Spawn("summon_circle", spawnPos + Vector3.up * 0.05f, 1.5f, 3f);
-            Fx.Pillar(spawnPos, KS.Hex("8fe9ff"), 16f, 1.6f, 2.2f);
+            PackFx.Spawn("summon", spawnPos + Vector3.up * 1.2f, 0.85f, 1.8f);   // WC3: kısa ve derli toplu (eskiden Aldric 3 sn ışığın içinde görünmüyordu)
+            PackFx.Spawn("summon_circle", spawnPos + Vector3.up * 0.05f, 1.0f, 2f);
+            Fx.Pillar(spawnPos, KS.Hex("8fe9ff"), 8f, 0.7f, 1.1f);
             Fx.Burst(unit.Pos + Vector3.up * 1.6f, KS.Hex("ffcf6b"), 40, 3f, 0.3f, 1f, -0.3f, true);
             CameraRig.I.Shake(0.1f, 0.8f);
             yield return new WaitForSeconds(0.7f);

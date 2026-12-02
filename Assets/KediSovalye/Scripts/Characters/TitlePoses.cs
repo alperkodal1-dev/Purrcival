@@ -237,7 +237,10 @@ namespace KediSovalye
             float min = float.MaxValue;
             foreach (var b in low) if (b) min = Mathf.Min(min, b.position.y);
             float ground = transform.position.y + 0.04f;
-            off = Mathf.Lerp(off, off - (min - ground), 0.5f);
+            // Rig modelin yüksekliğini her kare yeniden yazar: düzeltme o anki yüksekliğe göre tek seferlik hesaplanır.
+            // (Eskiden off birikiyordu: ayakta duruşta Aldric her kare biraz daha batıp yerin altında kayboluyordu.)
+            float baseY = model.localPosition.y;
+            off = Mathf.Clamp(baseY - (min - ground), -1f, 1f);
             model.localPosition = new Vector3(model.localPosition.x, off, model.localPosition.z);
         }
         void OnDestroy() { if (model) model.localPosition = new Vector3(model.localPosition.x, 0, model.localPosition.z); }

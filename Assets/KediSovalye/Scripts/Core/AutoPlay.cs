@@ -147,6 +147,7 @@ namespace KediSovalye
             yield return null; Shot("title_clean"); yield return new WaitForSeconds(0.3f);
             foreach (var cv in canvases) if (cv != null) cv.enabled = true;
             if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-fxtest") >= 0) { yield return FxTest(); yield break; }
+            if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-skilltest") >= 0) { yield return SkillTest(); yield break; }
             if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-fxgallery") >= 0) { yield return FxGallery(); yield break; }
             if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-dragontest") >= 0) { yield return DragonTest(); yield break; }
             if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-showreel") >= 0) { yield return Showreel(); yield break; }
@@ -159,6 +160,49 @@ namespace KediSovalye
             }
             Note("ALL DONE");
             yield return new WaitForSeconds(2f);
+            Application.Quit();
+        }
+
+        /// <summary>
+        /// Yetenek denetimi (-skilltest): Bölüm III'te Aldric'i Çağır (R), Gölge Adımı İnfazı (V) ve düşman özel yetenekleri
+        /// (Kalkan Darbesi, Ezici Darbe) sık karelerle çekilir. Bot normal koşuda bunları kullanmaz.
+        /// </summary>
+        IEnumerator SkillTest()
+        {
+            var d = SaveSystem.Data;
+            foreach (var r in new[] { Relics.MoonCloak, Relics.OathSigil, Relics.Bond }) if (!d.relics.Contains(r)) d.relics.Add(r);
+            d.level = Mathf.Max(d.level, 13);
+            d.skillRanks.RemoveAll(x => x.StartsWith("ulti:") || x.StartsWith("shadow:") || x.StartsWith("dash:"));
+            d.skillRanks.Add("ulti:1"); d.skillRanks.Add("shadow:3"); d.skillRanks.Add("dash:1");
+            GameManager.I.StartChapter(3, true);
+            float w = 0; while ((!GameManager.CanControl || Hero.I == null) && w < 60f) { w += Time.unscaledDeltaTime; if (GameManager.Paused) GameManager.I.Pause(false); yield return null; }
+            // Bölüm açılış konuşmaları bitsin: kontrol 2 sn kesintisiz açık kalana dek bekle
+            float ok = 0f; w = 0f;
+            while (ok < 2f && w < 90f) { w += Time.deltaTime; ok = GameManager.CanControl ? ok + Time.deltaTime : 0f; if (GameManager.Paused) GameManager.I.Pause(false); yield return null; }
+            d.level = Mathf.Max(d.level, 13);
+            d.skillRanks.RemoveAll(x => x.StartsWith("ulti:") || x.StartsWith("shadow:") || x.StartsWith("dash:"));
+            d.skillRanks.Add("ulti:1"); d.skillRanks.Add("shadow:3"); d.skillRanks.Add("dash:1");
+            foreach (var r in new[] { Relics.MoonCloak, Relics.OathSigil, Relics.Bond }) if (!d.relics.Contains(r)) d.relics.Add(r);
+            var h = Hero.I; h.unit.invulnerable = 999f; h.mana = h.maxMana;
+            foreach (var a in h.abilities) a.cd = 0f;
+            Note("SKILLTEST ready canControl=" + GameManager.CanControl + " ulti unlocked=" + h.abilities[4].Unlocked + " shadow unlocked=" + h.abilities[5].Unlocked);
+            foreach (var u in Unit.All.ToArray()) if (u.team == Team.Enemy) u.gameObject.SetActive(false);
+            var p = h.unit.Pos; var f = h.transform.forward.Flat().normalized;
+            var e1 = EnemyAI.Spawn(Models.RatKind.Asker, World.Resolve(p + f * 7f, 0.4f), 180, GameManager.I.current.transform);
+            var e2 = EnemyAI.Spawn(Models.RatKind.Kalkan, World.Resolve(p + f * 6f + Vector3.Cross(Vector3.up, f) * 3f, 0.4f), 180, GameManager.I.current.transform);
+            var e3 = EnemyAI.Spawn(Models.RatKind.Iri, World.Resolve(p + f * 6f - Vector3.Cross(Vector3.up, f) * 3f, 0.4f), 180, GameManager.I.current.transform);
+            foreach (var e in new[] { e1, e2, e3 }) { e.unit.maxHp = e.unit.hp = 5000; }
+            yield return new WaitForSeconds(0.5f);
+            Note("SKILLTEST ulti cast=" + h.Cast(4));
+            for (int i = 0; i < 12; i++) { yield return new WaitForSeconds(0.3f); Shot("sk_ulti_" + i.ToString("00")); }
+            yield return new WaitForSeconds(2f); Shot("sk_aldric_fight");
+            h.mana = h.maxMana; h.CommandAttack(e1.unit);
+            Note("SKILLTEST shadow cast=" + h.Cast(5));
+            for (int i = 0; i < 12; i++) { yield return new WaitForSeconds(0.2f); Shot("sk_shadow_" + i.ToString("00")); }
+            Note("SKILLTEST e1 dead=" + e1.unit.Dead);
+            for (int i = 0; i < 15; i++) { yield return new WaitForSeconds(0.5f); Shot("sk_pvp_" + i.ToString("00")); }
+            Note("SKILLTEST DONE");
+            yield return new WaitForSeconds(1f);
             Application.Quit();
         }
 
