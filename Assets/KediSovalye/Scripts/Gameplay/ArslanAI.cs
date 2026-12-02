@@ -51,10 +51,24 @@ namespace KediSovalye
             ai.aura = Fx.Loop(go.transform, new Vector3(0, 0.3f, 0), new Color(0.4f, 0.85f, 1f), 18, 0.8f, 0.25f, 1.4f, -0.4f, 0.8f, true);
             FloatingText.Show(pos + Vector3.up * 4f, KS.Pick(Lines, new KS.Rng(Random.Range(0, 999))), new Color(0.6f, 0.95f, 1f), 1.2f);
             go.AddComponent<SpawnRise>();
+            ai.baseHp = u.maxHp; ai.baseArmor = u.armor; ai.baseDmg = u.damage;
+            GearVisuals.Refresh(go, true);   // Aldric'e takılan miğfer/zırh/çizme görünür
+            ai.ApplyGearStats();
             return ai;
         }
 
         float lastCombat = -99f;
+        public float baseHp, baseArmor, baseDmg;
+        /// <summary>Aldric'e takılan ekipmanın statları (can, zırh, hasar %) eklenir.</summary>
+        public void ApplyGearStats()
+        {
+            if (unit == null || baseHp <= 0f) return;
+            float hp = 0, ar = 0, dp = 0;
+            foreach (var g in Gear.AldricEquipped()) { hp += g.hp; ar += g.armor; dp += g.dmgPct; }
+            float pct = unit.maxHp > 0 ? unit.hp / unit.maxHp : 1f;
+            unit.maxHp = baseHp + hp * 2f; unit.hp = unit.maxHp * pct;   // Aldric ağır şövalye: can bonusu iki kat
+            unit.armor = baseArmor + ar; unit.damage = baseDmg * (1f + dp);
+        }
 
         /// <summary>Yakında düşman yoksa 4 sn sonra kılıç sırta, düşman yaklaşınca ele.</summary>
         void UpdateSheath()

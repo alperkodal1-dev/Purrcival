@@ -158,7 +158,7 @@ namespace KediSovalye
             Clear(heroSlot);
             var holder = new GameObject("model").transform;
             holder.SetParent(heroSlot, false);
-            if (heroIsAldric) { Models.Arslan(holder); Frame(heroSlot, 2.55f, 1.9f); }
+            if (heroIsAldric) { Models.Arslan(holder); Frame(heroSlot, 2.55f, 1.9f); GearVisuals.Refresh(holder.gameObject, true); }
             else
             {
                 Models.CatKnight(holder, new Models.CatOpts { swordId = SaveSystem.Data.equipped });
@@ -181,7 +181,7 @@ namespace KediSovalye
                     Frame(slot, 1.45f, 1.6f); break;
                 case "elder": Models.CatKnight(holder, new Models.CatOpts { elder = true, fur = KS.Hex("c9c4bd") }); Frame(slot, 1.45f, 1.6f); break;
                 case "king": Models.Rat(holder, Models.RatKind.Kral); Frame(slot, 1.55f, 1.8f); break;
-                case "aldric": Models.Arslan(holder); Frame(slot, 2.55f, 1.9f); break;
+                case "aldric": Models.Arslan(holder); GearVisuals.Refresh(holder.gameObject, true); Frame(slot, 2.55f, 1.9f); break;
                 case "nyxmaw": Models.Wyrm(holder); Frame(slot, 4f, 4.5f); break;
                 case "gnasher": Models.Rat(holder, Models.RatKind.Kaptan); Frame(slot, 2.2f, 2.2f); break;
                 case "shadewing": Models.Shadewing(holder); Frame(slot, 2.6f, 3f); break;

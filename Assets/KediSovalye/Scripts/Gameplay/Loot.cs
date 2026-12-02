@@ -61,6 +61,7 @@ namespace KediSovalye
         {
             var g = Get(id); if (g == null) return;
             var eq = SaveSystem.Data.equippedGear;
+            if (SaveSystem.Data.aldricGear.Remove(id)) RefreshAldrics();   // Aldric'ten kediye geçer
             eq.RemoveAll(x => Get(x) == null || Get(x).slot == g.slot);
             eq.Add(id);
             SaveSystem.Save();
@@ -124,6 +125,30 @@ namespace KediSovalye
                 D(s.bonusDamage, c.bonusDamage, "damage"); D(s.bonusCrit, c.bonusCrit, "crit", 100, "%"); D(s.manaRegen, c.manaRegen, "mana/s"); D(s.burnDps, c.burnDps, "burn");
             }
             return string.Join("   ", parts);
+        }
+
+        // ---- Aldric'in ekipmanı (bir eşya ya kedide ya Aldric'te olur)
+        public static bool IsOnAldric(string id) => SaveSystem.Data.aldricGear.Contains(id);
+        public static GearDef AldricIn(GearSlot slot) { foreach (var x in SaveSystem.Data.aldricGear) { var g = Get(x); if (g != null && g.slot == slot) return g; } return null; }
+        public static IEnumerable<GearDef> AldricEquipped() { foreach (var x in SaveSystem.Data.aldricGear) { var g = Get(x); if (g != null) yield return g; } }
+        public static void EquipAldric(string id)
+        {
+            var g = Get(id); if (g == null) return;
+            var d = SaveSystem.Data;
+            d.equippedGear.Remove(id);
+            d.aldricGear.RemoveAll(x => Get(x) == null || Get(x).slot == g.slot);
+            d.aldricGear.Add(id);
+            SaveSystem.Save();
+            AudioFX.Play("equip", 0.7f);
+            Hero.I?.RecalcStats();
+            RefreshAldrics();
+        }
+        public static void UnequipAldric(string id) { SaveSystem.Data.aldricGear.Remove(id); SaveSystem.Save(); RefreshAldrics(); }
+        /// <summary>Sahnedeki Aldric'lerin ve önizlemenin görünümünü/statlarını yeniler.</summary>
+        public static void RefreshAldrics()
+        {
+            foreach (var a in Object.FindObjectsByType<ArslanAI>(FindObjectsSortMode.None)) { GearVisuals.Refresh(a.gameObject, true); a.ApplyGearStats(); }
+            PortraitStudio.I?.RefreshHeroSword();
         }
 
         public static void Unequip(string id) { SaveSystem.Data.equippedGear.Remove(id); SaveSystem.Save(); Hero.I?.RecalcStats(); PortraitStudio.I?.RefreshHeroSword(); }

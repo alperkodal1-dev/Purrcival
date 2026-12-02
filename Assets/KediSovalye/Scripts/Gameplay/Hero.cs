@@ -230,7 +230,7 @@ namespace KediSovalye
             unit.damage *= (1f + dmgPct) * powerMul;   // açık derece penceresi korunur (pencere bitince bölünür)
             unit.moveSpeed *= 1f + spdPct;
             unit.dodgeChance = Mathf.Min(0.2f, 0.06f + spdPct * 0.5f);   // gerçek kaçınma şansı (çeviklik eşyalarıyla artar)
-            GearVisuals.Refresh(gameObject);   // Özel ekipman görünümü (miğfer, zırh, çizme)
+            if (!isAldric) GearVisuals.Refresh(gameObject);   // Özel ekipman görünümü (miğfer, zırh, çizme); Ara Bölüm'deki genç Aldric'te yok
             if (full) { unit.hp = unit.maxHp; mana = maxMana; }
             else unit.hp = Mathf.Min(unit.maxHp, unit.hp + (unit.maxHp - oldMax));
         }

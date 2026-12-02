@@ -41,8 +41,15 @@ namespace KediSovalye
             }
         }
 
+        /// <summary>Çanta ekranında Aldric sekmesi açık mı (eşyalar ona takılır, önizleme onu gösterir).</summary>
+        public static bool SheetAldric;
+        static bool AldricTabAvailable => Hero.I != null && !Hero.I.isAldric && GameManager.I != null && (GameManager.I.Chapter > 0 || Object.FindObjectsByType<ArslanAI>(FindObjectsSortMode.None).Length > 0 || SaveSystem.Data.currentChapter > 0);
+
         void ShowCharacterSheet()
         {
+            if (!AldricTabAvailable) SheetAldric = false;
+            bool ald = SheetAldric;
+            PortraitStudio.I?.SetHero(ald || (Hero.I != null && Hero.I.isAldric));
             if (!invReopen) AudioFX.Play("bag_open", 0.8f, 0.05f);
             invReopen = false;
             if (bagButton != null && bagButton.TryGetComponent<UIPulse>(out var hp)) { Destroy(hp); bagButton.localScale = Vector3.one; }
@@ -57,7 +64,7 @@ namespace KediSovalye
             panel.localScale = Vector3.one * 0.78f;
             var keepScale = panel.gameObject.AddComponent<KeepScale>(); keepScale.scale = 0.78f;
 
-            void Close() { AudioFX.Play("bag_close", 0.8f, 0.05f); Destroy(dim.gameObject); GameManager.Paused = false; Time.timeScale = 1f; }
+            void Close() { AudioFX.Play("bag_close", 0.8f, 0.05f); Destroy(dim.gameObject); GameManager.Paused = false; Time.timeScale = 1f; PortraitStudio.I?.SetHero(Hero.I != null && Hero.I.isAldric); }
             void Reopen() { invReopen = true; Destroy(dim.gameObject); GameManager.Paused = false; Time.timeScale = 1f; ShowInventory(); }
             RectTransform At(Transform p, string n, float x, float y, float w, float h) =>   // sol üstten piksel konum
                 UISkin.Rect(n, p, new Vector2(0, 1), new Vector2(0, 1), new Vector2(x, -y), new Vector2(w, h));
@@ -66,7 +73,19 @@ namespace KediSovalye
             var left = At(panel, "karakter", 0, 0, 640, PH);
             UISkin.Img(left, UISkin.Panel, Color.white);
             Ribbon(left, 640);
-            UISkin.Label(At(left, "ad", 0, 22, 640, 50), "Sir Purrcival", 36, UISkin.Gold, TextAnchor.MiddleCenter, true).gameObject.AddComponent<Outline>().effectColor = new Color(0.15f, 0.02f, 0, 0.95f);
+            // Sekmeler (WoW karakter penceresi gibi): Purrcival | Aldric
+            if (AldricTabAvailable)
+            {
+                void Tab(string label, float x, bool on, bool toAldric)
+                {
+                    var b = UISkin.Button(panel, label, new Vector2(0, 1), new Vector2(x, 44), new Vector2(300, 66), () => { if (SheetAldric == toAldric) return; SheetAldric = toAldric; AudioFX.Play("click", 0.6f); Reopen(); }, 26);
+                    var bi = b.GetComponent<Image>(); if (bi != null) bi.color = on ? Color.white : new Color(0.55f, 0.55f, 0.6f, 0.9f);
+                    b.GetComponentInChildren<Text>().color = on ? UISkin.Gold : new Color(0.75f, 0.72f, 0.68f);
+                }
+                Tab("Sir Purrcival", 170, !ald, false);
+                Tab("Aldric", 480, ald, true);
+            }
+            UISkin.Label(At(left, "ad", 0, 22, 640, 50), ald ? "Aldric the Undying" : "Sir Purrcival", 36, UISkin.Gold, TextAnchor.MiddleCenter, true).gameObject.AddComponent<Outline>().effectColor = new Color(0.15f, 0.02f, 0, 0.95f);
             Corners(left, 640, PH);
             UISkin.Label(At(left, "seviye", 0, 66, 640, 30), Loc.T("Level") + " " + d.level, 22, UISkin.Parchment);
             // Karakter arka planı (koyu) + canlı 3D önizleme
@@ -177,6 +196,14 @@ namespace KediSovalye
 
             void Equip(string id)
             {
+                if (ald)
+                {
+                    var swA = Gear.Get(id) == null ? Items.Get(id) : null;
+                    if (Gear.Get(id) != null) Gear.EquipAldric(id);
+                    else if (swA != null && swA.rarity == Rarity.Efsanevi) { GiveAldric(id); return; }
+                    else { Toast(Loc.T("Aldric only wields legendary blades.")); return; }
+                    Reopen(); return;
+                }
                 if (Gear.Get(id) != null) Gear.Equip(id); else hero.Equip(id);
                 if (!d.lootTutorialDone) { d.lootTutorialDone = true; SaveSystem.Save(); }
                 Reopen();
@@ -201,21 +228,26 @@ namespace KediSovalye
                     Glow(null);
                     if (!has) { ShowInfo($"<size=24><b>{Loc.T(slotName)}</b></size>\n" + Loc.T("Empty. Items that fit here glow when you pick them in the bag."), null, false, null); return; }
                     if (isSword) ShowInfo(Detail(itemId), null, false, null, itemId);
-                    else ShowInfo(Detail(itemId), "Unequip", true, () => { Gear.Unequip(itemId); Reopen(); }, itemId);
+                    else ShowInfo(Detail(itemId), "Unequip", true, () => { if (ald) Gear.UnequipAldric(itemId); else Gear.Unequip(itemId); Reopen(); }, itemId);
                 });
                 sc.gameObject.AddComponent<ButtonPop>();
             }
-            string Eq(GearSlot sl) => Gear.EquippedIn(sl)?.id;
+            string Eq(GearSlot sl) => ald ? Gear.AldricIn(sl)?.id : Gear.EquippedIn(sl)?.id;
             // WoW düzeni: sol sütun Miğfer/Kolye/Zırh/Kalıntı, sağ sütun Yüzük/Çizme, altta ortada silah
             Slot("Helm", 26, 110, Eq(GearSlot.Helm), false);
             Slot("Amulet", 26, 222, Eq(GearSlot.Amulet), false);
             Slot("Armor", 26, 334, Eq(GearSlot.Armor), false);
             Slot("Ring", 518, 110, Eq(GearSlot.Ring), false);
             Slot("Boots", 518, 222, Eq(GearSlot.Boots), false);
-            // İki elde hançer: sağ el + sol el (statlar kuşanılan silahtan; görünüm hep kedinin hançeri)
-            Slot("Sword", 214, 640, d.equipped, true, ItemIcons.Dagger(d.equipped, false));
-            Slot("OffHand", 330, 640, d.equipped, true, ItemIcons.Dagger(d.equipped, true));
-            // Kalıntılar (bölüm ödülleri): sağ sütunda, dokununca güçleri
+            if (ald) Slot("Sword", 272, 640, string.IsNullOrEmpty(d.aldricSword) ? null : d.aldricSword, true);   // Aldric: iki elli büyük kılıç
+            else
+            {
+                // İki elde hançer: sağ el + sol el (statlar kuşanılan silahtan; görünüm hep kedinin hançeri)
+                Slot("Sword", 214, 640, d.equipped, true, ItemIcons.Dagger(d.equipped, false));
+                Slot("OffHand", 330, 640, d.equipped, true, ItemIcons.Dagger(d.equipped, true));
+            }
+            // Kalıntılar (bölüm ödülleri): sağ sütunda, dokununca güçleri (kedinin)
+            if (!ald)
             {
                 var rs = At(left, "yuva_Relic", 518, 334, S, S);
                 RelicDef last = null; string powers = "";
@@ -229,6 +261,14 @@ namespace KediSovalye
                 });
             }
             // Statlar
+            if (ald)
+            {
+                float ghp = 0, gar = 0, gdp = 0; foreach (var g in Gear.AldricEquipped()) { ghp += g.hp; gar += g.armor; gdp += g.dmgPct; }
+                UISkin.Label(At(left, "istat", 30, 748, 580, 96),
+                    $"{Loc.T("Aldric's gear")}: <color=#ff6a6a>♥</color> +{Mathf.RoundToInt(ghp * 2f)}   <color=#9ecbff>⛨</color> +{Mathf.RoundToInt(gar)}   <color=#ffb35a>⚔</color> +{Mathf.RoundToInt(gdp * 100)}%\n" +
+                    $"<size=18><color=#cfc6b4>{Loc.T("Pick an item in the bag to put it on Aldric.")}</color></size>", 22, UISkin.Parchment);
+            }
+            else
             UISkin.Label(At(left, "istat", 30, 748, 580, 96),
                 $"<color=#ff6a6a>♥</color> {Loc.T("Health")} <color=#ffffff>{Mathf.RoundToInt(hero.unit.maxHp)}</color>      <color=#ffb35a>⚔</color> {Loc.T("Damage")} <color=#ffffff>{Mathf.RoundToInt(hero.unit.damage)}</color>\n" +
                 $"<color=#ffd75a>●</color> {Loc.T("Gold")} <color=#ffd75a>{d.gold}</color>      <color=#ff8aa0>♦</color> {Loc.T("Potions")} <color=#ffffff>{d.potions}</color>", 22, UISkin.Parchment);
@@ -241,7 +281,7 @@ namespace KediSovalye
             Corners(right, 780, PH);
 
             var items = new List<string>(d.swords); items.AddRange(d.gear);
-            items.RemoveAll(id => id == d.equipped || Gear.IsEquipped(id));   // WoW gibi: kuşanılan eşya çantada durmaz
+            items.RemoveAll(id => id == d.equipped || Gear.IsEquipped(id) || Gear.IsOnAldric(id) || id == d.aldricSword);   // WoW gibi: kuşanılan eşya çantada durmaz
             int pages = Mathf.Max(1, (items.Count + BagPage - 1) / BagPage);
             invPage = Mathf.Clamp(invPage, 0, pages - 1);
 
@@ -284,7 +324,7 @@ namespace KediSovalye
                     var sw = Gear.Get(id) == null ? Items.Get(id) : null;
                     if (sw != null && sw.rarity == Rarity.Efsanevi && SaveSystem.Data.aldricSword != id)
                         ShowInfo(Detail(id), "Give to Aldric", true, () => GiveAldric(id), id);
-                    else ShowInfo(Detail(id), "Equip", true, () => Equip(id), id);
+                    else ShowInfo(Detail(id), ald ? "Equip on Aldric" : "Equip", true, () => Equip(id), id);
                 });
                 ic.gameObject.AddComponent<ButtonPop>();
                 var drag = ic.gameObject.AddComponent<ItemDrag>();

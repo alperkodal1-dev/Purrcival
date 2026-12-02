@@ -33,13 +33,27 @@ namespace KediSovalye
             new Piece { item = "b_moonstride", model = "Gear_BootR", bone = "RightFoot", size = 0.23f, up = -0.03f, fwd = 0.02f, yaw = 180f, glow = true },
         };
 
+        // Aldric (insan oranları, ~2.3 m): aynı parçalar, kafasına/gövdesine göre ölçü
+        static readonly Piece[] AldricPieces =
+        {
+            new Piece { item = "h_horned",     model = "Gear_Helm",  bone = "Head",      size = 0.205f, up = 0.06f, fwd = 0.01f, yaw = 0f,   glow = true },
+            new Piece { item = "a_oath",       model = "Gear_Armor", bone = "Spine2",    size = 0.30f, up = 0.0f,   fwd = 0.02f, yaw = 180f, glow = true },
+            new Piece { item = "b_moonstride", model = "Gear_BootL", bone = "LeftFoot",  size = 0.13f, up = 0.0f,   fwd = 0.02f, yaw = 180f, glow = true },
+            new Piece { item = "b_moonstride", model = "Gear_BootR", bone = "RightFoot", size = 0.13f, up = 0.0f,   fwd = 0.02f, yaw = 180f, glow = true },
+        };
+        bool forAldric;
+        bool Wears(string id) => forAldric ? Gear.IsOnAldric(id) : Gear.IsEquipped(id);
+
         readonly List<GameObject> spawned = new List<GameObject>();
         float charHeight;
 
-        public static void Refresh(GameObject character)
+        public static void Refresh(GameObject character) => Refresh(character, false);
+        /// <summary>aldric: Aldric'e takılan eşyalar (SaveData.aldricGear) ve insan ölçüleri.</summary>
+        public static void Refresh(GameObject character, bool aldric)
         {
             if (character == null) return;
             var gv = character.GetComponent<GearVisuals>() ?? character.AddComponent<GearVisuals>();
+            gv.forAldric = aldric;
             gv.Rebuild();
         }
 
@@ -54,11 +68,11 @@ namespace KediSovalye
                 foreach (var r in GetComponentsInChildren<SkinnedMeshRenderer>())
                 { if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds); }
                 if (!any) { b = Props.BoundsOf(gameObject); }
-                charHeight = Mathf.Clamp(b.size.y > 0.1f ? b.size.y / Mathf.Max(0.01f, transform.lossyScale.y) : 1.4f, 1.0f, 2.6f);
+                charHeight = Mathf.Clamp(b.size.y > 0.1f ? b.size.y / Mathf.Max(0.01f, transform.lossyScale.y) : 1.4f, 1.0f, 3.2f);
             }
-            foreach (var p in Pieces)
+            foreach (var p in forAldric ? AldricPieces : Pieces)
             {
-                if (!Gear.IsEquipped(p.item)) continue;
+                if (!Wears(p.item)) continue;
                 var bone = Models.FindDeep(transform, "mixamorig:" + p.bone) ?? Models.FindDeep(transform, p.bone);
                 if (bone == null) continue;
                 var prefab = Resources.Load<GameObject>("Props/" + p.model);
@@ -90,10 +104,10 @@ namespace KediSovalye
                 spawned.Add(holder.gameObject);
             }
             // Modeli olmayan destansı/efsanevi eşyalar: takıldığı yerde parıltı (zırh → göğüs ışıldar, miğfer → baş, ...)
-            foreach (var g in Gear.Equipped())
+            foreach (var g in forAldric ? Gear.AldricEquipped() : Gear.Equipped())
             {
                 if (g.rarity < Rarity.Destansi) continue;
-                bool hasModel = false; foreach (var p in Pieces) if (p.item == g.id) hasModel = true;
+                bool hasModel = false; foreach (var p in forAldric ? AldricPieces : Pieces) if (p.item == g.id) hasModel = true;
                 if (hasModel) continue;
                 string[] bones = g.slot switch
                 {

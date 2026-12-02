@@ -197,7 +197,21 @@ namespace KediSovalye
             Note("SKILLTEST ulti cast=" + h.Cast(4));
             for (int i = 0; i < 12; i++) { yield return new WaitForSeconds(0.3f); Shot("sk_ulti_" + i.ToString("00")); }
             yield return new WaitForSeconds(2f); Shot("sk_aldric_fight");
-            h.mana = h.maxMana; h.CommandAttack(e1.unit);
+            // Aldric'e ekipman: miğfer/zırh/çizme onun üstünde görünüyor mu + çanta Aldric sekmesi
+            foreach (var id in new[] { "h_horned", "a_oath", "b_moonstride" }) { Loot.Give(id); Gear.EquipAldric(id); }
+            yield return new WaitForSeconds(0.6f);
+            var alAi = FindFirstObjectByType<ArslanAI>();
+            if (alAi != null) { CameraRig.I.Orbit(alAi.unit.Pos + Vector3.up * 1.4f, 4f); CameraRig.I.distance = 6f; }
+            yield return new WaitForSeconds(0.8f); Shot("sk_aldric_gear");
+            yield return new WaitForSeconds(1.5f); Shot("sk_aldric_gear2");
+            CameraRig.I.EndOrbit();
+            UI.SheetAldric = true; UI.I.SendMessage("ShowInventory", SendMessageOptions.DontRequireReceiver);
+            yield return new WaitForSecondsRealtime(1.5f); Shot("sk_aldric_sheet");
+            var dimA = GameObject.Find("modalKarartma"); if (dimA != null) Destroy(dimA);
+            GameManager.Paused = false; Time.timeScale = 1f; UI.SheetAldric = false;
+            foreach (var id in new[] { "h_horned", "a_oath", "b_moonstride" }) Gear.UnequipAldric(id);
+            h.mana = h.maxMana; if (e1 == null || e1.unit.Dead) { e1 = EnemyAI.Spawn(Models.RatKind.Asker, World.Resolve(h.unit.Pos + h.transform.forward * 6f, 0.4f), 180, GameManager.I.current.transform); e1.unit.maxHp = e1.unit.hp = 5000; yield return new WaitForSeconds(0.3f); }
+            h.CommandAttack(e1.unit);
             Note("SKILLTEST shadow cast=" + h.Cast(5));
             for (int i = 0; i < 12; i++) { yield return new WaitForSeconds(0.2f); Shot("sk_shadow_" + i.ToString("00")); }
             Note("SKILLTEST e1 dead=" + e1.unit.Dead);
