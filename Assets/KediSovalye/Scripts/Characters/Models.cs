@@ -51,7 +51,7 @@ namespace KediSovalye
         // ---------------------------------------------------------------- Kılıç
         /// <summary>Kabza başlangıçta (0,0,0), ağız +Y yönünde.</summary>
         /// <summary>Kedi iki elde birer hançer taşır: kılıç modeli hançer boyuna küçülür, sol ele aynası; savaş dışında iki kalçada.</summary>
-        public const float DaggerScale = 0.5f;
+        public const float DaggerScale = 0.62f;   // detay görünsün
         public static void CatDaggers(Rig rig, Transform parent, SwordDef equipped)
         {
             // Görünüm her zaman yeşil parlayan kavisli hançer (Models/Sword_dagger); hasar/özellik kuşanılan kılıçtan gelir
@@ -89,8 +89,14 @@ namespace KediSovalye
                         t.SetParent(hips, true); t.localScale = Vector3.one * sc(hips);
                         return t;
                     }
+                    // Biri sırtta çapraz (kabza sağ omuzda), öbürü sağ belde: birbirini kapatmasın, ikisi de belli olsun
                     rig.backSocket = Hip(1f);
-                    rig.SetOffhand(off, Hip(-1f));
+                    var pelvis = FindDeep(inst, "mixamorig:Hips") ?? FindDeep(inst, "Hips") ?? hips;
+                    var belt = new GameObject("SagBel").transform;
+                    belt.position = pelvis.position + parent.right * h * 0.11f - parent.forward * h * 0.02f + parent.up * h * 0.02f;
+                    belt.rotation = parent.rotation * Quaternion.Euler(-15f, 0, 170f);   // kabza yukarıda, ağız aşağı-geriye
+                    belt.SetParent(pelvis, true); belt.localScale = Vector3.one * sc(pelvis);
+                    rig.SetOffhand(off, belt);
                 }
             }
             if (rig.offhand != null) BuildSword(rig.offhand, d, DaggerScale);

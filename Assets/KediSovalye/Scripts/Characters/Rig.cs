@@ -217,6 +217,7 @@ namespace KediSovalye
         {
             if (backSocket == null || weapon == null || sheathed == s) return;
             sheathed = s;
+            if (dualWield) { SheathLook(weapon, s); SheathLook(offhand, s); }   // kınında: alev/ışık kapalı, bıçak detayı görünür
             // İkinci el silahı (kedinin sol hançeri): sol kalçaya / sol ele
             if (offhand != null && offhandBack != null)
             {
@@ -242,6 +243,21 @@ namespace KediSovalye
         /// <summary>İkinci el silahı (iki hançer): sol el yuvası, savaş dışında sol kalça yuvası.</summary>
         public Transform offhand, offhandBack;
         Transform offhandHome; Vector3 offhandHomePos; Quaternion offhandHomeRot;
+        /// <summary>Hançer kınındayken alev parçacığı ve ışık kapanır, parlaklık kısılır: işleme, balçak ve kabza net görünsün.</summary>
+        void SheathLook(Transform w, bool s)
+        {
+            if (w == null) return;
+            foreach (var ps in w.GetComponentsInChildren<ParticleSystem>(true)) { var em = ps.emission; em.enabled = !s; if (s) ps.Clear(); }
+            foreach (var l in w.GetComponentsInChildren<Light>(true)) l.enabled = !s;
+            foreach (var r in w.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                if (r.sharedMaterial == null || !r.sharedMaterial.HasProperty("_EmissionColor")) continue;
+                var mpb = new MaterialPropertyBlock(); r.GetPropertyBlock(mpb);
+                if (s) mpb.SetColor("_EmissionColor", r.sharedMaterial.GetColor("_EmissionColor") * 0.12f);
+                r.SetPropertyBlock(s ? mpb : null);
+            }
+        }
+
         public void SetOffhand(Transform socket, Transform back)
         {
             offhand = socket; offhandBack = back; offhandHome = socket.parent;

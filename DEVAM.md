@@ -327,3 +327,18 @@ Oyunun tamamı bu repodadır (Unity 6000.0.32f1, URP). Hikaye: `HIKAYE.md`, Unit
 - **Aldric ekipmanı (yeni):** `SaveData.aldricGear`; `Gear.EquipAldric/UnequipAldric/AldricIn/AldricEquipped/RefreshAldrics` (bir eşya ya kedide ya Aldric'te). `GearVisuals.Refresh(go, aldric)` insan ölçüleri (`AldricPieces`: miğfer 0.205, zırh 0.30, çizme 0.13) — miğfer Aldric'e kediden çok daha iyi oturuyor. `ArslanAI.ApplyGearStats` (can bonusu x2, zırh, hasar %). Ara Bölüm'deki genç Aldric'te bugünkü ekipman görünmez. **Arayüz:** çanta ekranında Purrcival | Aldric sekmeleri (`UI.SheetAldric`), Aldric sekmesinde önizleme Aldric, tek kılıç yuvası, kalıntı yok, çantadan "Aldric'e Kuşan". Not: sekme açıkken HUD portresi de Aldric olur, kapatınca döner.
 - **Kullanıcı kararı (2.12): şimdilik ekipmanı sadece Aldric giyer.** `Gear.OnlyAldricWearsGear = true`: kedinin çanta sayfasında sadece Pelerin (kendi ay mavisi pelerini, bilgi kartı) + iki hançer yuvası; `Gear.Equip` Aldric'e yönlenir; eski kayıtta kedideki eşyalar `MigrateToAldric` ile Aldric'e geçer. Boss sandığındaki ekipman doğrudan Aldric'e takılır ("Aldric artık X giyiyor"); final zırhı da Aldric'e. Her boss Aldric için bir şey bırakır: Gnasher → Kor Yürek kılıcı (ilk boss, göz alıcı), Muhafız → kolye, Shadewing → çizme, Kral → kurt miğferi, Nyxmaw → ejder zırhı.
 - **Süslü pelerin modeli (`Gear_Cape`) projede yok** (eskiden kaldırılmış, repoya girmemiş). Kullanıcı tekrar gönderirse Aldric'e takılacak.
+
+## 2.12 sabah — SON DURUM (yeni oturum buradan devam etsin)
+**Yapılan ve kareyle görülen:**
+- Kedide pelerin yok: `CapeStrip` (CapeWind.cs) çalışma anında arka yarıdaki doygun mavi üçgenleri siler (2843; mesh yukarı ekseni otomatik). `CatKnight.fbx` ve `CatKnight_Base.jpg` metada okunabilir (`isReadable: 1`).
+- Hançer ucu ileri (önizlemede görüldü). Aldric ekipman sekmesi; Kor Yürek Aldric'in elinde; köprü sahnesinde Aldric görünür.
+
+**Kodlandı, derlendi, oyunda/karede DOĞRULANMADI:**
+- Hançerler: biri sırtta çapraz (`Hip(1f)`), öbürü sağ belde (`SagBel`); `DaggerScale` 0.62; kınında alev/ışık kapalı (`Rig.SheathLook`). `Builds/Test3` + `dg2` testi bunun için başlatıldı, sonucuna bakılmadı.
+- Aldric: kılıç ölçeği 1.15 (`AldricSwordScale`), `TwoHandedGrip` açık + ucu ileri (0.05, 0.22, 0.97). Önceki karede sol el kabzada DEĞİLDİ; göğüs kontrolü kaldırıldıktan sonraki hali incelenmedi. `GroundSnap` her Aldric'te; yakın dövüşte `engaged` gecikme payı + `Unit.StopNow`.
+- İç içe girme: `Unit.Separate` (bütün birimler, kare başına en çok 0.12 m), yakın dövüş durma mesafesi yarıçap toplamı + 0.1.
+- Seviye temposu: XP 260+190/sv, dereceler Sv 1/4/7, ulti 8, Gölge Adımı 10, bölüm başı en düşük 1/4/4/7/10. Boss dengesi bu eğriyle denenmedi.
+- Bu değişikliklerle tam bot koşusu bitmedi: run69 yarıda durduruldu, run70 sürüyordu. Son hatasız tam koşular run65-67 (bu değişikliklerden ÖNCE).
+
+**Bilinen eksikler:** bot botHasar x8 olduğu için tempo/denge ölçmez; B1 ~30. sn bot çama takılır ve kahraman o karede görünmez (oyuncuda denenmedi); B2 bulmacaları hiç oynanmadı; süslü pelerin modeli repoda bulunamadı (kullanıcıdan istenecek); `Gear.OnlyAldricWearsGear` açık; `CapeHide` sınıfı kullanılmıyor (silinebilir).
+**Sıradaki:** `dg2` sırt kareleri → run70 sonucu → Aldric iki el/duruş kareleri → elle oynama.
