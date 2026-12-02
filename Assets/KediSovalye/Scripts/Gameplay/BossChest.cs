@@ -98,7 +98,7 @@ namespace KediSovalye
             {
                 SaveSystem.Data.aldricSword = itemId; SaveSystem.Save();
                 foreach (var a in FindObjectsByType<ArslanAI>(FindObjectsSortMode.None))
-                    if (a.unit != null && a.unit.rig != null && a.unit.rig.weapon != null) Models.BuildSword(a.unit.rig.weapon, Models.AldricWeapon, 1.55f);
+                    if (a.unit != null && a.unit.rig != null && a.unit.rig.weapon != null) Models.BuildSword(a.unit.rig.weapon, Models.AldricWeapon, Models.AldricSwordScale);
             }
             // WoW: pencere yok; efsanevi eşya üstte simge olarak parlar ve Çanta'ya uçar
             UI.I.ItemToast(itemId);

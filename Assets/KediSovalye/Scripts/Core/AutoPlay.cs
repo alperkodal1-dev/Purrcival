@@ -205,6 +205,16 @@ namespace KediSovalye
             yield return new WaitForSeconds(0.8f); Shot("sk_aldric_gear");
             yield return new WaitForSeconds(1.5f); Shot("sk_aldric_gear2");
             CameraRig.I.EndOrbit();
+            // Aldric dururken (yandan): dik mi, zeminde sallanıyor mu
+            var alI = FindFirstObjectByType<ArslanAI>();
+            if (alI != null)
+            {
+                CameraRig.I.ShotRaw = true;
+                var sideP = alI.unit.Pos + alI.transform.right * 5f + Vector3.up * 1.6f;
+                CameraRig.I.Shot(sideP, sideP, alI.unit.Pos + Vector3.up * 1.3f, 2f);
+                for (int i = 0; i < 8; i++) { yield return new WaitForSeconds(0.15f); Shot("sk_aldric_idle_" + i); }
+                CameraRig.I.ShotRaw = false; CameraRig.I.EndOrbit();
+            }
             UI.SheetAldric = true; UI.I.SendMessage("ShowInventory", SendMessageOptions.DontRequireReceiver);
             yield return new WaitForSecondsRealtime(1.5f); Shot("sk_aldric_sheet");
             var dimA = GameObject.Find("modalKarartma"); if (dimA != null) Destroy(dimA);
@@ -215,6 +225,30 @@ namespace KediSovalye
             Note("SKILLTEST shadow cast=" + h.Cast(5));
             for (int i = 0; i < 12; i++) { yield return new WaitForSeconds(0.2f); Shot("sk_shadow_" + i.ToString("00")); }
             Note("SKILLTEST e1 dead=" + e1.unit.Dead);
+            // Sırt görünümü: düşmanlar yokken kılıçlar sırta takılır; kedi ve Aldric arkadan
+            foreach (var u in Unit.All.ToArray()) if (u.team == Team.Enemy) u.gameObject.SetActive(false);
+            yield return new WaitForSeconds(6f);
+            var alB = FindFirstObjectByType<ArslanAI>();
+            foreach (var who in new Unit[] { h.unit, alB != null ? alB.unit : null })
+            {
+                if (who == null) continue;
+                if (who.rig != null) { who.rig.SetSheathed(false, true); who.rig.SetSheathed(true, true); }
+                var back = who.Pos - who.transform.forward * 3.2f + Vector3.up * (who == h.unit ? 1.6f : 2.6f);
+                CameraRig.I.ShotRaw = true;
+                CameraRig.I.Shot(back, back, who.Pos + Vector3.up * (who == h.unit ? 0.8f : 1.5f), 2f);
+                yield return new WaitForSeconds(0.4f); Shot(who == h.unit ? "sk_back_cat" : "sk_back_aldric");
+                CameraRig.I.ShotRaw = false;
+            }
+            if (alB != null)
+            {
+                // Düşman yokken dururken yandan: dik mi, sallanıyor mu (8 kare)
+                CameraRig.I.ShotRaw = true;
+                var sp2 = alB.unit.Pos + alB.transform.right * 5f + Vector3.up * 1.5f;
+                CameraRig.I.Shot(sp2, sp2, alB.unit.Pos + Vector3.up * 1.3f, 3f);
+                for (int i = 0; i < 8; i++) { yield return new WaitForSeconds(0.2f); Shot("sk_aldric_rest_" + i); }
+                CameraRig.I.ShotRaw = false;
+            }
+            CameraRig.I.EndOrbit();
             for (int i = 0; i < 15; i++) { yield return new WaitForSeconds(0.5f); Shot("sk_pvp_" + i.ToString("00")); }
             // Görünür ekipman: efsanevi miğfer/zırh/çizme giyilince kahramanda ve çanta önizlemesinde görünüyor mu
             foreach (var id in new[] { "h_horned", "a_oath", "b_moonstride", "r_swift", "am_moon" }) { Loot.Give(id); Gear.Equip(id); }

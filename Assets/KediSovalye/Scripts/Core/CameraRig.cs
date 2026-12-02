@@ -81,8 +81,11 @@ namespace KediSovalye
                 }
             return p;
         }
+        /// <summary>Sadece test karesi: geniş açı/kadraj kuralları uygulanmaz.</summary>
+        public bool ShotRaw;
         public void Shot(Vector3 from, Vector3 to, Vector3 look, float dur = 6f, bool closeUp = false)
         {
+            if (ShotRaw) { orbitMode = true; showcase = false; shotMode = true; shotFrom = from; shotTo = to; shotLook = look; shotT = 0; shotDur = Mathf.Max(0.1f, dur); shotCloseUp = true; framePull = 0; losOffset = losWant = Vector3.zero; return; }
             float md = closeUp ? CineMinDistClose : CineMinDist;
             from = Widen(from, look, md); to = Widen(to, look, md * 0.92f);
             // Geniş açı duvar/kaya içine düşerse (mağara, kale) bakış noktası etrafında boş açı ara; yoksa yaklaş
@@ -232,7 +235,7 @@ namespace KediSovalye
                 rot = Quaternion.LookRotation(shotLook - pos);
             }
             // Sinematik: karakterler kadrajda kalsın, araya duvar/kaya girmesin
-            if (orbitMode && !showcase && GameManager.I != null && GameManager.I.state != GameManager.State.Title)
+            if (orbitMode && !showcase && !ShotRaw && GameManager.I != null && GameManager.I.state != GameManager.State.Title)
             {
                 var look = shotMode ? shotLook : center;
                 bool close = false;   // yakın çekim yok: kadraj koruması herkesi sığdırır

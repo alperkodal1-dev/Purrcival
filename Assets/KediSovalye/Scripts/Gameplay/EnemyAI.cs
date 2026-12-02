@@ -172,7 +172,7 @@ namespace KediSovalye
                 unit.Move(unit.Pos - target.Pos, dt, 0.9f);
                 return;
             }
-            if (d > reach) unit.MoveTo(target.Pos, reach * 0.85f, dt);
+            if (d > reach) unit.MoveTo(target.Pos, Mathf.Max(reach * 0.85f, unit.radius + target.radius + 0.1f), dt);   // iç içe girmesin
             else
             {
                 unit.Move(Vector3.zero, dt);

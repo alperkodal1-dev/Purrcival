@@ -249,9 +249,9 @@ namespace KediSovalye
                 var cs = At(left, "yuva_Cloak", 26, 110, S, S);
                 UISkin.Img(cs, UISkin.GoldSlot, Color.white).type = Image.Type.Sliced;
                 var ci2 = UISkin.Stretch("simge", cs, 6).gameObject.AddComponent<RawImage>(); ci2.raycastTarget = false;
-                ci2.texture = ItemIcons.Cloak(new Color(0.35f, 0.55f, 1f));
+                ci2.texture = ItemIcons.EmptySlot("Cloak");   // kedinin pelerini yok (ileride pelerin eşyası)
                 var cbt = cs.gameObject.AddComponent<Button>(); cbt.transition = Selectable.Transition.None;
-                cbt.onClick.AddListener(() => { tipAnchor = cs; Glow(null); ShowInfo($"<size=24><b>{Loc.T("Cloak")}</b></size>\n" + Loc.T("Purrcival's moon-blue cloak. Helms, armor and boots go to Aldric (Aldric tab)."), null, false, null); });
+                cbt.onClick.AddListener(() => { tipAnchor = cs; Glow(null); ShowInfo($"<size=24><b>{Loc.T("Cloak")}</b></size>\n" + Loc.T("Empty. Cloaks will come later. Helms, armor and boots go to Aldric (Aldric tab)."), null, false, null); });
                 cs.gameObject.AddComponent<ButtonPop>();
             }
             if (ald) Slot("Sword", 272, 640, string.IsNullOrEmpty(d.aldricSword) ? null : d.aldricSword, true);   // Aldric: iki elli büyük kılıç
@@ -407,7 +407,7 @@ namespace KediSovalye
             SaveSystem.Data.aldricSword = id; SaveSystem.Save();
             AudioFX.Play("equip", 0.7f);
             foreach (var a in FindObjectsByType<ArslanAI>(FindObjectsSortMode.None))
-                if (a.unit != null && a.unit.rig != null && a.unit.rig.weapon != null) Models.BuildSword(a.unit.rig.weapon, Models.AldricWeapon, 1.55f);
+                if (a.unit != null && a.unit.rig != null && a.unit.rig.weapon != null) Models.BuildSword(a.unit.rig.weapon, Models.AldricWeapon, Models.AldricSwordScale);
             Toast(string.Format(Loc.T("Aldric now wields {0}."), Loc.T(Items.Get(id).name)));
             ShowInventory();
         }

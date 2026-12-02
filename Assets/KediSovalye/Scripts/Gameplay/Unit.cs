@@ -68,9 +68,33 @@ namespace KediSovalye
         void LateUpdate()
         {
             if (Dead) return;
+            Separate();
             if (!World.ArenaCenter.HasValue) { arenaInside = false; return; }
             if (team == Team.Player || arenaInside) transform.position = World.ClampArena(transform.position, radius);
             else if (KS.FlatDist(transform.position, World.ArenaCenter.Value) <= World.ArenaRadius - radius) arenaInside = true;
+        }
+
+        /// <summary>
+        /// Birimler iç içe girmesin: yarıçap toplamından yakın olan her birimden uzaklaşır (yumuşak).
+        /// Ağır olan (boss) daha az itilir; ara sahnede ve ölü birimlerde kapalı.
+        /// </summary>
+        void Separate()
+        {
+            if (GameManager.I != null && GameManager.I.state == GameManager.State.Cutscene) return;
+            float myW = isBoss ? 0.15f : 1f;
+            Vector3 push = Vector3.zero; var p = transform.position;
+            foreach (var o in All)
+            {
+                if (o == this || o == null || o.Dead || !o.isActiveAndEnabled) continue;
+                var d = p - o.transform.position; d.y = 0;
+                float min = (radius + o.radius) * 0.92f, dist = d.magnitude;
+                if (dist >= min) continue;
+                if (dist < 0.001f) d = new Vector3(Mathf.Sin(GetInstanceID()), 0, Mathf.Cos(GetInstanceID()));
+                float otherW = o.isBoss ? 0.15f : 1f;
+                float share = myW / Mathf.Max(0.01f, myW + otherW);
+                push += d.normalized * (min - dist) * share;
+            }
+            if (push.sqrMagnitude > 1e-6f) transform.position = World.Resolve(p + Vector3.ClampMagnitude(push, 0.12f), radius);
         }
 
         void Update()
@@ -199,6 +223,13 @@ namespace KediSovalye
         const float AccelTime = 0.22f, DecelTime = 0.14f;
 
         /// <summary>keepFacing: yüz dönmez (WoW geri yürüme / yana kayma).</summary>
+        /// <summary>Anında dur (dövüşte ayak kaymasın): hız sıfırlanır, koşu animasyonu söner.</summary>
+        public void StopNow()
+        {
+            curSpeed = 0f;
+            if (rig) rig.speed01 = Mathf.MoveTowards(rig.speed01, 0f, Time.deltaTime * 6f);
+        }
+
         public void Move(Vector3 dir, float dt, float speedMul = 1f, bool keepFacing = false)
         {
             dir.y = 0;

@@ -47,6 +47,7 @@ namespace KediSovalye
             u.Init(rig, new Color(0.4f, 0.9f, 1f), 1.6f);
             go.AddComponent<XRayLayer>();   // engel arkasında altın siluet
             go.AddComponent<HeavyKnight>();
+            go.AddComponent<GroundSnap>();   // ayaklar zemine otursun (bekleme animasyonunda havada sallanıyordu)
             u.Died += (a, b) => ai.StartCoroutine(ai.Vanish());
             ai.aura = Fx.Loop(go.transform, new Vector3(0, 0.3f, 0), new Color(0.4f, 0.85f, 1f), 18, 0.8f, 0.25f, 1.4f, -0.4f, 0.8f, true);
             FloatingText.Show(pos + Vector3.up * 4f, KS.Pick(Lines, new KS.Rng(Random.Range(0, 999))), new Color(0.6f, 0.95f, 1f), 1.2f);
@@ -58,6 +59,7 @@ namespace KediSovalye
         }
 
         float lastCombat = -99f;
+        bool engaged;
         public float baseHp, baseArmor, baseDmg;
         /// <summary>Aldric'e takılan ekipmanın statları (can, zırh, hasar %) eklenir.</summary>
         public void ApplyGearStats()
@@ -113,11 +115,14 @@ namespace KediSovalye
             if (target != null)
             {
                 float reach = unit.attackRange + target.radius;
-                if (KS.FlatDist(unit.Pos, target.Pos) > reach) unit.MoveTo(target.Pos, reach * 0.9f, dt);
+                float dist = KS.FlatDist(unit.Pos, target.Pos);
+                // Gecikme payı: menzile girince ancak hedef belirgin uzaklaşırsa tekrar yürür (yürü-dur titremesi ayakları kaydırıyordu)
+                if ((!engaged && dist > reach) || (engaged && dist > reach + 0.9f)) { engaged = false; unit.MoveTo(target.Pos, Mathf.Max(reach * 0.85f, unit.radius + target.radius + 0.1f), dt); }
                 else
                 {
-                    unit.Move(Vector3.zero, dt);
-                    unit.Face(target.Pos - unit.Pos, dt, 12f);
+                    engaged = true;
+                    unit.StopNow();   // kayarak yavaşlama yok: ayaklar sabit
+                    if (Vector3.Angle(transform.forward.Flat(), (target.Pos - unit.Pos).Flat()) > 25f) unit.Face(target.Pos - unit.Pos, dt, 6f);
                     if (attackTimer <= 0) StartCoroutine(Strike());
                 }
             }

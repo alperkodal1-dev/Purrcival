@@ -52,7 +52,7 @@ namespace KediSovalye
             // Nöbet duruşu: kılıç önde, yukarı doğru eğik (ilk kare göre el kemiğine bağlanır, animasyonla birlikte hareket eder)
             if (!rig.sheathed)
             {
-                var up = transform.TransformDirection(new Vector3(0.05f, 0.62f, 0.78f)).normalized;
+                var up = transform.TransformDirection(new Vector3(0.05f, 0.22f, 0.97f)).normalized;   // ucu ileri (yukarı kalkık değil)
                 rig.weapon.rotation = Quaternion.LookRotation(Vector3.Cross(transform.right, up), up);   // kılıcın +Y ekseni = ağız yönü
                 rig.SetWeaponHome(rig.weapon.parent);   // kınından çekince bu açıya dönsün
             }
@@ -63,6 +63,8 @@ namespace KediSovalye
         {
             if (!ready || rig == null || rig.weapon == null || rig.sheathed || !rig.weapon.gameObject.activeInHierarchy) return;
             var target = rig.weapon.position - rig.weapon.up * gripGap;
+            // Hedef göğse/gövdeye çok yakınsa (bazı vuruş karelerinde) IK uygulanmaz: sol kol gövdeye gömülmesin
+            if ((target - lU.position).magnitude > (lF.position - lU.position).magnitude + (lH.position - lF.position).magnitude + 0.25f) return;   // ulaşamıyorsa zorlamasın
             IK.TwoBone(lU, lF, lH, target, -transform.right - transform.up * 0.5f);
         }
     }

@@ -32,7 +32,7 @@ namespace KediSovalye.EditorTools
             mi.importAnimation = true;
             mi.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;
             mi.materialLocation = ModelImporterMaterialLocation.InPrefab;
-            mi.isReadable = false;
+            mi.isReadable = System.IO.Path.GetFileNameWithoutExtension(assetPath) == "CatKnight";   // kedi: pelerin üçgenleri çalışma anında çıkarılır (CapeStrip)
         }
 
         /// <summary>Karakter dokuları: _Normal → normal map, diğerleri sRGB renk; mobil için 2K sınırı.</summary>
@@ -56,7 +56,7 @@ namespace KediSovalye.EditorTools
                 gi.mipmapEnabled = true;
                 gi.anisoLevel = 4;
                 gi.maxTextureSize = 1024;
-                gi.isReadable = false;
+                gi.isReadable = System.IO.Path.GetFileNameWithoutExtension(assetPath) == "CatKnight_Base";   // kedi pelerini silinirken doku rengi okunur (CapeStrip)
                 // Çim yaprakları (Terrain detayı): saydam, kenarda tekrar etmez
                 if (Path.GetFileName(assetPath).StartsWith("Grass")) { gi.wrapMode = TextureWrapMode.Clamp; gi.alphaIsTransparency = true; gi.maxTextureSize = 256; gi.isReadable = true; }   // Terrain çim detayı build'de dokuyu okur (yoksa cihazda çim çıkmaz)
                 return;

@@ -57,28 +57,35 @@ namespace KediSovalye
             // Görünüm her zaman yeşil parlayan kavisli hançer (Models/Sword_dagger); hasar/özellik kuşanılan kılıçtan gelir
             var d = Resources.Load<GameObject>("Models/Sword_dagger") != null
                 ? new SwordDef { id = "dagger", name = equipped.name, rarity = equipped.rarity, bladeColor = KS.Hex("b8ff7a"), glow = KS.Hex("5cff2a") * 1.25f,
-                                 guardColor = KS.Hex("2a2a22"), bladeLength = 1.05f, bladeWidth = 0.09f, flame = new Color(0.43f, 1f, 0.23f, 0.45f) }
+                                 guardColor = KS.Hex("2a2a22"), bladeLength = 1.05f, bladeWidth = 0.09f, flame = new Color(0.43f, 1f, 0.23f, 0.18f) }   // alev hafif: bıçak işlemesi ve kabza görünsün
                 : equipped;
+            // Rogue tutuşu: hançerin ucu ileri bakar (kılıç modelinin +Y'si = bıçak yönü). Bağlama pozunda bir kez.
+            if (rig.offhand == null && rig.weapon != null && rig.weapon.parent != null)
+            {
+                rig.weapon.rotation = Quaternion.LookRotation(-parent.up, parent.forward);
+                rig.SetWeaponHome(rig.weapon.parent);
+            }
             BuildSword(rig.weapon, d, DaggerScale);
             var inst = rig.model;
             if (rig.offhand == null && inst != null)
             {
                 var lh = FindDeep(inst, "mixamorig:LeftHand") ?? FindDeep(inst, "LeftHand");
-                var hips = FindDeep(inst, "mixamorig:Hips") ?? FindDeep(inst, "Hips");
+                var hips = FindDeep(inst, "mixamorig:Spine2") ?? FindDeep(inst, "Spine2") ?? FindDeep(inst, "mixamorig:Hips") ?? FindDeep(inst, "Hips");
                 if (lh != null && hips != null)
                 {
                     float sc(Transform t) => 1f / Mathf.Max(0.0001f, t.lossyScale.y);
                     var off = new GameObject("SolHancerSoketi").transform;
                     off.position = lh.position;
-                    off.rotation = Quaternion.LookRotation(parent.forward, Vector3.up);
+                    off.rotation = Quaternion.LookRotation(-parent.up, parent.forward);   // sol hançerin de ucu ileri
                     off.SetParent(lh, true); off.localScale = Vector3.one * sc(lh);
-                    // Kalça yuvaları: kabza yukarıda, ağız aşağı-arkaya (kemerdeki hançerler)
+                    // Sırt yuvaları: iki hançer sırtta çapraz (X), kabzalar omuzların üstünde, bıçaklar aşağıda;
+                    // pelerinin dışında kalsın diye biraz geride
                     float h = 1.75f;
                     Transform Hip(float side)
                     {
-                        var t = new GameObject(side > 0 ? "SagKalca" : "SolKalca").transform;
-                        t.position = hips.position + parent.right * side * h * 0.12f - parent.forward * h * 0.02f;
-                        t.rotation = parent.rotation * Quaternion.Euler(-20f, 0, 180f);
+                        var t = new GameObject(side > 0 ? "SagSirt" : "SolSirt").transform;
+                        t.position = hips.position - parent.forward * h * 0.1f + parent.up * h * 0.07f;   // WoW rogue: üst sırtta çapraz (pelerin yok), kabzalar omuzların üstünde
+                        t.rotation = parent.rotation * Quaternion.Euler(8f, 0, 180f + side * 40f);
                         t.SetParent(hips, true); t.localScale = Vector3.one * sc(hips);
                         return t;
                     }
@@ -258,7 +265,7 @@ namespace KediSovalye
                 if (custom != null)
                 {
                     if (custom.weapon != null && !o.elder) CatDaggers(custom, parent, Items.Get(o.swordId));
-                    if (!o.elder) custom.gameObject.AddComponent<CapeWind>();   // pelerin kemikleri rüzgârda
+                    if (!o.elder) custom.gameObject.AddComponent<CapeStrip>();   // kullanıcı: kedide mavi pelerin yok, sadece zırh (pelerin kemikleri sıfır boyut)
                     return custom;
                 }
             }
@@ -431,6 +438,7 @@ namespace KediSovalye
         /// <summary>Aldric'in kılıcı (elde, sırtta ve giriş ekranında yere saplı hali aynı).</summary>
         /// <summary>Aldric'in taşıdığı kılıç: çantadan verilen efsanevi kılıç, yoksa kendi alevli iblis kılıcı.</summary>
         public static SwordDef AldricWeapon => !string.IsNullOrEmpty(SaveSystem.Data.aldricSword) && Items.Swords.ContainsKey(SaveSystem.Data.aldricSword) ? Items.Get(SaveSystem.Data.aldricSword) : AldricSword;
+        public const float AldricSwordScale = 1.15f;   // Aldric'in boyuna göre (1.55 fazla iriydi, garip tutuyordu)
         public static SwordDef AldricSword => new SwordDef { id = "aldric", bladeColor = KS.Hex("ffb070"), glow = KS.Hex("ff3a00") * 2.0f, guardColor = Pal.Gold, bladeLength = 1.35f, flame = KS.Hex("ff5a14") };
 
         public static Rig Arslan(Transform parent)
@@ -440,8 +448,9 @@ namespace KediSovalye
             {
                 if (custom.weapon != null)
                 {
-                    BuildSword(custom.weapon, AldricWeapon, 1.55f);
-                    // İki elle tutuş IK kapalı: dövüş animasyonlarında sol kolu gövdeye gömüp kaybettiriyordu (doğal animasyon kalır)
+                    BuildSword(custom.weapon, AldricWeapon, AldricSwordScale);
+                    // İki elle tutuş (sol el kabzada); sol el hedefi göğse çok yaklaşırsa o karede devre dışı (kol gövdeye gömülmesin)
+                    custom.gameObject.AddComponent<TwoHandedGrip>();
                 }
                 return custom;
             }
