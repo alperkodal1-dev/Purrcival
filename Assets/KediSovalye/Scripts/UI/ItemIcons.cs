@@ -28,6 +28,16 @@ namespace KediSovalye
         }
 
         /// <summary>Kalıntı (bölüm ödülü) simgesi: Ay Pelerini → pelerin, Mühür → mühür yüzüğü, Yemin Bağı → hilal; kalıntının renginde, efsanevi parlaklıkta.</summary>
+        /// <summary>Hançer simgesi (iki elde hançer): kuşanılan silahın nadirlik renginde; left: sol el için aynalı.</summary>
+        public static Texture2D Dagger(string swordId, bool left)
+        {
+            string key = "dagger_" + (left ? "L_" : "R_") + swordId;
+            if (cache.TryGetValue(key, out var t) && t) return t;
+            t = Draw(left ? "DaggerL" : "Dagger", swordId != null ? Loot.ColorOf(swordId) : new Color(0.6f, 0.6f, 0.6f), swordId != null, key.GetHashCode());
+            cache[key] = t;
+            return t;
+        }
+
         public static Texture2D Relic(RelicDef r)
         {
             string key = "relic_" + r.id;
@@ -143,6 +153,19 @@ namespace KediSovalye
                     float collar = Box(u, v, 0.32f, 0.74f, 0.68f, 0.84f);
                     float clasp = Mathf.Clamp01(Circle(u, v, 0.5f, 0.72f, 0.06f) - Circle(u, v, 0.53f, 0.74f, 0.05f));
                     return Mathf.Clamp01(Mathf.Max(body * 0.85f, collar) + clasp * 0.6f);
+                }
+                case "Dagger": case "DaggerL":
+                {
+                    // Kavisli kısa hançer (kedinin yeşil bıçağı): çaprazlama, DaggerL aynalı (sol el)
+                    float cu = (shape == "DaggerL" ? (0.5f - u) : (u - 0.5f)), cv = (v - 0.5f);
+                    float a = (cu + cv) * 0.7071f, b = (cv - cu) * 0.7071f;
+                    float bend = 0.09f * (b + 0.05f) * (b + 0.05f) * 6f;          // ucuna doğru kıvrılır
+                    float w = Mathf.Lerp(0.065f, 0.012f, Mathf.Clamp01((b + 0.05f) / 0.42f));
+                    float blade = (b > -0.06f && b < 0.38f) ? S(Mathf.Abs(a - bend) - w) : 0f;
+                    float guard = Box(a, b, -0.13f, -0.11f, 0.13f, -0.06f);
+                    float grip = Box(a, b, -0.028f, -0.27f, 0.028f, -0.11f);
+                    float pommel = Circle(a, b, 0f, -0.3f, 0.045f);
+                    return Mathf.Max(Mathf.Max(blade, guard), Mathf.Max(grip, pommel));
                 }
                 case "Relic":
                     return Mathf.Clamp01(Circle(u, v, 0.5f, 0.5f, 0.28f) - Circle(u, v, 0.6f, 0.58f, 0.24f));   // hilal

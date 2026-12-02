@@ -182,7 +182,7 @@ namespace KediSovalye
                 Reopen();
             }
 
-            void Slot(string slotName, float x, float y, string itemId, bool isSword)
+            void Slot(string slotName, float x, float y, string itemId, bool isSword, Texture iconOverride = null)
             {
                 var sc = At(left, "yuva_" + slotName, x, y, S, S);
                 slotRects[slotName] = sc;
@@ -191,7 +191,7 @@ namespace KediSovalye
                 if (has) { var rcol = Loot.ColorOf(itemId); UISkin.Img(UISkin.Stretch("hale", sc, -10), UISkin.Radial, new Color(rcol.r, rcol.g, rcol.b, 0.45f)).raycastTarget = false; }
                 var img = UISkin.Stretch("simge", sc, 6).gameObject.AddComponent<RawImage>();
                 img.raycastTarget = false;
-                img.texture = has ? ItemIcons.Get(itemId) : ItemIcons.EmptySlot(slotName);
+                img.texture = iconOverride != null ? iconOverride : has ? ItemIcons.Get(itemId) : ItemIcons.EmptySlot(slotName);
                 var bt = sc.gameObject.AddComponent<Button>();
                 bt.transition = Selectable.Transition.None;
                 bt.onClick.AddListener(() =>
@@ -212,7 +212,9 @@ namespace KediSovalye
             Slot("Armor", 26, 334, Eq(GearSlot.Armor), false);
             Slot("Ring", 518, 110, Eq(GearSlot.Ring), false);
             Slot("Boots", 518, 222, Eq(GearSlot.Boots), false);
-            Slot("Sword", 272, 640, d.equipped, true);
+            // İki elde hançer: sağ el + sol el (statlar kuşanılan silahtan; görünüm hep kedinin hançeri)
+            Slot("Sword", 214, 640, d.equipped, true, ItemIcons.Dagger(d.equipped, false));
+            Slot("OffHand", 330, 640, d.equipped, true, ItemIcons.Dagger(d.equipped, true));
             // Kalıntılar (bölüm ödülleri): sağ sütunda, dokununca güçleri
             {
                 var rs = At(left, "yuva_Relic", 518, 334, S, S);
