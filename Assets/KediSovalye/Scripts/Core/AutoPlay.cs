@@ -248,6 +248,63 @@ namespace KediSovalye
                 for (int i = 0; i < 8; i++) { yield return new WaitForSeconds(0.2f); Shot("sk_aldric_rest_" + i); }
                 CameraRig.I.ShotRaw = false;
             }
+            // Kedinin rogue yürüyüşü: sahnede sadece kedi; kamera yürüyen kediyi yandan / önden-çapraz izler
+            {
+                var hidden = new System.Collections.Generic.List<GameObject>();
+                foreach (var u in Unit.All.ToArray()) if (u != h.unit && u.gameObject.activeSelf) { hidden.Add(u.gameObject); u.gameObject.SetActive(false); }
+                yield return new WaitForSeconds(0.5f);
+                var fw = h.transform.forward.Flat().normalized; var rt = Vector3.Cross(Vector3.up, fw);
+                var from = h.unit.Pos; var dest = World.Resolve(from + fw * 10f, h.unit.radius);
+                CameraRig.I.ShotRaw = true;
+                h.CommandMove(dest);
+                for (int i = 0; i < 14; i++)
+                {
+                    var c = h.unit.Pos + rt * 4.2f + Vector3.up * 1.1f;
+                    CameraRig.I.Shot(c, c, h.unit.Pos + Vector3.up * 0.55f, 0.01f);
+                    yield return new WaitForSeconds(0.13f); Shot("sk_walk_side_" + i.ToString("00"));
+                }
+                yield return new WaitForSeconds(1f);
+                h.CommandMove(World.Resolve(from, h.unit.radius));
+                for (int i = 0; i < 8; i++)
+                {
+                    var f2 = h.transform.forward.Flat().normalized;
+                    var c = h.unit.Pos + f2 * 3.6f + Vector3.Cross(Vector3.up, f2) * 1.8f + Vector3.up * 1.3f;
+                    CameraRig.I.Shot(c, c, h.unit.Pos + Vector3.up * 0.55f, 0.01f);
+                    yield return new WaitForSeconds(0.18f); Shot("sk_walk_front_" + i);
+                }
+                // Aldric iki elli savuruş: sabit hedef, yandan, bir savuruş boyunca sık kare
+                var alS = FindFirstObjectByType<ArslanAI>(FindObjectsInactive.Include);
+                if (alS != null)
+                {
+                    alS.gameObject.SetActive(true);
+                    var ap = World.Resolve(h.unit.Pos + rt * 4f, alS.unit.radius); alS.transform.position = ap;
+                    var dummy = EnemyAI.Spawn(Models.RatKind.Iri, World.Resolve(ap + fw * 2.6f, 0.5f), 180, GameManager.I.current.transform);
+                    dummy.unit.maxHp = dummy.unit.hp = 99999; dummy.enabled = false;
+                    alS.unit.FaceInstant(dummy.unit.Pos - ap);
+                    for (int s = 0; s < 2; s++)
+                    {
+                        float tw = Time.time + 4f;
+                        yield return new WaitUntil(() => alS.unit.rig.ActionProgress >= 0f || Time.time > tw);
+                        string a = alS.unit.rig.action;
+                        for (int i = 0; i < 12; i++)
+                        {
+                            var sideC = alS.unit.Pos + alS.transform.right * 6f + alS.transform.forward * 1.2f + Vector3.up * 2f;
+                            CameraRig.I.Shot(sideC, sideC, alS.unit.Pos + alS.transform.forward * 1f + Vector3.up * 1.6f, 0.01f);
+                            Shot("sk_swing" + s + "_" + a + "_" + i.ToString("00"));
+                            yield return new WaitForSeconds(0.085f);
+                        }
+                        float tw2 = Time.time + 3f; yield return new WaitUntil(() => alS.unit.rig.ActionProgress < 0f || Time.time > tw2);
+                    }
+                    // Kalabalık: 6 fare Aldric ve kediye saldırır → iç içe giriyor mu, menzilden mi vuruyorlar
+                    dummy.enabled = true;
+                    for (int k = 0; k < 6; k++) { var e = EnemyAI.Spawn(k % 2 == 0 ? Models.RatKind.Asker : Models.RatKind.Kalkan, World.Resolve(ap + Quaternion.Euler(0, k * 60f, 0) * fw * 7f, 0.4f), 0, GameManager.I.current.transform); e.unit.maxHp = e.unit.hp = 99999; e.Alert(); }
+                    var top = ap + Vector3.up * 13f - fw * 4f;
+                    CameraRig.I.Shot(top, top, ap, 0.01f);
+                    for (int i = 0; i < 6; i++) { yield return new WaitForSeconds(0.7f); Shot("sk_crowd_" + i); }
+                }
+                foreach (var g in hidden) if (g != null && g.GetComponent<Unit>() != null && !g.GetComponent<Unit>().Dead && g.GetComponent<ArslanAI>() == null) g.SetActive(true);
+                CameraRig.I.ShotRaw = false;
+            }
             CameraRig.I.EndOrbit();
             for (int i = 0; i < 15; i++) { yield return new WaitForSeconds(0.5f); Shot("sk_pvp_" + i.ToString("00")); }
             // Görünür ekipman: efsanevi miğfer/zırh/çizme giyilince kahramanda ve çanta önizlemesinde görünüyor mu

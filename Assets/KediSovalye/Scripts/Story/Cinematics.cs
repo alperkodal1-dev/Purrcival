@@ -110,10 +110,12 @@ namespace KediSovalye
             boss.alerted = true;
             if (GameManager.I.state != GameManager.State.Cutscene) { UI.I.Letterbox(false); PostFX.I?.SetCinematic(false); }   // dövüşte sinema bantları asla kalmasın
             UI.I.SetBoss(boss.unit);
+            CameraRig.BossFocus = boss.unit;   // arena: geniş açı serbest kamera
             UI.I.SetObjective(objective);
             string prevMusic = AudioFX.BaseTheme;
             AudioFX.PlayMusic(GameManager.I != null && GameManager.I.Chapter >= GameManager.ChapterNames.Length - 1 ? "final" : "boss");
             while (boss != null && !boss.unit.Dead) yield return null;
+            CameraRig.BossFocus = null;
             UI.I.SetBoss(null);
             CameraRig.I.HitStop(0.2f);
             PostFX.I?.Flash(1.5f);

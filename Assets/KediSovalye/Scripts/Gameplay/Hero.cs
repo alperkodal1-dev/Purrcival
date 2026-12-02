@@ -338,7 +338,7 @@ namespace KediSovalye
                 if (KS.FlatDist(unit.Pos, attackTarget.Pos) > reach)
                 {
                     // Elle uzaklaşıldıysa (WoW) hedefe kendiliğinden koşmaz; hedef seçili kalır, menzile girince vurur
-                    if (autoChase) unit.MoveTo(attackTarget.Pos, reach * 0.9f, dt); else unit.Move(Vector3.zero, dt);
+                    if (autoChase) unit.MoveTo(attackTarget.Pos, Unit.MeleeStop(unit, attackTarget), dt); else unit.Move(Vector3.zero, dt);
                 }
                 else
                 {
@@ -478,9 +478,11 @@ namespace KediSovalye
         {
             EnterCombat();
             attackTimer = unit.attackCooldown;
-            unit.rig.Play(altSwing ? "attack2" : "attack", 0.55f);
+            // Aldric iki elli ağır savuruş (TwoHandedGrip): daha uzun, vuruş kılıcın indiği anda
+            float swingDur = isAldric ? 0.8f : 0.55f;
+            unit.rig.Play(altSwing ? "attack2" : "attack", swingDur);
             altSwing = !altSwing;
-            pendingHitT = 0.24f;
+            pendingHitT = isAldric ? swingDur * TwoHandedGrip.ImpactAt : 0.24f;
             pendingHitTarget = t;
             AudioFX.Play("swing", 0.45f);
         }

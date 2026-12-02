@@ -124,6 +124,7 @@ namespace KediSovalye
             }
             // Yakınlaştırma: fare tekerleği / iki parmak (sadece oyun sırasında; menü kadrajı sabit)
             if (GameManager.I == null || GameManager.I.state == GameManager.State.Title) { pinchStart = -1; return; }
+            if (BossCamActive) { pinchStart = -1; return; }   // arena kamerası kendi yakınlaştırmasını yapar
             float scroll = Input.mouseScrollDelta.y;
             if (Mathf.Abs(scroll) > 0.01f) distance = Mathf.Clamp(distance - scroll * 1.2f, minDist, maxDist);
             if (Input.touchCount == 2)
@@ -141,10 +142,46 @@ namespace KediSovalye
         /// <summary>Ayarlar: true = kamera kahramanın arkasında (WoW), false = klasik yukarıdan (WC3).</summary>
         public static bool Chase
         {
-            get => !ForceClassic && (ForceChase || PlayerPrefs.GetInt("cam_chase", 1) == 1);   // varsayılan: arkadan (WoW)
+            get => !ForceClassic && !BossCamActive && (ForceChase || PlayerPrefs.GetInt("cam_chase", 1) == 1);   // varsayılan: arkadan (WoW); boss dövüşünde arena kamerası
             set { PlayerPrefs.SetInt("cam_chase", value ? 1 : 0); PlayerPrefs.Save(); if (I != null && !value) { I.yaw = 0f; I.distance = DefaultDistance; } }
         }
         public static bool ForceChase, ForceClassic;   // bot testleri: oyuncunun ayarını değiştirmeden   // bot testi (-chase): oyuncunun ayarını değiştirmeden
+        // ---------------------------------------------------------------- Boss arenası: geniş açı serbest kamera
+        /// <summary>Boss dövüşü sürerken dövüşülen boss (Story.BossFight atar). Kamera arenayı geniş açıdan gösterir.</summary>
+        public static Unit BossFocus;
+        public static bool BossCamActive => BossFocus != null && !BossFocus.Dead && BossFocus.isActiveAndEnabled
+            && GameManager.I != null && GameManager.I.state != GameManager.State.Cutscene && GameManager.I.state != GameManager.State.Title;
+        float bossZoom = -1f, bossPitch = 52f, bossPinch = -1f, bossPinchZoom, bossTwist;
+        const float BossZoomMin = 12f, BossZoomMax = 38f;
+        float BossBaseDist => Mathf.Clamp(17f + BossFocus.hpBarHeight * 1.2f, 20f, 26f);   // iri bossta daha geniş
+
+        /// <summary>Serbest kamera girdisi: sağ tık sürükle = döndür/eğ, tekerlek = yakınlaş; dokunmatik: iki parmak sıkıştır/çevir/kaydır.</summary>
+        void BossCamInput()
+        {
+            if (bossZoom < 0f) { bossZoom = BossBaseDist; bossPitch = 52f; }
+            float scroll = Input.mouseScrollDelta.y;
+            if (Mathf.Abs(scroll) > 0.01f) bossZoom = Mathf.Clamp(bossZoom - scroll * 2f, BossZoomMin, BossZoomMax);
+            if (Input.GetMouseButton(1))
+            {
+                yaw += Input.GetAxis("Mouse X") * 3.2f;
+                bossPitch = Mathf.Clamp(bossPitch - Input.GetAxis("Mouse Y") * 2f, 25f, 80f);
+            }
+            if (Input.touchCount == 2)
+            {
+                var a = Input.GetTouch(0); var b = Input.GetTouch(1);
+                float d = (a.position - b.position).magnitude;
+                float ang = Mathf.Atan2(b.position.y - a.position.y, b.position.x - a.position.x) * Mathf.Rad2Deg;
+                if (bossPinch < 0f) { bossPinch = d; bossPinchZoom = bossZoom; bossTwist = ang; }
+                else
+                {
+                    bossZoom = Mathf.Clamp(bossPinchZoom * bossPinch / Mathf.Max(1f, d), BossZoomMin, BossZoomMax);
+                    yaw -= Mathf.DeltaAngle(bossTwist, ang); bossTwist = ang;                          // iki parmakla çevir
+                    bossPitch = Mathf.Clamp(bossPitch - (a.deltaPosition.y + b.deltaPosition.y) * 0.06f, 25f, 80f);   // iki parmak yukarı/aşağı = eğim
+                }
+            }
+            else bossPinch = -1f;
+        }
+
         const float ChaseDist = 6.8f;
         float chasePitch = 22f, manualT, dragStartX;
         int camFinger = -1;
@@ -208,8 +245,24 @@ namespace KediSovalye
             {
                 if (target) focus = Vector3.Lerp(focus, target.position, dt <= 0 ? 1 : 1 - Mathf.Exp(-dt * 7f));
                 bool cineFollow = GameManager.I != null && GameManager.I.state == GameManager.State.Cutscene && target != null && (Hero.I == null || target != Hero.I.transform);   // ara sahnede bir karakteri izlerken: geniş, yüksek açı
-                if (Chase && !cineFollow && target && GameManager.I != null && GameManager.I.state != GameManager.State.Title)
+                if (BossCamActive && !cineFollow && target)
                 {
+                    BossCamInput();
+                    // Kahraman ile boss'un arası (kahramana yakın): ikisi ve çevredeki alan ekranda
+                    var bp = BossFocus.Pos; var mid = Vector3.Lerp(focus, bp, 0.4f);
+                    if (World.ArenaCenter.HasValue)   // arenanın dışına bakmasın
+                    {
+                        var ac = World.ArenaCenter.Value; var off = (mid - ac); off.y = 0;
+                        if (off.magnitude > World.ArenaRadius * 0.6f) mid = ac + off.normalized * World.ArenaRadius * 0.6f + Vector3.up * mid.y;
+                    }
+                    bossCenter = bossCenter == Vector3.zero ? mid : Vector3.Lerp(bossCenter, mid, 1f - Mathf.Exp(-dt * 4f));
+                    center = bossCenter + Vector3.up * 1f;
+                    distance = Mathf.Lerp(distance, bossZoom, 1f - Mathf.Exp(-dt * 5f));
+                    rot = Quaternion.Euler(bossPitch, yaw, 0);
+                }
+                else if (Chase && !cineFollow && target && GameManager.I != null && GameManager.I.state != GameManager.State.Title)
+                {
+                    if (bossZoom > 0f && BossFocus == null) { bossZoom = -1f; bossCenter = Vector3.zero; chasePitch = 22f; }   // boss bitti: arkadan kameraya dön
                     ChaseInput(dt);
                     // Kahramanın boyuna göre: iri Aldric (~2.3 m) kedinin mesafesinde ekranı kaplıyordu
                     float hs = Hero.I != null && Hero.I.unit != null ? Mathf.Clamp(Hero.I.unit.hpBarHeight / 2.0f, 1f, 1.6f) : 1f;
@@ -220,6 +273,7 @@ namespace KediSovalye
                 }
                 else
                 {
+                    if (bossZoom > 0f && BossFocus == null) { bossZoom = -1f; bossCenter = Vector3.zero; distance = DefaultDistance; }
                     center = focus + Vector3.up * 0.8f;
                     if (cineFollow) { camDist = Mathf.Max(distance, CineMinDist + 1f); rot = Quaternion.Euler(Mathf.Max(pitch, 45f) + PitchLift(center, dt), yaw, 0); }
                     else rot = Quaternion.Euler(pitch + PitchLift(center, dt), yaw, 0);
@@ -431,7 +485,7 @@ namespace KediSovalye
             clipCur = Mathf.Lerp(clipCur, allowed, dt <= 0 ? 1f : k);
             return clipCur;
         }
-        float camDist = -1f, clipCur; Vector3 losSafe;
+        float camDist = -1f, clipCur; Vector3 losSafe, bossCenter;
 
         /// <summary>Kahraman → kamera doğrusu Solidify kutularından birini (kahramanın içinde olmadığı) kesiyor mu.</summary>
         static bool SolidBetween(Vector3 from, Vector3 to, out float dist)

@@ -342,3 +342,13 @@ Oyunun tamamı bu repodadır (Unity 6000.0.32f1, URP). Hikaye: `HIKAYE.md`, Unit
 
 **Bilinen eksikler:** bot botHasar x8 olduğu için tempo/denge ölçmez; B1 ~30. sn bot çama takılır ve kahraman o karede görünmez (oyuncuda denenmedi); B2 bulmacaları hiç oynanmadı; süslü pelerin modeli repoda bulunamadı (kullanıcıdan istenecek); `Gear.OnlyAldricWearsGear` açık; `CapeHide` sınıfı kullanılmıyor (silinebilir).
 **Sıradaki:** `dg2` sırt kareleri → run70 sonucu → Aldric iki el/duruş kareleri → elle oynama.
+
+## 2.12 öğle — çarpışma, menzil, Aldric iki el, rogue yürüyüşü, boss kamerası
+- **Birim çarpışması:** `Unit.BlockByUnits` — hareket başka birimin içine giremez, kenarından kayar (iç içeyse yaklaşamaz, uzaklaşabilir). `Separate` tam ayrıştırır (kare başına ≤0.35 m), `Update`'teki eski yumuşak itme kaldırıldı. Ara sahnede kapalı.
+- **Menzilden vuruş:** `Unit.MeleeStop(self, target)` = max(%90 (menzil + hedef yarıçapı), yarıçaplar + 0.25). Kahraman, Aldric, düşman, müttefik hepsi bunu kullanır.
+- **Aldric iki elli savuruş:** `TwoHandedGrip.SwingPose` — elde tek elli klip olduğu için kollar IK ile koddan sürülür: çapraz kesik (attack), yatay biçme (attack2), tepeden darbe (slam). Anahtar kareler göğüs merkezine göre kol boyu biriminde; vuruş anı `ImpactAt` (0.5). `ArslanAI.Strike` sırayla çapraz → yatay → (bazen) tepeden; hasar/ses kılıç inerken, toparlanana dek yürümez. Oynanan Aldric (Ara Bölüm) 0.8 sn savuruş.
+- **Kedi rogue yürüyüşü** (`Rig.RogueGait`, Vulpera rogue havası): dizler bükük + kalça alçak (yürürken 22°, savaşta dururken 14°, kınında dururken 0), gövde öne eğik, kafa ileri + kolaçan, hançerler aşağıda/yana açık, adım klibi %18 hızlı (`RogueStride`). Ara sahnede dik.
+- **Sırttaki silahlar:** Aldric sırt soketi pelerinin 0.24 m dışında (`AldricCapeGap`), kedinin sırt hançeri 0.12 m boşluklu (`CatBackGap`). Karede henüz doğrulanmadı.
+- **Boss arena kamerası:** `CameraRig.BossFocus` (`Story.BossFight` atar/temizler) → `BossCamActive`: kahraman–boss arası (kahramana yakın, arena içinde), 20–26 m, 52°; sağ tık/iki parmak döndür-eğ (25–80°), tekerlek/sıkıştır 12–38 m; otomatik arkaya geçmez. Bu sırada `Chase` false → WASD ekrana göre. Ara sahnede normal; boss ölünce arkadan kameraya döner.
+- Bot `-skilltest`: kedi yürüyüşü yandan/önden (`sk_walk_*`), Aldric savuruşu (`sk_swing*`), 6 fareli kalabalık (`sk_crowd_*`).
+- Not: daha önce kedinin arkasında görülen beyaz üçgen = yerdeki görev yön oku (pelerin kalıntısı değil).

@@ -117,7 +117,7 @@ namespace KediSovalye
                 float reach = unit.attackRange + target.radius;
                 float dist = KS.FlatDist(unit.Pos, target.Pos);
                 // Gecikme payı: menzile girince ancak hedef belirgin uzaklaşırsa tekrar yürür (yürü-dur titremesi ayakları kaydırıyordu)
-                if ((!engaged && dist > reach) || (engaged && dist > reach + 0.9f)) { engaged = false; unit.MoveTo(target.Pos, Mathf.Max(reach * 0.85f, unit.radius + target.radius + 0.1f), dt); }
+                if ((!engaged && dist > reach) || (engaged && dist > reach + 0.9f)) { engaged = false; unit.MoveTo(target.Pos, Unit.MeleeStop(unit, target), dt); }
                 else
                 {
                     engaged = true;
@@ -182,10 +182,17 @@ namespace KediSovalye
         {
             busy = true;
             attackTimer = unit.attackCooldown;
-            bool slam = Random.value < 0.3f;
-            unit.rig.Play(slam ? "slam" : (Random.value < 0.5f ? "attack" : "attack2"), slam ? 1f : 0.6f);
-            AudioFX.Play("swing", 0.7f);
-            yield return new WaitForSeconds(slam ? 0.68f : 0.28f);
+            // İki elli ağır savuruşlar sırayla: çapraz kesik → yatay biçme → (bazen) tepeden ezici darbe
+            bool slam = comboStep % 3 == 2 && Random.value < 0.7f;
+            string act = slam ? "slam" : comboStep % 2 == 0 ? "attack" : "attack2";
+            comboStep++;
+            float dur = slam ? 1.15f : 0.95f;
+            unit.rig.Play(act, dur);
+            float impact = dur * (slam ? TwoHandedGrip.ImpactAt + 0.08f : TwoHandedGrip.ImpactAt);
+            yield return new WaitForSeconds(impact - 0.18f);
+            AudioFX.Play("swing", 0.7f);   // ses kılıç inerken
+            yield return new WaitForSeconds(0.18f);
+            if (unit.Dead) { busy = false; yield break; }
             if (slam)
             {
                 var c = unit.Pos + transform.forward * 1.6f;
@@ -197,17 +204,20 @@ namespace KediSovalye
             }
             else
             {
-                Fx.Slash(unit.Pos, transform.eulerAngles.y, new Color(0.55f, 0.92f, 1f), 3f, 150f, 0.28f);
+                Fx.Slash(unit.Pos, transform.eulerAngles.y + (act == "attack" ? 25f : -25f), new Color(0.55f, 0.92f, 1f), 3f, 150f, 0.28f);
+                bool any = false;
                 foreach (var h in Unit.InCone(unit.Pos, transform.forward, 3f, 150f, Team.Enemy))
                 {
                     bool crit = Random.value < 0.15f;
                     h.TakeDamage(unit.damage * (crit ? 2 : 1), unit, crit);
+                    any = true;
                 }
-                AudioFX.Play("hit", 0.8f);
+                if (any) { AudioFX.Play("hit", 0.8f); CameraRig.I.Shake(0.08f, 0.12f); }
             }
-            yield return new WaitForSeconds(0.3f);
+            yield return new WaitForSeconds(dur - impact);   // toparlanma bitene dek yürümez (kayma yok)
             busy = false;
         }
+        int comboStep;
 
         public IEnumerator Vanish()
         {

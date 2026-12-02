@@ -80,21 +80,57 @@ namespace KediSovalye
         /// </summary>
         void Separate()
         {
-            if (GameManager.I != null && GameManager.I.state == GameManager.State.Cutscene) return;
+            if (!BlockActive) return;
             float myW = isBoss ? 0.15f : 1f;
             Vector3 push = Vector3.zero; var p = transform.position;
             foreach (var o in All)
             {
                 if (o == this || o == null || o.Dead || !o.isActiveAndEnabled) continue;
                 var d = p - o.transform.position; d.y = 0;
-                float min = (radius + o.radius) * 0.92f, dist = d.magnitude;
+                float min = radius + o.radius, dist = d.magnitude;
                 if (dist >= min) continue;
                 if (dist < 0.001f) d = new Vector3(Mathf.Sin(GetInstanceID()), 0, Mathf.Cos(GetInstanceID()));
                 float otherW = o.isBoss ? 0.15f : 1f;
                 float share = myW / Mathf.Max(0.01f, myW + otherW);
                 push += d.normalized * (min - dist) * share;
             }
-            if (push.sqrMagnitude > 1e-6f) transform.position = World.Resolve(p + Vector3.ClampMagnitude(push, 0.12f), radius);
+            // Üst üste doğanlar / itilenler birkaç karede tamamen ayrılır (eskiden 0.12 m sınırı yüzünden iç içe kalıyorlardı)
+            if (push.sqrMagnitude > 1e-6f) transform.position = World.Resolve(p + Vector3.ClampMagnitude(push, 0.35f), radius);
+        }
+
+        /// <summary>Çarpışma ara sahnede kapalı (karakterler sahneye göre elle dizilir).</summary>
+        static bool BlockActive => GameManager.I == null || GameManager.I.state != GameManager.State.Cutscene;
+
+        /// <summary>
+        /// Sert birim çarpışması: hareket başka bir birimin içine giremez, kenarından kayar.
+        /// Zaten iç içe olan birim uzaklaşabilir ama daha fazla yaklaşamaz.
+        /// </summary>
+        Vector3 BlockByUnits(Vector3 from, Vector3 to)
+        {
+            if (!BlockActive) return to;
+            for (int pass = 0; pass < 2; pass++)
+                foreach (var o in All)
+                {
+                    if (o == this || o == null || o.Dead || !o.isActiveAndEnabled) continue;
+                    var op = o.transform.position;
+                    float min = radius + o.radius;
+                    float dx = to.x - op.x, dz = to.z - op.z, dist = Mathf.Sqrt(dx * dx + dz * dz);
+                    if (dist >= min) continue;
+                    float before = KS.FlatDist(from, op);
+                    if (dist >= before - 1e-4f) continue;   // uzaklaşıyor: serbest
+                    float keep = Mathf.Min(min, before);    // iç içeyse en azından yaklaşmasın
+                    Vector3 n = dist > 1e-4f ? new Vector3(dx / dist, 0, dz / dist) : (from - op).Flat().normalized;
+                    if (n.sqrMagnitude < 0.5f) n = transform.right;
+                    to = new Vector3(op.x + n.x * keep, to.y, op.z + n.z * keep);   // daire kenarına it: teğet yönde kayar
+                }
+            return to;
+        }
+
+        /// <summary>Yakın dövüşçü hedefe ne kadar yaklaşsın: saldırı menzilinin ucundan vurur, gövdeler değmez.</summary>
+        public static float MeleeStop(Unit self, Unit target)
+        {
+            float reach = self.attackRange + target.radius;
+            return Mathf.Max(reach * 0.9f, self.radius + target.radius + 0.25f);
         }
 
         void Update()
@@ -115,20 +151,7 @@ namespace KediSovalye
                     Fx.Burst(Pos + Vector3.up * 0.8f, new Color(1f, 0.45f, 0.1f), 5, 1.2f, 0.25f, 0.5f, -0.3f);
                 }
             }
-            // Birimler birbirinin içine girmesin
-            foreach (var o in All)
-            {
-                if (o == this || o.Dead) continue;
-                float dx = Pos.x - o.Pos.x, dz = Pos.z - o.Pos.z;
-                float min = radius + o.radius;
-                float d2 = dx * dx + dz * dz;
-                if (d2 < min * min && d2 > 0.00001f)
-                {
-                    float d = Mathf.Sqrt(d2);
-                    float push = (min - d) * (isBoss ? 0.1f : 0.5f);
-                    transform.position = World.Resolve(Pos + new Vector3(dx / d, 0, dz / d) * push, radius);
-                }
-            }
+            // Birimlerin iç içe girmesi: Move içinde sert engel (BlockByUnits) + LateUpdate'te Separate
         }
 
         public void SetBurn(float dps, float dur, Unit src)
@@ -238,7 +261,7 @@ namespace KediSovalye
             {
                 // Durma: kısa bir yavaşlama (hemen kesilmez), sonra bekleme pozuna yumuşak geçiş
                 curSpeed = Mathf.MoveTowards(curSpeed, 0f, Mathf.Max(0.01f, moveSpeed) / DecelTime * dt);
-                if (curSpeed > 0.05f && lastDir.sqrMagnitude > 0.5f) transform.position = World.Resolve(Pos + lastDir * curSpeed * dt, radius);
+                if (curSpeed > 0.05f && lastDir.sqrMagnitude > 0.5f) transform.position = World.Resolve(BlockByUnits(Pos, Pos + lastDir * curSpeed * dt), radius);
                 if (rig) rig.speed01 = Mathf.Lerp(rig.speed01, moveSpeed > 0 ? curSpeed / moveSpeed : 0, dt * 12f);
                 return;
             }
@@ -249,7 +272,7 @@ namespace KediSovalye
             float want = full * (turn > 110f ? 0.3f : turn > 50f ? 0.7f : 1f);
             curSpeed = Mathf.MoveTowards(curSpeed, want, (curSpeed < want ? full / AccelTime : full / DecelTime) * dt);
             lastDir = Vector3.Slerp(lastDir.sqrMagnitude > 0.5f ? lastDir : dir, dir, Mathf.Clamp01(dt * 14f)).normalized;
-            var target = Pos + lastDir * curSpeed * dt;
+            var target = BlockByUnits(Pos, Pos + lastDir * curSpeed * dt);
             transform.position = World.Resolve(target, radius);
             if (!keepFacing) Face(dir, dt);
             float moved = KS.FlatDist(before, Pos) / Mathf.Max(0.0001f, full * dt);

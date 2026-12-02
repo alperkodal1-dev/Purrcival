@@ -59,9 +59,74 @@ namespace KediSovalye
             ready = true;
         }
 
+        // ---------------------------------------------------------------- İki elli savuruş
+        // Elde sadece tek elli vuruş klipleri var; vuruş sırasında kollar koddan sürülür: iki el kabzada,
+        // kılıç omuz üstüne kalkar ve çapraz/yatay/dikey iner. Bacaklar ve kalça klipten gelir.
+        // Anahtar kareler karakterin göğüs merkezine göre, kol boyu (L) biriminde: (kabza noktası, kılıç ağzı yönü, gövde dönüşü)
+        struct Key { public float t; public Vector3 g, b; public float yaw; public Key(float t, Vector3 g, Vector3 b, float yaw) { this.t = t; this.g = g; this.b = b; this.yaw = yaw; } }
+        /// <summary>Vuruş anı (eylem ilerlemesi): hasar bu ana göre zamanlanır.</summary>
+        public const float ImpactAt = 0.5f;
+        static readonly Vector3 Guard = new Vector3(0.12f, -0.5f, 0.6f), GuardB = new Vector3(0.05f, 0.55f, 0.83f);
+        static readonly Key[] Diagonal = {   // sağ omuz üstünden sol aşağı çapraz kesik
+            new Key(0f, Guard, GuardB, 0f),
+            new Key(0.38f, new Vector3(0.42f, 0.3f, 0.02f), new Vector3(0.35f, 0.55f, -0.75f), 28f),
+            new Key(ImpactAt, new Vector3(-0.28f, -0.5f, 0.62f), new Vector3(-0.6f, -0.35f, 0.72f), -30f),
+            new Key(0.62f, new Vector3(-0.34f, -0.58f, 0.5f), new Vector3(-0.7f, -0.45f, 0.55f), -34f),
+            new Key(1f, Guard, GuardB, 0f) };
+        static readonly Key[] Sweep = {      // soldan sağa yatay biçme (dönüş vuruşu)
+            new Key(0f, Guard, GuardB, 0f),
+            new Key(0.38f, new Vector3(-0.45f, -0.05f, 0.15f), new Vector3(-0.75f, 0.25f, -0.6f), -32f),
+            new Key(ImpactAt, new Vector3(0.3f, -0.25f, 0.65f), new Vector3(0.82f, 0.05f, 0.57f), 30f),
+            new Key(0.62f, new Vector3(0.42f, -0.3f, 0.45f), new Vector3(0.9f, -0.05f, 0.1f), 38f),
+            new Key(1f, Guard, GuardB, 0f) };
+        static readonly Key[] Overhead = {   // tepeden dikey ezici darbe
+            new Key(0f, Guard, GuardB, 0f),
+            new Key(0.42f, new Vector3(0.05f, 0.55f, -0.05f), new Vector3(0f, 0.45f, -0.89f), 6f),
+            new Key(ImpactAt + 0.08f, new Vector3(0f, -0.62f, 0.7f), new Vector3(0f, -0.6f, 0.8f), 0f),
+            new Key(0.72f, new Vector3(0f, -0.66f, 0.68f), new Vector3(0f, -0.65f, 0.76f), 0f),
+            new Key(1f, Guard, GuardB, 0f) };
+
+        Transform rU, rF, rH, spine;
+        float armLen;
+
+        bool SwingPose()
+        {
+            float at = rig.ActionProgress;
+            Key[] keys = rig.action == "attack" ? Diagonal : rig.action == "attack2" ? Sweep : rig.action == "slam" || rig.action == "cleave" ? Overhead : null;
+            if (keys == null || at < 0f) return false;
+            if (rU == null)
+            {
+                rU = Models.FindDeep(transform, "mixamorig:RightArm"); rF = Models.FindDeep(transform, "mixamorig:RightForeArm"); rH = Models.FindDeep(transform, "mixamorig:RightHand");
+                spine = Models.FindDeep(transform, "mixamorig:Spine1") ?? Models.FindDeep(transform, "mixamorig:Spine");
+                if (rU == null || rF == null || rH == null) return false;
+                armLen = (rF.position - rU.position).magnitude + (rH.position - rF.position).magnitude;
+            }
+            int i = 0; while (i < keys.Length - 2 && at > keys[i + 1].t) i++;
+            var A = keys[i]; var B = keys[i + 1];
+            float k = Mathf.Clamp01((at - A.t) / Mathf.Max(1e-3f, B.t - A.t));
+            // Kalkış yumuşak, iniş sert (hız vuruşta), toparlanma yavaş
+            k = A.t >= 0.3f && B.t <= ImpactAt + 0.1f ? k * k : KS.EaseInOut(k);
+            var g = Vector3.Lerp(A.g, B.g, k); var bl = Vector3.Slerp(A.b.normalized, B.b.normalized, k); float yaw = Mathf.Lerp(A.yaw, B.yaw, k);
+            // Klibin kollarıyla yumuşak geçiş (ilk %10 ve son %15)
+            float w = Mathf.Clamp01(at / 0.1f) * Mathf.Clamp01((1f - at) / 0.15f);
+            var T = transform;
+            if (spine != null) spine.rotation = Quaternion.AngleAxis(yaw * w, T.up) * spine.rotation;
+            var chest = (rU.position + lU.position) * 0.5f;
+            var grip = chest + T.TransformDirection(g) * armLen;
+            var blade = T.TransformDirection(bl).normalized;
+            // Sağ el kabzanın üstünde (ağza yakın), sol el altında
+            var rTarget = Vector3.Lerp(rH.position, grip + blade * (gripGap * 0.5f), w);
+            IK.TwoBone(rU, rF, rH, rTarget, T.right - T.up * 0.6f);
+            var want = Vector3.Slerp(rig.weapon.up, blade, w);
+            rH.rotation = Quaternion.FromToRotation(rig.weapon.up, want) * rH.rotation;
+            IK.TwoBone(lU, lF, lH, rig.weapon.position - rig.weapon.up * gripGap, -T.right - T.up * 0.6f);
+            return true;
+        }
+
         void LateUpdate()
         {
             if (!ready || rig == null || rig.weapon == null || rig.sheathed || !rig.weapon.gameObject.activeInHierarchy) return;
+            if (SwingPose()) return;
             var target = rig.weapon.position - rig.weapon.up * gripGap;
             // Hedef göğse/gövdeye çok yakınsa (bazı vuruş karelerinde) IK uygulanmaz: sol kol gövdeye gömülmesin
             if ((target - lU.position).magnitude > (lF.position - lU.position).magnitude + (lH.position - lF.position).magnitude + 0.25f) return;   // ulaşamıyorsa zorlamasın

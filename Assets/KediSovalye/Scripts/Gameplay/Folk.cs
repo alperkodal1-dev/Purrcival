@@ -117,7 +117,7 @@ namespace KediSovalye
             if (target != null && !target.Dead)
             {
                 float reach = unit.attackRange + target.radius;
-                if (KS.FlatDist(unit.Pos, target.Pos) > reach) unit.MoveTo(target.Pos, reach * 0.85f, dt);
+                if (KS.FlatDist(unit.Pos, target.Pos) > reach) unit.MoveTo(target.Pos, Unit.MeleeStop(unit, target), dt);
                 else
                 {
                     unit.Move(Vector3.zero, dt);

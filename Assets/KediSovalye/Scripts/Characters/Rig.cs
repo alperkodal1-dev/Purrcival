@@ -87,6 +87,8 @@ namespace KediSovalye
         bool HasParam(string n) { if (animParams == null) Trigger("_"); return animParams != null && animParams.Contains(n); }
 
         public bool Busy => action != "" && actionT < actionDur;
+        /// <summary>Oynayan eylemin ilerlemesi (0..1); eylem yoksa -1.</summary>
+        public float ActionProgress => action != "" && actionDur > 0f ? Mathf.Clamp01(actionT / actionDur) : -1f;
 
         // ---------------------------------------------------------------- İki el: aynalı vuruş
         // Kedi iki hançer taşır ama elde tek (sağ el) saldırı klibi var. "attack2" sırasında poz canlı olarak aynalanır:
@@ -183,29 +185,80 @@ namespace KediSovalye
                 if (spineChain[i]) spineChain[i].rotation = Quaternion.AngleAxis(total * SpineW[i], up) * spineChain[i].rotation;
             // Rogue duruşu (iki hançerli kedi): koşarken gövde öne eğik ve sinsi, kollar hançerleri geride tutar, kafa ileri bakar;
             // dururken de hafif öne eğik tetikte bekleyiş. Koşu klibinin üstüne eklenir (kol salınımı korunur).
-            if (dualWield)
-            {
-                float run = Mathf.Clamp01(speed01);
-                roguePose = Mathf.Lerp(roguePose, run, 1f - Mathf.Exp(-dt * 6f));
-                float lean = 4f + 14f * roguePose;                     // derece: öne eğilme
-                var right = transform.right;
-                for (int i = 0; i < spineChain.Length; i++)
-                    if (spineChain[i]) spineChain[i].rotation = Quaternion.AngleAxis(lean * SpineW[i] / 0.6f, right) * spineChain[i].rotation;
-                if (armLB == null && !armTried) { armTried = true; armLB = Models.FindDeep(transform, "mixamorig:LeftArm"); armRB = Models.FindDeep(transform, "mixamorig:RightArm"); }
-                if (action == "")   // vururken kolları bırak (saldırı klibi oynasın)
-                {
-                    float back = 18f * roguePose;                     // kollar geriye: hançerler arkada
-                    if (armLB) armLB.rotation = Quaternion.AngleAxis(back, right) * armLB.rotation;
-                    if (armRB) armRB.rotation = Quaternion.AngleAxis(back, right) * armRB.rotation;
-                }
-                if (headB) headB.rotation = Quaternion.AngleAxis(-lean * 0.75f, right) * headB.rotation;   // gözler ileride
-            }
+            if (dualWield) RogueGait(dt);
             if (neckB) neckB.rotation = Quaternion.AngleAxis(twistCur * 0.2f, up) * neckB.rotation;
             if (headB)
             {
                 headB.rotation = Quaternion.AngleAxis(twistCur * 0.2f, up) * headB.rotation;
                 // Kafa dengesi: viraja eğilme ve öne yaslanmanın yarısı kafada geri alınır (göz hizası sabit)
                 headB.rotation = Quaternion.AngleAxis(-bank * 0.6f, transform.forward) * Quaternion.AngleAxis(-pitchLean * 0.5f, transform.right) * headB.rotation;
+            }
+        }
+
+        // ---------------------------------------------------------------- Rogue yürüyüşü (iki hançerli kedi)
+        // Sinsi, küçük ırk rogue'u: dizler bükük ve kalça alçak (çömelik ilerler), gövde öne eğik, kafa ileride ve
+        // sağa-sola kolaçan eder, kısa-hızlı adımlar, hançerler aşağıda ve yana açık. Savaşta (hançerler elde) dururken
+        // de alçak, tetikte bekleyiş; kınındayken ve ara sahnede dik duruş. Koşu klibinin üstüne eklenir.
+        Transform hipsB, upLegL, upLegR, legLB, legRB, footL, footR; bool legTried; float legLen;
+        float crouchCur;
+        public const float RogueStride = 1.18f;   // çömelik adım kısa: koşu klibi bu kadar hızlı oynar
+
+        void RogueGait(float dt)
+        {
+            if (!legTried)
+            {
+                legTried = true;
+                Transform F(string n) => Models.FindDeep(transform, n);
+                hipsB = F("mixamorig:Hips"); upLegL = F("mixamorig:LeftUpLeg"); upLegR = F("mixamorig:RightUpLeg");
+                legLB = F("mixamorig:LeftLeg"); legRB = F("mixamorig:RightLeg"); footL = F("mixamorig:LeftFoot"); footR = F("mixamorig:RightFoot");
+                armLB = F("mixamorig:LeftArm"); armRB = F("mixamorig:RightArm"); armTried = true;
+                if (upLegL && legLB && footL) legLen = (legLB.position - upLegL.position).magnitude + (footL.position - legLB.position).magnitude;
+            }
+            bool cine = GameManager.I != null && GameManager.I.state == GameManager.State.Cutscene;
+            float run = Mathf.Clamp01(speed01);
+            roguePose = Mathf.Lerp(roguePose, cine ? 0f : run, 1f - Mathf.Exp(-dt * 6f));
+            // Çömelme açısı: yürürken 22°, savaşta dururken 14°, kınında dururken 0
+            float wantC = cine || airY > 0.05f ? 0f : Mathf.Max(22f * run, sheathed ? 0f : 14f);
+            crouchCur = Mathf.Lerp(crouchCur, wantC, 1f - Mathf.Exp(-dt * 7f));
+            var right = transform.right; var up = Vector3.up;
+
+            // Gövde: öne eğik (çömelince denge için daha çok)
+            float lean = (cine ? 0f : 3f) + 12f * roguePose + crouchCur * 0.35f;
+            for (int i = 0; i < spineChain.Length; i++)
+                if (spineChain[i]) spineChain[i].rotation = Quaternion.AngleAxis(lean * SpineW[i] / 0.6f, right) * spineChain[i].rotation;
+
+            // Bacaklar: uyluk öne, baldır geri (2x), ayak düz; kalça bükülme kadar alçalır → ayaklar yerde kalır
+            if (crouchCur > 0.1f && hipsB && legLen > 0f)
+            {
+                float c = crouchCur;
+                foreach (var (ul, lg, ft) in new[] { (upLegL, legLB, footL), (upLegR, legRB, footR) })
+                {
+                    if (!ul || !lg) continue;
+                    ul.rotation = Quaternion.AngleAxis(-c, right) * ul.rotation;
+                    lg.rotation = Quaternion.AngleAxis(2f * c, right) * lg.rotation;
+                    if (ft) ft.rotation = Quaternion.AngleAxis(-c, right) * ft.rotation;
+                }
+                float drop = legLen * (1f - Mathf.Cos(c * Mathf.Deg2Rad));
+                // Hafif yaylanma: her adımda kalça biraz iner-kalkar (sinsi, hafif ayak)
+                drop += Mathf.Abs(Mathf.Sin(phase)) * 0.025f * legLen * run;
+                hipsB.position -= up * drop;
+            }
+
+            // Kollar: hançerler aşağıda, biraz geride ve yana açık (vururken saldırı klibi oynar)
+            if (action == "")
+            {
+                float back = 22f * roguePose + (sheathed ? 0f : 6f);
+                float outA = (sheathed ? 4f : 14f) + 6f * roguePose;
+                var fwd = transform.forward;
+                if (armLB) armLB.rotation = Quaternion.AngleAxis(-outA, fwd) * Quaternion.AngleAxis(back, right) * armLB.rotation;
+                if (armRB) armRB.rotation = Quaternion.AngleAxis(outA, fwd) * Quaternion.AngleAxis(back, right) * armRB.rotation;
+            }
+
+            // Kafa: gözler ileride (eğilmeyi geri alır) ve yürürken ara ara sağa-sola kolaçan eder
+            if (headB)
+            {
+                float scan = cine ? 0f : Mathf.Sin(Time.time * 0.9f + idleSeed) * Mathf.Sin(Time.time * 0.37f + idleSeed * 2f) * 16f * (0.4f + 0.6f * roguePose);
+                headB.rotation = Quaternion.AngleAxis(scan, up) * Quaternion.AngleAxis(-lean * 0.8f, right) * headB.rotation;
             }
         }
 
@@ -345,7 +398,7 @@ namespace KediSovalye
                 // Ayak kaymasın: koşarken animasyon hızı gerçek hıza bağlı (yavaş yürürken adım da yavaş);
                 // vuruş/büyü gibi eylemlerde normal hız
                 if (!dead)
-                    animator.speed = action == "" && speed01 > 0.3f ? Mathf.Clamp(speed01 / strideRef, 0.7f, 1.25f) : 1f;
+                    animator.speed = action == "" && speed01 > 0.3f ? Mathf.Clamp(speed01 / strideRef, 0.7f, 1.25f) * (dualWield ? RogueStride : 1f) : 1f;
 
                 // Gövde dinamiği: dönüş hızına göre viraja eğilme, ivmeye göre öne/arkaya yaslanma (yaylı, yumuşak)
                 float yaw = transform.eulerAngles.y;
