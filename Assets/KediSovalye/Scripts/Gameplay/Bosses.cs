@@ -37,6 +37,8 @@ namespace KediSovalye
         protected Unit Target => Unit.Nearest(unit.Pos, Team.Player, 60f);
         /// <summary>Denge: boss'un verdiği bütün hasar bu çarpanla (ölümlü bot: Muhafız/Kral ~30 sn'de öldürüyordu).</summary>
         public const float BossDamageScale = 0.75f;
+        /// <summary>Ara Bölüm (güçlü Aldric oynanır) ve Bölüm IV (kalıcı Aldric yanında) çok kolaydı (ölümlü bot: en düşük can %81-98) → orada x1.1.</summary>
+        public static float DamageScaleNow => (Hero.I != null && Hero.I.isAldric) || (GameManager.I != null && GameManager.I.Chapter >= 4) ? 1.1f : BossDamageScale;
         bool DamageScaleApplied;
 
         protected override void Update()

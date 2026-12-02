@@ -390,3 +390,5 @@ Oyunun tamamı bu repodadır (Unity 6000.0.32f1, URP). Hikaye: `HIKAYE.md`, Unit
 1. `mort2` (yeni dengeyle ölümlü koşu) sonucuna bak: `Builds/mort2/log.txt` içinde `HERO DIED|BOSS END|COMPLETE`. Hedef: sıradan dövüşte ölüm yok, boss'ta minHp %15-40 (zor ama kazanılabilir), bölüm başına 0-1 ölüm. Gerekirse `TrashDamageScale`, `BossDamageScale`, kedi canı, iksir ayarla ve tekrar koş.
 2. Gnasher Yaran Savuruş / Shadewing damgası karede görülmedi (yavaş boss testi).
 3. Dönüş vuruşunda üst üste çok hasar sayısı (sadeleştir), kale surları için gerçek model (Meshy kredisi).
+
+- **mort2 sonucu (yeni denge, 0 ölüm):** en düşük can Gnasher %37, Muhafız %36, Kral %54; Ara Bölüm %81-98, B4 %85-89 (çok kolay). Sonra: Ara Bölüm ve B4'te boss hasarı x1.1 (`BossAI.DamageScaleNow`) — **ölümlü botla henüz denenmedi**, yeni oturumda `-mortal` ile doğrula (hedef minHp %15-40).
