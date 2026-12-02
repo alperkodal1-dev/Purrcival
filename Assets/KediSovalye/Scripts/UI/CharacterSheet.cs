@@ -65,8 +65,8 @@ namespace KediSovalye
             panel.localScale = Vector3.one * 0.78f;
             var keepScale = panel.gameObject.AddComponent<KeepScale>(); keepScale.scale = 0.78f;
 
-            void Close() { AudioFX.Play("bag_close", 0.8f, 0.05f); Destroy(dim.gameObject); GameManager.Paused = false; Time.timeScale = 1f; PortraitStudio.I?.SetHero(Hero.I != null && Hero.I.isAldric); }
-            void Reopen() { invReopen = true; Destroy(dim.gameObject); GameManager.Paused = false; Time.timeScale = 1f; ShowInventory(); }
+            void Close() { AudioFX.Play("bag_close", 0.8f, 0.05f); Destroy(dim.gameObject); GameManager.Paused = false; Time.timeScale = GameManager.Speed; PortraitStudio.I?.SetHero(Hero.I != null && Hero.I.isAldric); }
+            void Reopen() { invReopen = true; Destroy(dim.gameObject); GameManager.Paused = false; Time.timeScale = GameManager.Speed; ShowInventory(); }
             RectTransform At(Transform p, string n, float x, float y, float w, float h) =>   // sol üstten piksel konum
                 UISkin.Rect(n, p, new Vector2(0, 1), new Vector2(0, 1), new Vector2(x, -y), new Vector2(w, h));
 

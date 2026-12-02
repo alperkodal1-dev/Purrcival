@@ -122,7 +122,7 @@ namespace KediSovalye
             PostFX.I?.Flash(1.5f);
             Time.timeScale = 0.35f;
             yield return new WaitForSecondsRealtime(1.2f);
-            Time.timeScale = 1f;
+            Time.timeScale = GameManager.Speed;
             // Boss'un son sözleri
             var dl = boss != null ? boss.DefeatLines() : null;
             if (dl != null && UI.I != null) { bool dd = false; UI.I.Dialogue(dl, () => dd = true); while (!dd) yield return null; }

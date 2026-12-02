@@ -217,6 +217,9 @@ namespace KediSovalye
 
         float specialT = 3f;
 
+        /// <summary>Hedef gizlendi (rogue): izini kaybeder.</summary>
+        public void LoseTarget(Unit u) { if (target == u) target = null; }
+
         /// <summary>Kalkanlı fare: kalkanını kaldırır (0.7 sn uyarı), öne atılıp vurur; isabet ederse sersemletir ve geri iter.</summary>
         IEnumerator ShieldBash(Unit t)
         {

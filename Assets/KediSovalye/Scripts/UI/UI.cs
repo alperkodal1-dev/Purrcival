@@ -1042,7 +1042,7 @@ namespace KediSovalye
         void CloseModal(RectTransform panel)
         {
             Destroy(panel.parent.gameObject);
-            GameManager.Paused = false; Time.timeScale = 1f;
+            GameManager.Paused = false; Time.timeScale = GameManager.Speed;
         }
 
         // ================================================================== Envanter
@@ -1135,7 +1135,7 @@ namespace KediSovalye
                 equipBtn.onClick.RemoveAllListeners();
                 equipBtn.onClick.AddListener(() => act?.Invoke());
             }
-            void Reopen() { invReopen = true; invReopen = true; Destroy(dim.gameObject); GameManager.Paused = false; Time.timeScale = 1f; ShowInventory(); }
+            void Reopen() { invReopen = true; invReopen = true; Destroy(dim.gameObject); GameManager.Paused = false; Time.timeScale = GameManager.Speed; ShowInventory(); }
             void EquipSlot(float x0, float y0, float size, string slotName, string itemId, bool isSword)
             {
                 var sc = Norm("yuva_" + slotName, panel, x0, y0, x0 + size, y0 + size, W, H);
@@ -1243,7 +1243,7 @@ namespace KediSovalye
                     equipBtn.onClick.AddListener(() =>
                     {
                         if (gd != null) Gear.Equip(id); else hero.Equip(id);
-                        invReopen = true; Destroy(dim.gameObject); GameManager.Paused = false; Time.timeScale = 1f; ShowInventory();
+                        invReopen = true; Destroy(dim.gameObject); GameManager.Paused = false; Time.timeScale = GameManager.Speed; ShowInventory();
                     });
                 });
                 cell.gameObject.AddComponent<ButtonPop>();
@@ -1253,16 +1253,16 @@ namespace KediSovalye
                 drag.onDrop = () =>
                 {
                     if (gd != null) Gear.Equip(id); else hero.Equip(id);
-                    invReopen = true; Destroy(dim.gameObject); GameManager.Paused = false; Time.timeScale = 1f; ShowInventory();
+                    invReopen = true; Destroy(dim.gameObject); GameManager.Paused = false; Time.timeScale = GameManager.Speed; ShowInventory();
                 };
             }
             if (pages > 1)
             {
-                UISkin.Button(panel, "◀", new Vector2(0.5f, 0), new Vector2(120, 150), new Vector2(80, 64), () => { invPage = (invPage + pages - 1) % pages; invReopen = true; Destroy(dim.gameObject); GameManager.Paused = false; Time.timeScale = 1f; ShowInventory(); }, 30);
+                UISkin.Button(panel, "◀", new Vector2(0.5f, 0), new Vector2(120, 150), new Vector2(80, 64), () => { invPage = (invPage + pages - 1) % pages; invReopen = true; Destroy(dim.gameObject); GameManager.Paused = false; Time.timeScale = GameManager.Speed; ShowInventory(); }, 30);
                 UISkin.Label(UISkin.Rect("sayfa", panel, new Vector2(0.5f, 0), new Vector2(0.5f, 0.5f), new Vector2(220, 150), new Vector2(120, 50)), $"{invPage + 1}/{pages}", 24, UISkin.Parchment);
-                UISkin.Button(panel, "▶", new Vector2(0.5f, 0), new Vector2(320, 150), new Vector2(80, 64), () => { invPage = (invPage + 1) % pages; invReopen = true; Destroy(dim.gameObject); GameManager.Paused = false; Time.timeScale = 1f; ShowInventory(); }, 30);
+                UISkin.Button(panel, "▶", new Vector2(0.5f, 0), new Vector2(320, 150), new Vector2(80, 64), () => { invPage = (invPage + 1) % pages; invReopen = true; Destroy(dim.gameObject); GameManager.Paused = false; Time.timeScale = GameManager.Speed; ShowInventory(); }, 30);
             }
-            void CloseBag() { AudioFX.Play("bag_close", 0.8f, 0.05f); Destroy(dim.gameObject); GameManager.Paused = false; Time.timeScale = 1f; }
+            void CloseBag() { AudioFX.Play("bag_close", 0.8f, 0.05f); Destroy(dim.gameObject); GameManager.Paused = false; Time.timeScale = GameManager.Speed; }
             UISkin.Button(dim, "Close", new Vector2(0.5f, 0), new Vector2(0, 50), new Vector2(260, 70), CloseBag, 26);
             BagToggle(dim, CloseBag);
         }
@@ -1331,7 +1331,7 @@ namespace KediSovalye
         void ShowChapterSelect()
         {
             var panel = Modal("Chapters (dev)", 1000, 760);
-            GameManager.Paused = false; Time.timeScale = 1f;
+            GameManager.Paused = false; Time.timeScale = GameManager.Speed;
             for (int i = 0; i < GameManager.ChapterNames.Length; i++)
             {
                 int idx = i;
@@ -1492,7 +1492,7 @@ namespace KediSovalye
         public void ShowResults(string title, float seconds, int chests, bool last, Action onContinue)
         {
             var panel = Modal(last ? "Victory!" : "Chapter Complete", 900, 520);
-            GameManager.Paused = false; Time.timeScale = 1f;
+            GameManager.Paused = false; Time.timeScale = GameManager.Speed;
             var d = SaveSystem.Data;
             UISkin.Label(UISkin.Rect("m", panel, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 30), new Vector2(820, 260)),
                 $"{Loc.T(title)}\n\n{Loc.T("Time")}: {Mathf.FloorToInt(seconds / 60)} {Loc.T("min")} {Mathf.FloorToInt(seconds % 60)} {Loc.T("s")}\n{Loc.T("Chests opened")}: {chests}\n{Loc.T("Level")}: {d.level}   ·   {Loc.T("Gold")}: {d.gold}", 30, UISkin.Parchment);

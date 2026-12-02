@@ -12,6 +12,8 @@ namespace KediSovalye
     public class GameManager : MonoBehaviour
     {
         public enum State { Title, Playing, Dialogue, Menu, Cutscene, GameOver, Results }
+        /// <summary>Genel oyun hızı (kullanıcı: "biraz ağır çekim, hareketler çok hızlı olmasın"). Bot -fast ile 1.</summary>
+        public static float Speed = 0.85f;
 
         public static GameManager I;
         public State state = State.Title;
@@ -51,7 +53,7 @@ namespace KediSovalye
             PortraitStudio.Create();
         }
 
-        void Start() => ShowTitle();
+        void Start() { Time.timeScale = Speed; ShowTitle(); }
 
         void Update()
         {
@@ -77,7 +79,7 @@ namespace KediSovalye
         public void Pause(bool on)
         {
             Paused = on;
-            Time.timeScale = on ? 0f : 1f;
+            Time.timeScale = on ? 0f : GameManager.Speed;
             UI.I.ShowPause(on);
         }
 
@@ -86,7 +88,7 @@ namespace KediSovalye
         public void ShowTitle()
         {
             StopAllCoroutines();
-            Paused = false; Time.timeScale = 1f;
+            Paused = false; Time.timeScale = GameManager.Speed;
             ClearLevel();
             state = State.Title;
             Props.Season = "";
@@ -300,7 +302,7 @@ namespace KediSovalye
         public void StartChapter(int index)
         {
             StopAllCoroutines();
-            Paused = false; Time.timeScale = 1f;
+            Paused = false; Time.timeScale = GameManager.Speed;
             if (titleStage != null) Destroy(titleStage);
             ClearLevel();
             Chapter = index;

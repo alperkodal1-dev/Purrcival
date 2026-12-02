@@ -199,7 +199,7 @@ namespace KediSovalye
                 new Ability { id = "light", key = "C", reqLevel = 3, name = "Holy Light", desc = "Restores 35% of your health and halves damage taken for 6 s.", cooldown = 14f, manaCost = 25, color = KS.Hex("fff1a8") },
                 new Ability { id = "dash", key = "Shift", reqLevel = 4, name = "Moon Step", desc = "Power of the Moon Cloak: dash forward, take no damage while dashing, and slam into enemies in your path.", cooldown = 5f, manaCost = 10, color = KS.Hex("6f9bff"), requiresRelic = Relics.MoonCloak },
                 new Ability { id = "ulti", ult = true, requiresRelic = Relics.OathSigil, key = "R", name = "Aldric's Call", desc = "ULTIMATE: Summons the legendary Aldric the Undying to your side for 25 seconds. His arrival sends out a shockwave.", cooldown = 60f, manaCost = 60, color = KS.Hex("ff9a2e") },
-                new Ability { id = "shadow", key = "V", name = "Shadowstep Execution", reqLevel = 10, desc = "Vanish into shadow, reappear behind a nearby enemy and execute it with both daggers. Does not work on bosses.", cooldown = 18f, manaCost = 35, color = KS.Hex("6fb0ff") },
+                new Ability { id = "shadow", key = "V", name = "Shadowstep Execution", reqLevel = 10, desc = "Select a target first. Press once: vanish into stealth for 10 s (enemies lose you). Press again while hidden: appear behind your target and execute it with both daggers. Does not work on bosses.", cooldown = 18f, manaCost = 35, color = KS.Hex("6fb0ff") },
                 new Ability { id = "combo", ult = true, free = true, requiresRelic = Relics.Bond, key = "T", name = "Moon & Oath Strike", desc = "COMBO: Purrcival leaps into the air as Aldric slams his sword down. Huge area damage and stun. Usable while Aldric is with you.", cooldown = 25f, manaCost = 50, color = KS.Hex("bfe8ff") },
             };
             I = h;
@@ -315,7 +315,8 @@ namespace KediSovalye
             if (unit.Dead) return;
             float dt = Time.deltaTime;
             mana = Mathf.Min(maxMana, mana + manaRegen * dt);
-            foreach (var a in abilities) if (a.cd > 0) a.cd -= dt;
+            if (Stealthed && Time.time > stealthEnd) BreakStealth();   // 10 sn doldu: gizlilik biter, bekleme başlar
+            foreach (var a in abilities) if (a.cd > 0 && !(Stealthed && a == shadowAbility)) a.cd -= dt;
             if (attackTimer > 0) attackTimer -= dt;
             if (lockT > 0) lockT -= dt;
 
@@ -370,6 +371,7 @@ namespace KediSovalye
 
             if (attackTarget != null && (attackTarget.Dead || !attackTarget.isActiveAndEnabled)) attackTarget = null;
 
+            if (attackTarget != null && Stealthed) { unit.Move(Vector3.zero, dt); return; }   // gizliyken hedef seçili kalır, kendiliğinden saldırmaz
             if (attackTarget != null)
             {
                 float reach = unit.attackRange + attackTarget.radius;
@@ -514,6 +516,7 @@ namespace KediSovalye
 
         void BasicAttack(Unit t)
         {
+            if (Stealthed) return;   // gizliyken otomatik saldırı yok (hedef sadece seçilir)
             EnterCombat();
             attackTimer = unit.attackCooldown;
             // Aldric iki elli ağır savuruş (TwoHandedGrip): daha uzun, vuruş kılıcın indiği anda
@@ -608,6 +611,7 @@ namespace KediSovalye
                 if (rel != null) FloatingText.Show(unit.Pos + Vector3.up * 2.3f, Loc.T("Locked: ") + Loc.T(rel.name), new Color(0.7f, 0.7f, 0.8f), 0.9f);
                 AudioFX.Play("wrong", 0.25f); return false;
             }
+            if (a.id == "shadow") return CastShadow(a);   // iki aşamalı: gizlilik → (tekrar bas) infaz
             if (a.cd > 0) { AudioFX.Play("wrong", 0.25f); return false; }
             if (mana < a.manaCost) { FloatingText.Show(unit.Pos + Vector3.up * 2.3f, "Not enough mana", new Color(0.5f, 0.7f, 1f), 0.9f); AudioFX.Play("wrong", 0.25f); return false; }
             bool aldricHere = summon != null && !summon.unit.Dead;
@@ -619,6 +623,7 @@ namespace KediSovalye
             }
             if (a.id == "combo" && !aldricHere) { FloatingText.Show(unit.Pos + Vector3.up * 2.3f, "Aldric must be at your side!", Pal.UIGold, 0.9f); AudioFX.Play("wrong", 0.25f); return false; }
 
+            BreakStealth();   // başka yetenek kullanmak gizliliği bozar
             mana -= a.manaCost;
             a.cd = a.cooldown * (1f - 0.1f * Mathf.Max(0, a.Rank - 1));   // derece: bekleme süresi kısalır
             if (a.Power > 1.01f) StartCoroutine(PowerWindow(a.Power, 2.5f));   // derece: hasar/iyileştirme artar
@@ -651,6 +656,70 @@ namespace KediSovalye
             return true;
         }
 
+        // ---------------------------------------------------------------- Gölge Adımı İnfazı (iki aşama)
+        // 1. basış: seçili hedef şart (yoksa kullanılamaz). 10 sn gizlilik: yarı saydam gölge, düşmanlar göremez, yavaş yürüyüş.
+        // 2. basış (gizliyken): seçili hedefin arkasında belirir, ağır çekimde iki hançerle saplar. Saldırmak gizliliği bozar.
+        public bool Stealthed => stealthEnd > 0f;
+        float stealthEnd; Ability shadowAbility;
+        Renderer[] stealthR; Material[][] stealthOrig; static Material stealthMat;
+
+        bool CastShadow(Ability a)
+        {
+            var t = attackTarget;
+            bool valid = t != null && !t.Dead && t.isActiveAndEnabled && t.team == Team.Enemy;
+            if (Stealthed)
+            {
+                if (!valid) { FloatingText.Show(unit.Pos + Vector3.up * 2.3f, "Select a target first!", new Color(0.8f, 0.6f, 1f), 0.9f); AudioFX.Play("wrong", 0.25f); return false; }
+                if (t.isBoss) { FloatingText.Show(unit.Pos + Vector3.up * 2.3f, "Bosses cannot be executed!", new Color(0.8f, 0.6f, 1f), 0.9f); AudioFX.Play("wrong", 0.25f); return false; }
+                if (KS.FlatDist(unit.Pos, t.Pos) > 16f) { FloatingText.Show(unit.Pos + Vector3.up * 2.3f, "Too far", new Color(0.8f, 0.6f, 1f), 0.9f); AudioFX.Play("wrong", 0.25f); return false; }
+                StartCoroutine(DoShadowstep(t));
+                return true;
+            }
+            if (a.cd > 0) { AudioFX.Play("wrong", 0.25f); return false; }
+            if (!valid) { FloatingText.Show(unit.Pos + Vector3.up * 2.3f, "Select a target first!", new Color(0.8f, 0.6f, 1f), 0.9f); AudioFX.Play("wrong", 0.25f); return false; }
+            if (t.isBoss) { FloatingText.Show(unit.Pos + Vector3.up * 2.3f, "Bosses cannot be executed!", new Color(0.8f, 0.6f, 1f), 0.9f); AudioFX.Play("wrong", 0.25f); return false; }
+            if (mana < a.manaCost) { FloatingText.Show(unit.Pos + Vector3.up * 2.3f, "Not enough mana", new Color(0.5f, 0.7f, 1f), 0.9f); AudioFX.Play("wrong", 0.25f); return false; }
+            mana -= a.manaCost;
+            shadowAbility = a;
+            EnterStealth(10f);
+            return true;
+        }
+
+        void EnterStealth(float dur)
+        {
+            stealthEnd = Time.time + dur;
+            unit.stealthed = true; unit.moveSpeed *= 0.7f;   // gizlice yürüyüş (WoW)
+            CancelSwing(); attackTimer = 0.2f;
+            var blue = KS.Hex("6fb0ff");
+            Fx.Burst(unit.Pos + Vector3.up * 0.8f, new Color(0.08f, 0.14f, 0.32f, 0.85f), 30, 1.6f, 0.5f, 0.9f, -0.2f, false, 0.6f);
+            Fx.Shockwave(unit.Pos, blue, 1.8f, 0.4f);
+            AudioFX.Play("magic", 0.6f, 0);
+            FloatingText.Show(unit.Pos + Vector3.up * 2.4f, "Stealth", blue, 1f);
+            // Yarı saydam gölge görünüm (oyuncu kendini görsün, düşman göremesin)
+            if (stealthMat == null) stealthMat = Mat.FxAlpha(new Color(0.25f, 0.38f, 0.75f, 0.32f));
+            stealthR = unit.rig != null && unit.rig.model != null ? unit.rig.model.GetComponentsInChildren<Renderer>() : new Renderer[0];
+            stealthOrig = new Material[stealthR.Length][];
+            for (int i = 0; i < stealthR.Length; i++)
+            {
+                stealthOrig[i] = stealthR[i].sharedMaterials;
+                var arr = new Material[stealthOrig[i].Length]; for (int k = 0; k < arr.Length; k++) arr[k] = stealthMat;
+                stealthR[i].sharedMaterials = arr;
+            }
+            // Peşindeki düşmanlar izini kaybeder
+            foreach (var e in Unit.All) { var ai = e.GetComponent<EnemyAI>(); if (ai != null && !e.isBoss) ai.LoseTarget(unit); }
+        }
+
+        void BreakStealth(bool startCooldown = true)
+        {
+            if (!Stealthed) return;
+            stealthEnd = 0f; unit.stealthed = false; unit.moveSpeed /= 0.7f;
+            if (stealthR != null)
+                for (int i = 0; i < stealthR.Length; i++) if (stealthR[i] != null) stealthR[i].sharedMaterials = stealthOrig[i];
+            stealthR = null;
+            if (startCooldown && shadowAbility != null) shadowAbility.cd = shadowAbility.cooldown * (1f - 0.1f * Mathf.Max(0, shadowAbility.Rank - 1));
+            Fx.Burst(unit.Pos + Vector3.up * 0.8f, new Color(0.08f, 0.14f, 0.32f, 0.7f), 16, 1.4f, 0.4f, 0.7f, -0.2f, false, 0.4f);
+        }
+
         /// <summary>Gölge Adımı hedefi: seçili/yakın (14 m) boss olmayan düşman. bossOnly: yakında sadece boss var.</summary>
         Unit ShadowTarget(out bool bossOnly)
         {
@@ -681,19 +750,13 @@ namespace KediSovalye
         {
             if (t == null) yield break;
             var purple = KS.Hex("6fb0ff");   // simgeyle aynı mavi
-            lockT = 2.2f; unit.invulnerable = 1.6f; attackTarget = t;
-            // 1) Kaybolma
-            unit.rig.Play("cast", 0.5f);
-            AudioFX.Play("magic", 0.7f, 0);
-            yield return new WaitForSeconds(0.35f);
-            Fx.Burst(unit.Pos + Vector3.up * 0.8f, new Color(0.08f, 0.14f, 0.32f, 0.85f), 30, 1.6f, 0.5f, 0.9f, -0.2f, false, 0.6f);
-            Fx.Shockwave(unit.Pos, purple, 1.8f, 0.4f);
+            lockT = 1.6f; unit.invulnerable = 1.4f; attackTarget = t;
+            BreakStealth();   // gizlilikten çıkış: bekleme süresi şimdi başlar
             var model = unit.rig != null ? unit.rig.model : null;
             if (model) model.gameObject.SetActive(false);
-            FloatingText.Show(t.Pos + Vector3.up * (t.hpBarHeight + 0.4f), "!", purple, 1.4f);
-            Fx.Telegraph(t.Pos, 1.3f, 0.95f, purple);
-            // 2) Hedefin arkasında belirir
-            for (float k = 0; k < 0.95f && t != null && !t.Dead; k += Time.deltaTime) yield return null;
+            Fx.Burst(unit.Pos + Vector3.up * 0.8f, new Color(0.08f, 0.14f, 0.32f, 0.85f), 24, 1.6f, 0.5f, 0.9f, -0.2f, false, 0.6f);
+            Fx.Telegraph(t.Pos, 1.3f, 0.35f, purple);
+            yield return new WaitForSeconds(0.25f);
             if (t == null || t.Dead) { if (model) model.gameObject.SetActive(true); lockT = 0; yield break; }
             var behind = t.Pos - t.transform.forward.Flat().normalized * (t.radius + 0.9f);
             transform.position = World.Resolve(behind, unit.radius);
@@ -701,8 +764,10 @@ namespace KediSovalye
             if (model) model.gameObject.SetActive(true);
             Fx.Burst(unit.Pos + Vector3.up * 0.8f, new Color(0.08f, 0.14f, 0.32f, 0.85f), 24, 1.4f, 0.45f, 0.8f, -0.2f, false, 0.5f);
             AudioFX.Play("dodge", 0.7f, 0);
-            yield return new WaitForSeconds(0.4f);   // hazırlık: oyuncu kedinin arkada belirdiğini görsün
-            // 3) İnfaz
+            // Ağır çekim: arkada belirme ve saplama yavaşça görünsün
+            Time.timeScale = GameManager.Speed * 0.3f;
+            yield return new WaitForSecondsRealtime(0.35f);
+            // İnfaz: iki hançeri sırttan saplar
             unit.rig.Play("attack2", 0.6f);
             yield return new WaitForSeconds(0.22f);
             if (t != null && !t.Dead)
@@ -713,8 +778,10 @@ namespace KediSovalye
                 t.TakeDamage(unit.damage * 2f, unit, true);
                 FloatingText.Show(t.Pos + Vector3.up * (t.hpBarHeight + 0.6f), "EXECUTED!", purple, 1.3f);
                 AudioFX.Play("crit", 1f, 0);
-                CameraRig.I.HitStop(0.1f); CameraRig.I.Shake(0.2f, 0.25f);
+                CameraRig.I.Shake(0.2f, 0.25f);
             }
+            yield return new WaitForSecondsRealtime(0.45f);
+            if (!GameManager.Paused) Time.timeScale = GameManager.Speed;
             lockT = 0.3f;
         }
 

@@ -31,6 +31,7 @@ namespace KediSovalye
             // Kullanıcı: bot normal oyuncu gibi, acelesiz oynasın (hasar x1, mana normal). Eski hızlı test: -fast
             FastBot = System.Array.IndexOf(args, "-fast") >= 0;
             Unit.BotDamageMul = FastBot ? 8f : 1f;
+            if (FastBot) GameManager.Speed = 1f;
             // Bot kendi kaydıyla sıfırdan başlar (eski koşulardan kalan seviye 36 / binlerce altın WC3 testini bozuyordu)
             PlayerPrefs.DeleteKey(SaveSystem.BotKey);
             SaveSystem.Load();
@@ -220,12 +221,15 @@ namespace KediSovalye
             UI.SheetAldric = true; UI.I.SendMessage("ShowInventory", SendMessageOptions.DontRequireReceiver);
             yield return new WaitForSecondsRealtime(1.5f); Shot("sk_aldric_sheet");
             var dimA = GameObject.Find("modalKarartma"); if (dimA != null) Destroy(dimA);
-            GameManager.Paused = false; Time.timeScale = 1f; UI.SheetAldric = false;
+            GameManager.Paused = false; Time.timeScale = GameManager.Speed; UI.SheetAldric = false;
             foreach (var id in new[] { "h_horned", "a_oath", "b_moonstride" }) Gear.UnequipAldric(id);
             h.mana = h.maxMana; if (e1 == null || e1.unit.Dead) { e1 = EnemyAI.Spawn(Models.RatKind.Asker, World.Resolve(h.unit.Pos + h.transform.forward * 6f, 0.4f), 180, GameManager.I.current.transform); e1.unit.maxHp = e1.unit.hp = 5000; yield return new WaitForSeconds(0.3f); }
             h.CommandAttack(e1.unit);
-            Note("SKILLTEST shadow cast=" + h.Cast(5));
-            for (int i = 0; i < 12; i++) { yield return new WaitForSeconds(0.2f); Shot("sk_shadow_" + i.ToString("00")); }
+            yield return new WaitForSeconds(0.3f);
+            Note("SKILLTEST shadow stealth=" + h.Cast(5) + " stealthed=" + h.Stealthed);
+            for (int i = 0; i < 6; i++) { yield return new WaitForSeconds(0.3f); Shot("sk_stealth_" + i.ToString("00")); }
+            Note("SKILLTEST shadow execute=" + h.Cast(5));
+            for (int i = 0; i < 12; i++) { yield return new WaitForSecondsRealtime(0.15f); Shot("sk_shadow_" + i.ToString("00")); }
             Note("SKILLTEST e1 dead=" + e1.unit.Dead);
             // Sırt görünümü: düşmanlar yokken kılıçlar sırta takılır; kedi ve Aldric arkadan
             foreach (var u in Unit.All.ToArray()) if (u.team == Team.Enemy) u.gameObject.SetActive(false);
@@ -361,7 +365,7 @@ namespace KediSovalye
             var bag = GameObject.Find("CantaBtn") ?? GameObject.Find("Canta");
             UI.I.SendMessage("ShowInventory", SendMessageOptions.DontRequireReceiver);
             yield return new WaitForSecondsRealtime(1.5f); Shot("sk_gear_sheet");
-            Note("SKILLTEST DONE"); Time.timeScale = 1f;
+            Note("SKILLTEST DONE"); Time.timeScale = GameManager.Speed;
             yield return new WaitForSeconds(1f);
             Application.Quit();
         }

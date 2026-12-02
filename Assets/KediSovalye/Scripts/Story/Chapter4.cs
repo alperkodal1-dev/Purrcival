@@ -297,7 +297,7 @@ namespace KediSovalye
             AudioFX.Play("crit", 1f, 0); AudioFX.Play("slam", 1f, 0);
             CameraRig.I.Shake(0.9f, 1.4f);
             yield return new WaitForSecondsRealtime(1.6f);
-            Time.timeScale = 1f;
+            Time.timeScale = GameManager.Speed;
 
             // Nyxmaw parçalanır: gövdesinden ışık çatlakları fışkırır, kükrer, çöker, küle dönüp göğe savrulur
             CameraRig.I.Shot(nyxPos - toNyx * 9f + side * 4f + Vector3.up * 3f, nyxPos - toNyx * 8f + side * 3f + Vector3.up * 4.5f, nyxPos + Vector3.up * 3f, 5f);

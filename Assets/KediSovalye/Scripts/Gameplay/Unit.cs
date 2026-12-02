@@ -19,6 +19,8 @@ namespace KediSovalye
         public float frontBlock;
         /// <summary>Kımıldamaz (mancınık, totem): itilmez, diğerleri ondan tamamen ayrılır.</summary>
         public bool immovable;
+        /// <summary>Gizlilik (rogue): düşmanlar bu birimi hedef alamaz.</summary>
+        public bool stealthed;
         /// <summary>Sadece otomatik testte (AutoPlay): oyuncu tarafının verdiği hasar çarpanı.</summary>
         public static float BotDamageMul = 1f;   // 0..1: önden gelen hasar kesintisi (kalkanlı fare)
         public int xpReward = 20, goldReward = 2;
@@ -346,7 +348,7 @@ namespace KediSovalye
             float bd = maxDist;
             foreach (var u in All)
             {
-                if (u.Dead || u.team != team || u == except) continue;
+                if (u.Dead || u.team != team || u == except || u.stealthed) continue;
                 float d = KS.FlatDist(from, u.Pos);
                 if (d < bd) { bd = d; best = u; }
             }

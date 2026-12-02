@@ -120,7 +120,7 @@ namespace KediSovalye
             if (hitStopT > 0)
             {
                 hitStopT -= Time.unscaledDeltaTime;
-                Time.timeScale = hitStopT > 0 ? 0.05f : (GameManager.Paused ? 0f : 1f);
+                Time.timeScale = hitStopT > 0 ? 0.05f : (GameManager.Paused ? 0f : GameManager.Speed);
             }
             // Yakınlaştırma: fare tekerleği / iki parmak (sadece oyun sırasında; menü kadrajı sabit)
             if (GameManager.I == null || GameManager.I.state == GameManager.State.Title) { pinchStart = -1; return; }
