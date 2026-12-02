@@ -38,6 +38,7 @@ namespace KediSovalye
             "combo" => new[] { "Together, Aldric!", "Moon and Oath!" },
             "lion_cleave" => new[] { "By the Lion!", "Kneel, beast!" },
             "shield_charge" => new[] { "Make way!", "Nothing stops me!" },
+            "lion_onslaught" => new[] { "For Pawhaven!", "Stand and fall!" },
             "holy" => new[] { "Light, mend me!" },
             "fire_nova" => new[] { "BURN!", "Feel the Lion's flame!" },
             _ => null

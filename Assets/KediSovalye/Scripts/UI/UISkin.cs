@@ -157,7 +157,7 @@ namespace KediSovalye
                     return Mathf.Max(Line(u, v, new Vector2(-0.5f, -0.5f), new Vector2(0.55f, 0.55f), 0.07f), Line(u, v, new Vector2(-0.35f, -0.05f), new Vector2(-0.05f, -0.35f), 0.07f));
                 case "cleave": case "lion_cleave": // yay
                     return (d > 0.42f && d < 0.56f && v > -0.1f) ? 1f : 0f;
-                case "spin": // spiral
+                case "spin": case "lion_onslaught": // spiral
                 {
                     float sp = Mathf.Repeat(ang / (Mathf.PI * 2) * 0.35f + 0.6f - d * 0.9f, 0.35f);
                     return d < 0.62f && sp < 0.09f ? 1f : 0f;

@@ -219,7 +219,7 @@ namespace KediSovalye
             var u = go.AddComponent<Unit>();
             u.team = Team.Player;
             u.displayName = "Aldric";
-            u.radius = 0.75f; u.moveSpeed = 4.8f; u.attackRange = 2.6f; u.attackCooldown = 0.9f; u.hpBarHeight = 3.6f; u.showHpBar = false;
+            u.radius = 0.75f; u.moveSpeed = 4.8f; u.attackRange = 2.6f; u.attackCooldown = 1.55f;   // Mixamo vuruşları ~1.8 sn u.hpBarHeight = 3.6f; u.showHpBar = false;
             var h = go.AddComponent<Hero>();
             h.unit = u; h.isAldric = true;
             h.sword = new SwordDef { id = "aldric", name = "Lionheart", bonusDamage = 0, bonusCrit = 0.12f, manaRegen = 4f, bladeColor = KS.Hex("ffb070"), glow = KS.Hex("ff3a00") * 2.0f, guardColor = Pal.Gold, bladeLength = 1.35f, flame = KS.Hex("ff5a14"), backCarry = true };   // alevli iblis kılıcı (Models/Sword_aldric)   // dövüş dışında sırtta
@@ -232,7 +232,7 @@ namespace KediSovalye
             h.abilities = new[]
             {
                 new Ability { id = "lion_cleave", key = "Q", name = "Lion Strike", desc = "Sweeps the great sword in a wide arc, dealing 2.2x damage to everyone in front.", cooldown = 4f, manaCost = 15, color = KS.Hex("ffcf6b") },
-                new Ability { id = "shield_charge", key = "E", name = "Shield Charge", desc = "Charges forward, knocking aside and stunning everything in the way.", cooldown = 7f, manaCost = 20, color = KS.Hex("c9d6e6") },
+                new Ability { id = "lion_onslaught", key = "E", name = "Lionheart Onslaught", desc = "Four heavy two-handed strikes, stepping forward with each. The last blow shakes the ground and stuns.", cooldown = 9f, manaCost = 25, color = KS.Hex("ffb347") },
                 new Ability { id = "holy", key = "C", name = "Holy Grace", desc = "Light from the heavens restores 30% of your health and briefly shields you.", cooldown = 12f, manaCost = 25, color = KS.Hex("fff1a8") },
                 new Ability { id = "fire_nova", key = "R", name = "Lion's Flame", desc = "ULTIMATE: Drives the sword into the ground, sending out three waves of fire. Massive damage and burning.", cooldown = 30f, manaCost = 50, color = KS.Hex("ff7a2e") },
             };
@@ -247,7 +247,8 @@ namespace KediSovalye
             float oldMax = unit.maxHp;
             if (isAldric)
             {
-                unit.maxHp = 950; unit.armor = 16; unit.damage = 48; unit.critChance = 0.12f; unit.moveSpeed = 4.8f;
+                unit.maxHp = 950; unit.armor = 16; unit.damage = 80;   // vuruşlar ağır ve seyrek (1.8 sn): eski 48 / 0.9 sn ile aynı tempo
+                unit.critChance = 0.12f; unit.moveSpeed = 4.8f;
                 maxMana = 160; manaRegen = 6f;
                 if (full) { unit.hp = unit.maxHp; mana = maxMana; }
                 return;
@@ -336,6 +337,7 @@ namespace KediSovalye
 
             FindInteractable();
             UpdateSheath();
+            if (rollCd > 0) rollCd -= dt;
             if (GameManager.CanControl) scriptedDir = Vector3.zero;
             if (!GameManager.CanControl) { unit.Move(scriptedDir, dt, 0.5f); return; }   // ara sahnede yürütülebilir (arena girişi)
             if (unit.stunTime > 0) { moveTarget = null; unit.Move(Vector3.zero, dt); return; }   // sersem: hareket/saldırı yok
@@ -450,6 +452,8 @@ namespace KediSovalye
                 if (Input.GetKeyDown(KeyCode.C) || Input.GetKeyDown(KeyCode.Alpha3)) Cast(2);
                 if (Input.GetKeyDown(KeyCode.R) || Input.GetKeyDown(KeyCode.Alpha4)) Cast(3);
                 if (Input.GetKeyDown(KeyCode.T) || Input.GetKeyDown(KeyCode.Alpha5)) Cast(5);
+                // Yuvarlanma (Shift): 4 sn bekleme
+                if (Input.GetKeyDown(KeyCode.LeftShift) && rollCd <= 0 && lockT <= 0 && unit.rig != null && unit.rig.HasRoll) { rollCd = 4f; StartCoroutine(DoRoll()); }
             }
             else
             {
@@ -538,10 +542,10 @@ namespace KediSovalye
             EnterCombat();
             attackTimer = unit.attackCooldown;
             // Aldric iki elli ağır savuruş (TwoHandedGrip): daha uzun, vuruş kılıcın indiği anda
-            float swingDur = isAldric ? 0.8f : 0.55f;
+            float swingDur = isAldric ? ArslanAI.SwingDur : 0.55f;
             unit.rig.Play(altSwing ? "attack2" : "attack", swingDur);
             altSwing = !altSwing;
-            pendingHitT = isAldric ? swingDur * TwoHandedGrip.ImpactAt : 0.24f;
+            pendingHitT = isAldric ? ArslanAI.SwingImpact : 0.24f;
             pendingHitTarget = t;
             AudioFX.Play("swing", 0.45f);
         }
@@ -667,6 +671,7 @@ namespace KediSovalye
                     break;
                 case "lion_cleave": StartCoroutine(DoCleave(3.3f, 2.2f)); break;
                 case "shield_charge": StartCoroutine(DoDash(true)); break;
+                case "lion_onslaught": lockT = 3.3f / 0.85f; StartCoroutine(ArslanAI.LionheartOnslaught(unit, Team.Enemy)); break;
                 case "holy": StartCoroutine(Skills.HolyHeal(unit, unit, 0.3f, false)); lockT = 0.6f; break;
                 case "fire_nova": lockT = 1.5f; StartCoroutine(Skills.FireNova(unit, unit.damage * 3.2f, Team.Enemy, 7.5f)); CameraRig.I.HitStop(0.08f); break;
                 case "combo": StartCoroutine(DoCombo()); break;
@@ -875,8 +880,48 @@ namespace KediSovalye
             AudioFX.Play("heal", 0.8f, 0);
         }
 
+        /// <summary>
+        /// Yuvarlanma (kullanıcının Mixamo "Stand To Roll" klibi; kedi ve Aldric): yönüne döner, ileri yuvarlanır, kısa dokunulmazlık.
+        /// </summary>
+        public static System.Collections.IEnumerator RollCo(Unit u, Vector3 dir, float dist)
+        {
+            dir.y = 0; if (dir.sqrMagnitude < 0.01f) dir = u.transform.forward; dir.Normalize();
+            u.FaceInstant(dir);
+            u.invulnerable = Mathf.Max(u.invulnerable, 0.55f);
+            u.rig?.Play("roll", 1.15f);
+            AudioFX.Play("dodge", 0.7f, 0);
+            Fx.Burst(u.Pos + Vector3.up * 0.2f, new Color(0.6f, 0.55f, 0.5f, 0.7f), 10, 2f, 0.3f, 0.5f, -0.1f, false, 0.6f);
+            const float RollT = 0.6f;   // klibin yuvarlanma kısmı (2x hızda); sonrası kalkış
+            for (float t = 0; t < RollT && !u.Dead; t += Time.deltaTime)
+            {
+                float k = 1f - t / RollT;   // başta hızlı, sona doğru yavaşlar
+                u.transform.position = World.Resolve(u.Pos + dir * (dist / RollT) * 1.6f * k * Time.deltaTime, u.radius);
+                yield return null;
+            }
+        }
+
+        float rollCd;
+        System.Collections.IEnumerator DoRoll()
+        {
+            Vector3 dir = joystick.sqrMagnitude > 0.05f ? CameraRig.I.ToWorldDir(new Vector3(joystick.x, 0, joystick.y)) : transform.forward;
+            lockT = 0.75f;
+            yield return RollCo(unit, dir, 5f);
+        }
+
         System.Collections.IEnumerator DoDash(bool shieldCharge = false)
         {
+            // Kedi Ay Adımı (kullanıcı, 2.12 gece): yuvarlanma klibi varsa ay ışığı izli ileri yuvarlanma
+            if (!shieldCharge && unit.rig != null && unit.rig.HasRoll)
+            {
+                lockT = 0.75f;
+                PackFx.Spawn("dash", unit.Pos, 1f, 2f);
+                var trail = Fx.Loop(transform, Vector3.up * 0.5f, KS.Hex("6f9bff"), 40, 0.6f, 0.25f, 0.5f, 0, 0.3f, true);
+                Vector3 rdir = joystick.sqrMagnitude > 0.05f ? CameraRig.I.ToWorldDir(new Vector3(joystick.x, 0, joystick.y)) : transform.forward;
+                yield return RollCo(unit, rdir, 6f);
+                if (trail) { trail.Stop(); Destroy(trail.gameObject, 1f); }
+                Fx.Shockwave(unit.Pos, KS.Hex("6f9bff"), 1.8f, 0.3f);
+                yield break;
+            }
             Vector3 dir = joystick.sqrMagnitude > 0.05f ? CameraRig.I.ToWorldDir(new Vector3(joystick.x, 0, joystick.y)) : transform.forward;
             dir.y = 0; dir.Normalize();
             unit.FaceInstant(dir);

@@ -70,18 +70,33 @@ namespace KediSovalye
             foreach (var p in new[] { new Vector3(-7, 0, -18), new Vector3(7, 0, -18), new Vector3(-7, 0, -6), new Vector3(7, 0, -6) })
                 Props.Pillar(transform, p, rng, 3.5f, rng.Next() < 0.4f);
 
-            // Meşale bulmacası (4 meşale; her biri komşularını da değiştirir)
-            bool[] start = { false, true, false, false };
+            // Meşale bulmacası (kullanıcı, 2.12 gece: "mantıklı durmuyor, oyuncu anlasın"): ortadaki sönmeyen Ay Alevi'ni
+            // al, sönük dört meşaleye tek tek taşı. Her yanan meşale kapıdaki mühre ışık huzmesi gönderir (mühür 4 parça dolar).
             for (int i = 0; i < 4; i++)
             {
                 int idx = i;
                 var b = Brazier.Spawn(transform, new Vector3(-6 + i * 4, 0, 14));
-                b.SetLit(start[i], false);
+                b.SetLit(false, false);
                 braziers.Add(b);
-                Interactable.Add(b.gameObject, "Touch the Fire", 2f, () => ToggleFire(idx));
-                // Yerde komşu ateşleri birbirine bağlayan oyma çizgi (hangi ateşlerin bağlı olduğu görünsün)
-                if (i < 3) KS.Part(transform, KS.Cube, Mat.Lit(KS.Hex("ffb35a"), 0, 0.4f, KS.Hex("ff8a2a") * 0.6f), new Vector3(-4 + i * 4, 0.03f, 14), new Vector3(3.2f, 0.03f, 0.12f), shadows: false);
+                Interactable.Add(b.gameObject, "Light with the Moon Flame", 2f, () => LightFire(idx));
                 b.GetComponent<Interactable>().available = false;
+            }
+            // Sönmeyen Ay Alevi: kaide üstünde mavi alev (dokununca alev kedinin eline geçer)
+            moonFlame = KS.Node("AyAlevi", transform, MoonFlamePos);
+            if (Props.Fit("MoonPedestal", moonFlame, MoonFlamePos, 0, 1.2f) == null)
+                KS.Part(moonFlame, KS.Cylinder, Mat.Lit(KS.Hex("8a8f99"), 0, 0.3f), new Vector3(0, 0.55f, 0), new Vector3(0.7f, 0.55f, 0.7f));
+            Fx.Loop(moonFlame, new Vector3(0, 1.35f, 0), MoonBlue, 40, 1.1f, 0.4f, 0.8f, -0.6f, 0.22f, true);
+            var mfl = new GameObject("ayAleviIsigi").AddComponent<Light>(); mfl.transform.SetParent(moonFlame, false); mfl.transform.localPosition = Vector3.up * 1.8f;
+            mfl.type = LightType.Point; mfl.color = MoonBlue; mfl.range = 7f; mfl.intensity = 2.2f; mfl.shadows = LightShadows.None;
+            World.Add(MoonFlamePos, 0.6f);
+            flameUse = Interactable.Add(moonFlame.gameObject, "Take the Moon Flame", 2.2f, TakeFlame);
+            flameUse.available = false;
+            // Kapıdaki mühür: 4 sönük ay parçası (her meşaleyle biri yanar)
+            for (int i = 0; i < 4; i++)
+            {
+                var m = Mat.LitUnique(KS.Hex("2a2f3a"), 0.2f, 0.5f);
+                sealParts.Add(m);
+                KS.Part(transform, KS.Sphere, m, new Vector3(-1.5f + i, 4.2f, 19.6f), Vector3.one * 0.45f, shadows: false);
             }
 
             // Sunak ve Moonlight Blade
@@ -164,41 +179,35 @@ namespace KediSovalye
             yield return Fight(amb, "Fight off the ambush");
 
             yield return Say(
-                new Line("aldric", "The second door opens only when all four sacred fires burn at once."),
-                new Line("aldric", "But these fires are linked. Touch one, and it changes together with the fires right beside it."),
-                new Line("aldric", "A burning fire goes out, a cold one catches flame. Watch the sparks jump, and think before you touch.")
-            );
+                new Line("aldric", "The second door answers only to the Moon Flame, the blue fire that never dies."),
+                new Line("aldric", "Take it from the pedestal and carry it to each of the four torches. Every torch you light wakes a piece of the moon seal on the gate."));
             foreach (var b in braziers) b.GetComponent<Interactable>().available = true;
-            Objective("Light all four torches");
-            guideTarget = new Vector3(0, 0, 11);
-            while (!firesSolved) yield return null;
+            flameUse.available = true;
+            Objective("Carry the Moon Flame to the torches (0/4)");
+            while (!firesSolved)
+            {
+                // Ok: el boşsa Ay Alevi'ne, alev eldeyse en yakın sönük meşaleye
+                if (carrying) { Brazier best = null; float bd = 1e9f; foreach (var b in braziers) if (!b.lit) { float d = KS.FlatDist(hero.unit.Pos, b.transform.position); if (d < bd) { bd = d; best = b; } } guideTarget = best != null ? best.transform.position : (Vector3?)null; }
+                else guideTarget = MoonFlamePos;
+                yield return null;
+            }
             guideTarget = null;
+            flameUse.available = false;
             foreach (var b in braziers) b.GetComponent<Interactable>().available = false;
             yield return new WaitForSeconds(0.5f);
-            gate2.Open();
-            yield return new WaitForSeconds(1.2f);
 
-            // ---- BOSS: Bozulmuş Muhafız (Gnawrath'ın büyüsüyle canlanan taş kedi)
-            Objective("Approach the altar");
-            yield return WaitReach(new Vector3(0, 0, 23), 3f, false);
-            yield return EnterArena("TempleArena", "Temple", new Color(0.6f, 0.75f, 1f), 30f, 10f, walkIn: new[] {
-                new Line("hero", "The inner courtyard... the moonlight here feels wrong."),
-                new Line("hero", "Gnawrath's magic has touched this place. Something old is waking.") });   // Tripo ay tapınağı (~29 m)   // koddan Ay Tapınağı avlusu
-            // Muhafız avlunun kuzey kapısında belirir. Kamera kedinin omzunun arkasından Muhafız'a bakar (önden görünür),
-            // yavaşça yaklaşır; nesneler gizlenmez.
-            var gatePos = AP(new Vector3(0, 0, 9.5f), new Vector3(0, 0, 27));
+            // ---- BOSS: Bozulmuş Muhafız (kullanıcı, 2.12 gece): kapı açılmadan önce Muhafız kapının önünde yerden yükselir,
+            // geçişe izin vermez; yere vurur, zemin sarsılıp çatlar ve çöker. Kahraman ile Muhafız aşağıdaki avluya (arena) düşer,
+            // kahraman sersem başlar.
             GameManager.I.Cutscene(true);
+            var gatePos = new Vector3(0, 0, 17.5f);
             var hp = hero.unit.Pos;
             hero.unit.FaceInstant(gatePos - hp);
             var toGate = (gatePos - hp).Flat().normalized; var side = Vector3.Cross(Vector3.up, toGate);
-            // Kapının arkasında kalmasın: Muhafız kapıda belirir, sonra ağır adımlarla avlunun içine yürür
-            var standPos = AP(new Vector3(0, 0, 3.5f), new Vector3(0, 0, 20));
-            var look = standPos + Vector3.up * 2.6f;
-            CameraRig.I.Shot(hp - toGate * 4.2f + side * 1.5f + Vector3.up * 2.4f, hp - toGate * 2.6f + side * 1.2f + Vector3.up * 2.0f, look, 7f, closeUp: true);
-            yield return new WaitForSeconds(1.0f);
+            CameraRig.I.Shot(hp - toGate * 5f + side * 2f + Vector3.up * 3f, hp - toGate * 3.5f + side * 1.6f + Vector3.up * 2.6f, gatePos + Vector3.up * 3f, 7f);
+            yield return new WaitForSeconds(0.8f);
             var guard = GuardianAI.SpawnGuardian(gatePos, transform);
             guard.unit.FaceInstant(hp - gatePos);
-            // Taş heykel yerin altından yükselir: önce zemin mor çatlar, toz ve sarsıntı, sonra gövde yavaşça çıkar
             float gh = guard.unit.hpBarHeight + 0.5f;
             if (guard.unit.rig) guard.unit.rig.airY = -gh;
             var crackC = new Color(0.65f, 0.3f, 1f);
@@ -215,31 +224,86 @@ namespace KediSovalye
             }
             if (guard.unit.rig) guard.unit.rig.airY = 0f;
             Story.Entrance(guard.unit, new Color(0.6f, 0.2f, 1f));   // gözleri mor yanar
-            yield return new WaitForSeconds(0.8f);
-            for (float k = 0; k < 1f; k += Time.deltaTime / 2.4f)
-            {
-                guard.transform.position = Vector3.Lerp(gatePos, standPos, k);
-                if (guard.unit.rig) guard.unit.rig.speed01 = 0.55f;
-                if (Random.value < 0.04f) CameraRig.I.Shake(0.15f, 0.2f);   // ağır taş adımlar
-                yield return null;
-            }
-            if (guard.unit.rig) guard.unit.rig.speed01 = 0f;
-            AudioFX.Play("slam", 0.6f, 0);
-            yield return new WaitForSeconds(0.5f);
-            gatePos = standPos;   // karşı çekim artık avludaki Muhafız'ın arkasından
+            yield return new WaitForSeconds(0.6f);
             yield return Say(
                 new Line("guardian", "Who dares... walk into the Moon Temple... with a blade drawn?"),
                 new Line("hero", "A stone cat... but its eyes burn purple."),
                 new Line("aldric", "Beware! Gnawrath has awakened the temple guardian with dark magic!"),
-                new Line("guardian", "The seal... must not... be touched. Leave, or be crushed!"),
-                new Line("aldric", "Stay out of the purple circles on the ground. And strike when it tires!"));
-            // Karşı çekim: Muhafız'ın arkasından kediye, kısa bir an
-            CameraRig.I.Shot(gatePos + toGate * 3.5f - side * 2f + Vector3.up * 4.5f, gatePos + toGate * 4.5f - side * 1.5f + Vector3.up * 4f, hp + Vector3.up * 1f, 1.6f);
-            yield return Say(new Line("hero", "Then I'll wake you up properly, stone head!"));
+                new Line("guardian", "None... shall pass... this gate. The temple will swallow you!"));
+            // Yere vuruş: zemin sarsılır, mor çatlaklar kahramana doğru yayılır, yer çöker
+            guard.unit.rig?.Play("slam", 1.4f);
+            AudioFX.Play("roar", 0.9f, 0);
+            yield return new WaitForSeconds(0.55f);
+            AudioFX.Play("slam", 1f, 0);
+            Fx.Shockwave(gatePos, crackC, 10f, 0.9f);
+            PostFX.I?.Flash(0.25f);
+            var crackMat = Mat.Lit(KS.Hex("1a0f24"), 0, 0.4f, crackC * 2.2f);
+            var cracks = new List<Transform>();
+            for (float k = 0; k < 1f; k += Time.deltaTime / 1.6f)
+            {
+                CameraRig.I.Shake(0.25f, 0.12f);
+                if (Random.value < 0.5f)
+                {
+                    // Çatlak parçaları Muhafız'dan kahramana ve yanlara doğru büyür
+                    var a = Random.Range(-35f, 35f);
+                    var dir = Quaternion.Euler(0, a, 0) * (-toGate);
+                    var from = gatePos + dir * Random.Range(1.5f, 2f + 9f * k);
+                    float len = Random.Range(0.8f, 2.2f);
+                    cracks.Add(KS.Part(transform, KS.Cube, crackMat, from + Vector3.up * 0.03f, new Vector3(Random.Range(0.08f, 0.18f), 0.03f, len), new Vector3(0, Quaternion.LookRotation(dir).eulerAngles.y + Random.Range(-25f, 25f), 0), shadows: false).transform);
+                    if (Random.value < 0.4f) Fx.Burst(from + Vector3.up * 0.2f, new Color(0.55f, 0.5f, 0.6f, 0.8f), 8, 3f, 0.4f, 0.9f, -0.2f, false, 1f);
+                }
+                yield return null;
+            }
+            yield return Say(new Line("hero", "The floor... it's giving way!"));
+            // Çöküş: kahraman ve Muhafız aşağıdaki avluya düşer (kararma düşüşün kendisi)
+            for (float k = 0; k < 1f; k += Time.deltaTime / 0.5f)
+            {
+                hero.unit.rig.airY = -2.5f * k * k;
+                if (guard.unit.rig) guard.unit.rig.airY = -3f * k * k;
+                CameraRig.I.Shake(0.35f, 0.1f);
+                yield return null;
+            }
+            yield return UI.I.FadeTo(1f, 0.35f, Color.black);
+            hero.unit.rig.airY = 0f;
+            foreach (var c in cracks) if (c) Destroy(c.gameObject);
+            // Düştükleri yer: tapınağın altında gizli kalmış Göksel Ejder Mabedi (kullanıcının Meshy modeli); yoksa eski tapınak avlusu
+            bool sanctum = Resources.Load<GameObject>("Props/DragonSanctum") != null;
+            // Kullanıcı (2.12 gece): WoW raid boss alanı gibi geniş → platform yarıçapı ~21 m (ölçek 34 x ArenaGrow 1.3), halka kenara kadar
+            if (sanctum) yield return EnterArena("DragonSanctum", "Temple", new Color(0.55f, 0.7f, 1f), 34f, 16f, true);
+            else yield return EnterArena("TempleArena", "Temple", new Color(0.6f, 0.75f, 1f), 30f, 10f, true);   // Tripo ay tapınağı (~29 m)
+            var standPos = AP(new Vector3(0, 0, 3.5f), new Vector3(0, 0, 20));
+            guard.transform.position = standPos;
+            guard.unit.FaceInstant(hero.unit.Pos - standPos);
+            if (guard.unit.rig) guard.unit.rig.airY = 6f;   // havadan iner
+            hero.unit.rig?.Play("hit", 1.2f);
+            CameraRig.I.Shot(hero.unit.Pos - Vector3.forward * 6f + Vector3.right * 3f + Vector3.up * 4f, hero.unit.Pos - Vector3.forward * 5f + Vector3.right * 2.5f + Vector3.up * 3.6f, standPos + Vector3.up * 2.5f, 4f);
+            Fx.Burst(hero.unit.Pos + Vector3.up * 0.3f, new Color(0.6f, 0.55f, 0.65f, 0.8f), 30, 4f, 0.5f, 1f, -0.2f, false, 1f);
+            yield return UI.I.FadeTo(0f, 0.5f, Color.black);
+            yield return new WaitForSeconds(0.4f);
+            for (float k = 0; k < 1f; k += Time.deltaTime / 0.45f)
+            {
+                if (guard.unit.rig) guard.unit.rig.airY = Mathf.Lerp(6f, 0f, k * k);
+                yield return null;
+            }
+            if (guard.unit.rig) guard.unit.rig.airY = 0f;
+            AudioFX.Play("slam", 1f, 0);
+            Fx.Shockwave(standPos, crackC, 8f, 0.7f);
+            Fx.Burst(standPos + Vector3.up * 0.4f, new Color(0.55f, 0.5f, 0.6f, 0.8f), 50, 6f, 0.5f, 1f, -0.1f, false, 1.4f);
+            CameraRig.I.Shake(0.5f, 0.4f);
+            yield return new WaitForSeconds(0.6f);
+            if (sanctum)
+                yield return Say(
+                    new Line("hero", "Where... are we? Dragons of stone, holding the moon in their claws..."),
+                    new Line("aldric", "The Celestial Sanctum, hidden beneath the temple. Once the moon dragons guarded the Moonstone here..."),
+                    new Line("aldric", "...before Nyxmaw fell into darkness. Gnawrath's curse has reached even this sacred place."),
+                    new Line("aldric", "Get up, Purrcival! Stay out of the purple circles, and strike when it tires!"));
+            else yield return Say(new Line("aldric", "Get up, Purrcival! Stay out of the purple circles, and strike when it tires!"));
             CameraRig.I.EndOrbit();
             CameraRig.I.SnapTo(hero.transform.position);
             GameManager.I.Cutscene(false);
+            hero.unit.Stun(2.5f);   // düşüşten sersem: dövüş kahraman sendelerken başlar
             yield return Story.BossFight(guard, "Defeat the Corrupted Guardian");
+            gate2.Open();   // avludan çıkınca kapı açık: yol sunağa
             yield return LeaveArena(new Vector3(0, 0, 21));
 
             if (!swordTaken)
@@ -268,8 +332,10 @@ namespace KediSovalye
             yield return Say(
                 new Line("aldric", "It is not the Moonstone Gnawrath truly seeks. It is what lies sealed within it..."),
                 new Line("aldric", "Hold the seal and close your eyes. Let me show you what happened 300 years ago."));
-            yield return PlaceItemExit(new Vector3(0, 0, 16), ExitStyle.Portal, "Memory Crystal", "Place the Crystal on the altar of memory", KS.Hex("8fd0ff"),
-                "A doorway of light... into the past. Lead the way, Sir Aldric.");
+            // (Kullanıcı, 2.12 gece: mühür/kristal yerleştirme adımı kaldırıldı; geçmişe yolculuk doğrudan)
+            PostFX.I?.Flash(0.4f);
+            Fx.Pillar(hero.unit.Pos, KS.Hex("8fd0ff"), 12f, 1.6f, 1.2f);
+            yield return Say(new Line("hero", "A doorway of light... into the past. Lead the way, Sir Aldric."));
             yield return BossTeaser(p => ShadewingAI.SpawnShadewing(p, transform), 11f, new Color(0.5f, 0.2f, 0.9f), "roar",
                 new Line("", "A shadow sweeps across the moon... wings of darkness, screeching through the centuries."),
                 new Line("aldric", "Shadewing... Nyxmaw's sentinel. I faced it once before. You will see."));
@@ -362,6 +428,51 @@ namespace KediSovalye
                 Fx.Burst(p, c, 3, 0.6f, 0.18f, 0.3f, 0f, true);
                 yield return null;
             }
+        }
+
+        static readonly Vector3 MoonFlamePos = new Vector3(0, 0, 9.5f);
+        static readonly Color MoonBlue = new Color(0.45f, 0.75f, 1f);
+        Transform moonFlame; Interactable flameUse; bool carrying; ParticleSystem carried; Light carriedL;
+        readonly List<Material> sealParts = new List<Material>();
+
+        void TakeFlame()
+        {
+            if (carrying || firesSolved) return;
+            carrying = true;
+            carried = Fx.Loop(hero.transform, new Vector3(0.35f, 1.15f, 0.45f), MoonBlue, 30, 0.7f, 0.18f, 0.6f, -0.5f, 0.08f, true);
+            carriedL = new GameObject("tasinanAlev").AddComponent<Light>(); carriedL.transform.SetParent(hero.transform, false); carriedL.transform.localPosition = new Vector3(0.35f, 1.3f, 0.45f);
+            carriedL.type = LightType.Point; carriedL.color = MoonBlue; carriedL.range = 4f; carriedL.intensity = 1.6f; carriedL.shadows = LightShadows.None;
+            Fx.Burst(MoonFlamePos + Vector3.up * 1.3f, MoonBlue, 20, 2.5f, 0.2f, 0.6f, -0.3f, true);
+            AudioFX.Play("magic", 0.5f);
+            UI.I.Toast(Loc.T("You carry the Moon Flame. Bring it to a cold torch."));
+        }
+
+        void LightFire(int i)
+        {
+            if (firesSolved || braziers[i].lit) return;
+            if (!carrying) { UI.I.Toast(Loc.T("The torch needs the Moon Flame. Take it from the blue fire.")); AudioFX.Play("wrong", 0.4f); return; }
+            carrying = false;
+            if (carried) { carried.Stop(); Destroy(carried.gameObject, 1.5f); }
+            if (carriedL) Destroy(carriedL.gameObject);
+            braziers[i].SetLit(true);
+            StartCoroutine(SealBeam(braziers[i].transform.position + Vector3.up * 1.8f));
+            int litCount = 0; foreach (var b in braziers) if (b.lit) litCount++;
+            if (litCount - 1 < sealParts.Count) Mat.SetEmission(sealParts[litCount - 1], MoonBlue * 2.5f);
+            UI.I.SetObjective(string.Format(Loc.T("Carry the Moon Flame to the torches ({0}/4)"), litCount));
+            AudioFX.Play("magic", 0.6f);
+            if (litCount >= 4) { firesSolved = true; AudioFX.Play("levelup", 0.7f, 0); }
+        }
+
+        /// <summary>Yanan meşaleden kapıdaki mühre giden ışık huzmesi (neden-sonuç görünsün).</summary>
+        IEnumerator SealBeam(Vector3 from)
+        {
+            var to = new Vector3(0, 4.2f, 19.6f);
+            for (float k = 0; k < 1f; k += Time.deltaTime / 0.6f)
+            {
+                Fx.Burst(Vector3.Lerp(from, to, k), MoonBlue, 3, 0.4f, 0.15f, 0.4f, 0f, true);
+                yield return null;
+            }
+            Fx.Burst(to, MoonBlue, 20, 2f, 0.2f, 0.6f, 0f, true);
         }
 
         void ToggleFire(int i)

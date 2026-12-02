@@ -148,8 +148,7 @@ namespace KediSovalye
             var g3 = Camp(new Vector3(-14, 0, 15), new Vector3(-2, 0, 12), true,   // batıda, kuzey kapısının yolundan uzak
                  Models.RatKind.Iri, Models.RatKind.Kalkan, Models.RatKind.Asker, Models.RatKind.Okcu, Models.RatKind.Buyucu);
             var all = new List<EnemyAI>(); all.AddRange(g1); all.AddRange(g2); all.AddRange(g3);
-            // İki Pawhaven muhafızı kahramana katılır (WC3 müttefik birlikleri)
-            for (int i = 0; i < 2; i++) Folk.SpawnAlly(transform, "CatGuard", World.Resolve(hero.unit.Pos + hero.transform.right * (i == 0 ? -2f : 2f) - hero.transform.forward * 1.5f, 0.5f), hero.transform.eulerAngles.y);
+            // (Kullanıcı, 2.12 gece: yanımda savaşan muhafız askerleri olmasın — iki Pawhaven muhafızı kaldırıldı)
             // Kuzey kampını koruyan fare mancınığı: mürettebat ölünce susar ve yanar
             // Kampın önünde açık alanda (eskiden -19,21: kampın kazık çitinin arkasında kalıyordu, mürettebata ulaşılamayınca görev kilitleniyordu)
             RatCatapult.Spawn(transform, new Vector3(-8, 0, 22), 165f, all);

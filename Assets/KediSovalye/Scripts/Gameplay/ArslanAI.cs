@@ -35,7 +35,7 @@ namespace KediSovalye
             u.displayName = "Aldric the Undying";
             u.maxHp = 700 + owner.Level * 60;
             u.armor = 14;
-            u.damage = 42 + owner.Level * 6;
+            u.damage = (42 + owner.Level * 6) * 1.4f;   // vuruşlar daha ağır ve seyrek (1.8 sn)
             u.attackRange = 2.6f;
             u.attackCooldown = 1.25f;
             u.moveSpeed = 5f;
@@ -109,6 +109,33 @@ namespace KediSovalye
             if (attackTimer > 0) attackTimer -= dt;
             if (busy) { unit.Move(Vector3.zero, dt); return; }
 
+            // ---- Bire bir evre (WoW raid düellosu): Aldric arenanın kenarına çekilir, kahraman boss'la yalnız kalır
+            if (DuelActive)
+            {
+                unit.invulnerable = Mathf.Max(unit.invulnerable, 0.3f);
+                var c = World.ArenaCenter ?? DuelBoss.Pos;
+                var away = (owner.unit.Pos - DuelBoss.Pos).Flat(); if (away.sqrMagnitude < 0.01f) away = -DuelBoss.transform.forward;
+                float rr = World.ArenaCenter.HasValue ? World.ArenaRadius * 0.85f : 12f;
+                var edge = World.Resolve(c + away.normalized * rr, unit.radius);
+                if (KS.FlatDist(unit.Pos, edge) > 1.2f) unit.MoveTo(edge, 0.6f, dt);
+                else { unit.Move(Vector3.zero, dt); unit.Face(DuelBoss.Pos - unit.Pos, dt, 3f); }
+                return;
+            }
+
+            // ---- Boss yeteneklerinden kaçış (kullanıcı, 2.12 gece): uyarı halkası/konisi içindeyse yana kayar (Great Sword Strafe)
+            var esc = DangerEscape(unit.Pos, unit.radius);
+            if (esc.HasValue)
+            {
+                var dir = (esc.Value - unit.Pos).Flat();
+                if (dir.magnitude > 0.3f && Vector3.Dot(dir.normalized, transform.right) > 0.35f && unit.rig != null && unit.rig.animator != null
+                    && unit.rig.animator.HasState(0, Animator.StringToHash("Strafe")))
+                { StartCoroutine(Busy(SideStep(dir.normalized), 0.85f)); return; }
+                if (dir.magnitude > 0.3f && unit.rig != null && unit.rig.HasRoll && Time.time - lastRoll > 3f)
+                { lastRoll = Time.time; StartCoroutine(Busy(Hero.RollCo(unit, dir.normalized, 4.5f), 1.15f)); return; }   // Stand To Roll
+                unit.Move(dir.normalized, dt, 1.25f);   // yuvarlanma beklemedeyse koşarak çık
+                return;
+            }
+
             if (target == null || target.Dead || KS.FlatDist(target.Pos, owner.unit.Pos) > 14f)
                 target = Unit.Nearest(unit.Pos, Team.Enemy, 12f);
 
@@ -123,7 +150,10 @@ namespace KediSovalye
                     engaged = true;
                     unit.StopNow();   // kayarak yavaşlama yok: ayaklar sabit
                     if (Vector3.Angle(transform.forward.Flat(), (target.Pos - unit.Pos).Flat()) > 25f) unit.Face(target.Pos - unit.Pos, dt, 6f);
-                    if (attackTimer <= 0) StartCoroutine(Strike());
+                    // Boss yetenek atarken (büyü çubuğu) saldırıya girişmez, bekler ve izler (kaçış yukarıda)
+                    var bai = target.isBoss ? target.GetComponent<BossAI>() : null;
+                    bool bossCasting = bai != null && bai.castName != null && Time.time - bai.castStart < 2.2f;
+                    if (attackTimer <= 0 && !bossCasting) { StartCoroutine(Strike()); if (target.isBoss) attackTimer += 0.9f; }
                 }
             }
             else
@@ -152,6 +182,134 @@ namespace KediSovalye
             while (furyT > 0) { furyT -= Time.deltaTime; yield return null; }
             unit.damage /= 2f;
         }
+
+        /// <summary>
+        /// Aslan Yüreği Hücumu (kullanıcının Mixamo "Two Hand Sword Combo" klibi): Aldric ileri adımlarla dört ağır iki elli vuruş yapar;
+        /// her vuruş öndeki düşmanlara hasar verir, sonuncusu en ağırı: yere şok dalgası + sersemletme. Oynanan Aldric (E) ve yardımcı Aldric kullanır.
+        /// </summary>
+        public static IEnumerator LionheartOnslaught(Unit u, Team enemies)
+        {
+            const float Dur = 3.3f / 0.85f;   // klip 99 kare / 30 fps, HeavyKnight temposu
+            float[] hitAt = { 0.8f, 1.55f, 2.35f, 3.15f };
+            u.rig?.Play("combo", Dur);
+            AudioFX.Play("roar", 0.5f, 0);
+            float t = 0; int hi = 0; var gold = new Color(1f, 0.75f, 0.35f);
+            while (t < Dur && !u.Dead)
+            {
+                t += Time.deltaTime;
+                if (hi < hitAt.Length && t >= hitAt[hi])
+                {
+                    bool last = hi == hitAt.Length - 1;
+                    u.transform.position = World.Resolve(u.Pos + u.transform.forward * 0.45f, u.radius);   // her vuruşta ileri adım
+                    AudioFX.Play(last ? "slam" : "swing", 0.9f, 0.05f);
+                    Fx.Slash(u.Pos, u.transform.eulerAngles.y + (hi % 2 == 0 ? 25f : -25f), gold, 3.4f, 150f, 0.3f);
+                    bool any = false;
+                    foreach (var h in Unit.InCone(u.Pos, u.transform.forward, 3.4f, 150f, enemies))
+                    {
+                        bool crit = Random.value < 0.15f;
+                        h.TakeDamage(u.damage * (last ? 2.2f : 1.2f) * (crit ? 2 : 1), u, crit);
+                        if (last) h.Stun(1.2f);
+                        any = true;
+                    }
+                    if (last)
+                    {
+                        var c = u.Pos + u.transform.forward * 1.8f;
+                        Fx.Shockwave(c, gold, 4.2f, 0.5f);
+                        Fx.Burst(c + Vector3.up * 0.3f, gold, 40, 5f, 0.3f, 0.7f, 1f, true, 1.2f);
+                        CameraRig.I?.Shake(0.3f, 0.35f);
+                    }
+                    else if (any) CameraRig.I?.Shake(0.1f, 0.12f);
+                    if (any) AudioFX.Play("hit", 0.8f);
+                    hi++;
+                }
+                yield return null;
+            }
+        }
+
+        float lastOnslaught = -99f, lastRoll = -99f;
+
+        // ---------------------------------------------------------------- Boss dövüşü: düello evresi ve kaçış
+        /// <summary>Düello: bu süreye kadar Aldric dövüşe karışmaz (bossun bazı evreleri kahramanla bire bir).</summary>
+        public static float DuelUntil; public static Unit DuelBoss;
+        static bool DuelActive => DuelBoss != null && !DuelBoss.Dead && Time.time < DuelUntil;
+
+        public static void StartDuel(Unit boss, float dur)
+        {
+            if (Object.FindObjectOfType<ArslanAI>() == null || boss == null) return;   // Aldric yoksa düello uyarısı da yok
+            DuelBoss = boss; DuelUntil = Time.time + dur;
+            UI.I?.RaidWarning(string.Format(Loc.T("DUEL! Face {0} alone!"), Loc.T(boss.displayName)), new Color(1f, 0.8f, 0.35f), 3f);
+            UI.I?.Toast(Loc.T("Aldric: This fight is yours alone, Purrcival. Show it what you are!"));
+        }
+        public static void EndDuel() { DuelBoss = null; DuelUntil = 0f; }
+
+        /// <summary>Uyarı alanı (halka ya da koni) içindeyse dışına çıkış noktası; değilse null. Arena geneli (r &gt; 12) sayılmaz.</summary>
+        public static Vector3? DangerEscape(Vector3 pos, float radius)
+        {
+            foreach (var tg in TelegraphFx.Active)
+            {
+                if (tg == null) continue;
+                var cpos = tg.transform.position; float r = tg.Radius;
+                var d = (pos - cpos).Flat(); if (d.magnitude > r + radius || r > 12f) continue;
+                var dir = d.sqrMagnitude > 0.01f ? d.normalized : Vector3.right;
+                return cpos + dir * (r + radius + 1f);
+            }
+            foreach (var cf in ConeFx.Active)
+            {
+                if (cf == null) continue;
+                var o = cf.transform.position; var to = (pos - o).Flat();
+                if (to.magnitude > cf.range + radius || Vector3.Angle(cf.transform.forward, to) > cf.angle * 0.5f + 8f) continue;
+                return pos + Vector3.Cross(Vector3.up, cf.transform.forward).normalized * 4f * (Vector3.Dot(to, cf.transform.right) >= 0 ? 1f : -1f);
+            }
+            return null;
+        }
+
+        /// <summary>Yana kayma (Mixamo Great Sword Strafe): yüzü bossa dönük, sağa hızlı adımlar.</summary>
+        IEnumerator SideStep(Vector3 dir)
+        {
+            unit.rig.PlayState("Strafe", 0.12f);
+            for (float t = 0; t < 0.8f && !unit.Dead; t += Time.deltaTime)
+            {
+                transform.position = World.Resolve(unit.Pos + dir * 4.2f * Time.deltaTime, unit.radius);
+                yield return null;
+            }
+        }
+
+        /// <summary>
+        /// Kutsal ışık (kullanıcı, 2.12 gece: "cast yaparken holy light üstüne gelsin"): büyü süresince gökten Aldric'in üstüne
+        /// yumuşak altın huzme iner, tepeden aşağı ışık zerreleri yağar, ayağının altında parlayan halka, büyü bitince söner.
+        /// </summary>
+        public static void HolyLight(Transform t, float dur)
+        {
+            if (t == null) return;
+            var mb = t.GetComponent<MonoBehaviour>();
+            if (mb != null) mb.StartCoroutine(HolyLightCo(t, Mathf.Clamp(dur, 0.8f, 3.5f)));
+        }
+
+        static IEnumerator HolyLightCo(Transform t, float dur)
+        {
+            var gold = new Color(1f, 0.88f, 0.55f);
+            var root = new GameObject("KutsalIsik").transform; root.SetParent(t, false);
+            Fx.Pillar(t.position, new Color(gold.r, gold.g, gold.b, 0.45f), 16f, dur + 0.4f, 1.3f);
+            var motes = Fx.Loop(root, Vector3.up * 6f, gold, 45, 0.6f, 0.1f, 1.4f, 0.9f, 1.1f, true);   // tepeden aşağı yağan zerreler
+            var ring = KS.Part(root, KS.Quad, Mat.FxAdd(new Color(gold.r, gold.g, gold.b, 0.5f), Tex.SoftDot()), Vector3.up * 0.05f, Vector3.one * 3.2f, new Vector3(90, 0, 0), shadows: false);
+            var spot = new GameObject("kutsalSpot").AddComponent<Light>(); spot.transform.SetParent(root, false);
+            spot.transform.localPosition = Vector3.up * 9f; spot.transform.localRotation = Quaternion.Euler(90, 0, 0);
+            spot.type = LightType.Spot; spot.spotAngle = 30f; spot.range = 14f; spot.color = gold; spot.intensity = 0f; spot.shadows = LightShadows.None;
+            AudioFX.Play("heal", 0.6f, 0);
+            for (float k = 0; k < dur && t != null; k += Time.deltaTime)
+            {
+                float a = Mathf.Min(1f, k / 0.35f) * Mathf.Min(1f, (dur - k) / 0.4f);
+                spot.intensity = 9f * a;
+                if (ring) ring.transform.localScale = Vector3.one * (3.2f + Mathf.Sin(k * 4f) * 0.15f);
+                yield return null;
+            }
+            if (motes) motes.Stop();
+            if (root) Object.Destroy(root.gameObject, 1.5f);
+            if (spot) spot.intensity = 0f;
+        }
+
+        /// <summary>Aldric'in normal vuruşları (kullanıcının Mixamo klipleri): sırayla Standing Melee Attack Horizontal / Downward.</summary>
+        public const float SwingAnimSpeed = 1.6f, SwingDur = 1.8f, SwingImpact = 0.8f;
 
         /// <summary>Kombo: Aldric hedefin yanına ışınlanır ve kılıcını yere vurur.</summary>
         public void JoinCombo(Vector3 center)
@@ -182,13 +340,21 @@ namespace KediSovalye
         {
             busy = true;
             attackTimer = unit.attackCooldown;
-            // İki elli ağır savuruşlar sırayla: çapraz kesik → yatay biçme → (bazen) tepeden ezici darbe
-            bool slam = comboStep % 3 == 2 && Random.value < 0.7f;
-            string act = slam ? "slam" : comboStep % 2 == 0 ? "attack" : "attack2";
+            if (Time.time - lastOnslaught > 14f && unit.rig != null && unit.rig.animator != null && unit.rig.animator.HasState(0, Animator.StringToHash("Combo")))
+            {
+                lastOnslaught = Time.time;
+                yield return LionheartOnslaught(unit, Team.Enemy);
+                busy = false;
+                yield break;
+            }
+            // Kullanıcı (2.12 gece): vuruşlar sırayla değişir: yatay kesik (Horizontal) → tepeden darbe (Downward); her üçüncüde
+            // tepeden darbe yere şok dalgası da çıkarır
+            bool slam = comboStep % 4 == 3;
+            string act = comboStep % 2 == 0 ? "attack" : "attack2";
             comboStep++;
-            float dur = slam ? 1.15f : 0.95f;
+            float dur = SwingDur;
             unit.rig.Play(act, dur);
-            float impact = dur * (slam ? TwoHandedGrip.ImpactAt + 0.08f : TwoHandedGrip.ImpactAt);
+            float impact = SwingImpact;
             yield return new WaitForSeconds(impact - 0.18f);
             AudioFX.Play("swing", 0.7f);   // ses kılıç inerken
             yield return new WaitForSeconds(0.18f);
@@ -301,7 +467,8 @@ namespace KediSovalye
         void LateUpdate()
         {
             if (rig == null || rig.animator == null || GetComponent<TitleKnight>() != null) return;
-            if (Time.timeScale > 0.5f) rig.animator.speed = tempo;
+            // Mixamo saldırı klipleri (Horizontal/Downward ~2.4 sn) oyunda 1.6 kat hızlı: vuruş ~1.8 sn, kılıç inerken hasar
+            if (Time.timeScale > 0.5f) rig.animator.speed = rig.action == "roll" ? Rig.RollAnimSpeed : tempo * (rig.action == "attack" || rig.action == "attack2" || rig.action == "slam" ? ArslanAI.SwingAnimSpeed : 1f);
         }
     }
 }

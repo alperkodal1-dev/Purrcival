@@ -68,7 +68,8 @@ namespace KediSovalye
         {
             rig = GetComponent<Rig>();
             var anim = rig != null ? rig.animator : GetComponentInChildren<Animator>();
-            TitleClip.Play(this, anim, kneel ? "kneel" : "titlestand", "Assets/KediSovalye/Resources/Models/Aldric.fbx", out graph);
+            // Kullanıcı (2.12 gece): TitleStand = "Sheath A Great Sword 2" (kılıcı sırta takar): bir kez oynar, son pozda kalır
+            TitleClip.Play(this, anim, kneel ? "kneel" : "titlestand", "Assets/KediSovalye/Resources/Models/Aldric.fbx", out graph, loop: kneel);
             yield return null; yield return null;   // poz otursun
 
             var head = Models.FindDeep(transform, "mixamorig:Head") ?? Models.FindDeep(transform, "Head");

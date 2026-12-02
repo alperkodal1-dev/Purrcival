@@ -776,17 +776,37 @@ namespace KediSovalye
                 spk = narrator ? null : Speakers.Find(line.who, out spkH);
                 if (spk != null && CameraRig.I != null && CameraRig.I.cam != null)
                 {
-                    // WC3: yukarıdan, uzaktan; önceki konuşan yakındaysa ikisi birden kadrajda
-                    var look = spk.position + Vector3.up * 1.1f; float sep = 0f;
-                    if (prevSpk != null && prevSpk != spk && (prevSpk.position - spk.position).sqrMagnitude < 14f * 14f)
-                    { sep = (prevSpk.position - spk.position).magnitude; look = (spk.position + prevSpk.position) * 0.5f + Vector3.up * 1.1f; }
-                    var flat = CameraRig.I.cam.transform.position - look; flat.y = 0;
-                    if (flat.sqrMagnitude < 0.5f) flat = spk.forward;
-                    flat.Normalize();
-                    float dist = 15f + sep * 0.7f, pitch = 50f * Mathf.Deg2Rad;
-                    var from = look + flat * Mathf.Cos(pitch) * dist + Vector3.up * Mathf.Sin(pitch) * dist;
-                    var to = look + flat * Mathf.Cos(pitch) * dist * 0.94f + Vector3.up * Mathf.Sin(pitch) * dist * 0.94f;   // hafif dolly
-                    CameraRig.I.Shot(from, to, look, 7f);
+                    // Kullanıcı (2.12 gece): konuşan karakter önden görünsün; karşılıklı konuşmada ikisi kadrajda.
+                    // Dinleyen yakındaysa konuşan ona döner, kamera dinleyenin omzunun arkasından konuşanın yüzüne bakar.
+                    var su = spk.GetComponent<Unit>();
+                    if (su != null) spkH = Mathf.Max(spkH, su.hpBarHeight * 0.85f);   // gerçek boy (Muhafız/ejder iri)
+                    var face = spk.position + Vector3.up * (spkH * 0.78f);
+                    bool pair = prevSpk != null && prevSpk != spk && (prevSpk.position - spk.position).sqrMagnitude < 14f * 14f;
+                    Vector3 from, to;
+                    if (pair)
+                    {
+                        var toL = (prevSpk.position - spk.position); toL.y = 0;
+                        // Birbirine dönsünler (dev ejder/boss sahne düzeni bozulmasın: sadece insan boyundakiler döner)
+                        var pu = prevSpk.GetComponent<Unit>();
+                        if (toL.sqrMagnitude > 0.04f)
+                        {
+                            if (su == null || su.radius < 1.5f) spk.rotation = Quaternion.LookRotation(toL.normalized);
+                            if (pu == null || pu.radius < 1.5f) prevSpk.rotation = Quaternion.LookRotation(-toL.normalized);
+                        }
+                        var dir = toL.normalized; var sideV = Vector3.Cross(Vector3.up, dir);
+                        float back = 2.2f + spkH * 0.9f;
+                        from = prevSpk.position + dir * back + sideV * (1.2f + spkH * 0.35f) + Vector3.up * (spkH * 0.95f + 0.6f);
+                        to = prevSpk.position + dir * (back * 0.85f) + sideV * (1.1f + spkH * 0.3f) + Vector3.up * (spkH * 0.9f + 0.55f);
+                    }
+                    else
+                    {
+                        var fwd = spk.forward; fwd.y = 0; if (fwd.sqrMagnitude < 0.01f) fwd = Vector3.forward; fwd.Normalize();
+                        var sideV = Vector3.Cross(Vector3.up, fwd);
+                        float dist = 3.2f + spkH * 1.9f, pitch = 15f * Mathf.Deg2Rad;
+                        from = face + (fwd * Mathf.Cos(pitch) + sideV * 0.35f).normalized * dist + Vector3.up * Mathf.Sin(pitch) * dist;
+                        to = face + (fwd * Mathf.Cos(pitch) + sideV * 0.25f).normalized * (dist * 0.92f) + Vector3.up * Mathf.Sin(pitch) * dist * 0.92f;   // hafif dolly
+                    }
+                    CameraRig.I.Shot(from, to, face, 7f, closeUp: true);
                     camUsed = true;
                 }
                 bool bubbleMode = spk != null;

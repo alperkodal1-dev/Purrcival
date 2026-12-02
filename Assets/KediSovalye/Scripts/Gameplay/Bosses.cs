@@ -498,9 +498,9 @@ namespace KediSovalye
             if (customRig != null)
             {
                 Fx.Loop(go.transform, new Vector3(0, 2.5f, 0), new Color(0.6f, 0.2f, 1f), 14, 0.7f, 0.45f, 1.3f, -0.3f, 1.4f);
-                // Kullanıcı: taş dev yürümez, sadece kolları oynar; iki elle vurur, tek ayakla yere vurur (bozuk klipler yerine koddan poz)
-                u.moveSpeed = 0f; u.immovable = true; u.attackRange = 4.5f;
-                GuardianPose.Attach(go, customRig);
+                // Kullanıcı (2.12 gece): koddan pozlar tuhaftı → Mixamo klipleri (Mutant seti): ağır yürüyüş, pençe savuruşu,
+                // sıçrayıp yere vuruş (Slam), kükreme (Cast), ölüm. Taş dev yavaş yürür, itilemez.
+                u.moveSpeed = 1.6f; u.immovable = true; u.attackRange = 4.5f;
                 u.Init(customRig, new Color(1f, 0.25f, 0.25f), 2.2f);
                 u.Died += ai.OnDied;
                 return ai;

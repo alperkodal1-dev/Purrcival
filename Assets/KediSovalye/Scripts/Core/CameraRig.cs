@@ -57,15 +57,15 @@ namespace KediSovalye
         /// <summary>Sinematik sabit çekim: kamera 'from'dan 'to'ya yavaşça kayar (dolly), hep 'look'a bakar. Nesneler gizlenmez.</summary>
         /// <param name="closeUp">Bilerek yakın çekim (yüz, omuz üstü): kadraj koruması kamerayı geri çekmez.</param>
         /// <summary>WC3 tarzı ara sahne: kamera hep yüksekten ve uzaktan bakar (iki konuşan + çevrede olan biten görünsün).</summary>
-        public const float CineMinDist = 13f, CineMinPitch = 38f, CineMinDistClose = 13f;   // kullanıcı: ara sahnelerde kesinlikle yakın çekim yok
-        static Vector3 Widen(Vector3 p, Vector3 look, float minDist)
+        public const float CineMinDist = 8f, CineMinPitch = 20f, CineMinDistClose = 3.5f;   // kullanıcı (2.12 gece): karakterler ara sahnede önden görünsün (eskiden 13 m / 38°)
+        static Vector3 Widen(Vector3 p, Vector3 look, float minDist, bool close = false)
         {
             var d = p - look; var flat = new Vector3(d.x, 0, d.z);
             if (flat.sqrMagnitude < 0.01f) flat = Vector3.back;
             float dist = Mathf.Max(minDist, d.magnitude);
             float cur = Mathf.Atan2(d.y, flat.magnitude) * Mathf.Rad2Deg;
             if (cur < -5f) return look + d.normalized * dist;   // bilerek alttan (yukarı bakan) çekim: sadece uzaklık
-            float pitch = Mathf.Max(CineMinPitch, cur) * Mathf.Deg2Rad;
+            float pitch = (close ? cur : Mathf.Max(CineMinPitch, cur)) * Mathf.Deg2Rad;   // yakın (konuşma) çekiminde göz hizası serbest
             return look + flat.normalized * Mathf.Cos(pitch) * dist + Vector3.up * Mathf.Sin(pitch) * dist;
         }
         static Vector3 FreeSpot(Vector3 p, Vector3 look)
@@ -87,7 +87,7 @@ namespace KediSovalye
         {
             if (ShotRaw) { orbitMode = true; showcase = false; shotMode = true; shotFrom = from; shotTo = to; shotLook = look; shotT = 0; shotDur = Mathf.Max(0.1f, dur); shotCloseUp = true; framePull = 0; losOffset = losWant = Vector3.zero; return; }
             float md = closeUp ? CineMinDistClose : CineMinDist;
-            from = Widen(from, look, md); to = Widen(to, look, md * 0.92f);
+            from = Widen(from, look, md, closeUp); to = Widen(to, look, md * 0.92f, closeUp);
             // Geniş açı duvar/kaya içine düşerse (mağara, kale) bakış noktası etrafında boş açı ara; yoksa yaklaş
             from = FreeSpot(from, look); to = FreeSpot(to, look);
             orbitMode = true; showcase = false; shotMode = true; shotFrom = from; shotTo = to; shotLook = look; shotT = 0; shotDur = Mathf.Max(0.1f, dur); shotCloseUp = closeUp; framePull = 0; losRaise = 0; losScanT = 0; losEvalT = 0; losOffset = losWant = Vector3.zero; }

@@ -66,6 +66,14 @@ namespace KediSovalye
             action = act; actionT = 0; actionDur = dur;
             if (animator)
             {
+                // Mixamo "Slam" klibi olan karakterde (Muhafız: Mutant Jump Attack) yere vuruş kendi klibiyle
+                if (act == "slam" && animator.HasState(0, Animator.StringToHash("Slam"))) { animator.CrossFadeInFixedTime("Slam", 0.1f); return; }
+                if (act == "roll" && HasRoll) { animator.CrossFadeInFixedTime("Roll", 0.08f); return; }   // Mixamo Stand To Roll (kedi + Aldric)
+                if (act == "combo" && animator.HasState(0, Animator.StringToHash("Combo"))) { animator.CrossFadeInFixedTime("Combo", 0.12f); return; }   // Aldric: Two Hand Sword Combo
+                // İkinci vuruş klibi (Aldric: Standing Melee Attack Downward): sırayla değişen saldırı
+                if (act == "attack2" && !dualWield && animator.HasState(0, Animator.StringToHash("Attack2"))) { animator.CrossFadeInFixedTime("Attack2", 0.1f); return; }
+                // Aldric büyü yaparken üstüne gökten kutsal ışık iner
+                if (act == "cast" && GetComponent<TwoHandedGrip>() != null) ArslanAI.HolyLight(transform, dur);
                 string trig = act == "cast" ? "Cast" : act == "spin" ? "Spin" : act == "dash" ? "Dash" : act == "victory" ? "Victory" : act == "interact" ? "Interact" : "Attack";
                 // WoW: hareket ederken saldırı/büyü sadece üst gövdede (bacaklar koşmaya devam eder)
                 if (speed01 > 0.3f && (trig == "Attack" || trig == "Cast" || trig == "Interact") && HasParam(trig + "U")) trig += "U";
@@ -222,6 +230,9 @@ namespace KediSovalye
         float crouchCur;
         /// <summary>Gizlilik yürüyüşü: çok alçak, ağır ve uzun sinsi adımlar.</summary>
         public bool sneak;
+        /// <summary>Yuvarlanma klibi (Mixamo "Stand To Roll", 2.4 sn) oyunda 2 kat hızlı: ~1.2 sn.</summary>
+        public const float RollAnimSpeed = 2f;
+        public bool HasRoll => animator && animator.HasState(0, Animator.StringToHash("Roll"));
         float calmW = 1f;
         /// <summary>Animatörde "Sneak" durumu var (Mixamo klibi): gizlilik yürüyüşü klipten.</summary>
         public bool HasSneakClip { get { if (animator && animParams == null) Trigger("_"); return animParams != null && animParams.Contains("Sneak"); } }
@@ -465,13 +476,13 @@ namespace KediSovalye
                 // Savaş dışı (hançerler kınında) sakin duruş/koşu, savaşta tetikte (kullanıcı, 2.12 gece)
                 if (animParams.Contains("Calm")) { calmW = Mathf.MoveTowards(calmW, sheathed ? 1f : 0f, dt * 2.5f); animator.SetFloat("Calm", calmW); }
                 if (animParams.Contains("Dir")) animator.SetFloat("Dir", moveDir < 0f ? -0.8f : 1f);   // geri yürüme biraz daha yavaş adım
-                if (action != "") { actionT += dt; if (actionT >= actionDur) action = ""; }
+                if (action != "") { actionT += dt; if (actionT >= actionDur) { if (action == "roll" && HasRoll) animator.CrossFadeInFixedTime("Idle", 0.15f); action = ""; } }
                 float sp = action == "spin" ? KS.EaseInOut(Mathf.Clamp01(actionT / actionDur)) * 720f : 0f;
 
                 // Ayak kaymasın: koşarken animasyon hızı gerçek hıza bağlı (yavaş yürürken adım da yavaş);
                 // vuruş/büyü gibi eylemlerde normal hız
                 if (!dead)
-                    animator.speed = action == "" && speed01 > 0.3f ? Mathf.Clamp(speed01 / strideRef, 0.7f, 1.25f) * (dualWield ? (sneak && !HasSneakClip ? 0.78f : strideMul) : 1f) : 1f;   // sinsice: ağır, uzun adımlar
+                    animator.speed = action == "roll" ? RollAnimSpeed : action == "" && speed01 > 0.3f ? Mathf.Clamp(speed01 / strideRef, 0.7f, 1.25f) * (dualWield ? (sneak && !HasSneakClip ? 0.78f : strideMul) : 1f) : 1f;   // sinsice: ağır, uzun adımlar
 
                 // Gövde dinamiği: dönüş hızına göre viraja eğilme, ivmeye göre öne/arkaya yaslanma (yaylı, yumuşak)
                 float yaw = transform.eulerAngles.y;

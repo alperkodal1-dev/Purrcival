@@ -404,6 +404,8 @@ namespace KediSovalye
                    : cave ? CaveArena.Build(transform, origin, ringR, 733)
                    : Props.Decor(prop, transform, origin, prop == "MountainArena" ? 180f : 0f, scale);   // dağ: yüksek kayalar kuzeyde kalsın (kamerayı kapatmasın)
             if (go == null) { arena = null; yield break; }
+            // Göksel Ejder Mabedi (kullanıcının Meshy modeli): yürünen yuvarlak platform modelin merkezinden biraz kaymış → ortala
+            if (prop == "DragonSanctum") go.transform.position -= go.transform.rotation * new Vector3(0f, 0f, 0.093f) * scale;
             if (walk)
             {
                 GameManager.I.Cutscene(true);

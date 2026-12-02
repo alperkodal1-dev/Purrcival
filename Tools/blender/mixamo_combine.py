@@ -13,17 +13,33 @@ def imp(path):
     new = [o for o in bpy.data.objects if o not in before]
     return new, [x for x in bpy.data.actions if x not in acts]
 
-base_objs, base_acts = imp(os.path.join(folder, "Idle.fbx"))
+# Skin.fbx varsa model (deri) ondan gelir, animasyonu atılır; Idle de derisiz sıradan bir klip olarak eklenir
+# (kullanıcı Mixamo'dan sadece derisiz klip gönderdiğinde: eski derili indirme Skin.fbx olarak konur).
+skin = os.path.join(folder, "Skin.fbx")
+base_objs, base_acts = imp(skin if os.path.exists(skin) else os.path.join(folder, "Idle.fbx"))
 arm = [o for o in base_objs if o.type == 'ARMATURE'][0]
 meshes = [o for o in base_objs if o.type == 'MESH']
-for x in base_acts: x.name = "Idle"; x.use_fake_user = True
-made = ["Idle"]
+made = []
+if os.path.exists(skin):
+    for x in base_acts: bpy.data.actions.remove(x)
+else:
+    for x in base_acts: x.name = "Idle"; x.use_fake_user = True
+    made = ["Idle"]
 for f in sorted(glob.glob(os.path.join(folder, "*.fbx"))):
     clip = os.path.splitext(os.path.basename(f))[0]
-    if clip == "Idle": continue
+    if clip == "Skin" or (clip == "Idle" and not os.path.exists(skin)): continue
     objs, acts = imp(f)
     if not acts: print("KLIPSIZ", clip); continue
     act = acts[0]; act.name = clip; act.use_fake_user = True
+    # Hareket klipleri "In Place" indirilmemişse kalça yatayda ilerler (model karakterin önüne kaçar, sonra geri sıçrar):
+    # Hips konumunun yatay eksenleri (0 ve 2) ilk değerine sabitlenir, dikey zıplama (1) kalır.
+    if clip in ("Run", "Walk", "Strafe", "Sneak", "RunCalm", "Dash", "Roll"):
+        fcs = [fc for L in act.layers for st in L.strips for cb in st.channelbags for fc in cb.fcurves] if hasattr(act, "layers") else list(act.fcurves)
+        for fc in fcs:
+            if "Hips" in fc.data_path and fc.data_path.endswith("location") and fc.array_index in (0, 2) and len(fc.keyframe_points):
+                v0 = fc.keyframe_points[0].co[1]
+                for k in fc.keyframe_points: k.co[1] = v0; k.handle_left[1] = v0; k.handle_right[1] = v0
+        print("INPLACE", clip)
     for extra in acts[1:]: bpy.data.actions.remove(extra)
     for o in objs: bpy.data.objects.remove(o, do_unlink=True)
     made.append(clip)

@@ -111,11 +111,16 @@ namespace KediSovalye
             if (GameManager.I.state != GameManager.State.Cutscene) { UI.I.Letterbox(false); PostFX.I?.SetCinematic(false); }   // dövüşte sinema bantları asla kalmasın
             UI.I.SetBoss(boss.unit);
             CameraRig.BossFocus = boss.unit;   // arena: geniş açı serbest kamera
+            // WoW raid tarzı: ilk evre geçişinde 20 sn bire bir düello (Aldric kenara çekilir)
+            System.Action<int> duel = ph => { if (ph == 1) ArslanAI.StartDuel(boss.unit, 20f); };
+            boss.onPhase += duel;
             UI.I.SetObjective(objective);
             string prevMusic = AudioFX.BaseTheme;
             AudioFX.PlayMusic(GameManager.I != null && GameManager.I.Chapter >= GameManager.ChapterNames.Length - 1 ? "final" : "boss");
             while (boss != null && !boss.unit.Dead) yield return null;
             CameraRig.BossFocus = null; BossAI.SafeSpots.Clear(); BossAI.MarkOn = false;   // yarıda kalan mekanik kalmasın
+            if (boss != null) boss.onPhase -= duel;
+            ArslanAI.EndDuel();
             if (boss != null) DispelAdds(boss.unit.Pos);
             UI.I.SetBoss(null);
             CameraRig.I.HitStop(0.2f);
