@@ -123,6 +123,8 @@ namespace KediSovalye.PvP
                         desc = "No target needed. A roar within 10 yards: hidden rogues are revealed and can't vanish for 4 s. +10% damage for 8 s." },
                     new ArenaAbility { id = "flame", icon = "fire_nova", key = "5", k1 = KeyCode.Alpha5, k2 = KeyCode.R, name = "Lion's Flame", cost = 50, cooldown = 40f, color = KS.Hex("ff7a2e"),
                         desc = "ULTIMATE: three waves of fire around you, with burning." },
+                    new ArenaAbility { id = "tempest", icon = "lion_onslaught", key = "6", k1 = KeyCode.Alpha6, k2 = KeyCode.T, name = "Lion's Tempest", cost = 25, cooldown = 30f, color = KS.Hex("ffd56b"),
+                        desc = "Become a whirlwind of steel for 4 s: you keep moving, hit everyone around you every 0.5 s (hidden rogues too) and can't be stunned or slowed." },
                 };
             }
             // Takımlar arası eşitlik: Unit, oyuncu tarafına gelen "düşman" vuruşlarına %10 ek kritik verir → rakipten düşülür
@@ -201,6 +203,8 @@ namespace KediSovalye.PvP
             }
             unit.damage = baseDamage * DamageMul();
             UpdateStealthLook();
+            UpdateJump(dt);
+            if (tempestT > 0f) { tempestT -= dt; unit.stunTime = 0f; slowT = 0f; }
 
             if (pendingHitT >= 0f) { pendingHitT -= dt; if (pendingHitT < 0f) ResolveAuto(); }
 
@@ -238,6 +242,15 @@ namespace KediSovalye.PvP
 
         void Drive(float dt)
         {
+            if (tempestT > 0f)
+            {
+                // Kasırga: yürür ama saldırmaz; hedef seçiliyse ona doğru döner-ilerler
+                if (wantDir.sqrMagnitude > 0.01f) unit.Move(wantDir, dt, 0.85f);
+                else if (moveTarget.HasValue) { if (unit.MoveTo(moveTarget.Value, 0.25f, dt, 0.85f)) moveTarget = null; }
+                else if (target != null && chase) unit.MoveTo(target.Pos, unit.radius + target.radius, dt, 0.85f);
+                else unit.Move(Vector3.zero, dt);
+                return;
+            }
             if (lockT > 0f) { unit.Move(Vector3.zero, dt); return; }
             if (wantDir.sqrMagnitude > 0.01f)
             {
@@ -365,7 +378,8 @@ namespace KediSovalye.PvP
             for (int i = 0; i < abilities.Length; i++)
                 if (Input.GetKeyDown(abilities[i].k1) || Input.GetKeyDown(abilities[i].k2)) Cast(i);
             if (Input.GetKeyDown(KeyCode.B)) ApplyClassBuff();
-            if (Input.GetKeyDown(KeyCode.Tab) || Input.GetKeyDown(KeyCode.Space)) TabTarget();
+            if (Input.GetKeyDown(KeyCode.Tab)) TabTarget();
+            if (Input.GetKeyDown(KeyCode.Space)) Jump();
 
             bool overUI = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
             if ((Input.GetMouseButtonDown(0) || Input.GetMouseButtonDown(1)) && !overUI && CameraRig.I != null)
@@ -445,7 +459,7 @@ namespace KediSovalye.PvP
             if (i < 0 || i >= abilities.Length || unit.Dead || match == null || !match.ControlEnabled) return false;
             var a = abilities[i];
             if (!CanFight && !a.prepOk) { Deny("Wait for the gates!"); return false; }
-            if (unit.stunTime > 0f) return false;
+            if (unit.stunTime > 0f || tempestT > 0f) return false;
             if (a.cd > 0f) { Deny("Not ready"); return false; }
             if (resource < a.cost) { Deny("Not enough " + ResourceName.ToLower()); return false; }
             if (lockT > 0f && a.id != "moonstep") return false;
@@ -490,6 +504,7 @@ namespace KediSovalye.PvP
                     return true;
                 }
                 case "shout": Pay(a); DoShout(); return true;
+                case "tempest": Pay(a); StartCoroutine(DoTempest()); return true;
                 case "flame":
                     Pay(a); lockT = 1.5f; MarkCombat();
                     StartCoroutine(Skills.FireNova(unit, unit.damage * 1.8f, FoeTeam, 6.5f));
@@ -663,6 +678,86 @@ namespace KediSovalye.PvP
                 f.revealedT = 4f;
             }
         }
+        // ================================================================== Aslan Kasırgası (Bladestorm benzeri)
+        public float tempestT;
+        public const float TempestDur = 4f, TempestRadius = 3.3f;
+
+        IEnumerator DoTempest()
+        {
+            tempestT = TempestDur; MarkCombat();
+            pendingHitT = -1f; lockT = 0f;
+            unit.stunTime = 0f;
+            var gold = KS.Hex("ffd56b");
+            AudioFX.Play("roar", 0.7f, 0);
+            // Animasyon: Mixamo "Tempest" klibi varsa döngüde onu oynatır; yoksa kılıç savuruş pozunda koddan döner
+            var spinner = GetComponent<ArenaSpin>() ?? gameObject.AddComponent<ArenaSpin>();
+            bool clip = unit.rig != null && unit.rig.PlayState("Tempest", 0.1f);
+            spinner.Begin(unit.rig, clip ? 0f : 900f);
+            if (!clip) unit.rig?.Play("attack", TempestDur);
+            var whirl = Fx.Loop(transform, new Vector3(0, 1.1f, 0), gold, 120, 4f, 0.3f, 0.35f, 0f, 2.2f, true);
+            var wsh = whirl.shape; wsh.shapeType = ParticleSystemShapeType.Circle; wsh.radius = TempestRadius * 0.8f;
+            float tick = 0f;
+            int tempestHash = Animator.StringToHash("Tempest");
+            while (tempestT > 0f && !unit.Dead)
+            {
+                tick -= Time.deltaTime;
+                // Mixamo dönüş klibi bitmeden (beklemeye dönüş geçişinden önce) baştan oynatılır: kesintisiz kasırga
+                if (clip && unit.rig.animator != null)
+                {
+                    var st = unit.rig.animator.GetCurrentAnimatorStateInfo(0);
+                    if (st.shortNameHash != tempestHash || st.normalizedTime >= 0.88f) unit.rig.PlayState("Tempest", 0.08f);
+                }
+                if (tick <= 0f)
+                {
+                    tick = 0.5f;
+                    Fx.Shockwave(unit.Pos, gold, TempestRadius, 0.3f);
+                    Fx.Slash(unit.Pos, Random.Range(0f, 360f), gold, TempestRadius, 220f, 0.22f);
+                    AudioFX.Play("swing", 0.6f, 0.1f);
+                    foreach (var h in Hostiles(unit.Pos, TempestRadius)) Strike(h, 0.55f, true);
+                    CameraRig.I?.Shake(0.05f, 0.1f);
+                }
+                yield return null;
+            }
+            tempestT = 0f;
+            spinner.End();
+            if (whirl) { whirl.Stop(); Destroy(whirl.gameObject, 1f); }
+            if (clip) unit.rig?.PlayState("Idle", 0.2f);
+            if (unit.rig != null) unit.rig.action = "";
+        }
+
+        // ================================================================== Zıplama (WoW)
+        float jumpT = -1f;
+        public bool Airborne => jumpT >= 0f;
+        public const float JumpDur = 0.7f, JumpHeight = 1.15f;
+
+        /// <summary>Space: koşarken de zıplar (ileri hız korunur). Sersem/kilitliyken olmaz.</summary>
+        public void Jump()
+        {
+            if (Airborne || unit.Dead || unit.stunTime > 0f || lockT > 0f || match == null || !match.ControlEnabled) return;
+            jumpT = 0f;
+            unit.rig?.PlayState("Jump", 0.06f);
+            AudioFX.Play("dodge", 0.3f, 0.1f);
+            Fx.Burst(unit.Pos + Vector3.up * 0.1f, new Color(0.7f, 0.65f, 0.6f, 0.5f), 8, 1.5f, 0.25f, 0.4f, 0.2f, false, 0.3f);
+        }
+
+        void UpdateJump(float dt)
+        {
+            if (jumpT < 0f || unit.rig == null) return;
+            jumpT += dt;
+            bool clip = unit.rig.animator != null && unit.rig.animator.HasState(0, Animator.StringToHash("Jump"));
+            // Mixamo klipleri: kedi "Jumping While Running" ~1.05 sn, Aldric "Great Sword Running Jump" ~0.65 sn
+            float k = jumpT / (IsRogue ? (clip ? 0.9f : JumpDur) : (clip ? 0.65f : JumpDur * 1.1f));
+            if (k >= 1f)
+            {
+                jumpT = -1f; unit.rig.airY = 0f;
+                Fx.Burst(unit.Pos + Vector3.up * 0.05f, new Color(0.7f, 0.65f, 0.6f, 0.5f), 10, 1.8f, 0.25f, 0.45f, 0.3f, false, 0.4f);
+                if (clip) unit.rig.PlayState(unit.rig.speed01 > 0.3f ? "Run" : "Idle", 0.12f);
+                return;
+            }
+            // Klibin kendi kalça yükselmesi var: koddan sadece ek yükseklik (iki yükselme üst üste binmesin)
+            unit.rig.airY = (IsRogue ? JumpHeight : JumpHeight * 0.8f) * (clip ? 0.45f : 1f) * 4f * k * (1f - k);
+        }
+
         // ================================================================== Gizlilik
         Renderer[] stealthR; Material[][] stealthOrig; Material stealthMat;
 
@@ -731,6 +826,22 @@ namespace KediSovalye.PvP
             target = null; moveTarget = null; lockT = 99f;
             unit.rig?.Play("victory", 3f);
             unit.invulnerable = 99f;
+        }
+    }
+
+    /// <summary>Kasırga sırasında modeli kendi ekseninde döndürür (Rig pozunu uyguladıktan sonra çalışır).</summary>
+    [DefaultExecutionOrder(10000)]
+    public class ArenaSpin : MonoBehaviour
+    {
+        Rig rig; float speed, angle; bool on;
+        public void Begin(Rig r, float degPerSec) { rig = r; speed = degPerSec; angle = 0f; on = true; }
+        public void End() { on = false; }
+        void LateUpdate()
+        {
+            if (rig == null || rig.model == null) return;
+            if (on) angle += speed * Time.deltaTime;
+            else if (angle != 0f) { angle = Mathf.MoveTowards(Mathf.DeltaAngle(0f, angle), 0f, 900f * Time.deltaTime); if (Mathf.Abs(angle) < 0.5f) angle = 0f; }
+            if (angle != 0f) rig.model.localRotation = Quaternion.Euler(0, angle, 0) * rig.model.localRotation;
         }
     }
 }

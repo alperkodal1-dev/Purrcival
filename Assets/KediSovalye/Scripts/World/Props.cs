@@ -118,7 +118,7 @@ namespace KediSovalye
         }
 
         /// <summary>Duvar/çit parçası modelini a→b hattı boyunca uç uca dizer (uzun kenarı hatta hizalanır, boşluk kalmaz).</summary>
-        static bool Segmented(string name, Transform parent, Vector3 a, Vector3 b, float height)
+        public static bool Segmented(string name, Transform parent, Vector3 a, Vector3 b, float height)
         {
             var probe = Fit(name, parent, Vector3.zero, 0, height);
             if (probe == null) return false;

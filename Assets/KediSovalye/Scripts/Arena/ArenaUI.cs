@@ -89,7 +89,7 @@ namespace KediSovalye.PvP
             raw.texture = art; raw.raycastTarget = false;
             var fit = rt.gameObject.AddComponent<AspectRatioFitter>();
             fit.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
-            fit.aspectRatio = (float)art.width / Mathf.Max(1, art.height);
+            fit.aspectRatio = 16f / 9f;   // görseller 16:9; Unity içe aktarırken 2'nin kuvvetine esnetse de oran bozulmasın
             UISkin.Img(p, UISkin.Square, new Color(0, 0, 0, darken), "karart").raycastTarget = false;
             return raw;
         }
@@ -134,7 +134,7 @@ namespace KediSovalye.PvP
             Btn(s, "Main Menu", new Vector2(1, 0.5f), new Vector2(-300, -130), new Vector2(460, 80), () => GameManager.I.ShowTitle(), 28);
 
             TR(s, "tuslar", new Vector2(0.5f, 0), new Vector2(0, 60), new Vector2(1700, 44),
-                "WASD move  ·  click to target / move  ·  1-5 abilities  ·  B class buff  ·  Tab target enemy", 24, Dim);
+                "WASD move  ·  Space jump  ·  click to target / move  ·  1-6 abilities  ·  B class buff  ·  Tab target enemy", 24, Dim);
         }
 
         void ChampionCard(Transform s, Champion c, Vector2 pos)
@@ -160,7 +160,7 @@ namespace KediSovalye.PvP
             TR(card, "bd", new Vector2(0.5f, 1), new Vector2(0, -350), new Vector2(390, 80), ArenaFighter.ClassBuffDesc(c), 21, UISkin.Parchment);
             string keys = rogue
                 ? "1 Sinister Strike · 2 Fan of Knives\n3 Moon Step · 4 Stealth · 5 Moon Execution"
-                : "1 Lion Strike · 2 Onslaught · 3 Charge\n4 Battle Shout · 5 Lion's Flame";
+                : "1 Lion Strike · 2 Onslaught · 3 Charge\n4 Battle Shout · 5 Lion's Flame · 6 Tempest";
             TR(card, "keys", new Vector2(0.5f, 1), new Vector2(0, -440), new Vector2(400, 70), keys, 20, Dim);
             var w = ArenaShop.Equipped(rogue ? "rogue" : "warrior");
             TR(card, "silah", new Vector2(0.5f, 1), new Vector2(0, -515), new Vector2(400, 34), w != null ? "Weapon: " + w.name : "Weapon: standard", 22, w != null ? w.color : Dim);
@@ -401,6 +401,7 @@ namespace KediSovalye.PvP
             var p = m.player; var e = m.enemy;
             score.text = "Round " + m.Round + "    " + m.PlayerWins + " : " + m.EnemyWins;
             if (m.phase == ArenaMatch.Phase.Prep) timer.text = "Gates open in " + Mathf.Max(1, Mathf.CeilToInt(m.PrepLength - m.PrepElapsed));
+            else if (m.FightOn && !m.BarrierOpen) timer.text = "Clear your minions to lower the barrier";
             else { float left = Mathf.Max(0f, ArenaMatch.RoundLimit - m.FightTime); timer.text = Mathf.FloorToInt(left / 60f) + ":" + Mathf.FloorToInt(left % 60f).ToString("00"); }
 
             pHpF.fillAmount = p.unit.hp / p.unit.maxHp; pHp.text = Mathf.CeilToInt(p.unit.hp) + " / " + p.unit.maxHp.ToString("0");

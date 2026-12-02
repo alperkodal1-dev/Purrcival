@@ -16,16 +16,18 @@ namespace KediSovalye.PvP
         public Phase phase = Phase.Lobby;
 
         public const float PrepFirst = 35f, PrepNext = 20f;   // ilk tur 35 sn, sonraki turlar 20 sn
-        public const float RoundLimit = 180f;                 // 3 dk sonunda canı (yüzde) fazla olan kazanır
-        public const float FirstMinionsAt = 10f, MinionWave = 45f;
+        public const float RoundLimit = 240f;                 // 4 dk sonunda canı (yüzde) fazla olan kazanır
+        public const float BarrierFallback = 30f, BarrierMax = 90f;   // bir yarı temizlenince en çok 30 sn, toplamda en çok 90 sn sonra bariyer açılır
         public const int RoundsToWin = 2;                     // 3 tur (en iyi 3)
 
         public ArenaUI ui;
         public ArenaLayout layout;
         public ArenaMapDef map;
         public ArenaFighter player, enemy;
-        public ArenaMinion brute;
         readonly List<ArenaMinion> minions = new List<ArenaMinion>();
+        public List<ArenaMinion> Minions => minions;
+        bool mightTaken;
+        public bool BarrierOpen => layout != null && layout.barrier != null && layout.barrier.IsOpen;
         Transform mapRoot, actors;
 
         public bool ControlEnabled => phase == Phase.Prep || phase == Phase.Fight;
@@ -44,12 +46,14 @@ namespace KediSovalye.PvP
 
         static readonly string[] Names = { "Shadowpaw", "Ironmane", "Nightwhisker", "Grimclaw", "Ashfang", "Moonbane", "Thornpelt", "Silvertail", "Duskmaw", "Emberhide", "Frostwhisker", "Rookfang" };
 
+        static bool autoQueued;
         void Awake() { I = this; }
 
         void Start()
         {
             ui = ArenaUI.Create(transform, this);
             ShowLobby();
+            if (GameManager.ArenaLaunch && !autoQueued) { autoQueued = true; JoinQueue(); }   // test başlatması: doğrudan sıraya
         }
 
         void OnDestroy()
@@ -142,6 +146,8 @@ namespace KediSovalye.PvP
             Round++;
             ClearActors();
             foreach (var g in new[] { layout.gateSouth, layout.gateNorth }) g.Close();
+            layout.barrier?.Close();
+            mightTaken = false;
             actors = new GameObject("Actors").transform;
             actors.SetParent(transform, false);
 
@@ -197,23 +203,22 @@ namespace KediSovalye.PvP
             ui.Banner("FIGHT!", 1.4f);
             AudioFX.Play("roar", 0.6f, 0);
 
-            float nextWave = FirstMinionsAt; bool bruteSpawned = false;
+            // İki yarıya toplu minyon grubu: Brute + 3 fare, iki yan kapıdan birlikte girer
+            SpawnPack(-1); SpawnPack(1);
+            ui.Toast("Minions storm both halves! Clear yours to bring down the barrier. First Brute slain grants Brute's Might.", new Color(0.8f, 0.65f, 1f));
+            float firstClear = -1f;
             while (!player.unit.Dead && !enemy.unit.Dead && FightTime < RoundLimit)
             {
                 FightTime += Time.deltaTime;
-                if (FightTime >= nextWave)
+                if (!BarrierOpen)
                 {
-                    if (!bruteSpawned)
+                    bool s = PackCleared(-1), n = PackCleared(1);
+                    if ((s || n) && firstClear < 0f)
                     {
-                        bruteSpawned = true;
-                        brute = ArenaMinion.Spawn(true, layout.bruteSpot, actors, this);
-                        minions.Add(brute);
-                        ui.Toast("The Moon-Mad Brute has entered the arena! Slay it for Brute's Might.", new Color(0.8f, 0.6f, 1f));
+                        firstClear = FightTime;
+                        if (!(s && n)) ui.Toast((s ? "You" : enemyName) + " cleared their minions! The barrier falls in " + BarrierFallback.ToString("0") + " s.", UISkin.Parchment);
                     }
-                    else ui.Toast("Rat raiders storm the flanks!", new Color(0.7f, 1f, 0.55f));
-                    minions.Add(ArenaMinion.Spawn(false, layout.minionEast, actors, this));
-                    minions.Add(ArenaMinion.Spawn(false, layout.minionWest, actors, this));
-                    nextWave += MinionWave;
+                    if ((s && n) || (firstClear >= 0f && FightTime - firstClear >= BarrierFallback) || FightTime >= BarrierMax) OpenBarrier();
                 }
                 yield return null;
             }
@@ -266,6 +271,30 @@ namespace KediSovalye.PvP
             JoinQueue();
         }
 
+        void SpawnPack(int side)
+        {
+            var home = side < 0 ? layout.packSouth : layout.packNorth;
+            var entries = side < 0 ? layout.entrySouth : layout.entryNorth;
+            minions.Add(ArenaMinion.Spawn(true, entries[0], home, side, actors, this));
+            minions.Add(ArenaMinion.Spawn(false, entries[1], home + new Vector3(2.2f, 0, 0), side, actors, this));
+            minions.Add(ArenaMinion.Spawn(false, entries[0] + new Vector3(0, 0, side * 1.5f), home + new Vector3(-2.2f, 0, 0), side, actors, this));
+            minions.Add(ArenaMinion.Spawn(false, entries[1] + new Vector3(0, 0, side * 1.5f), home + new Vector3(0, 0, -side * 2.2f), side, actors, this));
+        }
+
+        bool PackCleared(int side)
+        {
+            foreach (var mi in minions) if (mi != null && mi.side == side && !mi.unit.Dead) return false;
+            return true;
+        }
+
+        void OpenBarrier()
+        {
+            if (layout.barrier == null || layout.barrier.IsOpen) return;
+            layout.barrier.Open();
+            ui.Banner("THE BARRIER FALLS!", 1.8f);
+            AudioFX.Play("roar", 0.8f, 0);
+        }
+
         // ------------------------------------------------------------------ Olaylar
         public void OnMinionKilled(ArenaMinion mi, Unit killer)
         {
@@ -273,6 +302,8 @@ namespace KediSovalye.PvP
             if (f == null) return;
             if (mi.brute)
             {
+                if (mightTaken) return;   // sadece ilk öldürülen Brute güç verir
+                mightTaken = true;
                 if (layout.HalfOf(f.unit.Pos) != f.homeHalf)
                 {
                     // Karşı yarıda öldürdü: buff hemen düşer (kural)
@@ -298,7 +329,7 @@ namespace KediSovalye.PvP
         void ClearActors()
         {
             foreach (var mi in minions) if (mi != null) Destroy(mi.gameObject);
-            minions.Clear(); brute = null;
+            minions.Clear();
             if (actors != null) Destroy(actors.gameObject);
             actors = null; player = null; enemy = null;
             ArenaFighter.All.Clear();

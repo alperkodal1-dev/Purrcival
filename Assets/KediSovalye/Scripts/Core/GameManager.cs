@@ -53,7 +53,14 @@ namespace KediSovalye
             PortraitStudio.Create();
         }
 
-        void Start() { Time.timeScale = Speed; ShowTitle(); }
+        /// <summary>Test: "-arena" ile açılırsa menüye uğramadan Arena sırasına girer (eşleşme → yükleme ekranı → bekleme odası).</summary>
+        public static readonly bool ArenaLaunch = Array.IndexOf(Environment.GetCommandLineArgs(), "-arena") >= 0;
+
+        void Start()
+        {
+            Time.timeScale = Speed; ShowTitle();
+            if (ArenaLaunch) StartArena();
+        }
 
         void Update()
         {

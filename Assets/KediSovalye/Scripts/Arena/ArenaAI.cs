@@ -76,6 +76,7 @@ namespace KediSovalye.PvP
                 if (d <= 3.8f)
                 {
                     if (me.Ready("flame") && (f.unit.hp < f.unit.maxHp * 0.55f || me.unit.hp < me.unit.maxHp * 0.45f) && Roll(0.5f + 0.4f * skill)) { me.CastId("flame"); return; }
+                    if (me.Ready("tempest") && d <= 3f && Roll(0.25f + 0.35f * skill)) { me.CastId("tempest"); return; }
                     if (me.Ready("onslaught") && (f.unit.stunTime > 0.3f || Roll(0.15f + 0.25f * skill))) { me.CastId("onslaught"); return; }
                     if (me.Ready("lionstrike") && Roll(0.6f + 0.3f * skill)) { me.CastId("lionstrike"); return; }
                 }
@@ -86,6 +87,7 @@ namespace KediSovalye.PvP
             me.target = null;
             float real = KS.FlatDist(me.unit.Pos, f.unit.Pos);
             if (me.Ready("shout") && real <= ArenaFighter.ShoutRadius - 1f && Roll(0.25f + 0.5f * skill)) { me.CastId("shout"); return; }
+            if (me.Ready("tempest") && real <= ArenaFighter.TempestRadius && Roll(0.3f * skill)) { me.CastId("tempest"); return; }
             // Son görülen yere git, sonra sütunlar arasında devriye
             if (Time.time - lastSeenT < 7f && KS.FlatDist(me.unit.Pos, lastKnown) > 2f) { me.moveTarget = lastKnown; return; }
             var pil = m.layout.pillars;
@@ -116,6 +118,7 @@ namespace KediSovalye.PvP
                 me.target = null;
                 if (!u.stealthed && !me.InCombat && !me.FoeSeesMe() && me.Ready("stealth")) { me.CastId("stealth"); return; }
                 me.moveTarget = hide;
+                if (!u.stealthed && d < 6f && Roll(0.12f)) me.Jump();   // WoW: kaçarken zıplar
                 if (u.stealthed && hp >= 0.7f) retreatUntil = 0f;
                 return;
             }
@@ -161,19 +164,32 @@ namespace KediSovalye.PvP
             return World.Resolve(best + away * (m.layout.pillarR + 1.3f), me.unit.radius);
         }
 
+        /// <summary>Bariyer kapalıyken: kendi yarısındaki minyon grubunu temizler (önce Brute: Brute'un Gücü için yarış).</summary>
         bool TryBrute(ArenaMatch m, bool foeVisible, float foeDist)
         {
-            var b = m.brute;
-            if (b == null || b.unit.Dead || !b.Active) return false;
-            float bd = KS.FlatDist(me.unit.Pos, b.unit.Pos);
-            bool foeBusy = !foeVisible || foeDist > 13f;
-            if (!(foeBusy && bd < 20f) && !(me.target == b.unit && foeDist > 5f)) return false;
-            if (me.unit.stealthed && me.IsRogue) { if (bd > 2.6f) { me.moveTarget = b.unit.Pos; return true; } }
-            me.target = b.unit; me.chase = true; me.moveTarget = null;
-            if (bd < 3.4f)
+            if (m.layout == null || m.layout.barrier == null || m.layout.barrier.IsOpen) return false;
+            ArenaMinion best = null; float bd = 999f;
+            foreach (var mi in m.Minions)
             {
-                if (me.IsRogue) { if (me.Ready("sinister")) me.CastId("sinister"); }
-                else if (me.Ready("lionstrike")) me.CastId("lionstrike");
+                if (mi == null || mi.unit.Dead || mi.side != me.homeHalf) continue;
+                float d = KS.FlatDist(me.unit.Pos, mi.unit.Pos) - (mi.brute && skill > 0.5f ? 4f : 0f);   // usta rakip önce Brute'a gider
+                if (d < bd) { bd = d; best = mi; }
+            }
+            if (best == null) return false;
+            if (me.unit.stealthed) me.BreakStealth(true);
+            me.target = best.unit; me.chase = true; me.moveTarget = null;
+            float dist = KS.FlatDist(me.unit.Pos, best.unit.Pos);
+            int near = 0; foreach (var mi in m.Minions) if (mi != null && !mi.unit.Dead && KS.FlatDist(me.unit.Pos, mi.unit.Pos) < 3.5f) near++;
+            if (me.IsRogue)
+            {
+                if (near >= 2 && me.Ready("fan")) me.CastId("fan");
+                else if (dist < 2.8f && me.Ready("sinister")) me.CastId("sinister");
+            }
+            else
+            {
+                if (dist > 6f && me.Ready("charge") && Roll(0.5f)) me.CastId("charge");
+                else if (near >= 3 && me.Ready("tempest")) me.CastId("tempest");
+                else if (dist < 3.4f && me.Ready("lionstrike")) me.CastId("lionstrike");
             }
             return true;
         }
@@ -194,28 +210,32 @@ namespace KediSovalye.PvP
         bool slamming;
         public bool Active => match != null && match.FightOn && !unit.Dead;
 
-        public static ArenaMinion Spawn(bool brute, Vector3 pos, Transform parent, ArenaMatch m)
+        public int side;   // hangi yarının grubu (-1 güney, +1 kuzey)
+
+        /// <summary>Minyon yan kapıdan (entry) girer, grubun toplandığı yere (home) yürür; o yarıdaki dövüşçüye saldırır.</summary>
+        public static ArenaMinion Spawn(bool brute, Vector3 entry, Vector3 home, int side, Transform parent, ArenaMatch m)
         {
             var go = new GameObject(brute ? "Arena_Brute" : "Arena_Minyon");
             go.transform.SetParent(parent, true);
-            go.transform.position = pos;
-            go.transform.rotation = Quaternion.Euler(0, Random.Range(0f, 360f), 0);
+            go.transform.position = entry;
+            go.transform.rotation = Quaternion.LookRotation((home - entry).Flat().normalized + Vector3.forward * 0.001f);
             var u = go.AddComponent<Unit>();
             u.team = Team.Neutral;
             u.displayName = brute ? "Moon-Mad Brute" : "Rat Raider";
             var mi = go.AddComponent<ArenaMinion>();
-            mi.unit = u; mi.brute = brute; mi.match = m; mi.home = pos;
+            mi.unit = u; mi.brute = brute; mi.match = m; mi.home = home; mi.side = side;
+            var pos = entry;
             Rig rig;
             if (brute)
             {
-                u.maxHp = 1500; u.armor = 8; u.damage = 55; u.attackRange = 2.2f; u.attackCooldown = 2f;
+                u.maxHp = 1100; u.armor = 8; u.damage = 45; u.attackRange = 2.2f; u.attackCooldown = 2f;
                 u.moveSpeed = 3.4f; u.radius = 1.1f; u.hpBarHeight = 3.4f; u.isElite = true;
                 rig = Models.Rat(go.transform, Models.RatKind.Iri);
                 if (rig != null && rig.model != null) rig.model.localScale *= 1.8f;
             }
             else
             {
-                u.maxHp = 350; u.armor = 3; u.damage = 18; u.attackRange = 1.5f; u.attackCooldown = 1.4f;
+                u.maxHp = 300; u.armor = 3; u.damage = 16; u.attackRange = 1.5f; u.attackCooldown = 1.4f;
                 u.moveSpeed = 3.8f; u.radius = 0.5f; u.hpBarHeight = 1.8f;
                 rig = Models.Rat(go.transform, Models.RatKind.Asker);
             }
@@ -254,11 +274,13 @@ namespace KediSovalye.PvP
             if (target != null && (target.Dead || target.stealthed || KS.FlatDist(target.Pos, home) > (brute ? 15f : 18f))) target = null;
             if (target == null)
             {
-                float aggro = brute ? 6f : 9f;
+                float aggro = brute ? 8f : 11f;
                 Unit best = null; float bd = aggro;
+                bool walled = match.layout != null && match.layout.barrier != null && !match.layout.barrier.IsOpen;
                 foreach (var f in ArenaFighter.All)
                 {
                     if (f == null || f.unit.Dead || f.unit.stealthed) continue;
+                    if (walled && match.layout.HalfOf(f.unit.Pos) != side) continue;   // bariyer kapalı: sadece kendi yarısındaki dövüşçü
                     float d = KS.FlatDist(unit.Pos, f.unit.Pos);
                     if (d < bd) { bd = d; best = f.unit; }
                 }

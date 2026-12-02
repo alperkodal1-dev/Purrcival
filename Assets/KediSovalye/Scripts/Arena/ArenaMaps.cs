@@ -4,16 +4,19 @@ using UnityEngine;
 
 namespace KediSovalye.PvP
 {
-    /// <summary>Bir arena haritasının tanımı (yükleme ekranı görseli: Resources/Arena/Loading_{id}.jpg).</summary>
+    /// <summary>Bir arena haritası: hikâyedeki 3D boss arenası modeli + WoW arena düzeni (yükleme görseli: Resources/Arena/Loading_{id}.jpg).</summary>
     public class ArenaMapDef
     {
         public string id, name, subtitle, tip, sky, ambience;
+        public string prop;            // Resources/Props/{prop}.glb (hikâyedeki boss arenası)
+        public float scale, ringR, yaw;
+        public string backdrop, wallModel;
         public LevelBuilder.Theme theme;
-        public Color accent;
-        public int style;   // 0 ay tapınağı, 1 köy meydanı, 2 dağ zirvesi, 3 taht salonu
+        public Color accent, light;
+        public float lightIntensity = 1.8f;
     }
 
-    /// <summary>Kurulan arena: doğuş odaları, kapılar, sütunlar, minyon noktaları.</summary>
+    /// <summary>Kurulan arena: bekleme odaları, kapılar, sütunlar, orta bariyer, minyon noktaları.</summary>
     public class ArenaLayout
     {
         public Transform root;
@@ -21,9 +24,11 @@ namespace KediSovalye.PvP
         public Vector3 center;
         public Vector3 spawnSouth, spawnNorth;
         public ArenaGate gateSouth, gateNorth;
+        public ArenaBarrier barrier;
         public readonly List<Vector3> pillars = new List<Vector3>();
         public float pillarR;
-        public Vector3 bruteSpot, minionEast, minionWest;
+        public Vector3 packSouth, packNorth;          // minyon grubunun toplandığı yer (her yarıda)
+        public Vector3[] entrySouth, entryNorth;      // minyonların toplu girdiği yan kapılar
 
         /// <summary>a ile b arasındaki görüşü bir sütun kesiyor mu? (rogue sütun arkasında yeniden gizlenebilir)</summary>
         public bool LineBlocked(Vector3 a, Vector3 b)
@@ -36,7 +41,7 @@ namespace KediSovalye.PvP
                 float t = Mathf.Clamp01(Vector3.Dot(p - a, ab) / len2);
                 if (KS.FlatDist(a + ab * t, p) < pillarR * 0.95f) return true;
             }
-            return false;
+            return barrier != null && !barrier.IsOpen && (a.z - center.z) * (b.z - center.z) < 0f;   // kapalı bariyer görüşü de keser
         }
 
         /// <summary>Oyuncunun yarısı güney (z &lt; 0), rakibinki kuzey.</summary>
@@ -44,42 +49,55 @@ namespace KediSovalye.PvP
     }
 
     /// <summary>
-    /// 4 arena (hikâyedeki boss arenalarının büyütülmüş, WoW arena düzenine çevrilmiş halleri).
-    /// Ortak düzen: 24 m yarıçaplı yuvarlak savaş alanı, köşelerde 4 kalın sütun (görüş kesme / saklanma),
-    /// kuzeyde ve güneyde kapılı bekleme odaları, ortada yarı alan çizgisi.
+    /// 4 arena: hikâyedeki 3D boss arenası modelleri iyice büyütülüp WoW arenası düzenine çevrildi (Ruins of Lordaeron /
+    /// Dalaran gibi): iki uçta parmaklıklı başlangıç odası, eşit aralıklı 4 saklanma sütunu, ortada ay bariyeri
+    /// (iki yarının minyonları ölünce açılır).
     /// </summary>
     public static class ArenaMaps
     {
-        public const float RingR = 24f;
-        public const float PillarDist = 11.5f, PillarRadius = 1.7f;
-        const float RoomHalfW = 5.5f, RoomDepth = 10f, DoorHalfW = 2.3f;
+        public const float PillarRadius = 1.7f;
+        const float RoomDepth = 6.5f, RoomHalfW = 4.2f, DoorHalfW = 2.1f;
 
         static LevelBuilder.Theme MoonNight => new LevelBuilder.Theme
         {
             name = "Forest",
-            grassDensity = 4, grassHealthy = KS.Hex("5f9a7a"), grassDry = KS.Hex("7f9a8a"),
-            grassA = KS.Hex("2a4a44"), grassB = KS.Hex("3e6a5e"), dirt = KS.Hex("5a6070"), fog = KS.Hex("2a3a66"),
-            ambientSky = KS.Hex("9fb8ff"), ambientEquator = KS.Hex("5a6aa0"), ambientGround = KS.Hex("252a3a"),
-            sun = KS.Hex("cfdcff"), sunIntensity = 1.45f, sunEuler = new Vector3(52, 150, 0), tuft = KS.Hex("3f6a5a"), flowers = false,
-            fogStart = 40, fogEnd = 130, heroLight = 0f,
-            grade = new Color(0.96f, 0.98f, 1.04f), saturation = 8f, contrast = 12f, exposure = 0.75f,
+            grassDensity = 3, grassHealthy = KS.Hex("5f9a7a"), grassDry = KS.Hex("7f9a8a"),
+            grassA = KS.Hex("2a4a44"), grassB = KS.Hex("3e6a5e"), dirt = KS.Hex("5a6070"), fog = KS.Hex("24305a"),
+            ambientSky = KS.Hex("a8c0ff"), ambientEquator = KS.Hex("5a6aa0"), ambientGround = KS.Hex("252a3a"),
+            sun = KS.Hex("d6e2ff"), sunIntensity = 1.5f, sunEuler = new Vector3(52, 150, 0), tuft = KS.Hex("3f6a5a"), flowers = false,
+            fogStart = 50, fogEnd = 160,
+            grade = new Color(0.96f, 0.98f, 1.04f), saturation = 10f, contrast = 13f, exposure = 0.8f,
             splitShadows = KS.Hex("3a4f8a"), splitHighlights = KS.Hex("d9c9a0")
+        };
+
+        static LevelBuilder.Theme Sunset => new LevelBuilder.Theme
+        {
+            name = "Village",
+            grassDensity = 5, grassHealthy = KS.Hex("8fbf4a"), grassDry = KS.Hex("c9a25a"),
+            grade = new Color(1f, 0.95f, 0.9f), saturation = 12f, contrast = 15f, exposure = 0.3f, splitShadows = KS.Hex("5f4b82"), splitHighlights = KS.Hex("e0a060"),
+            grassA = KS.Hex("4f7d34"), grassB = KS.Hex("88a94a"), dirt = KS.Hex("9a7a52"), fog = KS.Hex("e08a5a"),
+            ambientSky = KS.Hex("ffc9a0"), ambientEquator = KS.Hex("b8806e"), ambientGround = KS.Hex("4a3b2f"),
+            sun = KS.Hex("ffb070"), sunIntensity = 1.45f, sunEuler = new Vector3(22, -60, 0), tuft = KS.Hex("6a9a3a"), fogStart = 50, fogEnd = 160
         };
 
         public static readonly ArenaMapDef[] All =
         {
-            new ArenaMapDef { id = "moonfall", name = "Moonfall Sanctum", subtitle = "The ruined moon temple of the Whispering Woods",
+            new ArenaMapDef { id = "moonfall", name = "Moonfall Sanctum", subtitle = "The Celestial Dragon Sanctum beneath the moon temple",
                 tip = "Break line of sight behind a pillar to vanish again.", sky = "night", ambience = "night",
-                theme = MoonNight, accent = KS.Hex("8fd0ff"), style = 0 },
-            new ArenaMapDef { id = "pawhaven", name = "Pawhaven Square", subtitle = "The siege square, rebuilt as a fighting pit",
-                tip = "Slay the Brute first: +20% damage while you hold your own half.", sky = "dusk", ambience = "village",
-                theme = LevelBuilder.Village, accent = KS.Hex("ffcf6b"), style = 1 },
+                prop = "DragonSanctum", scale = 54f, ringR = 25f, backdrop = "Temple", wallModel = "TempleWall",
+                theme = MoonNight, accent = KS.Hex("8fd0ff"), light = new Color(0.6f, 0.75f, 1f) },
+            new ArenaMapDef { id = "pawhaven", name = "Pawhaven Square", subtitle = "Gnasher's poisoned square, rebuilt as a fighting pit",
+                tip = "Slay your Brute first: +20% damage while you hold your own half.", sky = "dusk", ambience = "village",
+                prop = "GnasherArena", scale = 56f, ringR = 21f, backdrop = "Pawhaven", wallModel = "VillageWall",
+                theme = Sunset, accent = KS.Hex("ffcf6b"), light = new Color(1f, 0.8f, 0.55f) },
             new ArenaMapDef { id = "frostpeak", name = "Frostpeak Summit", subtitle = "Where Aldric chained the dragon",
                 tip = "Battle Shout reveals hidden rogues within 10 yards.", sky = "day", ambience = "wind",
-                theme = LevelBuilder.Mountain, accent = KS.Hex("cfe8ff"), style = 2 },
+                prop = "MountainArena", scale = 56f, yaw = 180f, ringR = 22f, backdrop = "Mountain", wallModel = "WallSegment",
+                theme = LevelBuilder.Mountain, accent = KS.Hex("cfe8ff"), light = new Color(0.85f, 0.92f, 1f) },
             new ArenaMapDef { id = "gnawrath", name = "Throne of Gnawrath", subtitle = "The rat king's hall, now a gladiator ring",
                 tip = "Crossing into enemy territory removes the Brute's Might.", sky = "dark", ambience = "castle",
-                theme = LevelBuilder.Castle, accent = KS.Hex("b77bff"), style = 3 },
+                prop = "ThroneArena", scale = 56f, ringR = 21f, backdrop = "Castle", wallModel = "WallSegment",
+                theme = LevelBuilder.Castle, accent = KS.Hex("b77bff"), light = new Color(0.75f, 0.45f, 1f), lightIntensity = 0.9f },
         };
 
         public static Texture2D LoadingArt(ArenaMapDef m) => Resources.Load<Texture2D>("Arena/Loading_" + m.id);
@@ -87,274 +105,194 @@ namespace KediSovalye.PvP
         // ------------------------------------------------------------------ Kurulum
         public static ArenaLayout Build(Transform parent, ArenaMapDef m, Vector3 c)
         {
-            var L = new ArenaLayout { center = c, ringR = RingR, pillarR = PillarRadius };
             var root = KS.Node("Arena_" + m.id, parent, Vector3.zero);
             root.position = c;
-            L.root = root;
-            var r = new KS.Rng(900 + m.style * 37);
-
             LevelBuilder.ApplyTheme(m.theme);
             World.Clear();
-            World.Bounds = new Rect(c.x - RingR - 12f, c.z - RingR - RoomDepth - 4f, (RingR + 12f) * 2f, (RingR + RoomDepth + 4f) * 2f);
+            float R = m.ringR;
 
-            // Zemin: dokulu Terrain + ortada taş döşeli savaş alanı (yol dokusu)
-            LevelBuilder.ArenaGround(root, c, (RingR + RoomDepth + 30f) * 2f, 640 + m.style, RingR + 0.8f);
-            var th = m.theme;
-            KS.Part(root, MeshGen.Ground(260, 260, 2), Mat.Lit(Color.Lerp(th.grassA, Color.black, 0.35f), 0, 0.05f), c + new Vector3(0, -0.6f, 0), Vector3.one, shadows: false, name: "DisZemin");
-
-            var stone = StoneMat(m.style);
-            var accent = m.accent;
-
-            // Kenar: alçak taş korkuluk halkası (kapı boşlukları açık) + sınır engelleri
-            for (int i = 0; i < 72; i++)
+            // 1) Hikâyedeki 3D arena modeli (iyice büyütülmüş)
+            var go = Props.Decor(m.prop, root, c, m.yaw, m.scale);
+            float gy = 0f;
+            if (go != null)
             {
-                float a = i / 72f * Mathf.PI * 2f;
-                var p = c + new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)) * (RingR + 1f);
-                if (Mathf.Abs(p.x - c.x) < DoorHalfW + 0.6f) continue;   // kuzey/güney kapıları
-                World.Add(p, 1.2f);
-                if (i % 2 == 0) KS.Part(root, KS.Cube, stone, p + Vector3.up * 0.6f, new Vector3(2.3f, 1.2f, 0.9f), new Vector3(0, a * Mathf.Rad2Deg, 0));
+                if (m.prop == "DragonSanctum") go.transform.position -= go.transform.rotation * new Vector3(0f, 0f, 0.093f) * m.scale;   // yürünen platform modelin merkezinden kaymış
+                var cols = new List<MeshCollider>();
+                foreach (var mf in go.GetComponentsInChildren<MeshFilter>())
+                    if (mf.sharedMesh != null) { var mc = mf.gameObject.AddComponent<MeshCollider>(); mc.sharedMesh = mf.sharedMesh; cols.Add(mc); }
+                Physics.SyncTransforms();
+                // Zemin: merkezin çevresine yukarıdan ışın, ortanca yükseklik y=0'a
+                var hs = new List<float>();
+                for (int i = 0; i < 13; i++)
+                {
+                    var o = c + (i == 0 ? Vector3.zero : Quaternion.Euler(0, i * 30f, 0) * Vector3.forward * m.scale * (i % 2 == 0 ? 0.08f : 0.16f));
+                    if (Physics.Raycast(o + Vector3.up * m.scale, Vector3.down, out var hit, m.scale * 2f)) hs.Add(hit.point.y);
+                }
+                if (hs.Count > 0) { hs.Sort(); go.transform.position += Vector3.down * hs[hs.Count / 2]; gy = hs.Count < 3 ? 0f : -0.35f; }
+                Physics.SyncTransforms();
+                // Duvar yarıçapı: bel hizasında 24 yöne ışın, ilk dik yüzey (halka duvarın biraz içine)
+                var wall = new List<float>();
+                for (int i = 0; i < 24; i++)
+                {
+                    var dir = Quaternion.Euler(0, i * 15f, 0) * Vector3.forward;
+                    var o = c + Vector3.up * 1.0f + dir * 2.5f;
+                    var hitsAll = Physics.RaycastAll(o, dir, R * 2f);
+                    System.Array.Sort(hitsAll, (x, y) => x.distance.CompareTo(y.distance));
+                    foreach (var wh in hitsAll) if (Mathf.Abs(wh.normal.y) < 0.5f) { wall.Add(wh.distance + 2.5f); break; }
+                }
+                if (wall.Count >= 10)
+                {
+                    wall.Sort();
+                    float wr = wall[wall.Count / 3];
+                    if (wr >= R * 0.5f && wr - 1f < R - 1.5f) R = Mathf.Max(14f, wr - 1f);
+                    Debug.Log($"[PvP] {m.prop}: halka {R:0.0} m (ölçülen duvar {wr:0.0} m)");
+                }
+                foreach (var col in cols) Object.Destroy(col);
+                bool covers = LevelBuilder.ArenaOuter(root, c + Vector3.up * (gy - 0.03f), m.prop, m.scale * 7f);
+                if (!covers) LevelBuilder.ArenaGround(root, c + Vector3.up * gy, m.scale * 1.05f, 515);
             }
-            KS.Part(root, MeshGen.Ring(RingR - 0.15f, RingR + 0.25f, 96), Mat.FxAdd(new Color(accent.r, accent.g, accent.b, 0.35f)), c + Vector3.up * 0.05f, Vector3.one, new Vector3(90, 0, 0), shadows: false, name: "SinirIsigi");
+            else
+            {
+                // Model yoksa: koddan ay tapınağı avlusu
+                LevelBuilder.MoonTempleArena(root, c, R, 412);
+                LevelBuilder.ArenaGround(root, c, (R + 30f) * 2f, 515, R + 1.5f);
+            }
 
-            // Yarı alan çizgisi (doğu-batı) + ortada ay mührü
-            KS.Part(root, KS.Cube, Mat.FxAdd(new Color(accent.r, accent.g, accent.b, 0.55f)), c + Vector3.up * 0.05f, new Vector3(RingR * 2f - 1f, 0.02f, 0.16f), shadows: false, name: "OrtaCizgi");
-            KS.Part(root, MeshGen.Ring(2.6f, 2.85f, 64), Mat.FxAdd(new Color(accent.r, accent.g, accent.b, 0.8f)), c + Vector3.up * 0.06f, Vector3.one, new Vector3(90, 0, 0), shadows: false);
-            KS.Part(root, KS.Quad, Mat.FxAdd(new Color(accent.r, accent.g, accent.b, 0.35f), Tex.SoftDot()), c + Vector3.up * 0.07f, Vector3.one * 7f, new Vector3(90, 0, 0), shadows: false);
-            // Takım yarıları: güney altın, kuzey mor (hafif ışıltı)
-            KS.Part(root, MeshGen.Arc(RingR - 1.2f, RingR - 0.3f, 100f, 260f, 48), Mat.FxAdd(new Color(1f, 0.8f, 0.35f, 0.35f)), c + Vector3.up * 0.06f, Vector3.one, shadows: false, name: "AltinYari");
-            KS.Part(root, MeshGen.Arc(RingR - 1.2f, RingR - 0.3f, -80f, 80f, 48), Mat.FxAdd(new Color(0.7f, 0.45f, 1f, 0.35f)), c + Vector3.up * 0.06f, Vector3.one, shadows: false, name: "MorYari");
+            var L = new ArenaLayout { root = root, center = c, ringR = R, pillarR = PillarRadius };
+            World.Bounds = new Rect(c.x - R - 3f, c.z - R - 3f, (R + 3f) * 2f, (R + 3f) * 2f);
+            for (int i = 0; i < 72; i++) { float a = i / 72f * Mathf.PI * 2; World.Add(c + new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)) * (R + 0.9f), 1.2f); }
 
-            // 4 köşe sütunu (kalın: arkasına saklanılır)
+            // Işıklar (karanlık sahne olmasın)
+            foreach (var p0 in new[] { new Vector3(-1, 0, 0), new Vector3(1, 0, 0), new Vector3(0, 0, 1), new Vector3(0, 0, -1), new Vector3(0.7f, 0, 0.7f), new Vector3(-0.7f, 0, -0.7f) })
+            {
+                var l = new GameObject("arenaIsigi").AddComponent<Light>(); l.transform.SetParent(root, false);
+                l.transform.position = c + p0 * (R * 0.6f) + Vector3.up * 4f;
+                l.type = LightType.Point; l.color = m.light; l.range = R * 0.95f; l.intensity = m.lightIntensity; l.shadows = LightShadows.None;
+            }
+            var top = new GameObject("arenaTepeIsigi").AddComponent<Light>();
+            top.transform.SetParent(root, false); top.transform.position = c + Vector3.up * 16f;
+            top.type = LightType.Point; top.color = Color.Lerp(Color.white, m.accent, 0.25f); top.range = R * 1.6f; top.intensity = 1.1f; top.shadows = LightShadows.None;
+            LevelBuilder.Backdrop(KS.Node("ArkaPlan", root, Vector3.zero), m.backdrop, R * 3.6f, 55f);
+
+            var stone = StoneMat(m.id);
+            // 2) 4 eşit saklanma sütunu (köşegenlerde)
             foreach (var deg in new[] { 45f, 135f, 225f, 315f })
             {
-                var p = c + Quaternion.Euler(0, deg, 0) * Vector3.forward * PillarDist;
-                BigPillar(root, p, stone, accent, m.style);
+                var p = c + Quaternion.Euler(0, deg, 0) * Vector3.forward * (R * 0.52f);
+                BigPillar(root, p, stone, m.accent, m.id);
                 World.Add(p, PillarRadius);
                 L.pillars.Add(p);
             }
-
-            // Bekleme odaları ve kapılar
-            L.gateSouth = Room(root, c, -1, stone, KS.Hex("ffcf6b"), m.style, out L.spawnSouth);
-            L.gateNorth = Room(root, c, 1, stone, KS.Hex("b77bff"), m.style, out L.spawnNorth);
-
-            // Minyon noktaları: Brute ortada, küçükler doğu/batı kanatta
-            L.bruteSpot = c;
-            L.minionEast = c + new Vector3(RingR - 5f, 0, 0);
-            L.minionWest = c - new Vector3(RingR - 5f, 0, 0);
-            foreach (var p in new[] { L.minionEast, L.minionWest })
+            // 3) Başlangıç odaları (arenanın iki ucunda, içeride; parmaklık merkeze bakar)
+            L.gateSouth = Room(root, c, R, -1, stone, KS.Hex("ffcf6b"), m.wallModel, out L.spawnSouth);
+            L.gateNorth = Room(root, c, R, 1, stone, KS.Hex("b77bff"), m.wallModel, out L.spawnNorth);
+            // 4) Orta çizgi + ay bariyeri
+            L.barrier = ArenaBarrier.Build(root, c, R, m.accent);
+            // 5) Minyon noktaları: her yarıda grup, iki yandan toplu giriş
+            L.packSouth = c + new Vector3(0, 0, -R * 0.36f);
+            L.packNorth = c + new Vector3(0, 0, R * 0.36f);
+            L.entrySouth = new[] { c + new Vector3(-(R - 3f), 0, -R * 0.3f), c + new Vector3(R - 3f, 0, -R * 0.3f) };
+            L.entryNorth = new[] { c + new Vector3(-(R - 3f), 0, R * 0.3f), c + new Vector3(R - 3f, 0, R * 0.3f) };
+            foreach (var e in new[] { L.entrySouth[0], L.entrySouth[1], L.entryNorth[0], L.entryNorth[1] })
             {
-                KS.Part(root, MeshGen.Ring(1.3f, 1.55f, 48), Mat.FxAdd(new Color(0.6f, 1f, 0.5f, 0.55f)), p + Vector3.up * 0.06f, Vector3.one, new Vector3(90, 0, 0), shadows: false);
+                KS.Part(root, MeshGen.Ring(1.4f, 1.7f, 48), Mat.FxAdd(new Color(0.75f, 0.55f, 1f, 0.6f)), e + Vector3.up * 0.06f, Vector3.one, new Vector3(90, 0, 0), shadows: false, name: "minyonKapisi");
+                Fx.Loop(root, e + Vector3.up * 0.2f, new Color(0.75f, 0.55f, 1f, 0.7f), 10, 0.4f, 0.15f, 1.2f, -0.4f, 1.2f, true);
             }
-
-            // Kenar ışıkları (karanlık sahne olmasın)
-            for (int i = 0; i < 8; i++)
-            {
-                float a = (i * 45f + 22.5f) * Mathf.Deg2Rad;
-                var p = c + new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)) * (RingR + 2.2f);
-                Brazier(root, p, accent, m.style);
-            }
-            var top = new GameObject("arenaTepeIsigi").AddComponent<Light>();
-            top.transform.SetParent(root, false); top.transform.position = c + Vector3.up * 14f;
-            top.type = LightType.Point; top.color = Color.Lerp(Color.white, accent, 0.3f); top.range = 40f; top.intensity = 1.3f; top.shadows = LightShadows.None;
-
-            // Haritaya özel çevre
-            switch (m.style)
-            {
-                case 0: DecorTemple(root, c, r, accent); break;
-                case 1: DecorVillage(root, c, r); break;
-                case 2: DecorSummit(root, c, r); break;
-                default: DecorThrone(root, c, r, accent); break;
-            }
-            LevelBuilder.Backdrop(KS.Node("ArkaPlan", root, Vector3.zero), m.style == 1 ? "Pawhaven" : m.style == 2 ? "Mountain" : m.style == 3 ? "Castle" : "Temple", 90f, 50f);
+            L.ringR = R;
             return L;
         }
 
-        static Material StoneMat(int style)
+        static Material StoneMat(string id)
         {
-            var (a, b, seed) = style switch
+            var (a, b, seed) = id switch
             {
-                0 => (KS.Hex("8f9aa8"), KS.Hex("c7ced8"), 71),
-                1 => (KS.Hex("8a7a66"), KS.Hex("bfae94"), 72),
-                2 => (KS.Hex("7a7f88"), KS.Hex("b8bec8"), 73),
+                "moonfall" => (KS.Hex("8f9aa8"), KS.Hex("c7ced8"), 71),
+                "pawhaven" => (KS.Hex("8a7a66"), KS.Hex("bfae94"), 72),
+                "frostpeak" => (KS.Hex("7a7f88"), KS.Hex("b8bec8"), 73),
                 _ => (KS.Hex("4a4552"), KS.Hex("7c7584"), 74),
             };
             return Mat.Lit(Color.white, 0.05f, 0.22f, default, Tex.Stone(seed, a, b, 4), new Vector2(1, 2));
         }
 
-        /// <summary>Saklanma sütunu: geniş kaide, kalın gövde, parlayan rün bandı, başlık.</summary>
-        static void BigPillar(Transform root, Vector3 p, Material stone, Color accent, int style)
+        /// <summary>Saklanma sütunu: geniş kaide, kalın gövde, parlayan rün bantları, başlık, sancak.</summary>
+        static void BigPillar(Transform root, Vector3 p, Material stone, Color accent, string id)
         {
             var t = KS.Node("ArenaSutunu", root, Vector3.zero); t.position = p;
-            float h = style == 3 ? 9f : 7.5f;
-            KS.Part(t, KS.Cube, stone, new Vector3(0, 0.35f, 0), new Vector3(4.2f, 0.7f, 4.2f), new Vector3(0, 45, 0));
-            KS.Part(t, KS.Cylinder, stone, new Vector3(0, 0.9f, 0), new Vector3(3.9f, 0.3f, 3.9f));
-            KS.Part(t, KS.Cylinder, stone, new Vector3(0, h / 2f + 0.6f, 0), new Vector3(3.2f, h / 2f, 3.2f));
-            KS.Part(t, KS.Cylinder, stone, new Vector3(0, h + 0.8f, 0), new Vector3(3.8f, 0.35f, 3.8f));
-            KS.Part(t, KS.Cube, stone, new Vector3(0, h + 1.25f, 0), new Vector3(4.2f, 0.5f, 4.2f), new Vector3(0, 45, 0));
+            float h = 8f;
+            var model = Props.Fit("Pillar", t, p, 0f, h + 1f);
+            if (model != null)
+            {
+                // Tripo sütun modeli ince: saklanmaya yetecek kalınlığa genişlet (boy aynı)
+                var b = Props.BoundsOf(model);
+                float w = Mathf.Max(b.size.x, b.size.z);
+                if (w > 0.01f) { var s = model.transform.localScale; float k = 3.3f / w; model.transform.localScale = new Vector3(s.x * k, s.y, s.z * k); }
+            }
+            else
+            {
+                KS.Part(t, KS.Cylinder, stone, new Vector3(0, h / 2f + 0.6f, 0), new Vector3(3.2f, h / 2f, 3.2f));
+                KS.Part(t, KS.Cylinder, stone, new Vector3(0, h + 0.8f, 0), new Vector3(3.8f, 0.35f, 3.8f));
+            }
+            KS.Part(t, KS.Cube, stone, new Vector3(0, 0.35f, 0), new Vector3(4.3f, 0.7f, 4.3f), new Vector3(0, 45, 0));
+            KS.Part(t, KS.Cylinder, stone, new Vector3(0, 0.85f, 0), new Vector3(3.9f, 0.25f, 3.9f));
             var glow = Mat.Lit(accent, 0, 0.6f, accent * 1.6f);
-            KS.Part(t, KS.Cylinder, glow, new Vector3(0, 2.6f, 0), new Vector3(3.26f, 0.08f, 3.26f), shadows: false);
-            KS.Part(t, KS.Cylinder, glow, new Vector3(0, h - 0.6f, 0), new Vector3(3.26f, 0.08f, 3.26f), shadows: false);
-            if (style == 1) Props.Banner(t, new Vector3(0, 0, -1.75f), 180f, KS.Hex("c9302c"));
-            if (style == 3) Props.Banner(t, new Vector3(0, 0, -1.75f), 180f, KS.Hex("6b2fa0"));
+            KS.Part(t, MeshGen.Torus(1.72f, 0.06f, 48, 6), glow, new Vector3(0, 2.4f, 0), Vector3.one, shadows: false);
+            KS.Part(t, MeshGen.Torus(1.72f, 0.06f, 48, 6), glow, new Vector3(0, 6.2f, 0), Vector3.one, shadows: false);
+            var l = new GameObject("sutunIsigi").AddComponent<Light>(); l.transform.SetParent(t, false); l.transform.localPosition = new Vector3(0, 2.6f, 0);
+            l.type = LightType.Point; l.color = accent; l.range = 5f; l.intensity = 1.1f; l.shadows = LightShadows.None;
         }
 
-        /// <summary>Bir yandaki bekleme odası: üç duvar, kapı kemeri, demir parmaklıklı kapı.</summary>
-        static ArenaGate Room(Transform root, Vector3 c, int side, Material stone, Color teamColor, int style, out Vector3 spawn)
+        /// <summary>Başlangıç odası (arenanın içinde, ucunda): iki yan duvar + ön duvar, ortasında parmaklıklı kapı.</summary>
+        static ArenaGate Room(Transform root, Vector3 c, float R, int side, Material stone, Color teamColor, string wallModel, out Vector3 spawn)
         {
-            float z0 = c.z + side * (RingR + 0.6f), z1 = c.z + side * (RingR + 0.6f + RoomDepth);
+            float zBack = c.z + side * (R - 0.3f), zFront = c.z + side * (R - RoomDepth);
             float x0 = c.x - RoomHalfW, x1 = c.x + RoomHalfW;
             var t = KS.Node(side < 0 ? "GuneyOdasi" : "KuzeyOdasi", root, Vector3.zero);
             void WallSeg(Vector3 a, Vector3 b, float h)
             {
                 World.AddLine(a, b, 0.65f);
-                CastleKit.Wall(t, a, b, h, true);
+                if (!Props.Segmented(wallModel, t, a, b, h)) CastleKit.Wall(t, a, b, h, true);
             }
-            WallSeg(new Vector3(x0, 0, z0), new Vector3(x0, 0, z1), 4.5f);
-            WallSeg(new Vector3(x1, 0, z0), new Vector3(x1, 0, z1), 4.5f);
-            WallSeg(new Vector3(x0, 0, z1), new Vector3(x1, 0, z1), 4.5f);
-            WallSeg(new Vector3(x0, 0, z0), new Vector3(c.x - DoorHalfW - 0.4f, 0, z0), 4.5f);
-            WallSeg(new Vector3(c.x + DoorHalfW + 0.4f, 0, z0), new Vector3(x1, 0, z0), 4.5f);
-            // Oda zemini (taş) + takım rengi hazırlık dairesi
-            float zm = (z0 + z1) * 0.5f;
+            WallSeg(new Vector3(x0, 0, zBack), new Vector3(x0, 0, zFront), 4.2f);
+            WallSeg(new Vector3(x1, 0, zBack), new Vector3(x1, 0, zFront), 4.2f);
+            WallSeg(new Vector3(x0, 0, zFront), new Vector3(c.x - DoorHalfW - 0.35f, 0, zFront), 4.2f);
+            WallSeg(new Vector3(c.x + DoorHalfW + 0.35f, 0, zFront), new Vector3(x1, 0, zFront), 4.2f);
+            float zm = (zBack + zFront) * 0.5f;
             KS.Part(t, KS.Cube, stone, new Vector3(c.x, 0.03f, zm), new Vector3(RoomHalfW * 2f, 0.06f, RoomDepth), shadows: false, name: "OdaZemini");
-            spawn = new Vector3(c.x, 0, c.z + side * (RingR + 0.6f + RoomDepth * 0.55f));
-            KS.Part(t, MeshGen.Ring(1.6f, 1.85f, 48), Mat.FxAdd(new Color(teamColor.r, teamColor.g, teamColor.b, 0.7f)), spawn + Vector3.up * 0.08f, Vector3.one, new Vector3(90, 0, 0), shadows: false);
-            // Oda ışığı + iki meşale
+            spawn = new Vector3(c.x, 0, c.z + side * (R - RoomDepth * 0.42f));
+            KS.Part(t, MeshGen.Ring(1.5f, 1.75f, 48), Mat.FxAdd(new Color(teamColor.r, teamColor.g, teamColor.b, 0.7f)), spawn + Vector3.up * 0.08f, Vector3.one, new Vector3(90, 0, 0), shadows: false);
             var l = new GameObject("odaIsigi").AddComponent<Light>(); l.transform.SetParent(t, false); l.transform.position = spawn + Vector3.up * 4f;
-            l.type = LightType.Point; l.color = Color.Lerp(Color.white, teamColor, 0.4f); l.range = 13; l.intensity = 1.8f; l.shadows = LightShadows.None;
-            foreach (var sx in new[] { -1f, 1f })
-                Fx.Loop(t, new Vector3(c.x + sx * (RoomHalfW - 0.9f), 2.6f, z1 - side * 0.9f), new Color(1f, 0.7f, 0.35f), 22, 0.5f, 0.3f, 0.8f, -0.5f, 0.2f, true);
-            Props.Banner(t, new Vector3(c.x - 2.5f, 0, z1 - side * 1.2f), side < 0 ? 0f : 180f, teamColor);
-            Props.Banner(t, new Vector3(c.x + 2.5f, 0, z1 - side * 1.2f), side < 0 ? 0f : 180f, teamColor);
+            l.type = LightType.Point; l.color = Color.Lerp(Color.white, teamColor, 0.4f); l.range = 11; l.intensity = 1.8f; l.shadows = LightShadows.None;
+            Props.Banner(t, new Vector3(x0 + 0.9f, 0, zm), 90f, teamColor);
+            Props.Banner(t, new Vector3(x1 - 0.9f, 0, zm), -90f, teamColor);
 
             // Kapı kemeri
-            var archMat = stone;
             foreach (var sx in new[] { -1f, 1f })
-                KS.Part(t, KS.Cube, archMat, new Vector3(c.x + sx * (DoorHalfW + 0.4f), 3f, z0), new Vector3(1.1f, 6f, 1.6f));
-            KS.Part(t, KS.Cube, archMat, new Vector3(c.x, 6.2f, z0), new Vector3(DoorHalfW * 2f + 1.9f, 1f, 1.7f));
-            KS.Part(t, KS.Cube, Mat.Lit(teamColor, 0, 0.5f, teamColor * 1.3f), new Vector3(c.x, 6.2f, z0 - side * 0.86f), new Vector3(1.2f, 0.6f, 0.06f), shadows: false);
+                KS.Part(t, KS.Cube, stone, new Vector3(c.x + sx * (DoorHalfW + 0.35f), 2.9f, zFront), new Vector3(1f, 5.8f, 1.5f));
+            KS.Part(t, KS.Cube, stone, new Vector3(c.x, 6f, zFront), new Vector3(DoorHalfW * 2f + 1.8f, 0.9f, 1.6f));
+            KS.Part(t, KS.Cube, Mat.Lit(teamColor, 0, 0.5f, teamColor * 1.3f), new Vector3(c.x, 6f, zFront - side * 0.81f), new Vector3(1.1f, 0.55f, 0.05f), shadows: false);
+            foreach (var sx in new[] { -1f, 1f })
+                Fx.Loop(t, new Vector3(c.x + sx * (DoorHalfW + 0.35f), 4.3f, zFront - side * 0.9f), new Color(1f, 0.7f, 0.35f), 18, 0.5f, 0.28f, 0.8f, -0.5f, 0.15f, true);
 
             // Parmaklıklı kapı
             var gateRoot = KS.Node("Kapi", t, Vector3.zero);
-            gateRoot.position = new Vector3(c.x, 0, z0);
+            gateRoot.position = new Vector3(c.x, 0, zFront);
             var iron = Mat.Lit(KS.Hex("2b2a30"), 0.8f, 0.45f);
-            for (float x = -DoorHalfW; x <= DoorHalfW + 0.01f; x += 0.45f)
+            for (float x = -DoorHalfW; x <= DoorHalfW + 0.01f; x += 0.42f)
+            {
                 KS.Part(gateRoot, KS.Cylinder, iron, new Vector3(x, 2.75f, 0), new Vector3(0.12f, 2.75f, 0.12f));
+                KS.Part(gateRoot, MeshGen.Cone(4, 0.12f, 0.35f), iron, new Vector3(x, 0.0f, 0), Vector3.one, new Vector3(180, 0, 0));
+            }
             foreach (var y in new[] { 1.2f, 3.2f, 5.1f })
                 KS.Part(gateRoot, KS.Cube, iron, new Vector3(0, y, 0), new Vector3(DoorHalfW * 2f + 0.2f, 0.16f, 0.16f));
-            for (float x = -DoorHalfW; x <= DoorHalfW + 0.01f; x += 0.45f)
-                KS.Part(gateRoot, MeshGen.Cone(4, 0.12f, 0.35f), iron, new Vector3(x, 0.0f, 0), Vector3.one, new Vector3(180, 0, 0));
-            // Kapalıyken parlayan büyü perdesi
-            var veil = KS.Part(gateRoot, KS.Cube, Mat.FxAdd(new Color(teamColor.r, teamColor.g, teamColor.b, 0.25f)), new Vector3(0, 2.75f, 0), new Vector3(DoorHalfW * 2f, 5.5f, 0.05f), shadows: false, name: "perde");
+            var veil = KS.Part(gateRoot, KS.Cube, Mat.FxAdd(new Color(teamColor.r, teamColor.g, teamColor.b, 0.22f)), new Vector3(0, 2.75f, 0), new Vector3(DoorHalfW * 2f, 5.5f, 0.05f), shadows: false, name: "perde");
             var gate = gateRoot.gameObject.AddComponent<ArenaGate>();
             gate.veil = veil;
-            gate.obstacles = World.AddLine(new Vector3(c.x - DoorHalfW, 0, z0), new Vector3(c.x + DoorHalfW, 0, z0), 0.6f, gate);
+            gate.obstacles = World.AddLine(new Vector3(c.x - DoorHalfW, 0, zFront), new Vector3(c.x + DoorHalfW, 0, zFront), 0.6f, gate);
             return gate;
-        }
-
-        static void Brazier(Transform root, Vector3 p, Color accent, int style)
-        {
-            var fire = style == 0 ? accent : style == 3 ? KS.Hex("b77bff") : new Color(1f, 0.62f, 0.25f);
-            float fy = 1.3f;
-            if (Props.Fit("Torch", root, p, 0f, 3.2f) != null) fy = 3.05f;
-            else
-            {
-                var s = Mat.Lit(KS.Hex("3a3640"), 0.6f, 0.4f);
-                KS.Part(root, KS.Cylinder, s, p + Vector3.up * 0.55f, new Vector3(0.5f, 0.55f, 0.5f));
-                KS.Part(root, KS.Cylinder, s, p + Vector3.up * 1.15f, new Vector3(1.1f, 0.1f, 1.1f));
-            }
-            Fx.Loop(root, p + Vector3.up * fy, fire, 28, 0.6f, 0.35f, 0.9f, -0.6f, 0.3f, true);
-            var l = new GameObject("mangal").AddComponent<Light>(); l.transform.SetParent(root, false); l.transform.position = p + Vector3.up * (fy + 0.6f);
-            l.type = LightType.Point; l.color = fire; l.range = 11; l.intensity = 1.7f; l.shadows = LightShadows.None;
-            World.Add(p, 0.6f);
-        }
-
-        static Vector3 P(Vector3 c, float deg, float rad) => c + new Vector3(Mathf.Sin(deg * Mathf.Deg2Rad), 0, Mathf.Cos(deg * Mathf.Deg2Rad)) * rad;
-        static bool NearRoom(float deg) => Mathf.Abs(Mathf.DeltaAngle(deg, 0f)) < 26f || Mathf.Abs(Mathf.DeltaAngle(deg, 180f)) < 26f;
-
-        static void DecorTemple(Transform root, Vector3 c, KS.Rng r, Color moon)
-        {
-            for (int i = 0; i < 16; i++)
-            {
-                float a = i * 22.5f + 11f;
-                if (NearRoom(a)) continue;
-                Props.Pillar(root, P(c, a, RingR + 4f), r, r.Range(5f, 7f), r.Next() < 0.35f);
-            }
-            var crystal = Mat.Lit(moon, 0.2f, 0.9f, moon * 1.4f);
-            foreach (var a in new[] { 60f, 120f, 240f, 300f })
-            {
-                var p = P(c, a, RingR + 7f);
-                for (int k = 0; k < 5; k++)
-                {
-                    float h = r.Range(1f, 2.8f);
-                    KS.Part(root, MeshGen.Prism(0.5f, 0.5f, h), crystal, p + new Vector3(r.Range(-1f, 1f), h * 0.4f, r.Range(-1f, 1f)), Vector3.one, new Vector3(r.Range(-20f, 20f), r.Range(0f, 360f), r.Range(-20f, 20f)), shadows: false);
-                }
-            }
-            for (int i = 0; i < 34; i++)
-            {
-                float a = i * (360f / 34f) + r.Range(-4f, 4f);
-                Props.Tree(root, P(c, a, RingR + 14f + r.Range(0f, 6f)), r, r.Next() < 0.5f, KS.Hex("3f6d5a"));
-            }
-            Fx.Loop(root, c + Vector3.up * 3f, new Color(moon.r, moon.g, moon.b, 0.6f), 30, 0.12f, 0.08f, 6f, 0.05f, RingR, true);
-        }
-
-        static void DecorVillage(Transform root, Vector3 c, KS.Rng r)
-        {
-            for (int i = 0; i < 12; i++)
-            {
-                float a = i * 30f + 15f;
-                if (NearRoom(a)) continue;
-                var p = P(c, a, RingR + 4.5f);
-                Props.Banner(root, p, a + 180f, i % 2 == 0 ? KS.Hex("c9302c") : KS.Hex("e2bd6a"));
-                if (Props.Fit(i % 2 == 0 ? "Barrel" : "Crate", root, P(c, a + 6f, RingR + 3.5f), r.Range(0f, 360f), 1.1f) != null) World.Add(P(c, a + 6f, RingR + 3.5f), 0.6f);
-            }
-            for (int i = 0; i < 10; i++)
-            {
-                float a = i * 36f + 18f;
-                if (NearRoom(a)) continue;
-                if (Props.Fit("House", root, P(c, a, RingR + 12f), a + 180f, 7f) == null) Props.Rock(root, P(c, a, RingR + 12f), r, 2.5f, false);
-            }
-            for (int i = 0; i < 30; i++) Props.Tree(root, P(c, i * 12f + r.Range(-4f, 4f), RingR + 20f + r.Range(0f, 6f)), r, false);
-        }
-
-        static void DecorSummit(Transform root, Vector3 c, KS.Rng r)
-        {
-            var snow = Mat.Lit(KS.Hex("eef4ff"), 0f, 0.35f);
-            for (int i = 0; i < 26; i++)
-            {
-                var p = P(c, r.Range(0f, 360f), r.Range(RingR + 2f, RingR + 10f));
-                KS.Part(root, KS.Sphere, snow, p + Vector3.up * 0.02f, new Vector3(r.Range(1.5f, 3.5f), 0.18f, r.Range(1.2f, 2.8f)), new Vector3(0, r.Range(0f, 360f), 0), shadows: false);
-            }
-            for (int i = 0; i < 20; i++)
-            {
-                float a = i * 18f + r.Range(-5f, 5f);
-                if (!NearRoom(a)) Props.Rock(root, P(c, a, RingR + r.Range(6f, 9f)), r, r.Range(1.5f, 3f), false);
-                Props.Rock(root, P(c, a + 9f, RingR + r.Range(16f, 20f)), r, r.Range(4f, 6f), false);
-                Props.Tree(root, P(c, a + 4f, RingR + r.Range(22f, 28f)), r, true, KS.Hex("2f4f45"));
-            }
-            Fx.Loop(root, c + Vector3.up * 6f, new Color(1f, 1f, 1f, 0.75f), 60, 0.1f, 0.07f, 5f, 0.4f, RingR + 8f, true);
-        }
-
-        static void DecorThrone(Transform root, Vector3 c, KS.Rng r, Color purple)
-        {
-            // Dış sur halkası (kapı yönleri açık) + kuleler
-            for (int i = 0; i < 12; i++)
-            {
-                float a0 = i * 30f, a1 = a0 + 30f;
-                if (NearRoom(a0 + 15f)) continue;
-                CastleKit.Wall(root, P(c, a0 + 2f, RingR + 8f), P(c, a1 - 2f, RingR + 8f), 6f, true);
-                if (i % 3 == 0) CastleKit.Tower(root, P(c, a0, RingR + 8f), 10f, KS.Hex("4b1d6b"));
-            }
-            for (int i = 0; i < 8; i++)
-            {
-                float a = i * 45f;
-                if (!NearRoom(a)) Props.Banner(root, P(c, a, RingR + 5f), a + 180f, KS.Hex("6b2fa0"));
-            }
-            Fx.Loop(root, c + Vector3.up * 2.5f, new Color(purple.r, purple.g, purple.b, 0.5f), 20, 0.15f, 0.1f, 5f, -0.05f, RingR, true);
         }
     }
 
-    /// <summary>Bekleme odasının parmaklıklı kapısı: geri sayım bitince yere iner, engel kalkar.</summary>
+    /// <summary>Bekleme odasının parmaklıklı kapısı: geri sayım 1'e gelince yere iner, engel kalkar.</summary>
     public class ArenaGate : MonoBehaviour
     {
         public GameObject veil;
@@ -393,6 +331,111 @@ namespace KediSovalye.PvP
                 yield return null;
             }
             transform.localPosition = to;
+        }
+    }
+
+    /// <summary>
+    /// Orta çizgi + ay bariyeri. Çizgi: zemine gömülü koyu taş şerit, iki yanda altın kakma, aralıklarla parlayan ay rünleri
+    /// (sırayla nabız atar), üstünde yumuşak ışıma ve süzülen ay tozu. Bariyer: iki yarının minyonları ölene kadar
+    /// çizginin üstünde yükselen ışık perdesi (geçilmez, görüşü keser); açılınca yere çöker, çizgi kalır.
+    /// </summary>
+    public class ArenaBarrier : MonoBehaviour
+    {
+        public bool IsOpen { get; private set; }
+        List<World.Obstacle> obstacles;
+        readonly List<Material> veilMats = new List<Material>();
+        readonly List<Material> runeMats = new List<Material>();
+        readonly List<Transform> veils = new List<Transform>();
+        Color accent; float len; ParticleSystem motes;
+
+        public static ArenaBarrier Build(Transform root, Vector3 c, float R, Color accent)
+        {
+            var t = KS.Node("OrtaBariyer", root, Vector3.zero); t.position = c;
+            var b = t.gameObject.AddComponent<ArenaBarrier>();
+            b.accent = accent;
+            float L = R * 2f - 0.5f; b.len = L;
+            // Gömülü taş şerit + altın kakma kenarlar
+            var dark = Mat.Lit(Color.white, 0.1f, 0.45f, default, Tex.Stone(91, KS.Hex("2a2c36"), KS.Hex("4a4c5a"), 6), new Vector2(L / 2f, 1));
+            var gold = Mat.Lit(KS.Hex("e2bd6a"), 0.95f, 0.8f, KS.Hex("402800"));
+            KS.Part(t, KS.Cube, dark, new Vector3(0, 0.03f, 0), new Vector3(L, 0.06f, 1.1f), shadows: false, name: "serit");
+            foreach (var sz in new[] { -0.58f, 0.58f })
+                KS.Part(t, KS.Cube, gold, new Vector3(0, 0.05f, sz), new Vector3(L, 0.05f, 0.08f), shadows: false, name: "kakma");
+            // Yumuşak ışıma
+            KS.Part(t, KS.Quad, Mat.FxAdd(new Color(accent.r, accent.g, accent.b, 0.35f), Tex.SoftDot()), new Vector3(0, 0.07f, 0), new Vector3(L, 2.6f, 1f), new Vector3(90, 0, 0), shadows: false, name: "isima");
+            // Ay rünleri: her 2.4 m'de bir hilal + elmas taş
+            int n = Mathf.FloorToInt(L / 2.4f);
+            for (int i = 0; i <= n; i++)
+            {
+                float x = -L / 2f + i * (L / n);
+                var m = new Material(Mat.Lit(accent, 0, 0.7f, accent * 1.2f));
+                b.runeMats.Add(m);
+                KS.Part(t, KS.Cube, m, new Vector3(x, 0.07f, 0), new Vector3(0.42f, 0.04f, 0.42f), new Vector3(0, 45, 0), shadows: false, name: "run");
+                KS.Part(t, MeshGen.Torus(0.26f, 0.035f, 24, 4), gold, new Vector3(x, 0.08f, 0), Vector3.one, shadows: false);
+            }
+            // Ortada büyük ay mührü
+            KS.Part(t, MeshGen.Ring(2.4f, 2.62f, 64), Mat.FxAdd(new Color(accent.r, accent.g, accent.b, 0.85f)), new Vector3(0, 0.07f, 0), Vector3.one, new Vector3(90, 0, 0), shadows: false);
+            KS.Part(t, MeshGen.Torus(2.75f, 0.07f, 64, 6), gold, new Vector3(0, 0.07f, 0), Vector3.one, shadows: false);
+            // Süzülen ay tozu
+            b.motes = Fx.Loop(t, new Vector3(0, 0.4f, 0), new Color(accent.r, accent.g, accent.b, 0.8f), 40, 0.25f, 0.09f, 2.5f, -0.25f, 0.3f, true);
+            var sh = b.motes.shape; sh.shapeType = ParticleSystemShapeType.Box; sh.scale = new Vector3(L, 0.1f, 0.6f);
+
+            // Bariyer perdesi: üst üste iki yumuşak ışık katmanı (yükseklik 6 m)
+            for (int k = 0; k < 2; k++)
+            {
+                var m = new Material(Mat.FxAdd(new Color(accent.r, accent.g, accent.b, 0.3f), Tex.SoftDot()));
+                b.veilMats.Add(m);
+                var v = KS.Part(t, KS.Quad, m, new Vector3(0, 3f, k == 0 ? 0f : 0.05f), new Vector3(L, 6.5f, 1f), shadows: false, name: "perde").transform;
+                b.veils.Add(v);
+                var v2 = KS.Part(t, KS.Quad, m, new Vector3(0, 3f, k == 0 ? 0f : 0.05f), new Vector3(L, 6.5f, 1f), new Vector3(0, 180, 0), shadows: false, name: "perdeArka").transform;
+                b.veils.Add(v2);
+            }
+            b.obstacles = World.AddLine(c + new Vector3(-L / 2f, 0, 0), c + new Vector3(L / 2f, 0, 0), 0.55f, b);
+            return b;
+        }
+
+        void Update()
+        {
+            float t = Time.time;
+            // Rünler sırayla nabız atar (merkezden dışa akan dalga)
+            for (int i = 0; i < runeMats.Count; i++)
+            {
+                float k = 0.6f + 0.6f * Mathf.Max(0f, Mathf.Sin(t * 2.4f - Mathf.Abs(i - runeMats.Count / 2f) * 0.55f));
+                Mat.SetEmission(runeMats[i], accent * (IsOpen ? k * 0.8f : k * 1.6f));
+            }
+            if (!IsOpen)
+                for (int k = 0; k < veilMats.Count; k++)
+                    Mat.SetFxColor(veilMats[k], new Color(accent.r, accent.g, accent.b, 0.22f + 0.08f * Mathf.Sin(t * 1.7f + k * 1.3f)));
+        }
+
+        public void Close()
+        {
+            StopAllCoroutines();
+            IsOpen = false;
+            foreach (var v in veils) if (v) { v.gameObject.SetActive(true); v.localScale = new Vector3(len, 6.5f, 1f); v.localPosition = new Vector3(0, 3f, v.localPosition.z); }
+            if (obstacles != null) foreach (var o in obstacles) o.active = true;
+        }
+
+        public void Open()
+        {
+            if (IsOpen) return;
+            IsOpen = true;
+            if (obstacles != null) foreach (var o in obstacles) o.active = false;
+            StartCoroutine(Collapse());
+        }
+
+        IEnumerator Collapse()
+        {
+            AudioFX.Play("magic", 1f, 0);
+            AudioFX.Play("gate", 0.7f, 0);
+            CameraRig.I?.Shake(0.15f, 0.6f);
+            Fx.Burst(transform.position + Vector3.up * 2f, accent, 80, 6f, 0.35f, 1.4f, -0.3f, true, 6f);
+            for (float k = 0; k < 1f; k += Time.deltaTime / 1.2f)
+            {
+                float h = Mathf.Lerp(6.5f, 0f, KS.EaseInOut(k));
+                foreach (var v in veils) if (v) { v.localScale = new Vector3(len, Mathf.Max(0.01f, h), 1f); v.localPosition = new Vector3(0, h * 0.5f, v.localPosition.z); }
+                yield return null;
+            }
+            foreach (var v in veils) if (v) v.gameObject.SetActive(false);
         }
     }
 }
