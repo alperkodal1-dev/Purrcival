@@ -384,8 +384,11 @@ namespace KediSovalye
         /// ekranı karartıp kahramanı (ve yakındaki dostları) arenaya taşır.
         /// </summary>
         public const float ArenaGrow = 1.3f;
-        protected IEnumerator EnterArena(string prop, string backdrop, Color lightColor, float scale = 60f, float ringR = 21f, bool stayDark = false, Vector3? at = null)
+        protected IEnumerator EnterArena(string prop, string backdrop, Color lightColor, float scale = 60f, float ringR = 21f, bool stayDark = false, Vector3? at = null, Line[] walkIn = null)
         {
+            // Kullanıcı (2.12 gece): ekran birden kararıp ışınlanma olmasın → walkIn verilirse kararma yok: kahraman haritada
+            // yürümeye başlar, kamera arenanın girişine geçer, kahraman kenardan içeri yürürken hikâyeyi bağlayan kısa konuşma.
+            bool walk = walkIn != null && !stayDark;
             var origin = at ?? new Vector3(600f, 0, 0);
             // Kullanıcı (2.12 akşam): boss arenaları kenarlara doğru daha geniş olsun → model ve halka birlikte büyür
             scale *= ArenaGrow; ringR *= ArenaGrow;
@@ -401,7 +404,13 @@ namespace KediSovalye
                    : cave ? CaveArena.Build(transform, origin, ringR, 733)
                    : Props.Decor(prop, transform, origin, prop == "MountainArena" ? 180f : 0f, scale);   // dağ: yüksek kayalar kuzeyde kalsın (kamerayı kapatmasın)
             if (go == null) { arena = null; yield break; }
-            yield return UI.I.FadeTo(1f, 0.45f, Color.black);
+            if (walk)
+            {
+                GameManager.I.Cutscene(true);
+                hero.scriptedDir = hero.transform.forward.Flat().normalized;
+                yield return new WaitForSeconds(1.4f);
+            }
+            else yield return UI.I.FadeTo(1f, 0.45f, Color.black);
             // Zemin yüksekliği: merkezin etrafına yukarıdan ışın at, ortanca değeri al
             var cols = new List<MeshCollider>();
             if (!square) foreach (var mf in go.GetComponentsInChildren<MeshFilter>())   // koddan meydan zaten y=0'da
@@ -461,7 +470,7 @@ namespace KediSovalye
             var bd = KS.Node("ArenaArkaPlan", transform, origin);
             LevelBuilder.Backdrop(bd, backdrop, 70f, 45f);
             // Kahraman ve yakındaki dostlar arenanın güneyine
-            var start = origin + new Vector3(0, 0, -ringR * 0.6f);
+            var start = origin + new Vector3(0, 0, walk ? -(ringR - 1.3f) : -ringR * 0.6f);
             Solidify.Run(go.transform, start);
             // Hareket sınırı arenaya taşınır (yoksa kahraman yürüyünce köy haritasının sınırına geri kıstırılıyordu)
             savedBounds = World.Bounds;
@@ -473,8 +482,28 @@ namespace KediSovalye
             hero.transform.rotation = Quaternion.identity;
             CameraRig.I.SnapTo(hero.transform.position);
             arena = origin;
+            if (walk)
+            {
+                // Kenardan içeri yürüyüş: kamera yandan-arkadan arenanın ortasına bakar; kahraman halkanın %60'ında durur
+                hero.scriptedDir = Vector3.forward;
+                CameraRig.I.Shot(start + new Vector3(-7f, 6f, -10f), start + new Vector3(-6f, 5f, 3f), origin + Vector3.up * 1.5f, 5.5f);
+                var stopZ = origin.z - ringR * 0.6f;
+                StartCoroutine(StopWalkAt(stopZ));
+                yield return Say(walkIn);
+                while (hero.scriptedDir.sqrMagnitude > 0.01f) yield return null;
+                CameraRig.I.EndOrbit(); CameraRig.I.SnapTo(hero.transform.position);
+                GameManager.I.Cutscene(false);
+                yield break;
+            }
             yield return new WaitForSeconds(0.2f);
             if (!stayDark) yield return UI.I.FadeTo(0f, 0.6f, Color.black);
+        }
+
+        IEnumerator StopWalkAt(float z)
+        {
+            float t = 0;
+            while (hero.scriptedDir.sqrMagnitude > 0.01f && hero.unit.Pos.z < z && t < 8f) { t += Time.deltaTime; yield return null; }
+            hero.scriptedDir = Vector3.zero;
         }
 
         /// <summary>Arena içindeki konum (arena yoksa verilen yedek konum).</summary>

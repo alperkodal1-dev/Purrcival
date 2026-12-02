@@ -302,7 +302,9 @@ namespace KediSovalye
                 if (custom != null)
                 {
                     if (custom.weapon != null && !o.elder) CatDaggers(custom, parent, Items.Get(o.swordId), rogue);
-                    if (rogue) { custom.gaitScale = 0.35f; custom.strideMul = 1.0f; }   // gerçekçi oran: hafif çömelik, akıcı adım
+                    if (custom.weapon != null && o.elder) NpcWeapon(custom.weapon, "Elder");
+                    // Kullanıcı (2.12 gece): "çok garip yürüyor" → kedi Mixamo'da riglendi, klipler doğal; koddan çömelme/eğilme/kol açma kapalı
+                    if (rogue) { custom.gaitScale = 0f; custom.strideMul = 1.0f; }
                     if (!o.elder && !rogue) custom.gameObject.AddComponent<CapeStrip>();   // eski chibi kedi: mavi pelerin üçgenleri silinir (yeni modelde pelerin yok)
                     return custom;
                 }
@@ -738,7 +740,11 @@ namespace KediSovalye
         }
 
         /// <summary>Bozulmuş Muhafız (Bölüm II boss'u). Model yoksa null: taş kedi heykeli yedeği kullanılır.</summary>
-        public static Rig Guardian(Transform parent) => TryCustom(parent, "Guardian", 4.6f * BossGrow);   // boss: normallerden belirgin iri
+        public static Rig Guardian(Transform parent)
+        {
+            // Kullanıcı (2.12 gece): Muhafız ve ejderler silahsız kalır
+            return TryCustom(parent, "Guardian", 4.6f * BossGrow);   // boss: normallerden belirgin iri
+        }
 
         /// <summary>Shadewing: Nyxmaw'ın iki ayaklı ejderha muhafızı.</summary>
         public static Rig Shadewing(Transform parent)
@@ -824,6 +830,67 @@ namespace KediSovalye
                     var gold = Mat.Lit(Pal.Gold, 0.95f, 0.75f, KS.Hex("402800"));
                     KS.Part(w, KS.Cylinder, gold, new Vector3(0, 0.3f, 0), new Vector3(0.04f, 0.42f, 0.04f));
                     KS.Part(w, KS.Sphere, Mat.Lit(KS.Hex("c27bff"), 0.1f, 0.95f, KS.Hex("9b30ff") * 3f), new Vector3(0, 0.78f, 0), Vector3.one * 0.13f);
+                    break;
+                // Kullanıcı (2.12 gece): elinde silah olmayan NPC kalmasın
+                case RatKind.Sapanci:   // çatal sapan + deri kayış, kemerde taş
+                    KS.Part(w, KS.Cylinder, wood, new Vector3(0, 0.08f, 0), new Vector3(0.03f, 0.1f, 0.03f));
+                    foreach (var sx in new[] { -1f, 1f })
+                        KS.Part(w, KS.Cylinder, wood, new Vector3(0.05f * sx, 0.24f, 0), new Vector3(0.025f, 0.08f, 0.025f), new Vector3(0, 0, -22f * sx));
+                    KS.Part(w, KS.Cube, Mat.Lit(KS.Hex("4a2f1c"), 0, 0.2f), new Vector3(0, 0.3f, -0.03f), new Vector3(0.13f, 0.015f, 0.05f));
+                    break;
+                case RatKind.Okcu:      // kısa av yayı (dik) + gergin kiriş
+                    for (int i = -3; i <= 3; i++)
+                    {
+                        float a = i * 13f, y = Mathf.Sin(a * Mathf.Deg2Rad) * 0.36f, z = (1f - Mathf.Cos(a * Mathf.Deg2Rad)) * 0.36f;
+                        KS.Part(w, KS.Cylinder, wood, new Vector3(0, y, z), new Vector3(0.028f, 0.055f, 0.028f), new Vector3(-a, 0, 0));
+                    }
+                    KS.Part(w, KS.Cylinder, Mat.Lit(KS.Hex("ddd6c4"), 0, 0.3f), new Vector3(0, 0, 0.2f), new Vector3(0.006f, 0.34f, 0.006f), shadows: false);
+                    break;
+                case RatKind.Kalkan:    // kısa paslı kılıç (kalkan sırtta)
+                    KS.Part(w, KS.Cylinder, wood, Vector3.zero, new Vector3(0.035f, 0.07f, 0.035f));
+                    KS.Part(w, KS.Cube, rust, new Vector3(0, 0.07f, 0), new Vector3(0.18f, 0.03f, 0.045f));
+                    KS.Part(w, MeshGen.Blade(0.5f, 0.08f, 0.022f), Mat.Lit(KS.Hex("a7a39b"), 0.8f, 0.5f), new Vector3(0, 0.08f, 0), Vector3.one);
+                    break;
+            }
+        }
+
+        /// <summary>
+        /// Silahsız modellerin eline silah (kullanıcı, 2.12 gece): Pawhaven muhafızı mızrak, porsuk savaşçı balta,
+        /// Porsuk Kral savaş çekici, Bilge asa, Muhafız boss'u dev ay gürzü. Ölçü metre; soket el kemiğinde, +Y silah yönü.
+        /// </summary>
+        public static void NpcWeapon(Transform socket, string kind)
+        {
+            if (socket == null) return;
+            var w = KS.Node("silah", socket, Vector3.zero);
+            var wood = Mat.Lit(KS.Hex("5a3a22"), 0, 0.3f);
+            var steel = Mat.Lit(KS.Hex("b9bcc2"), 0.85f, 0.6f);
+            var iron = Mat.Lit(KS.Hex("4b4d52"), 0.8f, 0.45f);
+            var gold = Mat.Lit(Pal.Gold, 0.95f, 0.75f, KS.Hex("402800"));
+            switch (kind)
+            {
+                case "CatGuard":       // uzun mızrak, mavi flama
+                    KS.Part(w, KS.Cylinder, wood, new Vector3(0, 0.55f, 0), new Vector3(0.035f, 1.0f, 0.035f));
+                    KS.Part(w, MeshGen.Cone(4, 0.06f, 0.3f), steel, new Vector3(0, 1.55f, 0), Vector3.one);
+                    KS.Part(w, KS.Cube, Mat.Lit(KS.Hex("3a6fd8"), 0, 0.3f), new Vector3(0, 1.38f, -0.09f), new Vector3(0.01f, 0.14f, 0.16f));
+                    break;
+                case "Badger_Warrior": // tek elli savaş baltası
+                    KS.Part(w, KS.Cylinder, wood, new Vector3(0, 0.25f, 0), new Vector3(0.04f, 0.38f, 0.04f));
+                    KS.Part(w, KS.Cube, steel, new Vector3(0, 0.56f, 0.1f), new Vector3(0.03f, 0.22f, 0.2f));
+                    KS.Part(w, KS.Cube, iron, new Vector3(0, 0.56f, -0.05f), new Vector3(0.05f, 0.07f, 0.08f));
+                    break;
+                case "Badger_King":    // iki elli savaş çekici, altın şeritli
+                    KS.Part(w, KS.Cylinder, wood, new Vector3(0, 0.35f, 0), new Vector3(0.045f, 0.55f, 0.045f));
+                    KS.Part(w, KS.Cube, iron, new Vector3(0, 0.88f, 0), new Vector3(0.36f, 0.2f, 0.2f));
+                    KS.Part(w, KS.Cube, gold, new Vector3(0, 0.88f, 0), new Vector3(0.37f, 0.05f, 0.21f));
+                    break;
+                case "Elder":          // eğri ağaç asa, ucunda ay taşı
+                    KS.Part(w, KS.Cylinder, wood, new Vector3(0, 0.4f, 0), new Vector3(0.03f, 0.75f, 0.03f));
+                    KS.Part(w, KS.Sphere, Mat.Lit(KS.Hex("bfe4ff"), 0.1f, 0.95f, KS.Hex("6fb8ff") * 2.2f), new Vector3(0, 1.18f, 0), Vector3.one * 0.09f, shadows: false);
+                    break;
+                case "Guardian":       // dev taş-ay gürzü (iki elli ezme/yere vurma)
+                    KS.Part(w, KS.Cylinder, iron, new Vector3(0, 0.9f, 0), new Vector3(0.13f, 1.4f, 0.13f));
+                    KS.Part(w, KS.Cube, Mat.Lit(KS.Hex("6c6a73"), 0.1f, 0.3f), new Vector3(0, 2.45f, 0), new Vector3(1.1f, 0.75f, 0.75f));
+                    KS.Part(w, KS.Cube, Mat.Lit(KS.Hex("b35cff"), 0, 0.9f, KS.Hex("8a2be2") * 2.5f), new Vector3(0, 2.45f, 0), new Vector3(1.12f, 0.12f, 0.77f), shadows: false);
                     break;
             }
         }

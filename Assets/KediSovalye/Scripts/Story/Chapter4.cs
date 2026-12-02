@@ -224,6 +224,18 @@ namespace KediSovalye
                     KS.Part(root, KS.Cylinder, stone, cp + Vector3.up * H * 0.35f, new Vector3(H * 0.08f, H * 0.35f, H * 0.08f), name: "sutun");
                 KS.Part(root, MeshGen.Cone(6, H * 0.05f, H * 0.18f), crystal, cp + Vector3.up * H * 0.7f, Vector3.one, name: "sutunKristali");
             }
+            // Kullanıcının modelleri (2.12 gece): tahtın iki yanında hazine yığını ve mor parlayan ejder yumurtaları
+            foreach (var sx in new[] { -1f, 1f })
+            {
+                var hp = sc + Vector3.right * (sx * sw * 1.15f) - back * H * 0.05f;
+                if (Props.Fit("TreasureHoard", root, hp, sx * 30f, H * 0.16f) != null) World.Add(hp, H * 0.12f);
+                for (int i = 0; i < 2; i++)
+                {
+                    var ep = hp - back * H * (0.14f + i * 0.08f) + Vector3.right * (sx * H * 0.06f * (i == 0 ? 1 : -1));
+                    var egg = Props.Fit("DragonEgg", root, ep, Random.Range(0f, 360f), H * 0.075f);
+                    if (egg != null) { Props.Glow(egg, new Color(0.6f, 0.3f, 1f) * 0.8f); World.Add(ep, H * 0.03f); }
+                }
+            }
         }
 
         /// <summary>Nyxmaw tahtından yavaşça (Mixamo Walk klibi) hedefe yürür.</summary>

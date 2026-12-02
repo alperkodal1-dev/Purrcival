@@ -501,14 +501,10 @@ namespace KediSovalye
         int kingSkill;
         protected override IEnumerator UseSkill()
         {
-            kingSkill++;
-            // heroic: Karanlık Onarım (kes yoksa iyileşir) ve Veba İşareti (kenara taşı)
-            if (kingSkill % 4 == 0) return DarkMending();
-            if (kingSkill % 4 == 2) return PlagueMark();
-            float r = Random.value;
-            if (r < 0.4f) return Slam();
-            if (r < 0.75f) return Bolts();
-            return MoonRain();
+            // Sabit sıra (2.12 gece, "düzenli"): Zehir Oku (kes!) → Gölge Okları → Veba İşareti → Yer Darbesi → Karanlık Onarım (kes!) → Ay Yağmuru
+            // Zehir Oku: kullanıcı (2.12 gece) Kral asasıyla zehir oku büyüsü yapsın
+            int s = kingSkill++ % 6;
+            return s == 0 ? PoisonBolt() : s == 1 ? Bolts() : s == 2 ? PlagueMark() : s == 3 ? Slam() : s == 4 ? DarkMending() : MoonRain();
         }
 
         IEnumerator DarkMending()
@@ -520,6 +516,21 @@ namespace KediSovalye
                 Fx.Burst(unit.Pos + Vector3.up * 1.5f, c, 40, 3f, 0.3f, 0.9f, -1f, true, 1f);
                 UI.I?.RaidWarning(Loc.T("The king mends his wounds!"), c, 2.2f);
             }, c);
+        }
+
+        /// <summary>Zehir Oku: asayla kesilebilir büyü (2 sn); kesilmezse kahramanı izleyen iri yeşil ok, isabette 5 sn zehir.</summary>
+        IEnumerator PoisonBolt()
+        {
+            var green = new Color(0.45f, 1f, 0.25f);
+            yield return InterruptibleCast("Poison Bolt", 2f, () =>
+            {
+                var t = Target; if (t == null) return;
+                unit.FaceInstant(t.Pos - unit.Pos);
+                unit.rig.Play("attack", 0.6f);
+                var pr = Projectile.Fire(unit, unit.Pos + Vector3.up * 2.4f + unit.transform.forward * 0.8f, t, 11f, 40, green, true);
+                pr.size = 0.7f; pr.poisonDps = 9f; pr.poisonDur = 5f;
+                AudioFX.Play("magic", 0.9f);
+            }, green);
         }
 
         IEnumerator PlagueMark()
@@ -584,8 +595,10 @@ namespace KediSovalye
         }
 
         Unit src, target; float speed, dmg; bool homing; Vector3 dir; float life = 4f; Team hitTeam; Color col;
+        /// <summary>İsabette zehir (Kral'ın Zehir Oku); size: küre büyüklüğü çarpanı.</summary>
+        public float poisonDps, poisonDur, size = 1f;
 
-        public static void Fire(Unit src, Vector3 from, Unit target, float speed, float dmg, Color c, bool magic)
+        public static Projectile Fire(Unit src, Vector3 from, Unit target, float speed, float dmg, Color c, bool magic)
         {
             var go = new GameObject("mermi");
             go.transform.position = from;
@@ -599,7 +612,10 @@ namespace KediSovalye
                 Fx.Loop(go.transform, Vector3.zero, c, 40, 0.3f, 0.35f, 0.4f, 0, 0.1f);
             }
             else KS.Part(go.transform, KS.Sphere, Mat.Lit(c, 0, 0.3f), Vector3.zero, Vector3.one * 0.18f);
+            return p;
         }
+
+        void Start() { if (size != 1f) transform.localScale = Vector3.one * size; }
 
         void Update()
         {
@@ -620,6 +636,7 @@ namespace KediSovalye
                 if ((p - transform.position).sqrMagnitude < (u.radius + 0.35f) * (u.radius + 0.35f) * 2.2f)
                 {
                     u.TakeDamage(dmg, src);
+                    if (poisonDps > 0) { u.SetBurn(poisonDps, poisonDur, src); FloatingText.Show(u.Pos + Vector3.up * 2.6f, Loc.T("POISONED!"), col, 1f); }
                     Scorch(u.Pos);
                     Fx.Burst(transform.position, homing ? new Color(0.7f, 0.3f, 1f) : new Color(0.7f, 0.6f, 0.5f), 10, 2.5f, 0.25f, 0.4f);
                     Destroy(gameObject);

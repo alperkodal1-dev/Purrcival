@@ -16,7 +16,10 @@ namespace KediSovalye
         public static Rig Model(Transform parent, string kind)
         {
             float h = kind == "Villager_Kid" ? 1.05f : kind == "Badger_King" ? 1.55f : kind.StartsWith("Badger") ? 1.45f : kind == "CatGuard" ? 1.6f : 1.45f;
-            return Models.TryCustomPublic(parent, kind, h) ?? Models.CatKnight(parent, new Models.CatOpts { fur = KS.Hex("c9a27a") });
+            var r = Models.TryCustomPublic(parent, kind, h);
+            if (r == null) return Models.CatKnight(parent, new Models.CatOpts { fur = KS.Hex("c9a27a") });
+            if (r.weapon != null && !kind.StartsWith("Villager")) Models.NpcWeapon(r.weapon, kind);   // muhafız, porsuklar: elde silah
+            return r;
         }
 
         public static Villager SpawnVillager(Transform parent, string kind, Vector3 pos, float wander = 4f)

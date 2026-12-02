@@ -78,7 +78,8 @@ namespace KediSovalye
                 if (rig != null && rig.weapon != null)
                     rig.weapon.rotation = Quaternion.AngleAxis(-8f, transform.right) * Quaternion.LookRotation(transform.forward, Vector3.down);
             }
-            else PlantSword();
+            // Kullanıcı (2.12 gece): yayılarak durmasın, ciddi dursun → Mixamo "Great Sword Idle" (dik duruş, kılıç sağ elde aşağıda).
+            // Kılıç yere saplanmaz, elde kalır (PlantSword artık kullanılmıyor).
         }
 
         void PlantSword()
@@ -121,15 +122,16 @@ namespace KediSovalye
         {
             // Poz hiç değişmez (kollar bozulmasın): Aldric kılıcı önünde yere saplı, iki eli kabzanın topuzunda durur.
             // Sadece gözleri parlar ve kılıçtan mavi güç dalgası yükselir.
-            if (planted != null)
+            var blade = planted != null ? planted : rig != null ? rig.weapon : null;
+            if (blade != null)
             {
-                Fx.Burst(new Vector3(planted.position.x, transform.position.y + 0.05f, planted.position.z), new Color(0.45f, 0.85f, 1f), 30, 2.2f, 0.2f, 0.7f, -0.4f, true, 0.3f);
-                Fx.Shockwave(new Vector3(planted.position.x, transform.position.y + 0.05f, planted.position.z), new Color(0.45f, 0.85f, 1f), 3f, 0.5f);
+                Fx.Burst(new Vector3(blade.position.x, transform.position.y + 0.05f, blade.position.z), new Color(0.45f, 0.85f, 1f), 30, 2.2f, 0.2f, 0.7f, -0.4f, true, 0.3f);
+                Fx.Shockwave(new Vector3(blade.position.x, transform.position.y + 0.05f, blade.position.z), new Color(0.45f, 0.85f, 1f), 3f, 0.5f);
             }
             AudioFX.Play("magic", 0.45f, 0);
             foreach (var l in GetComponentsInChildren<Light>()) if (l.name == "GozIsigi") { l.intensity *= 3f; l.range *= 1.8f; }
             yield return new WaitForSecondsRealtime(0.6f);
-            if (planted != null) Fx.Burst(planted.position + Vector3.up * 0.8f, new Color(0.45f, 0.85f, 1f), 55, 4f, 0.2f, 0.7f, 0f, true, 0.3f);
+            if (blade != null) Fx.Burst(blade.position + Vector3.up * 0.8f, new Color(0.45f, 0.85f, 1f), 55, 4f, 0.2f, 0.7f, 0f, true, 0.3f);
             AudioFX.Play("summon", 0.55f, 0);
             CameraRig.I?.Shake(0.12f, 0.35f);
         }

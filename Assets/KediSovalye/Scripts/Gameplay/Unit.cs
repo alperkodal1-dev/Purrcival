@@ -204,6 +204,7 @@ namespace KediSovalye
             transform.position = to;
         }
 
+        public const float EnemyCritChance = 0.1f;
         public void TakeDamage(float amount, Unit src, bool crit = false, bool showNumber = true, bool isBurn = false)
         {
             if (Dead || amount <= 0) return;
@@ -212,6 +213,8 @@ namespace KediSovalye
             if (src != null && src.isBoss && team == Team.Player) amount *= BossAI.DamageScaleNow;   // denge
             // Gerçek kaçınma: kahraman yakın dövüş vuruşlarının bir kısmından yana kayarak kaçar (görünür kaçış hareketi)
             if (team == Team.Player && src != null && !isBurn && dodgeChance > 0 && UnityEngine.Random.value < dodgeChance) { StartCoroutine(DodgeStep(src)); return; }
+            // Düşman kritiği (WoW): kahramana gelen vuruşların %10'u 1.5 kat; tepki animasyonu sadece bunlarda oynar
+            if (team == Team.Player && src != null && src.team == Team.Enemy && !crit && !isBurn && UnityEngine.Random.value < EnemyCritChance) { crit = true; amount *= 1.5f; }
             float reduced = amount * 100f / (100f + armor * 6f);
             if (shieldTime > 0) reduced *= 0.5f;
             // Kalkanlı birim: önden gelen vuruşun büyük kısmını keser (arkasından/yandan vurmak gerekir)
@@ -224,7 +227,9 @@ namespace KediSovalye
             reduced = Mathf.Max(1f, Mathf.Round(reduced));
             hp -= reduced;
             if (Casting && castInterruptible && src != null && Hero.I != null && src == Hero.I.unit && Time.time < Hero.AbilityHitUntil) Interrupt(src);
-            if (!isBurn && rig) rig.Hit();
+            // Uzaktan isabet (ok, sapan, büyü küresi): kaynak 3.5 m'den uzaktaysa ayrı tepki klibi (kullanıcı, 2.12 gece)
+            // Kullanıcı (2.12 gece): her hasarda sarsılmasın, sadece kritik hasarda tepki animasyonu
+            if (!isBurn && crit && rig) rig.Hit(src != null && (src.Pos - Pos).Flat().magnitude > 3.5f);
             Damaged?.Invoke(reduced, src);
             if (showNumber)
             {

@@ -52,7 +52,15 @@ namespace KediSovalye
             // Nöbet duruşu: kılıç önde, yukarı doğru eğik (ilk kare göre el kemiğine bağlanır, animasyonla birlikte hareket eder)
             if (!rig.sheathed)
             {
-                var up = transform.TransformDirection(new Vector3(0.05f, 0.22f, 0.97f)).normalized;   // ucu ileri (yukarı kalkık değil)
+                // Mixamo Great Sword klipleri (2.12 gece): kılıç yumruğun kavrama ekseninde (serçe parmak → işaret parmağı yönü);
+                // eskiden zorla öne çevriliyordu ve sol el kabzaya çekiliyordu → Aldric kolları açık, "yayılmış" duruyordu.
+                var rHand = Models.FindDeep(transform, "mixamorig:RightHand");
+                var idx = Models.FindDeep(transform, "mixamorig:RightHandIndex1");
+                var pnk = Models.FindDeep(transform, "mixamorig:RightHandPinky1");
+                var up = transform.TransformDirection(new Vector3(0.05f, 0.22f, 0.97f)).normalized;   // yedek: ucu ileri
+                if (rHand != null && idx != null && pnk != null && (idx.position - pnk.position).sqrMagnitude > 1e-6f)
+                    up = (idx.position - pnk.position).normalized;
+                if (rHand != null) rig.weapon.position = rHand.position + (((idx != null ? idx.position : rHand.position) + (pnk != null ? pnk.position : rHand.position)) * 0.5f - rHand.position) * 0.6f;
                 rig.weapon.rotation = Quaternion.LookRotation(Vector3.Cross(transform.right, up), up);   // kılıcın +Y ekseni = ağız yönü
                 rig.SetWeaponHome(rig.weapon.parent);   // kınından çekince bu açıya dönsün
             }
@@ -132,6 +140,8 @@ namespace KediSovalye
             if (!ready || rig == null || rig.weapon == null || rig.sheathed || !rig.weapon.gameObject.activeInHierarchy) return;
             if (SwingPose()) return;
             var target = rig.weapon.position - rig.weapon.up * gripGap;
+            // Sol el sadece klip zaten iki elliyse (sol el kabzanın yakınında) kabzaya oturtulur; tek elli duruşta kol serbest kalır
+            if ((lH.position - target).magnitude > 0.35f) return;
             // Hedef göğse/gövdeye çok yakınsa (bazı vuruş karelerinde) IK uygulanmaz: sol kol gövdeye gömülmesin
             if ((target - lU.position).magnitude > (lF.position - lU.position).magnitude + (lH.position - lF.position).magnitude + 0.25f) return;   // ulaşamıyorsa zorlamasın
             IK.TwoBone(lU, lF, lH, target, -transform.right - transform.up * 0.5f);

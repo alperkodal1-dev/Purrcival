@@ -222,6 +222,9 @@ namespace KediSovalye
         float crouchCur;
         /// <summary>Gizlilik yürüyüşü: çok alçak, ağır ve uzun sinsi adımlar.</summary>
         public bool sneak;
+        float calmW = 1f;
+        /// <summary>Animatörde "Sneak" durumu var (Mixamo klibi): gizlilik yürüyüşü klipten.</summary>
+        public bool HasSneakClip { get { if (animator && animParams == null) Trigger("_"); return animParams != null && animParams.Contains("Sneak"); } }
         public const float RogueStride = 1.18f;   // çömelik adım kısa: koşu klibi bu kadar hızlı oynar
         /// <summary>Rogue duruşunun şiddeti: chibi kedi 1; gerçekçi oranlı yeni Purrcival'da abartılı çömelme/eğilme garip durur → küçük.</summary>
         public float gaitScale = 1f;
@@ -245,12 +248,13 @@ namespace KediSovalye
             float run = Mathf.Clamp01(speed01);
             roguePose = Mathf.Lerp(roguePose, cine ? 0f : run, 1f - Mathf.Exp(-dt * 6f));
             // Çömelme açısı: yürürken 22°, savaşta dururken 14°, kınında dururken 0
-            float wantC = cine || airY > 0.05f ? 0f : sneak ? 30f + 8f * run : Mathf.Max(22f * run, sheathed ? 0f : 14f) * gaitScale;
+            bool codeSneak = sneak && !HasSneakClip;   // Mixamo sinsi yürüyüş klibi varsa koddan çömelme/eğilme yok
+            float wantC = cine || airY > 0.05f ? 0f : codeSneak ? 30f + 8f * run : Mathf.Max(22f * run, sheathed ? 0f : 14f) * gaitScale;
             crouchCur = Mathf.Lerp(crouchCur, wantC, 1f - Mathf.Exp(-dt * 7f));
             var right = transform.right; var up = Vector3.up;
 
             // Gövde: öne eğik (çömelince denge için daha çok)
-            float lean = ((cine ? 0f : 3f) + 12f * roguePose) * gaitScale + crouchCur * 0.35f + (sneak ? 10f : 0f);
+            float lean = ((cine ? 0f : 3f) + 12f * roguePose) * gaitScale + crouchCur * 0.35f + (codeSneak ? 10f : 0f);
             for (int i = 0; i < spineChain.Length; i++)
                 if (spineChain[i]) spineChain[i].rotation = Quaternion.AngleAxis(lean * SpineW[i] / 0.6f, right) * spineChain[i].rotation;
 
@@ -275,8 +279,8 @@ namespace KediSovalye
             drawT += dt;
             if (action == "")
             {
-                float back = sneak ? -18f : (22f * roguePose + (sheathed ? 0f : 6f)) * gaitScale;   // sinsice: hançerler önde, hazır
-                float outA = sneak ? 22f : ((sheathed ? 4f : 14f) + 6f * roguePose) * Mathf.Lerp(0.6f, 1f, gaitScale);
+                float back = codeSneak ? -18f : (22f * roguePose + (sheathed ? 0f : 6f)) * gaitScale;   // sinsice: hançerler önde, hazır
+                float outA = codeSneak ? 22f : gaitScale <= 0f ? 0f : ((sheathed ? 4f : 14f) + 6f * roguePose) * Mathf.Lerp(0.6f, 1f, gaitScale);
                 // Çekme/takma: kollar kalçadaki kınlara iner (çan eğrisi), hafif geride → kavrama anı ortada
                 if (drawT < DrawDur)
                 {
@@ -427,7 +431,17 @@ namespace KediSovalye
             if (weapon != null) { weaponHomePos = weapon.localPosition; weaponHomeRot = weapon.localRotation; if (weaponWorldScale <= 0f) weaponWorldScale = weapon.lossyScale.x; }
         }
 
-        public void Hit() { hitT = 0f; Trigger("Hit"); }
+        /// <summary>Darbe tepkisi. ranged: ok/mermi/büyü gibi uzaktan isabet (Mixamo "HitRanged" klibi varsa o, yoksa normal).</summary>
+        public void Hit(bool ranged = false)
+        {
+            hitT = 0f;
+            if (ranged && animator && (animParams == null || animParams.Contains("HitR")))
+            {
+                Trigger("HitR");
+                if (animParams != null && animParams.Contains("HitR")) return;
+            }
+            Trigger("Hit");
+        }
 
         public void Die() { dead = true; deadT = 0f; action = ""; Trigger("Die"); }
 
@@ -447,6 +461,9 @@ namespace KediSovalye
             {
                 if (animParams == null) Trigger("_");
                 if (animParams.Contains("Speed")) animator.SetFloat("Speed", speed01);
+                if (animParams.Contains("Sneak")) animator.SetBool("Sneak", sneak && !dead);
+                // Savaş dışı (hançerler kınında) sakin duruş/koşu, savaşta tetikte (kullanıcı, 2.12 gece)
+                if (animParams.Contains("Calm")) { calmW = Mathf.MoveTowards(calmW, sheathed ? 1f : 0f, dt * 2.5f); animator.SetFloat("Calm", calmW); }
                 if (animParams.Contains("Dir")) animator.SetFloat("Dir", moveDir < 0f ? -0.8f : 1f);   // geri yürüme biraz daha yavaş adım
                 if (action != "") { actionT += dt; if (actionT >= actionDur) action = ""; }
                 float sp = action == "spin" ? KS.EaseInOut(Mathf.Clamp01(actionT / actionDur)) * 720f : 0f;
@@ -454,7 +471,7 @@ namespace KediSovalye
                 // Ayak kaymasın: koşarken animasyon hızı gerçek hıza bağlı (yavaş yürürken adım da yavaş);
                 // vuruş/büyü gibi eylemlerde normal hız
                 if (!dead)
-                    animator.speed = action == "" && speed01 > 0.3f ? Mathf.Clamp(speed01 / strideRef, 0.7f, 1.25f) * (dualWield ? (sneak ? 0.78f : strideMul) : 1f) : 1f;   // sinsice: ağır, uzun adımlar
+                    animator.speed = action == "" && speed01 > 0.3f ? Mathf.Clamp(speed01 / strideRef, 0.7f, 1.25f) * (dualWield ? (sneak && !HasSneakClip ? 0.78f : strideMul) : 1f) : 1f;   // sinsice: ağır, uzun adımlar
 
                 // Gövde dinamiği: dönüş hızına göre viraja eğilme, ivmeye göre öne/arkaya yaslanma (yaylı, yumuşak)
                 float yaw = transform.eulerAngles.y;

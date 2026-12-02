@@ -140,7 +140,9 @@ namespace KediSovalye
             // ---- Zirve: Nyxmaw
             Objective("Enter Nyxmaw's lair");
             yield return WaitReach(new Vector3(0, 0, 22), 4f);
-            yield return EnterArena("DragonCave", "", new Color(0.55f, 0.45f, 0.85f), 30f, 12f);   // Nyxmaw'in yuvasi: dagin icindeki ejder magarasi (koddan)   // Tripo dağ zirvesi (~29 m), ortada Ay Taşı   // koddan dağ zirvesi (Tripo MountainArena büyütülünce bulanık/köşeliydi)
+            yield return EnterArena("DragonCave", "", new Color(0.55f, 0.45f, 0.85f), 30f, 12f, walkIn: new[] {
+                new Line("aldric", "The lair... I can feel the Moonstone's light fading."),
+                new Line("aldric", "It is feeding on it. Steady, Aldric. For Pawhaven.") });   // Nyxmaw'in yuvasi: dagin icindeki ejder magarasi (koddan)   // Tripo dağ zirvesi (~29 m), ortada Ay Taşı   // koddan dağ zirvesi (Tripo MountainArena büyütülünce bulanık/köşeliydi)
             // Genç Nyxmaw, Ay Taşı kaidesinin başında sırtı dönük: taşa pençe atıp ışığını emiyor. Aldric seslenince döner ve kükrer.
             var nyx = WyrmAI.SpawnWyrm(AP(new Vector3(0, 0, -3.5f), new Vector3(0, 0, 30)), transform, 1.8f);   // genç ejder: dev ama final kadar değil (kullanıcı: ejderler büyüsün)
             nyx.unit.maxHp = 3600; nyx.unit.hp = 3600; nyx.skipTier = true;
@@ -311,7 +313,8 @@ namespace KediSovalye
                 float ang = i * (360f / 14f) + Random.Range(-10f, 10f);
                 var ep = World.Resolve(c + Quaternion.Euler(0, ang, 0) * Vector3.forward * Random.Range(3.5f, 9f), 0.5f);
                 var egg = KS.Node("Yumurta", transform, ep);
-                KS.Part(egg, KS.Sphere, Mat.Lit(KS.Hex("2a1f33"), 0.2f, 0.7f, KS.Hex("8a3cff") * 0.4f), new Vector3(0, 0.45f, 0), new Vector3(0.6f, 0.85f, 0.6f));
+                if (Props.Fit("DragonEgg", egg, ep, Random.Range(0f, 360f), 1.05f) == null)   // kullanıcının Meshy yumurtası; yoksa küre
+                    KS.Part(egg, KS.Sphere, Mat.Lit(KS.Hex("2a1f33"), 0.2f, 0.7f, KS.Hex("8a3cff") * 0.4f), new Vector3(0, 0.45f, 0), new Vector3(0.6f, 0.85f, 0.6f));
                 KS.Part(egg, KS.Sphere, Mat.FxAdd(new Color(0.6f, 0.25f, 1f, 0.5f), Tex.SoftDot()), new Vector3(0, 0.45f, 0), Vector3.one * 1.1f, shadows: false);
                 Fx.Burst(ep + Vector3.up, new Color(0.6f, 0.3f, 1f), 10, 3f, 0.3f, 0.5f, 0, true);
                 eggs.Add(egg);

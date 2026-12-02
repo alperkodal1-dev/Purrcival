@@ -38,6 +38,9 @@ namespace KediSovalye
     /// </summary>
     public class Hero : MonoBehaviour
     {
+        /// <summary>Ara sahnede kahramanı yürütmek için yön (sıfır: durur). Kontrol oyuncuya dönünce sıfırlanır.</summary>
+        public Vector3 scriptedDir;
+
         public static Hero I;
         public Unit unit;
         public float mana, maxMana = 100, manaRegen = 3f;
@@ -332,7 +335,8 @@ namespace KediSovalye
 
             FindInteractable();
             UpdateSheath();
-            if (!GameManager.CanControl) { unit.Move(Vector3.zero, dt); return; }
+            if (GameManager.CanControl) scriptedDir = Vector3.zero;
+            if (!GameManager.CanControl) { unit.Move(scriptedDir, dt, 0.5f); return; }   // ara sahnede yürütülebilir (arena girişi)
             if (unit.stunTime > 0) { moveTarget = null; unit.Move(Vector3.zero, dt); return; }   // sersem: hareket/saldırı yok
 
             ReadKeyboard();

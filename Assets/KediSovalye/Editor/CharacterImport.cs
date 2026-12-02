@@ -102,7 +102,7 @@ namespace KediSovalye.EditorTools
             foreach (var c in clips)
             {
                 string n = c.name.ToLowerInvariant();
-                bool loop = n.Contains("idle") || n.Contains("run") || n.Contains("walk") || n == "sit" || n.Contains("victory") || n.Contains("kneel") || n.Contains("titlestand") || n.EndsWith("fly");
+                bool loop = n.Contains("idle") || n.Contains("run") || n.Contains("walk") || n == "sit" || n.Contains("victory") || n.Contains("kneel") || n.Contains("titlestand") || n.EndsWith("fly") || n.Contains("sneak");
                 c.loopTime = loop;
                 c.loopPose = loop;
                 c.lockRootRotation = true;
@@ -203,19 +203,34 @@ namespace KediSovalye.EditorTools
             var ctrl = AnimatorController.CreateAnimatorControllerAtPath(ctrlPath);
             ctrl.AddParameter("Speed", AnimatorControllerParameterType.Float);
             ctrl.AddParameter(new AnimatorControllerParameter { name = "Dir", type = AnimatorControllerParameterType.Float, defaultFloat = 1f });   // -1: geri geri yürüme (koşu klibi tersine)
-            foreach (var t in new[] { "Attack", "Cast", "Spin", "Hit", "Die", "Dash", "Victory", "Interact", "AttackU", "CastU", "InteractU" })
+            foreach (var t in new[] { "Attack", "Cast", "Spin", "Hit", "HitR", "Die", "Dash", "Victory", "Interact", "AttackU", "CastU", "InteractU" })
                 ctrl.AddParameter(t, AnimatorControllerParameterType.Trigger);
             var sm = ctrl.layers[0].stateMachine;
 
-            var idleClip = Find(clips, "idle");
-            var runClip = Find(clips, "run", "walk");
+            // "Calm" kliplerini (savaş dışı) ana duruş/koşu sanmasın: önce tam adı Idle/Run olan klip
+            AnimationClip Exact(string k) => clips.FirstOrDefault(x => { var n = x.name.ToLowerInvariant(); return n == k || n.EndsWith("|" + k); });
+            var idleClip = Exact("idle") ?? Find(clips, "idle");
+            var runClip = Exact("run") ?? Find(clips, "run", "walk");
+            var idleCalm = Exact("idlecalm"); var runCalm = Exact("runcalm");
             var atkClip = Find(clips, "attack", "slash");
             var castClip = Find(clips, "cast", "spell") ?? atkClip;
             var spinClip = Find(clips, "spin", "360") ?? atkClip;
-            var hitClip = Find(clips, "hit", "react");
+            // Tam adı "Hit" olan klip yakın dövüş tepkisi; "HitRanged" uzaktan isabet (Find "hit" ile karışmasın)
+            var hitClip = clips.FirstOrDefault(x => x.name.ToLowerInvariant().EndsWith("hit") && !x.name.ToLowerInvariant().Contains("ranged")) ?? Find(clips, "hit", "react");
+            var hitRClip = clips.FirstOrDefault(x => x.name.ToLowerInvariant().Contains("hitranged"));
             var dieClip = Find(clips, "death", "die");
 
             var idle = sm.AddState("Idle"); idle.motion = idleClip;
+            // Savaş dışı / savaş (kedi, 2.12 gece): "Calm" 1 = kınında, sakin duruş ve koşu; 0 = savaşta tetikte. Karışım ağacıyla yumuşak geçiş.
+            Motion CalmBlend(string nm, AnimationClip combat, AnimationClip calm)
+            {
+                var bt = new BlendTree { name = nm, blendType = BlendTreeType.Simple1D, blendParameter = "Calm", useAutomaticThresholds = false };
+                AssetDatabase.AddObjectToAsset(bt, ctrl);
+                bt.AddChild(combat, 0f); bt.AddChild(calm, 1f);
+                return bt;
+            }
+            if (idleCalm != null || runCalm != null) ctrl.AddParameter(new AnimatorControllerParameter { name = "Calm", type = AnimatorControllerParameterType.Float, defaultFloat = 1f });
+            if (idleCalm != null && idleClip != null) idle.motion = CalmBlend("IdleBlend", idleClip, idleCalm);
             sm.defaultState = idle;
             // Ana menü pozları (TitleStand, Kneel): geçişsiz durumlar; klip kontrolcüde bulunsun diye (mağaza derlemesinde de)
             foreach (var key in new[] { "titlestand", "kneel", "titleraise" })
@@ -225,7 +240,7 @@ namespace KediSovalye.EditorTools
             }
             if (runClip != null)
             {
-                var run = sm.AddState("Run"); run.motion = runClip;
+                var run = sm.AddState("Run"); run.motion = runCalm != null ? CalmBlend("RunBlend", runClip, runCalm) : runClip;
                 run.speedParameter = "Dir"; run.speedParameterActive = true;
                 var toRun = idle.AddTransition(run); toRun.hasExitTime = false; toRun.duration = 0.22f;   // yumuşak geçiş (oturaklı)
                 toRun.AddCondition(AnimatorConditionMode.Greater, 0.3f, "Speed");
@@ -247,7 +262,19 @@ namespace KediSovalye.EditorTools
             OneShot("Attack", "Attack", atkClip);
             OneShot("Cast", "Cast", castClip);
             OneShot("Spin", "Spin", spinClip);
+            // Gizlilik yürüyüşü (kedi, Mixamo "Sneak Walk"): Sneak bool açık ve hareket ediyorken döngü
+            var sneakClip = clips.FirstOrDefault(x => x.name.ToLowerInvariant().Contains("sneak"));
+            if (sneakClip != null)
+            {
+                ctrl.AddParameter("Sneak", AnimatorControllerParameterType.Bool);
+                var sn = sm.AddState("Sneak"); sn.motion = sneakClip;
+                var into = sm.AddAnyStateTransition(sn); into.hasExitTime = false; into.duration = 0.25f; into.canTransitionToSelf = false;
+                into.AddCondition(AnimatorConditionMode.If, 0, "Sneak"); into.AddCondition(AnimatorConditionMode.Greater, 0.1f, "Speed");
+                var o1 = sn.AddTransition(idle); o1.hasExitTime = false; o1.duration = 0.25f; o1.AddCondition(AnimatorConditionMode.IfNot, 0, "Sneak");
+                var o2 = sn.AddTransition(idle); o2.hasExitTime = false; o2.duration = 0.3f; o2.AddCondition(AnimatorConditionMode.Less, 0.1f, "Speed");
+            }
             OneShot("Hit", "Hit", hitClip);
+            OneShot("HitR", "HitR", hitRClip);
             OneShot("Death", "Die", dieClip, false);
             OneShot("Dash", "Dash", Find(clips, "dash", "roll"));
             OneShot("Victory", "Victory", Find(clips, "victory", "dance"), false);

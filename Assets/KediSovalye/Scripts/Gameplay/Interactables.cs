@@ -284,12 +284,18 @@ namespace KediSovalye
             go.transform.SetParent(parent, false);
             go.transform.position = pos;
             var b = go.AddComponent<Brazier>();
-            var stone = Mat.Lit(Color.white, 0, 0.2f, default, Tex.Stone(3, KS.Hex("4f5256"), KS.Hex("7b7e82")));
-            KS.Part(go.transform, KS.Cylinder, stone, new Vector3(0, 0.5f, 0), new Vector3(0.35f, 0.5f, 0.35f));
-            KS.Part(go.transform, KS.Cylinder, stone, new Vector3(0, 0.05f, 0), new Vector3(0.7f, 0.05f, 0.7f));
-            b.bowlGlow = Mat.LitUnique(KS.Hex("2a2a2a"), 0.8f, 0.5f);
-            KS.Part(go.transform, MeshGen.Cone(10, 0.5f, 0.45f), b.bowlGlow, new Vector3(0, 1.45f, 0), Vector3.one, new Vector3(180, 0, 0));
-            b.fire = Fx.Loop(go.transform, new Vector3(0, 1.5f, 0), new Color(1f, 0.55f, 0.15f), 30, 1.2f, 0.45f, 0.7f, -0.5f, 0.2f);
+            // Kullanıcının meşale modeli (Torch.glb, 2.12 gece); yoksa eski taş kaide + kâse
+            float top = 1.5f;
+            if (Props.Fit("Torch", go.transform, pos, 0, 2.1f) != null) top = 2.0f;
+            else
+            {
+                var stone = Mat.Lit(Color.white, 0, 0.2f, default, Tex.Stone(3, KS.Hex("4f5256"), KS.Hex("7b7e82")));
+                KS.Part(go.transform, KS.Cylinder, stone, new Vector3(0, 0.5f, 0), new Vector3(0.35f, 0.5f, 0.35f));
+                KS.Part(go.transform, KS.Cylinder, stone, new Vector3(0, 0.05f, 0), new Vector3(0.7f, 0.05f, 0.7f));
+                b.bowlGlow = Mat.LitUnique(KS.Hex("2a2a2a"), 0.8f, 0.5f);
+                KS.Part(go.transform, MeshGen.Cone(10, 0.5f, 0.45f), b.bowlGlow, new Vector3(0, 1.45f, 0), Vector3.one, new Vector3(180, 0, 0));
+            }
+            b.fire = Fx.Loop(go.transform, new Vector3(0, top, 0), new Color(1f, 0.55f, 0.15f), 30, 1.2f, 0.45f, 0.7f, -0.5f, 0.2f);
             var em = b.fire.emission; em.enabled = false;
             var l = new GameObject("isik");
             l.transform.SetParent(go.transform, false);
@@ -306,7 +312,7 @@ namespace KediSovalye
             var em = fire.emission; em.enabled = on;
             if (!on) fire.Clear();
             lightC.intensity = on ? 2.2f : 0;
-            Mat.SetEmission(bowlGlow, on ? new Color(1f, 0.4f, 0.1f) * 1.5f : Color.black);
+            if (bowlGlow != null) Mat.SetEmission(bowlGlow, on ? new Color(1f, 0.4f, 0.1f) * 1.5f : Color.black);
             if (fx) Fx.Burst(transform.position + Vector3.up * 1.5f, on ? new Color(1f, 0.6f, 0.2f) : new Color(0.4f, 0.4f, 0.4f), 15, 2f, 0.3f, 0.6f, -0.4f);
         }
 

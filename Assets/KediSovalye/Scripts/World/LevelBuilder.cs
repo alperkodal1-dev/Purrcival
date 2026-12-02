@@ -421,9 +421,14 @@ namespace KediSovalye
             foreach (var a in new[] { 45f, 135f, 225f, 315f })
             {
                 var p = P(a, ringR - 0.5f);
-                KS.Part(t, KS.Cylinder, stone, p + Vector3.up * 0.5f, new Vector3(0.9f, 0.5f, 0.9f));
-                KS.Part(t, KS.Cylinder, stone, p + Vector3.up * 1.05f, new Vector3(1.3f, 0.08f, 1.3f));
-                Fx.Loop(t, p + Vector3.up * 1.2f, moon, 30, 0.6f, 0.35f, 0.9f, -0.6f, 0.35f, true);
+                float fy = 1.2f;
+                if (Props.Fit("Torch", t, p, a, 3.2f) != null) fy = 3.05f;   // kullanıcının meşale modeli, mavi ay alevi
+                else
+                {
+                    KS.Part(t, KS.Cylinder, stone, p + Vector3.up * 0.5f, new Vector3(0.9f, 0.5f, 0.9f));
+                    KS.Part(t, KS.Cylinder, stone, p + Vector3.up * 1.05f, new Vector3(1.3f, 0.08f, 1.3f));
+                }
+                Fx.Loop(t, p + Vector3.up * fy, moon, 30, 0.6f, 0.35f, 0.9f, -0.6f, 0.35f, true);
                 var l = new GameObject("mangalIsigi").AddComponent<Light>(); l.transform.SetParent(t, false); l.transform.position = p + Vector3.up * 1.8f;
                 l.type = LightType.Point; l.color = moon; l.range = 9; l.intensity = 1.8f; l.shadows = LightShadows.None;
                 World.Add(p, 0.7f);

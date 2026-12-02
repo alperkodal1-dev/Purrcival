@@ -69,7 +69,7 @@ namespace KediSovalye
             { "Breath", "Flame Breath" }, { "AirGale", "Sky Gale" }, { "InfernoSpin", "Inferno Vortex" }, { "TailSweep", "Tail Sweep" }, { "Meteors", "Meteor Rain" },
             { "Bolts", "Shadow Bolts" }, { "WingGale", "Wing Storm" }, { "Eclipse", "Eclipse" }, { "MoonRain", "Moon Rain" },
             { "CleavingSwipe", "Cleaving Swipe" }, { "LunarEclipse", "Lunar Eclipse" }, { "FlameCone", "Flame Breath" }, { "SearingBrand", "Searing Brand" },
-            { "DarkMending", "Dark Mending" }, { "PlagueMark", "Plague Mark" }, { "UmbralCollapse", "Umbral Collapse" },
+            { "DarkMending", "Dark Mending" }, { "ShadowflameOrbs", "Shadowflame Orbs" }, { "PoisonBolt", "Poison Bolt" }, { "PlagueMark", "Plague Mark" }, { "UmbralCollapse", "Umbral Collapse" },
         };
         /// <summary>Yetenek coroutine'inin adı (derleyicinin ürettiği "&lt;Breath&gt;d__12" sınıf adından).</summary>
         protected static string SkillName(IEnumerator e)
@@ -195,8 +195,32 @@ namespace KediSovalye
     /// <summary>Bölüm I boss'u: Captain Gnasher. Hücum, yer sarsma, asker çağırma.</summary>
     public class CaptainAI : BossAI
     {
+        // ---- Denge (2.12 gece, ölümlü bot: en düşük can %77 → çok kolay): "Festering Wound"
+        // Gnasher'ın her isabeti kahramana birikmeli kanama yükler (en çok 6 kat, kat başına 3 hasar/sn, 10 sn).
+        // 10 sn isabet almazsa kanama söner: tanklamak yerine vur-kaç (WoW tank değişimi yerine tek oyuncu çözümü).
+        Unit woundHooked; int woundStacks; float lastWound;
+        void HookWound()
+        {
+            var t = Target;
+            if (t == null || t == woundHooked) return;
+            if (woundHooked != null) woundHooked.Damaged -= OnHeroDamaged;
+            woundHooked = t; t.Damaged += OnHeroDamaged;
+        }
+        void OnHeroDamaged(float amt, Unit src)
+        {
+            if (src != unit || woundHooked == null || woundHooked.Dead) return;
+            if (Time.time - lastWound > 10f) woundStacks = 0;
+            lastWound = Time.time;
+            woundStacks = Mathf.Min(6, woundStacks + 1);
+            woundHooked.SetBurn(3f * woundStacks, 10f, unit);
+            if (woundStacks >= 3) FloatingText.Show(woundHooked.Pos + Vector3.up * 2.4f, string.Format(Loc.T("Festering Wound x{0}"), woundStacks), new Color(0.75f, 1f, 0.3f), 0.9f);
+            if (woundStacks == 5) UI.I?.RaidWarning(Loc.T("Festering Wound is stacking — get away from Gnasher!"), new Color(0.75f, 1f, 0.3f), 2.4f);
+        }
+        void OnDestroy() { if (woundHooked != null) woundHooked.Damaged -= OnHeroDamaged; }
+
         protected override void CheckPhases()
         {
+            HookWound();
             if (phase == 0 && HpPct < 0.5f)
             {
                 phase = 1; step = 0;
@@ -527,10 +551,9 @@ namespace KediSovalye
             skillCount++;
             if (skillCount % (phase >= 1 ? 3 : 4) == 0) return Earthquake();
             if (skillCount % 5 == 3) return LunarEclipse();   // heroic: ay ışığı halkalarında dur
-            float r = Random.value;
-            if (r < 0.35f) return RockThrow();
-            if (r < 0.75f) return SpikeField();
-            return Stomp();
+            // Sabit sıra (2.12 gece, "düzenli"): Kaya Fırlatma → Taş Dikenler → Tepinme
+            int s = skillCount % 3;
+            return s == 0 ? RockThrow() : s == 1 ? SpikeField() : Stomp();
         }
 
         /// <summary>
@@ -654,21 +677,47 @@ namespace KediSovalye
             if (!flew && HpPct < 0.5f) { flew = true; phase = 1; onPhase?.Invoke(1); PhaseBanner(1); StartCoroutine(PhaseTalk(1, SkyFire())); }
         }
 
+        // ---- Denge (2.12 gece, ölümlü bot: en düşük can %97): Yanan Aura + Gölge Alevi Küreleri
+        float auraT;
+        protected override void Update()
+        {
+            base.Update();
+            if (unit.Dead || !alerted || !GameManager.CanControl) return;
+            auraT -= Time.deltaTime;
+            if (auraT > 0) return;
+            auraT = 1f;
+            foreach (var u in Unit.InRadius(unit.Pos, unit.radius + 4.5f, Team.Player))
+                u.TakeDamage(3f, unit, false, true, true);   // dibinde durmak can yakar (yanık: tepki animasyonu yok)
+        }
+
         protected override IEnumerator UseSkill()
         {
-            float r = Random.value;
-            swSkill++;
-            if (swSkill % 5 == 3) return SearingBrand();   // heroic: damgayı kenara taşı
-            if (r < 0.3f) return DiveClaw();
-            if (r < 0.5f) return WingGust();
-            if (r < 0.75f) return FlameCone();
-            return Fireballs();
+            // Kullanıcı (2.12 gece): dövüşler düzenli → sabit sıra (oyuncu öğrenip karşılık verir)
+            // Alev Nefesi → Gölge Küreleri → Pençe Dalışı → Kavurucu Damga → Kanat Rüzgârı → Ateş Topları
+            int s = swSkill++ % 6;
+            return s == 0 ? FlameCone() : s == 1 ? ShadowflameOrbs() : s == 2 ? DiveClaw() : s == 3 ? SearingBrand() : s == 4 ? WingGust() : Fireballs();
         }
         int swSkill;
 
         IEnumerator FlameCone()
         {
             yield return FrontalCone("Flame Breath", 70f, 9f * Mathf.Max(0.8f, unit.radius / 1.15f), 1.8f, 48f, new Color(1f, 0.45f, 0.1f), "cast");
+        }
+
+        /// <summary>Gölge Alevi Küreleri: arenanın kenarından 3 küre çıkar, kahramanı yavaşça kovalar (9 sn); değerse patlar.</summary>
+        IEnumerator ShadowflameOrbs()
+        {
+            busy = true;
+            unit.rig.Play("cast", 1.2f); AudioFX.Play("roar", 0.8f, 0);
+            UI.I?.RaidWarning(Loc.T("Shadowflame Orbs — keep moving!"), new Color(0.75f, 0.35f, 1f), 2.4f);
+            var c = World.ArenaCenter ?? unit.Pos; float rr = World.ArenaCenter.HasValue ? World.ArenaRadius * 0.9f : 10f;
+            for (int i = 0; i < (phase >= 1 ? 4 : 3); i++)
+            {
+                var p = c + Quaternion.Euler(0, Random.Range(0f, 360f), 0) * Vector3.forward * rr;
+                ChaserOrb.Spawn(p, unit, 2.4f, 9f, 45f, new Color(0.7f, 0.3f, 1f));
+            }
+            yield return new WaitForSeconds(1.2f);
+            busy = false;
         }
 
         IEnumerator SearingBrand()
@@ -863,11 +912,9 @@ namespace KediSovalye
             if (phase >= 1 && (!didInferno || r < 0.22f)) { didInferno = true; return InfernoSpin(); }
             nyxSkill++;
             if (phase >= 1 && nyxSkill % 6 == 3) return UmbralCollapse();   // heroic: gölge çöküşü, ışık halkalarına koş
-            if (r < 0.3f) return Breath();
-            if (r < 0.55f) return TailSweep();
-            if (r < 0.72f) return Meteors();
-            if (r < 0.88f) return WingGale();
-            return Bolts();
+            // Sabit sıra (2.12 gece, "düzenli"): Nefes → Kuyruk → Meteor → Kanat Fırtınası → Gölge Okları
+            int s = nyxSkill % 5;
+            return s == 0 ? Breath() : s == 1 ? TailSweep() : s == 2 ? Meteors() : s == 3 ? WingGale() : Bolts();
         }
 
         /// <summary>
@@ -1186,6 +1233,45 @@ namespace KediSovalye
             // Yerde yetenek (Kanat Fırtınası): kanatlar yukarı-yana açılır, çırpışta öne savrulur
             Rot(l1, 45f * open, -35f * flap, sideL); Rot(r1, 45f * open, -35f * flap, sideR);
             Rot(l2, 15f * open, 0f, sideL); Rot(r2, 15f * open, 0f, sideR);
+        }
+    }
+
+    /// <summary>Kahramanı kovalayan küre (Shadewing): yerde mor uyarı halkası taşır, değince patlar, süre bitince söner.</summary>
+    public class ChaserOrb : MonoBehaviour
+    {
+        Unit src; float speed, life, dmg; Color col; Transform ring;
+        public static ChaserOrb Spawn(Vector3 pos, Unit src, float speed, float life, float dmg, Color c)
+        {
+            var go = new GameObject("GolgeKuresi"); go.transform.position = pos + Vector3.up * 1.1f;
+            var o = go.AddComponent<ChaserOrb>(); o.src = src; o.speed = speed; o.life = life; o.dmg = dmg; o.col = c;
+            KS.Part(go.transform, KS.Sphere, Mat.Lit(c, 0, 1, c * 3f), Vector3.zero, Vector3.one * 0.8f, shadows: false);
+            Fx.Loop(go.transform, Vector3.zero, c, 30, 0.5f, 0.4f, 0.6f, 0, 0.3f);
+            var r = Fx.Telegraph(pos, 1.6f, life, new Color(c.r, c.g, c.b, 0.6f));
+            if (r != null) o.ring = r.transform;
+            Fx.Burst(pos + Vector3.up, c, 20, 3f, 0.3f, 0.6f, 0, true);
+            return o;
+        }
+        void Update()
+        {
+            life -= Time.deltaTime;
+            var t = Unit.Nearest(transform.position, Team.Player, 40f);
+            if (life <= 0 || src == null || src.Dead || t == null) { Pop(false); return; }
+            var to = (t.Pos - transform.position).Flat();
+            transform.position += to.normalized * speed * Time.deltaTime;
+            transform.position = new Vector3(transform.position.x, 1.1f + Mathf.Sin(Time.time * 4f) * 0.15f, transform.position.z);
+            if (ring) ring.position = new Vector3(transform.position.x, ring.position.y, transform.position.z);
+            if (to.magnitude < 1.4f) Pop(true);
+        }
+        void Pop(bool hit)
+        {
+            Fx.Burst(transform.position, col, hit ? 40 : 12, hit ? 5f : 2f, 0.3f, 0.6f, 0, true);
+            if (hit)
+            {
+                AudioFX.Play("slam", 0.6f);
+                foreach (var u in Unit.InRadius(transform.position.Flat(), 2.5f, Team.Player)) u.TakeDamage(dmg, src);
+            }
+            if (ring) Destroy(ring.gameObject);
+            Destroy(gameObject);
         }
     }
 }

@@ -181,7 +181,9 @@ namespace KediSovalye
             // ---- BOSS: Bozulmuş Muhafız (Gnawrath'ın büyüsüyle canlanan taş kedi)
             Objective("Approach the altar");
             yield return WaitReach(new Vector3(0, 0, 23), 3f, false);
-            yield return EnterArena("TempleArena", "Temple", new Color(0.6f, 0.75f, 1f), 30f, 10f);   // Tripo ay tapınağı (~29 m)   // koddan Ay Tapınağı avlusu
+            yield return EnterArena("TempleArena", "Temple", new Color(0.6f, 0.75f, 1f), 30f, 10f, walkIn: new[] {
+                new Line("hero", "The inner courtyard... the moonlight here feels wrong."),
+                new Line("hero", "Gnawrath's magic has touched this place. Something old is waking.") });   // Tripo ay tapınağı (~29 m)   // koddan Ay Tapınağı avlusu
             // Muhafız avlunun kuzey kapısında belirir. Kamera kedinin omzunun arkasından Muhafız'a bakar (önden görünür),
             // yavaşça yaklaşır; nesneler gizlenmez.
             var gatePos = AP(new Vector3(0, 0, 9.5f), new Vector3(0, 0, 27));

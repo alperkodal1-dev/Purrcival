@@ -311,8 +311,8 @@ namespace KediSovalye
             if (World.Blocked(spot + aFwd * 2.2f + aSide * 1.2f, 0.5f)) aSide = -aSide;
             // Önce Aldric'in belireceği yere, önden ve hafif yandan yakın çekim (diz çökmüş hali kadrajın ortasında)
             CameraRig.I.Shot(spot + aFwd * 2.6f + aSide * 1.3f + Vector3.up * 1.2f, spot + aFwd * 2.1f + aSide * 1.0f + Vector3.up * 1.05f, spot + Vector3.up * 0.85f, 5f, closeUp: true);
-            Fx.Pillar(spot, new Color(0.4f, 0.85f, 1f), 12f, 1f, 1.6f);
-            AudioFX.Play("summon", 0.9f, 0);
+            Fx.Pillar(spot, new Color(0.45f, 0.8f, 1f, 0.5f), 9f, 2f, 0.7f);   // ince, yumuşak ışık huzmesi (beliriş SpawnRise ile)
+            AudioFX.Play("summon", 0.7f, 0);
             var al = ArslanAI.Spawn(spot, 0, hero);
             al.enabled = false;
             al.unit.FaceInstant(bp - spot);

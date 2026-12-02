@@ -42,7 +42,9 @@ namespace KediSovalye
             new Piece { item = "b_moonstride", model = "Gear_BootR", bone = "RightFoot", size = 0.13f, up = 0.0f,   fwd = 0.02f, yaw = 180f, glow = true },
         };
         bool forAldric;
-        bool Wears(string id) => forAldric ? Gear.IsOnAldric(id) : Gear.IsEquipped(id);
+        // Ekipmanı sadece Aldric giyer: eski kayıtta kediye kuşanılı kalan zırh/miğfer kedide görünmesin
+        // (kullanıcı, 2.12 gece: "kafasındaki ne" — kedinin kafasında kurt miğferi, sırtında ejder zırhı çıkıyordu)
+        bool Wears(string id) => forAldric ? Gear.IsOnAldric(id) : !Gear.OnlyAldricWearsGear && Gear.IsEquipped(id);
 
         readonly List<GameObject> spawned = new List<GameObject>();
         float charHeight;

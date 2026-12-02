@@ -245,17 +245,43 @@ namespace KediSovalye
         }
     }
 
-    /// <summary>Yerden yükselerek belirme animasyonu.</summary>
+    /// <summary>
+    /// Işıktan beliriş (kullanıcı, 2.12 gece: "bir anda büyüyerek beliriyor, kalitesiz"): model büyümez; görünmez başlar,
+    /// yerden yükselen ışık zerreleri ve yumuşak ışık toplanır, ~0.6 sn'de hafif bir parlamayla tam boyda belirir.
+    /// </summary>
     public class SpawnRise : MonoBehaviour
     {
-        float t; Transform model;
-        void Start() { model = transform.Find("Model"); }
+        const float ShowAt = 0.6f, End = 1.4f;
+        float t; bool shown; Light glow; ParticleSystem motes;
+        readonly System.Collections.Generic.HashSet<Renderer> wasOff = new System.Collections.Generic.HashSet<Renderer>();
+        static readonly Color Holy = new Color(0.75f, 0.92f, 1f);
+        void Start()
+        {
+            foreach (var r in GetComponentsInChildren<Renderer>(true)) if (!r.enabled) wasOff.Add(r);
+            Hide();
+            motes = Fx.Loop(transform, Vector3.up * 0.2f, Holy, 40, 1.4f, 0.08f, 1.1f, -1.4f, 0.9f, true);
+            var lg = new GameObject("belirisIsigi"); lg.transform.SetParent(transform, false); lg.transform.localPosition = Vector3.up * 1.4f;
+            glow = lg.AddComponent<Light>(); glow.type = LightType.Point; glow.color = Holy; glow.range = 6f; glow.intensity = 0f; glow.shadows = LightShadows.None;
+            Fx.Shockwave(transform.position + Vector3.up * 0.05f, Holy, 2.2f, 0.9f);
+        }
+        void Hide() { foreach (var r in GetComponentsInChildren<Renderer>(true)) if (!wasOff.Contains(r) && !(r is ParticleSystemRenderer) && !(r is TrailRenderer)) r.enabled = false; }
         void Update()
         {
             t += Time.deltaTime;
-            float k = KS.EaseOutBack(Mathf.Clamp01(t / 0.6f));
-            if (model) model.localScale = Vector3.one * Mathf.Max(0.01f, k);
-            if (t > 0.6f) { if (model) model.localScale = Vector3.one; Destroy(this); }
+            if (!shown)
+            {
+                Hide();   // sonradan eklenen parçalar (gözler, kılıç) da erken görünmesin
+                if (glow) glow.intensity = Mathf.Lerp(0f, 2.4f, t / ShowAt);
+                if (t >= ShowAt)
+                {
+                    shown = true;
+                    foreach (var r in GetComponentsInChildren<Renderer>(true)) if (!wasOff.Contains(r)) r.enabled = true;
+                    Fx.Burst(transform.position + Vector3.up * 1.2f, Holy, 26, 1.8f, 0.14f, 0.9f, -0.5f, true, 0.6f);
+                    if (motes) motes.Stop();
+                }
+            }
+            else if (glow) glow.intensity = Mathf.Lerp(2.4f, 0f, (t - ShowAt) / (End - ShowAt));
+            if (t >= End) { if (glow) Destroy(glow.gameObject); Destroy(this); }
         }
     }
 

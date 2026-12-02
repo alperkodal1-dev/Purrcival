@@ -180,7 +180,9 @@ namespace KediSovalye
             // ---- Taht odası: final
             Objective("Enter the throne room");
             yield return WaitReach(new Vector3(0, 0, 18), 4f);
-            yield return EnterArena("ThroneArena", "Castle", new Color(0.75f, 0.45f, 1f), 30f, 11f);   // Tripo taht salonu (~30 m)   // büyük ölçekte zemin plakaları kopuk görünüyordu
+            yield return EnterArena("ThroneArena", "Castle", new Color(0.75f, 0.45f, 1f), 30f, 11f, walkIn: new[] {
+                new Line("hero", "The throne room. Every stolen thing in Pawhaven ends up here."),
+                new Line("hero", "No more running, Gnawrath. Give back the Moonstone shard.") });   // Tripo taht salonu (~30 m)   // büyük ölçekte zemin plakaları kopuk görünüyordu
             var boss = (RatKingAI)EnemyAI.Spawn(Models.RatKind.Kral, AP(new Vector3(0, 0, 5.5f), new Vector3(0, 0, 23)), 0, transform);
             // Kral kahramana sırtı dönük: elindeki çalıntı Ay Taşı parçası mor parlıyor. Konuşurken yavaşça döner,
             // alayla güler, sonra asasını yere vurup mor büyü sütunu çağırır.

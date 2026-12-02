@@ -61,6 +61,12 @@ namespace KediSovalye
                 Props.Crate(parent, cp, r, 0.8f);
             }
             else World.Add(cp, 0.7f);
+
+            // Kullanıcının gönderdiği Meshy modelleri (2.12 gece: "kullanmamışsın"): fare totemi ateşin yanında, gözcü kulesi çitin dışında
+            var tp2 = fire - fwd * 2.2f - right * 1.6f;
+            if (Props.Fit("RatTotem", parent, tp2, yaw + 180f, 2.4f) != null) World.Add(tp2, 0.45f);
+            var wp = fire - fwd * 5.6f + right * 4.6f;
+            if (Props.Fit("RatWatchtower", parent, wp, yaw + 200f, 5.5f) != null) World.Add(wp, 1.4f);
         }
 
         static void Tent(Transform parent, Vector3 pos, float yaw)
