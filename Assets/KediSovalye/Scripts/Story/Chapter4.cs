@@ -524,10 +524,15 @@ namespace KediSovalye
             // Ay Taşı meydanın ortasında, kaide üstünde
             var altarPos = c + new Vector3(0, 0, 4f);
             var stoneM = Mat.Lit(KS.Hex("bdb3a3"), 0f, 0.2f); var goldM = Mat.Lit(Pal.Gold, 0.9f, 0.7f, KS.Hex("2a1800"));
-            KS.Part(transform, KS.Cylinder, stoneM, altarPos + Vector3.up * 0.15f, new Vector3(1.8f, 0.15f, 1.8f));
-            KS.Part(transform, KS.Cylinder, stoneM, altarPos + Vector3.up * 0.65f, new Vector3(1.0f, 0.5f, 1.0f));
-            KS.Part(transform, KS.Cylinder, goldM, altarPos + Vector3.up * 1.12f, new Vector3(1.25f, 0.06f, 1.25f));
-            KS.Part(transform, KS.Cylinder, goldM, altarPos + Vector3.up * 0.32f, new Vector3(1.9f, 0.04f, 1.9f));
+            var ped = Props.Fit("MoonPedestal", transform, altarPos, 180f, 1.25f);   // Meshy ay kaidesi
+            if (ped != null) Props.Glow(ped, new Color(0.45f, 0.7f, 1f) * 0.9f);
+            else
+            {
+                KS.Part(transform, KS.Cylinder, stoneM, altarPos + Vector3.up * 0.15f, new Vector3(1.8f, 0.15f, 1.8f));
+                KS.Part(transform, KS.Cylinder, stoneM, altarPos + Vector3.up * 0.65f, new Vector3(1.0f, 0.5f, 1.0f));
+                KS.Part(transform, KS.Cylinder, goldM, altarPos + Vector3.up * 1.12f, new Vector3(1.25f, 0.06f, 1.25f));
+                KS.Part(transform, KS.Cylinder, goldM, altarPos + Vector3.up * 0.32f, new Vector3(1.9f, 0.04f, 1.9f));
+            }
             if (stone != null) stone.position = altarPos + Vector3.up * 1.5f; else { stone = KS.Node("AyTasi", transform, altarPos + Vector3.up * 1.5f); MoonCrystal(stone); }
             stone.gameObject.AddComponent<StoneFloat>();
             // Kahraman meydanın ortasında
@@ -542,7 +547,7 @@ namespace KediSovalye
                 var p = c + new Vector3(Mathf.Cos(ang) * 4.5f, 0, Mathf.Sin(ang) * 4.5f + 0.5f);
                 var go = new GameObject(i == 4 ? "Yasli" : "Koylu" + i); go.transform.SetParent(transform, false); go.transform.position = p;
                 // Yaşlı Moonwhisker ortada; uçlarda Pawhaven muhafızları, arada köylü kediler (fırıncı, balıkçı, demirci, çocuk)
-                if (i == 4) Models.CatKnight(go.transform, new Models.CatOpts { elder = true, fur = KS.Hex("c9c4bd") });
+                if (i == 4) { Models.CatKnight(go.transform, new Models.CatOpts { elder = true, fur = KS.Hex("c9c4bd") }); Speakers.Register("elder", go.transform); }
                 else Folk.Model(go.transform, i == 0 || i == 8 ? "CatGuard" : Folk.VillagerKinds[i % Folk.VillagerKinds.Length]);
                 go.transform.rotation = Quaternion.LookRotation((hero.transform.position - p).Flat());
                 go.AddComponent<Cheer>().delay = Random.Range(0f, 0.6f);
@@ -593,15 +598,23 @@ namespace KediSovalye
         static void MoonCrystal(Transform t)
         {
             var glass = Mat.Lit(KS.Hex("7fc8ff"), 0.4f, 0.97f, KS.Hex("5fb8ff") * 4f);
-            // Köşeli kristal (altıgen çift piramit); eskiden silindir + iki küre → mavi hap gibi görünüyordu
-            KS.Part(t, MeshGen.Cone(6, 0.34f, 0.85f), glass, new Vector3(0, 0.3f, 0), Vector3.one, new Vector3(0, 15, 0));
-            KS.Part(t, MeshGen.Cone(6, 0.34f, 0.5f), glass, new Vector3(0, 0.3f, 0), Vector3.one, new Vector3(180, 15, 0));
-            KS.Part(t, MeshGen.Cone(5, 0.13f, 0.42f), glass, new Vector3(0.24f, 0.12f, 0.05f), Vector3.one, new Vector3(0, 0, -28));
-            KS.Part(t, MeshGen.Cone(5, 0.11f, 0.36f), glass, new Vector3(-0.2f, 0.1f, -0.12f), Vector3.one, new Vector3(18, 0, 24));
-            KS.Part(t, KS.Quad, Mat.FxAdd(new Color(0.55f, 0.85f, 1f, 0.7f), Tex.SoftDot()), new Vector3(0, 0.3f, 0), Vector3.one * 2.6f, shadows: false).AddComponent<Billboard>();
-            for (int i = 0; i < 3; i++)
+            var core = KS.Node("cekirdek", t, new Vector3(0, 0.3f, 0));
+            bool model = Props.Moonstone(core, 1.25f);   // Meshy hilal Ay Taşı
+            if (!model)
             {
-                var sh = KS.Part(t, MeshGen.Cone(4, 0.07f, 0.2f), glass, new Vector3(Mathf.Cos(i * 2.1f) * 0.6f, 0.3f + i * 0.12f, Mathf.Sin(i * 2.1f) * 0.6f), Vector3.one, new Vector3(i * 40f, i * 70f, 0));
+                // Köşeli kristal (altıgen çift piramit); eskiden silindir + iki küre → mavi hap gibi görünüyordu
+                KS.Part(t, MeshGen.Cone(6, 0.34f, 0.85f), glass, new Vector3(0, 0.3f, 0), Vector3.one, new Vector3(0, 15, 0));
+                KS.Part(t, MeshGen.Cone(6, 0.34f, 0.5f), glass, new Vector3(0, 0.3f, 0), Vector3.one, new Vector3(180, 15, 0));
+                KS.Part(t, MeshGen.Cone(5, 0.13f, 0.42f), glass, new Vector3(0.24f, 0.12f, 0.05f), Vector3.one, new Vector3(0, 0, -28));
+                KS.Part(t, MeshGen.Cone(5, 0.11f, 0.36f), glass, new Vector3(-0.2f, 0.1f, -0.12f), Vector3.one, new Vector3(18, 0, 24));
+            }
+            KS.Part(t, KS.Quad, Mat.FxAdd(new Color(0.55f, 0.85f, 1f, 0.7f), Tex.SoftDot()), new Vector3(0, 0.3f, 0), Vector3.one * 2.6f, shadows: false).AddComponent<Billboard>();
+            if (!model)
+            {
+                for (int i = 0; i < 3; i++)
+                {
+                    var sh = KS.Part(t, MeshGen.Cone(4, 0.07f, 0.2f), glass, new Vector3(Mathf.Cos(i * 2.1f) * 0.6f, 0.3f + i * 0.12f, Mathf.Sin(i * 2.1f) * 0.6f), Vector3.one, new Vector3(i * 40f, i * 70f, 0));
+                }
             }
             var l = t.GetComponent<Light>(); if (l == null) l = t.gameObject.AddComponent<Light>();
             l.type = LightType.Point; l.color = KS.Hex("9fdcff"); l.range = 12f; l.intensity = 3.2f; l.shadows = LightShadows.None;

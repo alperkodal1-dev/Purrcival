@@ -229,7 +229,8 @@ namespace KediSovalye
             if (showNumber)
             {
                 Color c = team == Team.Player ? new Color(1f, 0.35f, 0.3f) : isBurn ? new Color(1f, 0.6f, 0.2f) : crit ? new Color(1f, 0.85f, 0.2f) : Color.white;
-                FloatingText.Show(Pos + Vector3.up * hpBarHeight, (crit ? "CRIT " : "") + reduced.ToString("0"), c, crit ? 1.35f : 1f);
+                // Kahramanın aldığı hasar biraz küçük (WoW: gelen hasar ikincil), verdiği hasar hedef başına birleşir
+                FloatingText.Damage(isBurn ? (object)(this.GetInstanceID() * 2 + 1) : this, Pos + Vector3.up * hpBarHeight, reduced, c, crit && team != Team.Player, team == Team.Player ? 0.8f : 1f);
             }
             if (!isBurn) Fx.Burst(Pos + Vector3.up * 0.8f, team == Team.Enemy ? new Color(1f, 0.9f, 0.7f) : new Color(1f, 0.4f, 0.3f), crit ? 14 : 7, 3.5f, 0.2f, 0.35f, 1f, true);
             if (hp <= 0)

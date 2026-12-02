@@ -92,6 +92,7 @@ namespace KediSovalye
             Models.CatKnight(eg.transform, new Models.CatOpts { elder = true, fur = KS.Hex("c9c4bd") });
             World.Add(eg.transform.position, 0.5f);
             elder = eg.transform;
+            Speakers.Register("elder", elder);   // konuşma balonu / kamera
             // Yaşlının çevresinde saklanan köylüler (fareler köyü bastı): birbirine yakın, tedirgin dolaşırlar
             for (int i = 0; i < Folk.VillagerKinds.Length; i++)
                 Folk.SpawnVillager(transform, Folk.VillagerKinds[i], new Vector3(-5.5f + i * 1.8f, 0, -24.5f + (i % 2) * 1.2f), 1.8f);

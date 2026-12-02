@@ -131,7 +131,7 @@ namespace KediSovalye
             Objective("Enter Nyxmaw's lair");
             yield return WaitReach(new Vector3(0, 0, 22), 4f);
             yield return EnterArena("DragonCave", "", new Color(0.55f, 0.45f, 0.85f), 30f, 12f);   // Nyxmaw'in yuvasi: dagin icindeki ejder magarasi (koddan)   // Tripo dağ zirvesi (~29 m), ortada Ay Taşı   // koddan dağ zirvesi (Tripo MountainArena büyütülünce bulanık/köşeliydi)
-            var nyx = WyrmAI.SpawnWyrm(AP(new Vector3(0, 0, 6), new Vector3(0, 0, 30)), transform, 1.0f);   // genç ejder: dev ama final kadar değil
+            var nyx = WyrmAI.SpawnWyrm(AP(new Vector3(0, 0, 6), new Vector3(0, 0, 30)), transform, 1.8f);   // genç ejder: dev ama final kadar değil (kullanıcı: ejderler büyüsün)
             nyx.unit.maxHp = 3600; nyx.unit.hp = 3600; nyx.skipTier = true;
             nyx.unit.displayName = "Nyxmaw, the Young Wyrm";   // 300 yıl önce: henüz Tutulma Ejderi değil
             nyx.transform.localScale = Vector3.one * 0.8f;   // geçmiş sahnesi: final zorluğu değil

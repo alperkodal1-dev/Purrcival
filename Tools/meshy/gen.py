@@ -49,6 +49,14 @@ PROMPTS = {
     # ---- Büyük mekânlar
     "CaveEntrance": ("huge ominous dragon cave entrance in a dark mountain cliff, giant jagged rock teeth around the opening, glowing purple crystals, bones at the threshold", 12000, "dark basalt rock, glowing purple crystals, bone, hand-painted"),
     "RatCastle": ("huge crude rat king fortress castle built from stolen stone and junk, crooked towers, spiked walls, giant rat skull over the gate, yellow banners", 14000, "dark grey stone, rusty iron, yellow and red cloth, hand-painted"),
+    # B3 Fare Kral kalesi (Props.Wall "WallSegment" segment olarak dizer, Props.Tower "Tower")
+    "WallSegment": ("medieval fortress curtain wall segment, 4 meters long and 4 meters high, thick dark grey stone blocks, crenellated battlements on top, two stone buttresses, an arrow slit, a tattered purple banner with a rat skull emblem hanging from the top, moss at the base, straight and symmetric so it tiles end to end", 5000, "dark grey weathered stone, purple cloth, green moss, hand-painted"),
+    "Tower": ("round medieval fortress tower, dark grey stone, crenellated top ring under a steep pointed dark slate conical roof, narrow arrow slit windows with warm light, small purple rat skull banner on the roof spire", 6000, "dark grey stone, dark blue-grey slate roof, purple cloth, warm window glow, hand-painted"),
+    "CheeseCrates": ("pile of broken wooden crates overflowing with stolen yellow cheese wheels, one crate tipped over, rope and a small rat-gnawed sack", 3000, "warm brown wood, bright yellow cheese, beige sack, hand-painted"),
+    "DeadTree": ("twisted dead swamp tree, no leaves, crooked gnarled branches, hanging grey moss, rotten hollow trunk", 3000, "grey-brown rotten bark, pale green hanging moss, hand-painted"),
+    "SwampReeds": ("clump of tall swamp reeds and cattails, a few broken bent stalks", 1500, "brown and olive green reeds, dark cattail heads, hand-painted"),
+    "CreekRock": ("cluster of three smooth river rocks with wet moss patches", 1500, "grey-blue stone, bright green moss, hand-painted"),
+    "Altar": ("ancient moon temple altar, pale stone table on a stepped base, carved crescent moons, a glowing blue moonstone in the center, ivy", 4000, "pale blue-grey stone, glowing blue gem, green ivy, hand-painted"),
     "TitleDiorama2": ("epic fantasy diorama: moonlit ruined cat temple on a cliff, giant glowing crescent moonstone floating above an altar, ancient cat knight statues, waterfall", 14000, "pale moonlit stone, glowing blue moonstone, green moss, hand-painted"),
 }
 

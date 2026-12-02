@@ -113,7 +113,9 @@ namespace KediSovalye
                     var ep = np + Quaternion.Euler(0, k * (360f / n) + r.Range(0f, 40f), 0) * Vector3.forward * 0.45f;
                     var egg = KS.Node("Yumurta", t, ep);
                     egg.rotation = Quaternion.Euler(r.Range(-12f, 12f), r.Range(0f, 360f), r.Range(-12f, 12f));
-                    KS.Part(egg, KS.Sphere, eggM, new Vector3(0, 0.5f, 0), new Vector3(0.66f, 0.95f, 0.66f));
+                    var eggModel = Props.Fit("DragonEgg", egg, egg.position, egg.eulerAngles.y, 1.05f);   // Meshy obsidyen yumurta
+                    if (eggModel != null) { eggModel.transform.rotation = egg.rotation; Props.Glow(eggModel, new Color(0.75f, 0.45f, 1f) * 1.3f); }
+                    else KS.Part(egg, KS.Sphere, eggM, new Vector3(0, 0.5f, 0), new Vector3(0.66f, 0.95f, 0.66f));
                     KS.Part(egg, KS.Sphere, eggGlow, new Vector3(0, 0.45f, 0), Vector3.one * 1.1f, shadows: false);
                     egg.gameObject.AddComponent<EggPulse>();
                     Eggs.Add(egg);
@@ -124,6 +126,11 @@ namespace KediSovalye
             // Ejderin hazinesi: kuzey duvarının dibinde altın yığını, sandıklar, kadehler, parıltı
             var goldM = Mat.Lit(Pal.Gold, 0.9f, 0.8f, KS.Hex("402800") * 1.5f);
             var hoard = P(0f, ringR - 2.2f);
+            var toCenter = (c - hoard).Flat();
+            // Meshy hazine yığını (taç, kadeh, kılıçlar, açık sandık); sandık yüzü mağaranın ortasına bakar. Yoksa eski koddan yığın.
+            bool hoardModel = Props.Fit("TreasureHoard", t, hoard, Mathf.Atan2(toCenter.x, toCenter.z) * Mathf.Rad2Deg, 2.6f) != null;
+            if (!hoardModel)
+            {
             for (int k = 0; k < 18; k++)
             {
                 var gp = hoard + new Vector3(r.Range(-3.2f, 3.2f), 0, r.Range(-1.2f, 1.2f));
@@ -137,6 +144,7 @@ namespace KediSovalye
                     KS.Part(t, KS.Cube, Mat.Lit(KS.Hex("6b4423"), 0, 0.3f), cp + Vector3.up * 0.35f, new Vector3(0.9f, 0.6f, 0.6f));
                 KS.Part(t, KS.Cylinder, goldM, cp + new Vector3(0.6f, 0.9f, 0.3f), new Vector3(0.14f, 0.12f, 0.14f));   // kadeh
             }
+            }
             Fx.Loop(t, hoard + Vector3.up * 0.8f, new Color(1f, 0.9f, 0.5f), 10, 0.15f, 0.06f, 1.2f, -0.1f, 2.5f, true);
             var hl = new GameObject("hazineIsik").AddComponent<Light>(); hl.transform.SetParent(t, false); hl.transform.position = hoard + Vector3.up * 2f;
             hl.type = LightType.Point; hl.color = new Color(1f, 0.8f, 0.45f); hl.range = 9f; hl.intensity = 2.2f; hl.shadows = LightShadows.None;
@@ -144,9 +152,17 @@ namespace KediSovalye
 
             // Ortada Ay Taşı kaidesi (mühürleme bunu kullanır: AP(0, 2.2, 0))
             var stone = Mat.Lit(Color.white, 0.05f, 0.25f, default, Tex.Stone(11, KS.Hex("6f747c"), KS.Hex("a9afb8"), 4));
-            KS.Part(t, KS.Cylinder, stone, c + Vector3.up * 0.35f, new Vector3(1.6f, 0.35f, 1.6f));
-            KS.Part(t, KS.Cylinder, stone, c + Vector3.up * 0.95f, new Vector3(0.8f, 0.3f, 0.8f));
-            KS.Part(t, KS.Sphere, Mat.Lit(moon, 0.4f, 0.95f, moon * 2.5f), c + Vector3.up * 1.7f, new Vector3(0.5f, 0.75f, 0.5f));
+            var ped = Props.Fit("MoonPedestal", t, c, 180f, 1.45f);   // Meshy ay kaidesi: hilal yuvalı, pati rünleri parlar
+            if (ped != null) Props.Glow(ped, new Color(0.45f, 0.7f, 1f) * 0.9f);
+            else
+            {
+                KS.Part(t, KS.Cylinder, stone, c + Vector3.up * 0.35f, new Vector3(1.6f, 0.35f, 1.6f));
+                KS.Part(t, KS.Cylinder, stone, c + Vector3.up * 0.95f, new Vector3(0.8f, 0.3f, 0.8f));
+            }
+            var gem = KS.Node("AyTasiKaide", t, c + Vector3.up * 1.75f);
+            if (!Props.Moonstone(gem, 1.0f))
+                KS.Part(t, KS.Sphere, Mat.Lit(moon, 0.4f, 0.95f, moon * 2.5f), c + Vector3.up * 1.7f, new Vector3(0.5f, 0.75f, 0.5f));
+            else gem.gameObject.AddComponent<StoneFloat>();
             World.Add(c, 1.0f);
 
             // Tavandaki yarıktan inen soluk ay ışığı sütunu (ejder bu açıklığa doğru yükselir)

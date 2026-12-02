@@ -19,11 +19,14 @@ namespace KediSovalye
             var live = stage.gameObject.AddComponent<TitleLive>();
             var moon = KS.Hex("8fd0ff");
             // Ay Taşı: iki koni (elmas), içten parlayan mavi, yavaşça döner ve süzülür
-            live.crystal = KS.Node("AyTasiGiris", stage, c + new Vector3(0.9f, 3.6f, 3.2f));
+            live.crystal = KS.Node("AyTasiGiris", stage, new Vector3(0.75f, 3.0f, 1.6f));   // yerel konum: iki kahramanın arasında, başlarının üstünde (eskiden "c +" ile x≈4000e düşüyordu, hiç görünmüyordu)
             live.crystalBase = live.crystal.position;
             var cm = Mat.Lit(moon, 0.3f, 0.95f, moon * 2.8f);
-            KS.Part(live.crystal, MeshGen.Cone(6, 0.38f, 0.75f), cm, Vector3.zero, Vector3.one, shadows: false);
-            KS.Part(live.crystal, MeshGen.Cone(6, 0.38f, 0.55f), cm, Vector3.zero, Vector3.one, new Vector3(180, 0, 0), shadows: false);
+            if (!Props.Moonstone(live.crystal, 1.5f))   // Meshy hilal Ay Taşı; yoksa eski elmas
+            {
+                KS.Part(live.crystal, MeshGen.Cone(6, 0.38f, 0.75f), cm, Vector3.zero, Vector3.one, shadows: false);
+                KS.Part(live.crystal, MeshGen.Cone(6, 0.38f, 0.55f), cm, Vector3.zero, Vector3.one, new Vector3(180, 0, 0), shadows: false);
+            }
             KS.Part(live.crystal, KS.Sphere, Mat.FxAdd(new Color(moon.r, moon.g, moon.b, 0.35f), Tex.SoftDot()), Vector3.zero, Vector3.one * 2.4f, shadows: false);
             Fx.Loop(live.crystal, Vector3.zero, moon, 14, 0.3f, 0.06f, 2.2f, -0.25f, 0.6f, true);
             var l = new GameObject("tasIsigi").AddComponent<Light>();

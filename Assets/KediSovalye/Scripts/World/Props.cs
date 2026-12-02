@@ -52,6 +52,39 @@ namespace KediSovalye
         }
 
         /// <summary>
+        /// Ay Taşı modeli (Meshy hilal kristal): t'nin konumunda ORTALANMIŞ, içten mavi parlar, gölge düşürmez.
+        /// Model yoksa false (çağıran eski koddan kristali çizer). Hale/ışık/kıvılcım çağırana kalır.
+        /// </summary>
+        public static bool Moonstone(Transform t, float height, float glow = 1.4f)
+        {
+            var go = Fit("Moonstone", t, t.position, t.eulerAngles.y, height);
+            if (go == null) return false;
+            var b = BoundsOf(go);
+            go.transform.position += t.position - b.center;
+            Glow(go, new Color(0.6f, 0.85f, 1f) * glow, false);
+            return true;
+        }
+
+        /// <summary>Modelin kendi dokusunu ışık olarak kullanır (açık renkli yerler parlar: kristal, rün, çatlak).
+        /// Malzeme model adına göre paylaşılır, bir kez ayarlanır.</summary>
+        public static void Glow(GameObject go, Color emission, bool shadows = true)
+        {
+            foreach (var r in go.GetComponentsInChildren<Renderer>())
+            {
+                if (!shadows) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                foreach (var m in r.sharedMaterials)
+                {
+                    if (m == null || m.IsKeywordEnabled("_EMISSION")) continue;
+                    m.EnableKeyword("_EMISSION");
+                    var tex = m.GetTexture("_BaseMap");
+                    if (tex != null) m.SetTexture("_EmissionMap", tex);
+                    m.SetColor("_EmissionColor", emission);
+                    m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+                }
+            }
+        }
+
+        /// <summary>
         /// Büyük sahne modelini (arena/diorama) zeminine göre oturtur: merkez çevresine yukarıdan ışın atar,
         /// ortanca yüksekliği targetY'ye taşır. Sabit ofsetle yerleştirmenin aksine her modelde doğru çalışır.
         /// </summary>

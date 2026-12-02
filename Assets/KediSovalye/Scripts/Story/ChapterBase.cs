@@ -12,6 +12,38 @@ namespace KediSovalye
 
     public static class Speakers
     {
+        // ---- Sahnedeki konuşmacıyı bulma (konuşma balonu + WC3 kamera)
+        static readonly System.Collections.Generic.Dictionary<string, Transform> reg = new System.Collections.Generic.Dictionary<string, Transform>();
+        /// <summary>Unit olmayan konuşmacılar (yaşlı, NPC) kendini kaydeder.</summary>
+        public static void Register(string id, Transform t) { if (t != null) reg[id] = t; }
+
+        /// <summary>Konuşan karakterin sahnedeki gövdesi (yoksa null → alt şerit). height: baş üstü yüksekliği.</summary>
+        public static Transform Find(string id, out float height)
+        {
+            height = 2.1f;
+            if (string.IsNullOrEmpty(id)) return null;
+            var hero = Hero.I;
+            if (hero != null && hero.unit != null && ((id == "hero" && !hero.isAldric) || (id == "aldric" && hero.isAldric)))
+            { height = hero.isAldric ? 2.4f : 2.1f; return hero.transform; }
+            if (id == "aldric")
+            {
+                var a = Object.FindObjectOfType<ArslanAI>();
+                if (a != null && a.isActiveAndEnabled) { height = 2.4f; return a.transform; }
+            }
+            if (reg.TryGetValue(id, out var r) && r != null && r.gameObject.activeInHierarchy) return r;
+            string name = Name(id);
+            if (string.IsNullOrEmpty(name)) return null;
+            Transform best = null; float bd = float.MaxValue;
+            var near = hero != null ? hero.transform.position : Vector3.zero;
+            foreach (var u in Unit.All)
+            {
+                if (u == null || !u.gameObject.activeInHierarchy || u.displayName != name) continue;
+                float d = (u.transform.position - near).sqrMagnitude;
+                if (d < bd) { bd = d; best = u.transform; height = u.hpBarHeight + 0.2f; }
+            }
+            return best;
+        }
+
         public static string Name(string id) => id switch
         {
             "hero" => "Sir Purrcival",

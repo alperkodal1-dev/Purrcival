@@ -725,6 +725,37 @@ namespace KediSovalye
             var skipBg = UISkin.Img(skipRt, UISkin.Square, new Color(0, 0, 0, 0.45f)); skipBg.raycastTarget = true;
             UISkin.Label(skipRt, Loc.T("Skip") + "  ▸▸", 22, new Color(1, 1, 1, 0.8f), TextAnchor.MiddleCenter, true);
             skipRt.gameObject.AddComponent<Button>().onClick.AddListener(() => skipAll = true);
+            // ---- WC3 tarzı konuşma balonu: konuşan karakterin başının üstünde, onu takip eder (alt şerit gizlenir)
+            var bubble = UISkin.Rect("KonusmaBalonu", overlayLayer, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0f), Vector2.zero, new Vector2(560, 150));
+            bubble.SetAsLastSibling();
+            var bubbleCg = bubble.gameObject.AddComponent<CanvasGroup>(); bubbleCg.alpha = 0; bubbleCg.blocksRaycasts = false;
+            var bBorder = UISkin.Img(UISkin.Stretch("kenar", bubble, -3), UISkin.Square, UISkin.GoldDark); bBorder.raycastTarget = false;
+            UISkin.Img(bubble, UISkin.Square, new Color(0.05f, 0.04f, 0.07f, 0.9f)).raycastTarget = false;
+            var tail = UISkin.Rect("kuyruk", bubble, new Vector2(0.5f, 0), new Vector2(0.5f, 0.5f), new Vector2(0, -2), new Vector2(26, 26));
+            tail.localRotation = Quaternion.Euler(0, 0, 45); tail.SetAsFirstSibling();
+            var tailImg = UISkin.Img(tail, UISkin.Square, UISkin.GoldDark); tailImg.raycastTarget = false;
+            var bName = UISkin.Label(UISkin.Rect("ad", bubble, new Vector2(0, 1), new Vector2(0, 1), new Vector2(18, -8), new Vector2(524, 34)), "", 24, UISkin.Gold, TextAnchor.UpperLeft, true);
+            bName.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.9f);
+            var bText = UISkin.Label(UISkin.Rect("metin", bubble, new Vector2(0, 1), new Vector2(0, 1), new Vector2(18, -42), new Vector2(524, 200)), "", 26, new Color(0.98f, 0.94f, 0.85f), TextAnchor.UpperLeft);
+            if (UISkin.Story != null) bText.font = UISkin.Story;
+            bText.gameObject.AddComponent<Shadow>().effectColor = new Color(0, 0, 0, 0.9f);
+            // Alt şeridin süsleri (balon modunda gizlenir; "Geç" kalır)
+            var chrome = new System.Collections.Generic.List<GameObject>();
+            foreach (Transform ch in panel) if (ch != skipRt) chrome.Add(ch.gameObject);
+            Transform spk = null, prevSpk = null; float spkH = 2.1f; bool camUsed = false;
+            void PlaceBubble()
+            {
+                if (spk == null || CameraRig.I == null || CameraRig.I.cam == null) return;
+                var sp = CameraRig.I.cam.WorldToScreenPoint(spk.position + Vector3.up * (spkH + 0.35f));
+                if (sp.z < 0) { bubbleCg.alpha = 0; return; }
+                RectTransformUtility.ScreenPointToLocalPointInRectangle(overlayLayer, sp, null, out var lp);
+                var half = overlayLayer.rect.size * 0.5f;
+                float w = bubble.sizeDelta.x * 0.5f + 20f;
+                lp.x = Mathf.Clamp(lp.x, -half.x + w, half.x - w);
+                lp.y = Mathf.Clamp(lp.y + 18f, -half.y + 40f, half.y - bubble.sizeDelta.y - 60f);
+                bubble.anchoredPosition = Vector2.Lerp(bubble.anchoredPosition, lp, bubbleCg.alpha < 0.05f ? 1f : 1f - Mathf.Exp(-Time.unscaledDeltaTime * 14f));
+                if (bubbleCg.alpha < 1f) bubbleCg.alpha = Mathf.Min(1f, bubbleCg.alpha + Time.unscaledDeltaTime * 6f);
+            }
             // İlk satırın portresi belirmeden önce kurulsun (yoksa giriş sırasında boş beyaz portre + boş isim şeridi görünüyordu)
             if (lines.Length > 0)
             {
@@ -741,6 +772,38 @@ namespace KediSovalye
             {
                 if (skipAll) break;
                 bool narrator = string.IsNullOrEmpty(line.who);
+                prevSpk = spk ?? prevSpk;
+                spk = narrator ? null : Speakers.Find(line.who, out spkH);
+                if (spk != null && CameraRig.I != null && CameraRig.I.cam != null)
+                {
+                    // WC3: yukarıdan, uzaktan; önceki konuşan yakındaysa ikisi birden kadrajda
+                    var look = spk.position + Vector3.up * 1.1f; float sep = 0f;
+                    if (prevSpk != null && prevSpk != spk && (prevSpk.position - spk.position).sqrMagnitude < 14f * 14f)
+                    { sep = (prevSpk.position - spk.position).magnitude; look = (spk.position + prevSpk.position) * 0.5f + Vector3.up * 1.1f; }
+                    var flat = CameraRig.I.cam.transform.position - look; flat.y = 0;
+                    if (flat.sqrMagnitude < 0.5f) flat = spk.forward;
+                    flat.Normalize();
+                    float dist = 15f + sep * 0.7f, pitch = 50f * Mathf.Deg2Rad;
+                    var from = look + flat * Mathf.Cos(pitch) * dist + Vector3.up * Mathf.Sin(pitch) * dist;
+                    var to = look + flat * Mathf.Cos(pitch) * dist * 0.94f + Vector3.up * Mathf.Sin(pitch) * dist * 0.94f;   // hafif dolly
+                    CameraRig.I.Shot(from, to, look, 7f);
+                    camUsed = true;
+                }
+                bool bubbleMode = spk != null;
+                foreach (var go in chrome) if (go) go.SetActive(!bubbleMode);
+                if (!bubbleMode) bubbleCg.alpha = 0f;
+                else
+                {
+                    var bsc = Speakers.Color(line.who);
+                    bName.text = Loc.T(Speakers.Name(line.who)).ToUpperInvariant(); bName.color = bsc;
+                    bBorder.color = new Color(bsc.r * 0.6f, bsc.g * 0.6f, bsc.b * 0.6f, 1f); tailImg.color = bBorder.color;
+                    bText.text = Loc.T(line.text);
+                    float hgt = Mathf.Clamp(bText.preferredHeight, 30f, 300f);
+                    bubble.sizeDelta = new Vector2(560, 56 + hgt);
+                    bText.text = "";
+                    if (line.who != lastWho) bubbleCg.alpha = 0f;   // yeni konuşan: balon onun başında belirir
+                }
+                var outText = bubbleMode ? bText : body;
                 bool foe = line.who == "gnasher" || line.who == "guardian" || line.who == "king" || line.who == "rat" || line.who == "shadewing" || line.who == "nyxmaw";
                 prt.gameObject.SetActive(!narrator);
                 plate.gameObject.SetActive(!narrator);
@@ -779,17 +842,22 @@ namespace KediSovalye
                 {
                     t += Time.unscaledDeltaTime * 55f;
                     shown = Mathf.Min(full.Length, (int)t);
-                    body.text = full.Substring(0, shown);
+                    outText.text = full.Substring(0, shown);
+                    PlaceBubble();
                     if (Input.GetKeyDown(KeyCode.Escape)) skipAll = true;
-                    if (Advance() || skipAll) { shown = full.Length; body.text = full; }
+                    if (Advance() || skipAll) { shown = full.Length; outText.text = full; }
                     yield return null;
                 }
                 hint.gameObject.SetActive(true);
+                PlaceBubble();
                 yield return null;
-                while (!Advance() && !skipAll) { if (Input.GetKeyDown(KeyCode.Escape)) skipAll = true; yield return null; }
+                while (!Advance() && !skipAll) { PlaceBubble(); if (Input.GetKeyDown(KeyCode.Escape)) skipAll = true; yield return null; }
                 AudioFX.Play("click", 0.3f, 0);
             }
             Destroy(panel.gameObject);
+            Destroy(bubble.gameObject);
+            // Oynanış sırasındaki konuşmadan sonra kamera kahramana döner (ara sahnede bölüm kendi çekimini sürdürür)
+            if (camUsed && prev != GameManager.State.Cutscene && CameraRig.I != null) CameraRig.I.EndOrbit();
             BottomHud(true);
             if (skipAll) skipUntil = Time.unscaledTime + 6f;    // kısa ara ile gelen sonraki blok da atlansın
             if (gm.state == GameManager.State.Dialogue) gm.SetState(prev == GameManager.State.Dialogue ? GameManager.State.Playing : prev);

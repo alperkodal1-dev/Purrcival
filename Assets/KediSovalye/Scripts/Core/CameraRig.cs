@@ -153,7 +153,7 @@ namespace KediSovalye
             && GameManager.I != null && GameManager.I.state != GameManager.State.Cutscene && GameManager.I.state != GameManager.State.Title;
         float bossZoom = -1f, bossPitch = 52f, bossPinch = -1f, bossPinchZoom, bossTwist;
         const float BossZoomMin = 12f, BossZoomMax = 38f;
-        float BossBaseDist => Mathf.Clamp(12f + BossFocus.hpBarHeight * 1.0f, 15f, 21f);   // iri bossta daha geniş (20-26 m'de karakterler minicik kalıyordu)
+        float BossBaseDist => Mathf.Clamp(12f + BossFocus.hpBarHeight * 1.0f, 15f, 30f);   // dev ejderler (WoW boyu, 9-16 m) de kadraja sığsın   // iri bossta daha geniş (20-26 m'de karakterler minicik kalıyordu)
 
         /// <summary>Serbest kamera girdisi: sağ tık sürükle = döndür/eğ, tekerlek = yakınlaş; dokunmatik: iki parmak sıkıştır/çevir/kaydır.</summary>
         void BossCamInput()

@@ -52,7 +52,7 @@ namespace KediSovalye
         /// <summary>Kabza başlangıçta (0,0,0), ağız +Y yönünde.</summary>
         /// <summary>Kedi iki elde birer hançer taşır: kılıç modeli hançer boyuna küçülür, sol ele aynası; savaş dışında iki kalçada.</summary>
         public const float DaggerScale = 0.62f;   // detay görünsün
-        public static void CatDaggers(Rig rig, Transform parent, SwordDef equipped)
+        public static void CatDaggers(Rig rig, Transform parent, SwordDef equipped, bool hipSheaths = false)
         {
             // Görünüm her zaman yeşil parlayan kavisli hançer (Models/Sword_dagger); hasar/özellik kuşanılan kılıçtan gelir
             var d = Resources.Load<GameObject>("Models/Sword_dagger") != null
@@ -92,13 +92,29 @@ namespace KediSovalye
                         return t;
                     }
                     // Biri sırtta çapraz (kabza sağ omuzda), öbürü sağ belde: birbirini kapatmasın, ikisi de belli olsun
-                    rig.backSocket = Hip(1f);
                     var pelvis = FindDeep(inst, "mixamorig:Hips") ?? FindDeep(inst, "Hips") ?? hips;
+                    if (hipSheaths)
+                    {
+                        // Yeni Purrcival: modelin iki yanındaki kalça kınları. Kabza yukarıda-önde, bıçak aşağı-geriye.
+                        Transform Sheath(float side)
+                        {
+                            var t = new GameObject(side > 0 ? "SagKin" : "SolKin").transform;
+                            t.position = pelvis.position + parent.right * side * h * 0.125f + parent.forward * h * 0.015f - parent.up * h * 0.035f;
+                            t.rotation = parent.rotation * Quaternion.Euler(-18f, 0, 180f - side * 12f);
+                            t.SetParent(pelvis, true); t.localScale = Vector3.one * sc(pelvis);
+                            return t;
+                        }
+                        rig.backSocket = Sheath(1f);         // sağ el hançeri → sağ kalça
+                        rig.SetOffhand(off, Sheath(-1f));    // sol el hançeri → sol kalça
+                        goto socketsDone;
+                    }
+                    rig.backSocket = Hip(1f);
                     var belt = new GameObject("SagBel").transform;
                     belt.position = pelvis.position + parent.right * h * 0.11f - parent.forward * h * 0.02f + parent.up * h * 0.02f;
                     belt.rotation = parent.rotation * Quaternion.Euler(-15f, 0, 170f);   // kabza yukarıda, ağız aşağı-geriye
                     belt.SetParent(pelvis, true); belt.localScale = Vector3.one * sc(pelvis);
                     rig.SetOffhand(off, belt);
+                    socketsDone:;
                 }
             }
             if (rig.offhand != null) BuildSword(rig.offhand, d, DaggerScale);
@@ -264,16 +280,30 @@ namespace KediSovalye
         }
 
         // ---------------------------------------------------------------- Kedi Şövalye
+        /// <summary>Oynanan Purrcival modeli (Resources/Models/{HeroModel}.fbx). Boy: chibi 1.75 m ile aynı oyun ölçüsü.</summary>
+        public const string HeroModel = "CatRogue";
+        public const float HeroHeight = 1.8f;
+
         public static Rig CatKnight(Transform parent, CatOpts o = null)
         {
             o ??= new CatOpts();
             if (o.overrideMat == null)
             {
-                var custom = TryCustom(parent, o.elder ? "Elder" : "CatKnight", 1.75f);
+                // Yeni Purrcival (Meshy rogue, 2.12): CatRogue; yoksa eski chibi CatKnight (pelerini koddan silinir)
+                bool rogue = false;
+                Rig custom = null;
+                if (o.elder) custom = TryCustom(parent, "Elder", 1.75f);
+                else
+                {
+                    custom = TryCustom(parent, HeroModel, HeroHeight);
+                    rogue = custom != null;
+                    if (custom == null) custom = TryCustom(parent, "CatKnight", 1.75f);
+                }
                 if (custom != null)
                 {
-                    if (custom.weapon != null && !o.elder) CatDaggers(custom, parent, Items.Get(o.swordId));
-                    if (!o.elder) custom.gameObject.AddComponent<CapeStrip>();   // kullanıcı: kedide mavi pelerin yok, sadece zırh (pelerin kemikleri sıfır boyut)
+                    if (custom.weapon != null && !o.elder) CatDaggers(custom, parent, Items.Get(o.swordId), rogue);
+                    if (rogue) { custom.gaitScale = 0.35f; custom.strideMul = 1.0f; }   // gerçekçi oran: hafif çömelik, akıcı adım
+                    if (!o.elder && !rogue) custom.gameObject.AddComponent<CapeStrip>();   // eski chibi kedi: mavi pelerin üçgenleri silinir (yeni modelde pelerin yok)
                     return custom;
                 }
             }
@@ -709,7 +739,7 @@ namespace KediSovalye
         /// <summary>Shadewing: Nyxmaw'ın iki ayaklı ejderha muhafızı.</summary>
         public static Rig Shadewing(Transform parent)
         {
-            var custom = TryCustom(parent, "Shadewing", 4.4f);
+            var custom = TryCustom(parent, "Shadewing", 9.0f);   // kullanıcı (2.12 öğleden sonra): ejderler daha büyük, uçarken okunur olsun
             if (custom != null) return custom;
             return DragonPlaceholder(parent, 1.6f, KS.Hex("2b1a52"), KS.Hex("9b6bff"));
         }

@@ -13,6 +13,32 @@ namespace KediSovalye
         Vector3 world;
         float t, life = 1.1f, scale;
         Vector2 drift;
+        // WoW tarzı birleşen hasar: aynı hedefe kısa aralıkla gelen vuruşlar tek sayıda toplanır
+        object mergeKey; float mergeTotal, mergeLast; bool critPunch;
+        static readonly Dictionary<object, FloatingText> merging = new Dictionary<object, FloatingText>();
+        const float MergeWindow = 0.35f;
+        const int MaxActive = 16;
+
+        /// <summary>WoW savaş yazısı: hedef başına birleşir (dönüş/yanma vuruşları tek sayı), kritik iri ve sarsıntılı, "CRIT" yazısı yok.</summary>
+        public static void Damage(object key, Vector3 worldPos, float amount, Color c, bool crit, float size = 1f)
+        {
+            if (!crit && key != null && merging.TryGetValue(key, out var m) && m != null && m.gameObject.activeSelf
+                && Equals(m.mergeKey, key) && Time.time - m.mergeLast < MergeWindow && m.t < 0.6f)
+            {
+                m.mergeTotal += amount; m.mergeLast = Time.time;
+                m.text.text = m.mergeTotal.ToString("0");
+                m.t = Mathf.Min(m.t, 0.05f);   // tekrar pop + ömür uzar
+                m.scale = Mathf.Min(1.3f, m.scale * 1.06f); m.text.fontSize = Mathf.RoundToInt(44 * m.scale);
+                return;
+            }
+            Show(worldPos, amount.ToString("0"), c, (crit ? 1.55f : 1f) * size);
+            var ft = last;
+            if (ft == null) return;
+            ft.mergeKey = crit ? null : key; ft.mergeTotal = amount; ft.mergeLast = Time.time; ft.critPunch = crit;
+            if (crit) { ft.life = 1.4f; ft.drift = Vector2.zero; }
+            if (!crit && key != null) merging[key] = ft;
+        }
+        static FloatingText last;
 
         static Font damageFont;
 
@@ -32,7 +58,13 @@ namespace KediSovalye
                 layer.SetSiblingIndex(0);
             }
             FloatingText ft = null;
-            foreach (var p in pool) if (!p.gameObject.activeSelf) { ft = p; break; }
+            int active = 0; FloatingText oldest = null;
+            foreach (var p in pool)
+            {
+                if (!p.gameObject.activeSelf) { if (ft == null) ft = p; continue; }
+                active++; if (oldest == null || p.t > oldest.t) oldest = p;
+            }
+            if (active >= MaxActive && oldest != null) ft = oldest;   // ekran yazıya boğulmasın: en eskisini geri kullan
             if (ft == null)
             {
                 var rt = UISkin.Rect("yazi", layer, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(600, 90));
@@ -51,8 +83,10 @@ namespace KediSovalye
             ft.text.font = number && damageFont != null ? damageFont : UISkin.Title;
             ft.text.fontStyle = number ? FontStyle.Normal : FontStyle.Bold;
             ft.text.fontSize = Mathf.RoundToInt((number ? 44 : 38) * size);
-            ft.t = 0; ft.scale = size;
+            ft.t = 0; ft.scale = size; ft.life = 1.1f;
+            ft.mergeKey = null; ft.critPunch = false;
             ft.drift = new Vector2(Random.Range(-30f, 30f), 0);
+            last = ft;
             ft.Update();
         }
 
@@ -67,6 +101,12 @@ namespace KediSovalye
             var rt = (RectTransform)transform;
             rt.anchoredPosition = lp + drift * t + Vector2.up * (60f * t + 40f * Mathf.Sin(Mathf.Min(1, t * 4) * Mathf.PI * 0.5f));
             float pop = t < 0.12f ? Mathf.Lerp(1.6f, 1f, t / 0.12f) : 1f;
+            if (critPunch)
+            {
+                // Kritik: iri başlar, kısa sarsılır, sonra yavaş yükselir (WoW kritik "pow")
+                pop = t < 0.16f ? Mathf.Lerp(2.3f, 1f, t / 0.16f) : 1f;
+                if (t < 0.3f) rt.anchoredPosition += new Vector2(Mathf.Sin(t * 90f) * 6f * (1f - t / 0.3f), 0);
+            }
             rt.localScale = Vector3.one * pop;
             var c = text.color; c.a = t > life - 0.35f ? (life - t) / 0.35f : 1f; text.color = c;
         }

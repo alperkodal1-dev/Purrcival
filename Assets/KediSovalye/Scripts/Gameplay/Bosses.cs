@@ -100,10 +100,30 @@ namespace KediSovalye
         /// <summary>Evre değişimi: önce konuşma, sonra evre olayı.</summary>
         protected IEnumerator PhaseTalk(int ph, IEnumerator then)
         {
+            // Kullanıcı: evre geçişinde dövüş durmasın. Konuşma WoW boss bağırışı gibi akar (diyalog ekranı yok),
+            // evre olayı (kalkan / platform / minyonlar) hemen başlar; olay yoksa boss kısa süre kalkanla korunur.
+            StartCoroutine(Yell(PhaseLines(ph)));
+            if (then != null) { yield return StartCoroutine(then); yield break; }
             busy = true;
-            yield return Talk(PhaseLines(ph));
+            unit.invulnerable = Mathf.Max(unit.invulnerable, 3f);
+            var bubble = MakeBubble(new Color(0.65f, 0.35f, 1f));
+            unit.rig.Play("cast", 1.2f);
+            yield return new WaitForSeconds(3f);
+            if (bubble) Destroy(bubble);
             busy = false;
-            if (then != null) yield return StartCoroutine(then);
+        }
+
+        /// <summary>Dövüşü durdurmayan boss bağırışı: satırlar sırayla ekranın ortasında "Ad: söz" olarak akar.</summary>
+        protected IEnumerator Yell(Line[] lines)
+        {
+            if (lines == null || skipTier || UI.I == null) yield break;
+            foreach (var l in lines)
+            {
+                if (unit.Dead) yield break;
+                var who = Loc.T(Speakers.Name(l.who));
+                UI.I.Toast(string.IsNullOrEmpty(who) ? Loc.T(l.text) : who + ": " + Loc.T(l.text));
+                yield return new WaitForSeconds(Mathf.Clamp(1.2f + l.text.Length * 0.045f, 2.2f, 4f));
+            }
         }
         protected virtual void CheckPhases() { }
         protected abstract IEnumerator UseSkill();
@@ -111,7 +131,7 @@ namespace KediSovalye
         protected virtual IEnumerator Enrage()
         {
             busy = true;
-            yield return Talk(EnrageLines());
+            StartCoroutine(Yell(EnrageLines()));   // dövüş durmaz
             unit.moveSpeed *= 1.3f;
             unit.attackCooldown *= 0.7f;
             unit.damage *= 1.25f;
@@ -181,7 +201,7 @@ namespace KediSovalye
             {
                 phase = 1; step = 0;
                 onPhase?.Invoke(1); PhaseBanner(1);
-                StartCoroutine(PhaseTalk(1, Intermission(Models.RatKind.Asker, Models.RatKind.Asker, Models.RatKind.Sapanci)));
+                StartCoroutine(PhaseTalk(1, PlatformBarrage(Models.RatKind.Asker, Models.RatKind.Asker, Models.RatKind.Sapanci)));   // kullanıcı: kalkan yerine platform + mancınık yağmuru
             }
         }
 
@@ -454,6 +474,9 @@ namespace KediSovalye
             if (customRig != null)
             {
                 Fx.Loop(go.transform, new Vector3(0, 2.5f, 0), new Color(0.6f, 0.2f, 1f), 14, 0.7f, 0.45f, 1.3f, -0.3f, 1.4f);
+                // Kullanıcı: taş dev yürümez, sadece kolları oynar; iki elle vurur, tek ayakla yere vurur (bozuk klipler yerine koddan poz)
+                u.moveSpeed = 0f; u.immovable = true; u.attackRange = 4.5f;
+                GuardianPose.Attach(go, customRig);
                 u.Init(customRig, new Color(1f, 0.25f, 0.25f), 2.2f);
                 u.Died += ai.OnDied;
                 return ai;
@@ -483,6 +506,7 @@ namespace KediSovalye
             {
                 phase = 1;
                 onPhase?.Invoke(1); PhaseBanner(1);
+                pulseDamage = 6f; pulseGrow = 1.6f;   // kalkan açıkken saniyede bir tüm arenaya, gittikçe artan hasar: minyonları hızlı öldür
                 StartCoroutine(PhaseTalk(1, Intermission(Models.RatKind.Sapanci, Models.RatKind.Buyucu, Models.RatKind.Asker)));
             }
         }
@@ -519,7 +543,7 @@ namespace KediSovalye
             const float R = 7.5f, Dur = 5f;
             var center = unit.Pos;
             var col = new Color(0.85f, 0.2f, 0.35f);
-            unit.rig.Play("slam", 1.6f);
+            unit.rig.Play("attack", 1.6f);   // iki yumruğunu yere gömer
             AudioFX.Play("roar", 1f, 0);
             UI.I?.Toast(Loc.T("EARTHQUAKE! Get away from the Guardian before the ground shatters!"));
             Fx.Telegraph(center, R, Dur, new Color(col.r, col.g, col.b, 0.8f));
@@ -586,7 +610,7 @@ namespace KediSovalye
         IEnumerator Stomp()
         {
             busy = true;
-            unit.rig.Play("slam", 1.4f);
+            unit.rig.Play("slam", 1.2f * TelegraphMul / 0.6f);   // ayak, hasar anında yere iner (poz: %60'ta)
             yield return CircleStrike(unit.Pos, 5f, 1.2f, 50, new Color(0.7f, 0.3f, 1f));
             busy = false;
         }
@@ -612,7 +636,7 @@ namespace KediSovalye
             u.team = Team.Enemy;
             u.displayName = "Shadewing, Guardian of Nyxmaw";
             u.maxHp = 2600; u.damage = 30; u.armor = 10; u.moveSpeed = 3.6f; u.attackRange = 2.4f; u.attackCooldown = 1.5f;
-            u.radius = 1.4f; u.isBoss = true; u.showHpBar = false; u.hpBarHeight = 5.1f; u.attackRange = 3f; u.aggroRange = 18f; u.xpReward = 600; u.goldReward = 120;
+            u.radius = 2.8f; u.isBoss = true; u.showHpBar = false; u.hpBarHeight = 10f; u.attackRange = 5.6f; u.aggroRange = 18f; u.xpReward = 600; u.goldReward = 120;
             var ai = go.AddComponent<ShadewingAI>();
             ai.unit = u; ai.home = pos; ai.kind = Models.RatKind.Iri; ai.leash = 60f;
             var rig = Models.Shadewing(go.transform);
@@ -742,7 +766,7 @@ namespace KediSovalye
         protected override Line[] EnrageLines() => new[] { new Line("nyxmaw", "I WILL SWALLOW THE LIGHT ITSELF!") };
         /// <summary>size: 1 = Ara Bölüm'ün genç Nyxmaw'ı; final (Tutulma Ejderi) WoW baskın boss'u gibi dev (varsayılan 1.8).</summary>
         public float size = 1f;
-        public static WyrmAI SpawnWyrm(Vector3 pos, Transform parent, float size = 1.2f)
+        public static WyrmAI SpawnWyrm(Vector3 pos, Transform parent, float size = 2.2f)
         {
             var go = new GameObject("Nyxmaw_Eclipse_Wyrm");
             go.transform.SetParent(parent, false);

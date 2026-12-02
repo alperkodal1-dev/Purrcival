@@ -6,11 +6,13 @@ import bpy, sys, os, tempfile
 from mathutils import Matrix, Vector
 a = sys.argv[sys.argv.index("--") + 1:]
 tgt_fbx, src_fbx, out_fbx, clips = a[0], a[1], a[2], a[3].split(",")
+embed = not (len(a) > 4 and a[4] == "noembed")   # oyun dokuyu Models/Tex'ten okur: noembed → küçük FBX
 P = "mixamorig:"
 bpy.ops.wm.read_factory_settings(use_empty=True)
 
-# ---- Hedef (Meshy)
-bpy.ops.import_scene.fbx(filepath=tgt_fbx)
+# ---- Hedef (Meshy): FBX ya da sitede rig'lenip indirilmiş GLB
+if tgt_fbx.lower().endswith(".glb"): bpy.ops.import_scene.gltf(filepath=tgt_fbx)
+else: bpy.ops.import_scene.fbx(filepath=tgt_fbx)
 tarm = [o for o in bpy.context.scene.objects if o.type == 'ARMATURE'][0]
 tmeshes = [o for o in bpy.context.scene.objects if o.type == 'MESH']
 for act in list(bpy.data.actions): bpy.data.actions.remove(act)   # Meshy'nin boş klibi
@@ -104,6 +106,6 @@ bpy.ops.object.select_all(action='DESELECT'); tarm.select_set(True)
 for m in tmeshes: m.select_set(True)
 bpy.ops.export_scene.fbx(filepath=out_fbx, use_selection=True, object_types={'ARMATURE', 'MESH'}, add_leaf_bones=False,
     bake_anim=True, bake_anim_use_all_actions=True, bake_anim_use_nla_strips=False, bake_anim_force_startend_keying=True, bake_anim_simplify_factor=0.0,
-    path_mode='COPY', embed_textures=True, axis_forward='-Z', axis_up='Y', apply_unit_scale=True, apply_scale_options='FBX_SCALE_UNITS',
+    path_mode='COPY' if embed else 'STRIP', embed_textures=embed, axis_forward='-Z', axis_up='Y', apply_unit_scale=True, apply_scale_options='FBX_SCALE_UNITS',
     primary_bone_axis='Y', secondary_bone_axis='X', mesh_smooth_type='FACE')
 print("DONE", made)

@@ -204,6 +204,12 @@ namespace KediSovalye
         /// <summary>Gizlilik yürüyüşü: çok alçak, ağır ve uzun sinsi adımlar.</summary>
         public bool sneak;
         public const float RogueStride = 1.18f;   // çömelik adım kısa: koşu klibi bu kadar hızlı oynar
+        /// <summary>Rogue duruşunun şiddeti: chibi kedi 1; gerçekçi oranlı yeni Purrcival'da abartılı çömelme/eğilme garip durur → küçük.</summary>
+        public float gaitScale = 1f;
+        /// <summary>Koşu klibi hız çarpanı (dualWield). Chibi: RogueStride; yeni Purrcival daha uzun, akıcı adım.</summary>
+        public float strideMul = RogueStride;
+        // WoW tarzı hançer çekme/takma: kollar kalçaya iner, kavrar, çeker (drawT 0→drawDur)
+        float drawT = 99f; const float DrawDur = 0.55f;
 
         void RogueGait(float dt)
         {
@@ -220,12 +226,12 @@ namespace KediSovalye
             float run = Mathf.Clamp01(speed01);
             roguePose = Mathf.Lerp(roguePose, cine ? 0f : run, 1f - Mathf.Exp(-dt * 6f));
             // Çömelme açısı: yürürken 22°, savaşta dururken 14°, kınında dururken 0
-            float wantC = cine || airY > 0.05f ? 0f : sneak ? 30f + 8f * run : Mathf.Max(22f * run, sheathed ? 0f : 14f);
+            float wantC = cine || airY > 0.05f ? 0f : sneak ? 30f + 8f * run : Mathf.Max(22f * run, sheathed ? 0f : 14f) * gaitScale;
             crouchCur = Mathf.Lerp(crouchCur, wantC, 1f - Mathf.Exp(-dt * 7f));
             var right = transform.right; var up = Vector3.up;
 
             // Gövde: öne eğik (çömelince denge için daha çok)
-            float lean = (cine ? 0f : 3f) + 12f * roguePose + crouchCur * 0.35f + (sneak ? 10f : 0f);
+            float lean = ((cine ? 0f : 3f) + 12f * roguePose) * gaitScale + crouchCur * 0.35f + (sneak ? 10f : 0f);
             for (int i = 0; i < spineChain.Length; i++)
                 if (spineChain[i]) spineChain[i].rotation = Quaternion.AngleAxis(lean * SpineW[i] / 0.6f, right) * spineChain[i].rotation;
 
@@ -242,15 +248,23 @@ namespace KediSovalye
                 }
                 float drop = legLen * (1f - Mathf.Cos(c * Mathf.Deg2Rad));
                 // Hafif yaylanma: her adımda kalça biraz iner-kalkar (sinsi, hafif ayak)
-                drop += Mathf.Abs(Mathf.Sin(phase)) * 0.025f * legLen * run;
+                drop += Mathf.Abs(Mathf.Sin(phase)) * 0.025f * legLen * run * gaitScale;
                 hipsB.position -= up * drop;
             }
 
             // Kollar: hançerler aşağıda, biraz geride ve yana açık (vururken saldırı klibi oynar)
+            drawT += dt;
             if (action == "")
             {
-                float back = sneak ? -18f : 22f * roguePose + (sheathed ? 0f : 6f);   // sinsice: hançerler önde, hazır
-                float outA = sneak ? 22f : (sheathed ? 4f : 14f) + 6f * roguePose;
+                float back = sneak ? -18f : (22f * roguePose + (sheathed ? 0f : 6f)) * gaitScale;   // sinsice: hançerler önde, hazır
+                float outA = sneak ? 22f : ((sheathed ? 4f : 14f) + 6f * roguePose) * Mathf.Lerp(0.6f, 1f, gaitScale);
+                // Çekme/takma: kollar kalçadaki kınlara iner (çan eğrisi), hafif geride → kavrama anı ortada
+                if (drawT < DrawDur)
+                {
+                    float w = Mathf.Sin(Mathf.Clamp01(drawT / DrawDur) * Mathf.PI);
+                    outA = Mathf.Lerp(outA, -8f, w);   // kollar gövdeye, kalçaya iner
+                    back = Mathf.Lerp(back, 18f, w);    // el kalçanın biraz arkasında (kabza)
+                }
                 var fwd = transform.forward;
                 if (armLB) armLB.rotation = Quaternion.AngleAxis(-outA, fwd) * Quaternion.AngleAxis(back, right) * armLB.rotation;
                 if (armRB) armRB.rotation = Quaternion.AngleAxis(outA, fwd) * Quaternion.AngleAxis(back, right) * armRB.rotation;
@@ -259,7 +273,7 @@ namespace KediSovalye
             // Kafa: gözler ileride (eğilmeyi geri alır) ve yürürken ara ara sağa-sola kolaçan eder
             if (headB)
             {
-                float scan = cine ? 0f : Mathf.Sin(Time.time * 0.9f + idleSeed) * Mathf.Sin(Time.time * 0.37f + idleSeed * 2f) * 16f * (0.4f + 0.6f * roguePose);
+                float scan = cine ? 0f : Mathf.Sin(Time.time * 0.9f + idleSeed) * Mathf.Sin(Time.time * 0.37f + idleSeed * 2f) * 16f * gaitScale * (0.4f + 0.6f * roguePose);
                 headB.rotation = Quaternion.AngleAxis(scan, up) * Quaternion.AngleAxis(-lean * 0.8f, right) * headB.rotation;
             }
         }
@@ -273,13 +287,16 @@ namespace KediSovalye
             if (backSocket == null || weapon == null || sheathed == s) return;
             sheathed = s;
             if (dualWield) { SheathLook(weapon, s); SheathLook(offhand, s); }   // kınında: alev/ışık kapalı, bıçak detayı görünür
+            float grab = 0f;
+            if (dualWield && !instant) { drawT = 0f; grab = DrawDur * 0.42f; }   // WoW: el kına iner, kavrar, sonra hançer ele/kına kayar
             // İkinci el silahı (kedinin sol hançeri): sol kalçaya / sol ele
             if (offhand != null && offhandBack != null)
             {
                 var oPos = offhand.position; var oRot = offhand.rotation;
                 offhand.SetParent(s ? offhandBack : offhandHome, false);
                 offhand.localPosition = s ? Vector3.zero : offhandHomePos; offhand.localRotation = s ? Quaternion.identity : offhandHomeRot;
-                if (!instant && gameObject.activeInHierarchy) StartCoroutine(SlideTo(offhand, oPos, oRot, s ? 0.4f : 0.28f));
+                KeepWorldScale(offhand, offhandWorldScale);
+                if (!instant && gameObject.activeInHierarchy) StartCoroutine(SlideTo(offhand, oPos, oRot, s ? 0.4f : 0.28f, grab));
             }
             if (sheathCo != null) { StopCoroutine(sheathCo); sheathCo = null; }
             var startW = weapon.position; var startR = weapon.rotation;
@@ -289,8 +306,9 @@ namespace KediSovalye
             if (s) { weapon.localPosition = Vector3.zero; weapon.localRotation = Quaternion.identity; }
             else if (weaponHome != null) { weapon.localPosition = weaponHomePos; weapon.localRotation = weaponHomeRot; }
             else { weapon.localPosition = weaponIdlePos; weapon.localRotation = Quaternion.Euler(weaponIdleEuler); }
+            KeepWorldScale(weapon, weaponWorldScale);
             if (!instant && gameObject.activeInHierarchy)
-                sheathCo = StartCoroutine(offhand != null ? SlideTo(weapon, startW, startR, s ? 0.4f : 0.28f)   // hançer: kalçaya kısa hareket
+                sheathCo = StartCoroutine(offhand != null ? SlideTo(weapon, startW, startR, s ? 0.4f : 0.28f, grab)   // hançer: kalçaya kısa hareket
                                                           : SheathMove(localStart, localStartR, s ? 0.5f : 0.32f));   // kılıç: omuz üstünden sırta
         }
 
@@ -313,18 +331,35 @@ namespace KediSovalye
             }
         }
 
+        /// <summary>Silah yuva değiştirince dünya boyu aynı kalsın: Meshy iskeletinde kemikler 0.01 ölçekli, el soketinin yerel ölçeği 100;
+        /// yerel ölçek olduğu gibi taşınırsa kınındaki hançer 100 kat büyüyordu (yeni Purrcival, 2.12).</summary>
+        static void KeepWorldScale(Transform w, float world)
+        {
+            if (w == null || w.parent == null || world <= 0f) return;
+            w.localScale = Vector3.one * (world / Mathf.Max(1e-6f, w.parent.lossyScale.x));
+        }
+        float weaponWorldScale, offhandWorldScale;
+
         public void SetOffhand(Transform socket, Transform back)
         {
+            offhandWorldScale = socket.lossyScale.x;
             offhand = socket; offhandBack = back; offhandHome = socket.parent;
             offhandHomePos = socket.localPosition; offhandHomeRot = socket.localRotation;
         }
 
         /// <summary>Silahı eski dünya pozundan yeni yuvasına kısa yayla kaydırır (kalçaya takma / çekme).</summary>
-        IEnumerator SlideTo(Transform w, Vector3 fromW, Quaternion fromR, float dur)
+        IEnumerator SlideTo(Transform w, Vector3 fromW, Quaternion fromR, float dur, float delay = 0f)
         {
             var endP = w.localPosition; var endR = w.localRotation;
             var root = transform;
             var lp = root.InverseTransformPoint(fromW); var lr = Quaternion.Inverse(root.rotation) * fromR;
+            // Gecikme: el kına inene dek silah eski yerinde (karaktere göre) bekler
+            for (float t = 0; t < delay; t += Time.deltaTime)
+            {
+                if (w == null) yield break;
+                w.position = root.TransformPoint(lp); w.rotation = root.rotation * lr;
+                yield return null;
+            }
             for (float t = 0; t < dur; t += Time.deltaTime)
             {
                 if (w == null) yield break;
@@ -370,7 +405,7 @@ namespace KediSovalye
         public void SetWeaponHome(Transform home)
         {
             weaponHome = home;
-            if (weapon != null) { weaponHomePos = weapon.localPosition; weaponHomeRot = weapon.localRotation; }
+            if (weapon != null) { weaponHomePos = weapon.localPosition; weaponHomeRot = weapon.localRotation; if (weaponWorldScale <= 0f) weaponWorldScale = weapon.lossyScale.x; }
         }
 
         public void Hit() { hitT = 0f; Trigger("Hit"); }
@@ -400,7 +435,7 @@ namespace KediSovalye
                 // Ayak kaymasın: koşarken animasyon hızı gerçek hıza bağlı (yavaş yürürken adım da yavaş);
                 // vuruş/büyü gibi eylemlerde normal hız
                 if (!dead)
-                    animator.speed = action == "" && speed01 > 0.3f ? Mathf.Clamp(speed01 / strideRef, 0.7f, 1.25f) * (dualWield ? (sneak ? 0.78f : RogueStride) : 1f) : 1f;   // sinsice: ağır, uzun adımlar
+                    animator.speed = action == "" && speed01 > 0.3f ? Mathf.Clamp(speed01 / strideRef, 0.7f, 1.25f) * (dualWield ? (sneak ? 0.78f : strideMul) : 1f) : 1f;   // sinsice: ağır, uzun adımlar
 
                 // Gövde dinamiği: dönüş hızına göre viraja eğilme, ivmeye göre öne/arkaya yaslanma (yaylı, yumuşak)
                 float yaw = transform.eulerAngles.y;
