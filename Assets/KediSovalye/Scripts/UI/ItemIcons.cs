@@ -38,6 +38,13 @@ namespace KediSovalye
             return t;
         }
 
+        public static Texture2D Cloak(Color c)
+        {
+            const string key = "cloak_hero";
+            if (cache.TryGetValue(key, out var t) && t) return t;
+            t = Draw("Cloak", c, true, 7); cache[key] = t; return t;
+        }
+
         public static Texture2D Relic(RelicDef r)
         {
             string key = "relic_" + r.id;

@@ -104,8 +104,10 @@ namespace KediSovalye
             UI.I.ItemToast(itemId);
             yield return new WaitForSeconds(0.4f);
             if (icon) Destroy(icon.gameObject);
-            if (forAldric) UI.I?.Toast(string.Format(Loc.T("Aldric now wields {0}."), Loc.T(sw.name)));   // çantaya değil Aldric'e gider: "Çanta'yı aç" ipucu yok
-            else if (!SaveSystem.Data.lootTutorialDone) UI.I.LootTutorialHint();
+            var gearA = Gear.Get(itemId);
+            if (gearA != null && Gear.OnlyAldricWearsGear) { Gear.EquipAldric(itemId); UI.I?.Toast(string.Format(Loc.T("Aldric now wears {0}."), Loc.T(gearA.name))); }
+            else if (forAldric) UI.I?.Toast(string.Format(Loc.T("Aldric now wields {0}."), Loc.T(sw.name)));   // çantaya değil Aldric'e gider: "Çanta'yı aç" ipucu yok
+            else if (!SaveSystem.Data.lootTutorialDone && !Gear.OnlyAldricWearsGear) UI.I.LootTutorialHint();
             taken = true;
             while (!taken) { if (icon && CameraRig.I) icon.rotation = CameraRig.I.transform.rotation; yield return null; }
         }

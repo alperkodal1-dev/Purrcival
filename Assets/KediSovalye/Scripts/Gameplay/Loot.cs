@@ -60,6 +60,8 @@ namespace KediSovalye
         public static void Equip(string id)
         {
             var g = Get(id); if (g == null) return;
+            // Şimdilik kedi sadece hançer + pelerin kullanır; bütün ekipman Aldric'e (kullanıcı kararı)
+            if (OnlyAldricWearsGear) { EquipAldric(id); return; }
             var eq = SaveSystem.Data.equippedGear;
             if (SaveSystem.Data.aldricGear.Remove(id)) RefreshAldrics();   // Aldric'ten kediye geçer
             eq.RemoveAll(x => Get(x) == null || Get(x).slot == g.slot);
@@ -127,6 +129,17 @@ namespace KediSovalye
             return string.Join("   ", parts);
         }
 
+        public const bool OnlyAldricWearsGear = true;
+        /// <summary>Eski kayıt: kedide kuşanılı ekipman Aldric'e taşınır (bir kez).</summary>
+        public static void MigrateToAldric()
+        {
+            if (!OnlyAldricWearsGear) return;
+            var d = SaveSystem.Data; if (d.equippedGear.Count == 0) return;
+            foreach (var id in d.equippedGear.ToArray()) { var g = Get(id); if (g == null) continue; d.aldricGear.RemoveAll(x => Get(x) == null || Get(x).slot == g.slot); d.aldricGear.Add(id); }
+            d.equippedGear.Clear(); SaveSystem.Save();
+            Hero.I?.RecalcStats();
+        }
+
         // ---- Aldric'in ekipmanı (bir eşya ya kedide ya Aldric'te olur)
         public static bool IsOnAldric(string id) => SaveSystem.Data.aldricGear.Contains(id);
         public static GearDef AldricIn(GearSlot slot) { foreach (var x in SaveSystem.Data.aldricGear) { var g = Get(x); if (g != null && g.slot == slot) return g; } return null; }
@@ -175,7 +188,7 @@ namespace KediSovalye
             {
                 if (((BossAI)ai).skipTier) return;   // ara bölümde Aldric'in mühürlediği genç Nyxmaw
                 // Final: kutlamada kahraman yeni zırhıyla görünsün diye doğrudan kuşanılır (yine de adı + simgesi gösterilir)
-                Loot.Give(id); Gear.Equip(id); UI.I?.ItemToast(id); return;
+                Loot.Give(id); Gear.EquipAldric(id); UI.I?.ItemToast(id); UI.I?.Toast(string.Format(Loc.T("Aldric now wears {0}."), Loc.T(Loot.NameOf(id)))); return;
             }
             legendThisChapter = true; dropsThisChapter++;
             BossChest.Spawn(u.Pos, Hero.I.unit.Pos, id);

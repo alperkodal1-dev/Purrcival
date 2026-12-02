@@ -47,6 +47,7 @@ namespace KediSovalye
 
         void ShowCharacterSheet()
         {
+            Gear.MigrateToAldric();
             if (!AldricTabAvailable) SheetAldric = false;
             bool ald = SheetAldric;
             PortraitStudio.I?.SetHero(ald || (Hero.I != null && Hero.I.isAldric));
@@ -234,11 +235,25 @@ namespace KediSovalye
             }
             string Eq(GearSlot sl) => ald ? Gear.AldricIn(sl)?.id : Gear.EquippedIn(sl)?.id;
             // WoW düzeni: sol sütun Miğfer/Kolye/Zırh/Kalıntı, sağ sütun Yüzük/Çizme, altta ortada silah
-            Slot("Helm", 26, 110, Eq(GearSlot.Helm), false);
-            Slot("Amulet", 26, 222, Eq(GearSlot.Amulet), false);
-            Slot("Armor", 26, 334, Eq(GearSlot.Armor), false);
-            Slot("Ring", 518, 110, Eq(GearSlot.Ring), false);
-            Slot("Boots", 518, 222, Eq(GearSlot.Boots), false);
+            if (ald || !Gear.OnlyAldricWearsGear)
+            {
+                Slot("Helm", 26, 110, Eq(GearSlot.Helm), false);
+                Slot("Amulet", 26, 222, Eq(GearSlot.Amulet), false);
+                Slot("Armor", 26, 334, Eq(GearSlot.Armor), false);
+                Slot("Ring", 518, 110, Eq(GearSlot.Ring), false);
+                Slot("Boots", 518, 222, Eq(GearSlot.Boots), false);
+            }
+            else
+            {
+                // Kedi: şimdilik sadece pelerin (kendi pelerini) + iki hançer
+                var cs = At(left, "yuva_Cloak", 26, 110, S, S);
+                UISkin.Img(cs, UISkin.GoldSlot, Color.white).type = Image.Type.Sliced;
+                var ci2 = UISkin.Stretch("simge", cs, 6).gameObject.AddComponent<RawImage>(); ci2.raycastTarget = false;
+                ci2.texture = ItemIcons.Cloak(new Color(0.35f, 0.55f, 1f));
+                var cbt = cs.gameObject.AddComponent<Button>(); cbt.transition = Selectable.Transition.None;
+                cbt.onClick.AddListener(() => { tipAnchor = cs; Glow(null); ShowInfo($"<size=24><b>{Loc.T("Cloak")}</b></size>\n" + Loc.T("Purrcival's moon-blue cloak. Helms, armor and boots go to Aldric (Aldric tab)."), null, false, null); });
+                cs.gameObject.AddComponent<ButtonPop>();
+            }
             if (ald) Slot("Sword", 272, 640, string.IsNullOrEmpty(d.aldricSword) ? null : d.aldricSword, true);   // Aldric: iki elli büyük kılıç
             else
             {
@@ -247,7 +262,7 @@ namespace KediSovalye
                 Slot("OffHand", 330, 640, d.equipped, true, ItemIcons.Dagger(d.equipped, true));
             }
             // Kalıntılar (bölüm ödülleri): sağ sütunda, dokununca güçleri (kedinin)
-            if (!ald)
+            if (!ald && !Gear.OnlyAldricWearsGear)
             {
                 var rs = At(left, "yuva_Relic", 518, 334, S, S);
                 RelicDef last = null; string powers = "";
@@ -324,7 +339,7 @@ namespace KediSovalye
                     var sw = Gear.Get(id) == null ? Items.Get(id) : null;
                     if (sw != null && sw.rarity == Rarity.Efsanevi && SaveSystem.Data.aldricSword != id)
                         ShowInfo(Detail(id), "Give to Aldric", true, () => GiveAldric(id), id);
-                    else ShowInfo(Detail(id), ald ? "Equip on Aldric" : "Equip", true, () => Equip(id), id);
+                    else ShowInfo(Detail(id), ald || (Gear.Get(id) != null && Gear.OnlyAldricWearsGear) ? "Equip on Aldric" : "Equip", true, () => Equip(id), id);
                 });
                 ic.gameObject.AddComponent<ButtonPop>();
                 var drag = ic.gameObject.AddComponent<ItemDrag>();
