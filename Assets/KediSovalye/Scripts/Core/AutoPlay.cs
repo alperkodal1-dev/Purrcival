@@ -183,6 +183,7 @@ namespace KediSovalye
             d.skillRanks.RemoveAll(x => x.StartsWith("ulti:") || x.StartsWith("shadow:") || x.StartsWith("dash:"));
             d.skillRanks.Add("ulti:1"); d.skillRanks.Add("shadow:3"); d.skillRanks.Add("dash:1");
             foreach (var r in new[] { Relics.MoonCloak, Relics.OathSigil, Relics.Bond }) if (!d.relics.Contains(r)) d.relics.Add(r);
+            d.aldricSword = "volkan";   // Gnasher ganimeti Kor Yürek Aldric'te görünsün
             var h = Hero.I; h.unit.invulnerable = 999f; h.mana = h.maxMana;
             foreach (var a in h.abilities) a.cd = 0f;
             Note("SKILLTEST ready canControl=" + GameManager.CanControl + " ulti unlocked=" + h.abilities[4].Unlocked + " shadow unlocked=" + h.abilities[5].Unlocked);

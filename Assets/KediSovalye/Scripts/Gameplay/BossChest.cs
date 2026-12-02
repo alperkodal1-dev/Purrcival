@@ -91,11 +91,21 @@ namespace KediSovalye
                 yield return null;
             }
             Loot.Give(itemId);
+            // Efsanevi kılıç (Gnasher → Emberheart): kedi hançer kullanır, kılıç doğrudan Aldric'in olur
+            var sw = Gear.Get(itemId) == null ? Items.Get(itemId) : null;
+            bool forAldric = sw != null && sw.rarity == Rarity.Efsanevi;
+            if (forAldric)
+            {
+                SaveSystem.Data.aldricSword = itemId; SaveSystem.Save();
+                foreach (var a in FindObjectsByType<ArslanAI>(FindObjectsSortMode.None))
+                    if (a.unit != null && a.unit.rig != null && a.unit.rig.weapon != null) Models.BuildSword(a.unit.rig.weapon, Models.AldricWeapon, 1.55f);
+            }
             // WoW: pencere yok; efsanevi eşya üstte simge olarak parlar ve Çanta'ya uçar
             UI.I.ItemToast(itemId);
             yield return new WaitForSeconds(0.4f);
             if (icon) Destroy(icon.gameObject);
-            if (!SaveSystem.Data.lootTutorialDone) UI.I.LootTutorialHint();
+            if (forAldric) UI.I?.Toast(string.Format(Loc.T("Aldric now wields {0}."), Loc.T(sw.name)));   // çantaya değil Aldric'e gider: "Çanta'yı aç" ipucu yok
+            else if (!SaveSystem.Data.lootTutorialDone) UI.I.LootTutorialHint();
             taken = true;
             while (!taken) { if (icon && CameraRig.I) icon.rotation = CameraRig.I.transform.rotation; yield return null; }
         }

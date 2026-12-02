@@ -866,7 +866,8 @@ namespace KediSovalye
         {
             var c = Loot.ColorOf(id);
             var g = Gear.Get(id);
-            string head = g != null && g.rarity == Rarity.Efsanevi ? Loc.T("LEGENDARY") + "\n" + Loc.T(Loot.NameOf(id)) : Loc.T(Loot.NameOf(id));
+            bool legend = g != null ? g.rarity == Rarity.Efsanevi : Items.Swords.ContainsKey(id) && Items.Get(id).rarity == Rarity.Efsanevi;
+            string head = legend ? Loc.T("LEGENDARY") + "\n" + Loc.T(Loot.NameOf(id)) : Loc.T(Loot.NameOf(id));
             IconToast(null, ItemIcons.Get(id), c, head, bagButton);
         }
 
