@@ -45,7 +45,8 @@ namespace KediSovalye
             }
             // ---- Aldric'in tarikatının geçidi: yol boyu yıkık sütun çiftleri, mavi sancaklar, yanan meşaleler,
             // kar öbekleri, savaş kalıntıları (kırık araba, kalkan, ok), dışarıda sık çam ormanı
-            var snow = Mat.Lit(KS.Hex("eef4ff"), 0f, 0.35f);
+            var quad = Resources.GetBuiltinResource<Mesh>("Quad.fbx");
+            var snowSoft = new[] { Mat.FxAlpha(new Color(0.86f, 0.9f, 0.97f, 0.35f), Tex.SoftDot()), Mat.FxAlpha(new Color(0.9f, 0.93f, 1f, 0.45f), Tex.SoftDot()), Mat.FxAlpha(new Color(0.95f, 0.97f, 1f, 0.5f), Tex.SoftDot()) };
             for (float z = -28; z <= 26; z += 9f)
             {
                 float px = Mathf.Lerp(-4f, 3f, Mathf.InverseLerp(-18, 0, z)) * (z < 0 ? 1 : 0) + (z >= 0 ? Mathf.Lerp(3f, 0f, Mathf.InverseLerp(0, 18, z)) : 0);
@@ -62,7 +63,14 @@ namespace KediSovalye
             {
                 var p = new Vector3(rng.Range(-30f, 30f), 0, rng.Range(-38f, 38f));
                 if (LevelBuilder.NearPath(p, paths, 3f)) continue;
-                KS.Part(transform, KS.Sphere, snow, p + Vector3.up * 0.02f, new Vector3(rng.Range(1.2f, 3.4f), 0.14f, rng.Range(1f, 2.6f)), new Vector3(0, rng.Range(0f, 360f), 0), shadows: false);
+                // Yumuşak kenarlı kar yaması (iç içe 3 yarı saydam leke): düz beyaz yassı küreler kâğıt gibi duruyordu
+                float sz = rng.Range(1.6f, 3.8f), yaw = rng.Range(0f, 360f);
+                for (int k = 0; k < 3; k++)
+                {
+                    var off = new Vector3(rng.Range(-0.5f, 0.5f), 0.02f + k * 0.004f, rng.Range(-0.5f, 0.5f)) * sz * 0.5f;
+                    float s2 = sz * (1f - k * 0.25f);
+                    KS.Part(transform, quad, snowSoft[k], p + off, new Vector3(s2, s2 * rng.Range(0.6f, 0.9f), 1f), new Vector3(90f, yaw + k * 40f, 0), shadows: false);
+                }
             }
             // Savaş kalıntıları: kırık araba, saplı oklar, düşmüş kalkanlar (geçidi kral şövalyeleri tutmaya çalışmış)
             foreach (var bz in new[] { -10f, 8f })

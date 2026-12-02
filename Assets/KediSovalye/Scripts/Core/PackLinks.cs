@@ -109,7 +109,7 @@ namespace KediSovalye
                 var m = ps.main; m.scalingMode = ParticleSystemScalingMode.Hierarchy;
                 var sc = m.startColor; float a = sc.mode == ParticleSystemGradientMode.Color ? sc.color.a : 1f;
                 bool smoke = ps.name.ToLowerInvariant().Contains("smoke");
-                var c = smoke ? Color.Lerp(tint, Color.black, smokeDark) : tint * 0.8f;   // duman koyu; alev biraz koyu (üst üste binip parlamayla beyaza kaçmasın)
+                var c = smoke ? Color.Lerp(Color.Lerp(tint, new Color(0.3f, 0.28f, 0.27f), 0.85f), Color.black, smokeDark) : tint * 0.8f;   // duman: is rengi (alev rengine boyanınca kızıl "kan bulutu" gibi duruyordu)   // duman koyu; alev biraz koyu (üst üste binip parlamayla beyaza kaçmasın)
                 c.a = smoke ? a * smokeAlpha : a;
                 m.startColor = c;
                 var col = ps.colorOverLifetime;

@@ -116,6 +116,7 @@ namespace KediSovalye
             AudioFX.PlayMusic(GameManager.I != null && GameManager.I.Chapter >= GameManager.ChapterNames.Length - 1 ? "final" : "boss");
             while (boss != null && !boss.unit.Dead) yield return null;
             CameraRig.BossFocus = null; BossAI.SafeSpots.Clear(); BossAI.MarkOn = false;   // yarıda kalan mekanik kalmasın
+            if (boss != null) DispelAdds(boss.unit.Pos);
             UI.I.SetBoss(null);
             CameraRig.I.HitStop(0.2f);
             PostFX.I?.Flash(1.5f);
@@ -144,6 +145,20 @@ namespace KediSovalye
             }
             // Zafer: boss müziği söner, bölümün kendi müziğine dönülür (son bölümün finali kendi müziğini seçer)
             if (!string.IsNullOrEmpty(prevMusic) && prevMusic != "boss" && prevMusic != "final") AudioFX.PlayMusic(prevMusic);
+        }
+
+        /// <summary>Boss ölünce çevresindeki yardımcılar duman içinde dağılır (WoW: efendisi düşen yardımcılar kaçar).</summary>
+        public static void DispelAdds(Vector3 bossPos)
+        {
+            foreach (var u in Unit.All.ToArray())
+            {
+                if (u == null || u.Dead || u.team != Team.Enemy || u.immovable || u.isBoss) continue;
+                bool near = World.ArenaCenter.HasValue ? KS.FlatDist(u.Pos, World.ArenaCenter.Value) < World.ArenaRadius + 14f : KS.FlatDist(u.Pos, bossPos) < 26f;
+                if (!near) continue;
+                Fx.Burst(u.Pos + Vector3.up * 0.6f, new Color(0.35f, 0.32f, 0.38f, 0.85f), 22, 2.5f, 0.6f, 0.9f, -0.4f, false, 0.5f);
+                FloatingText.Show(u.Pos + Vector3.up * (u.hpBarHeight + 0.2f), "Flees!", new Color(0.85f, 0.85f, 0.85f), 0.8f);
+                Object.Destroy(u.gameObject);
+            }
         }
 
         /// <summary>Boss'un gelişi: ışık sütunu + kükreme + kısa sarsıntı.</summary>

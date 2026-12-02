@@ -676,7 +676,19 @@ namespace KediSovalye
                 fpsN++; fpsT += Time.unscaledDeltaTime;
                 if (fpsT > 5f) { float fps = fpsN / fpsT; if (fps < 30f) Note($"LOW FPS {fps:0} at {(h != null ? h.unit.Pos.ToString() : "-")}"); fpsN = 0; fpsT = 0; }
                 bool cine = CameraRig.I != null && CameraRig.I.InOrbit;   // ara sahne kamerası: kadrajı denetlemek için sık çekim
-                if (Time.time > nextShot) { nextShot = Time.time + (cine ? Mathf.Min(2.5f, argEvery) : argEvery); Shot($"c{c}_{(int)(Time.time - t0):000}s{(cine ? "_cine" : "")}"); }
+                if (Time.time > nextShot)
+                {
+                    nextShot = Time.time + (cine ? Mathf.Min(2.5f, argEvery) : argEvery);
+                    Shot($"c{c}_{(int)(Time.time - t0):000}s{(cine ? "_cine" : "")}");
+                    // Kamera teşhisi: ilk 15 sn'de kamera konumu ve içinde kaldığı renderer'lar (siyah kare avı)
+                    if (Time.time - t0 < 15f && CameraRig.I != null)
+                    {
+                        var cp = CameraRig.I.cam.transform.position; string inside = "";
+                        foreach (var r in FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+                            if (r.enabled && r.bounds.Contains(cp) && r.bounds.size.magnitude > 0.5f) inside += $" {r.name}({r.transform.parent?.name}) b={r.bounds.size}";
+                        Note($"CAM pos={cp} fwd={CameraRig.I.cam.transform.forward} hero={(h != null ? h.unit.Pos.ToString() : "-")} inside:{inside}");
+                    }
+                }
 
                 if (h != null && h.unit != null && !h.unit.Dead)
                 {
@@ -707,6 +719,8 @@ namespace KediSovalye
         }
 
         float actT, castT;
+        readonly System.Collections.Generic.Dictionary<Unit, float> ignoreUntil = new System.Collections.Generic.Dictionary<Unit, float>();
+        Unit chaseUnit; float chaseBest, chaseT;
         public static bool FastBot;
         int fpsN; float fpsT;
 
@@ -738,8 +752,21 @@ namespace KediSovalye
             // 1) Etkileşim (sandık, eşya, kaide, kapı...)
             if (h.nearInteract != null && h.nearInteract.available && actT <= 0) { actT = 1f; h.Interact(); return; }
             // 2) Yakında uyanık düşman varsa dövüş
-            var enemy = Unit.Nearest(h.unit.Pos, Team.Enemy, 14f);
-            if (enemy != null && enemy.invulnerable <= 0f)
+            Unit enemy = null; float ebd = 14f;
+            foreach (var u in Unit.All)
+            {
+                if (u.Dead || u.team != Team.Enemy || u.invulnerable > 0f) continue;
+                if (ignoreUntil.TryGetValue(u, out var iu) && Time.time < iu) continue;
+                float d = KS.FlatDist(h.unit.Pos, u.Pos); if (d < ebd) { ebd = d; enemy = u; }
+            }
+            // Ulaşılamayan düşman (kafes/duvar arkasına sıkışmış): 8 sn'de yaklaşılamazsa 30 sn yok say
+            if (enemy != chaseUnit) { chaseUnit = enemy; chaseBest = ebd; chaseT = Time.time; }
+            else if (enemy != null)
+            {
+                if (ebd < chaseBest - 0.5f || ebd < h.unit.attackRange + enemy.radius + 0.6f) { chaseBest = Mathf.Min(chaseBest, ebd); chaseT = Time.time; }
+                else if (Time.time - chaseT > 8f) { ignoreUntil[enemy] = Time.time + 30f; Note($"UNREACHABLE {enemy.displayName} at {enemy.Pos} - ignoring"); chaseUnit = null; enemy = null; }
+            }
+            if (enemy != null)
             {
                 if (actT <= 0) { actT = 0.5f; h.CommandAttack(enemy); }
                 if (castT <= 0) { castT = 2.5f; h.Cast(Random.Range(0, 3)); }
@@ -750,6 +777,7 @@ namespace KediSovalye
             if (gt.HasValue) { if (actT <= 0) { actT = 0.4f; h.CommandMove(gt.Value); } return; }
             // 4) Uzaktaki düşmanlar
             var far = Unit.Nearest(h.unit.Pos, Team.Enemy, 80f);
+            if (far != null && ignoreUntil.TryGetValue(far, out var fu) && Time.time < fu) far = null;
             if (far != null && actT <= 0) { actT = 0.5f; h.CommandAttack(far); }
         }
     }

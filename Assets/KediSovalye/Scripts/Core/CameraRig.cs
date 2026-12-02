@@ -153,12 +153,12 @@ namespace KediSovalye
             && GameManager.I != null && GameManager.I.state != GameManager.State.Cutscene && GameManager.I.state != GameManager.State.Title;
         float bossZoom = -1f, bossPitch = 52f, bossPinch = -1f, bossPinchZoom, bossTwist;
         const float BossZoomMin = 12f, BossZoomMax = 38f;
-        float BossBaseDist => Mathf.Clamp(17f + BossFocus.hpBarHeight * 1.2f, 20f, 26f);   // iri bossta daha geniş
+        float BossBaseDist => Mathf.Clamp(12f + BossFocus.hpBarHeight * 1.0f, 15f, 21f);   // iri bossta daha geniş (20-26 m'de karakterler minicik kalıyordu)
 
         /// <summary>Serbest kamera girdisi: sağ tık sürükle = döndür/eğ, tekerlek = yakınlaş; dokunmatik: iki parmak sıkıştır/çevir/kaydır.</summary>
         void BossCamInput()
         {
-            if (bossZoom < 0f) { bossZoom = BossBaseDist; bossPitch = 52f; }
+            if (bossZoom < 0f) { bossZoom = BossBaseDist; bossPitch = 50f; }
             float scroll = Input.mouseScrollDelta.y;
             if (Mathf.Abs(scroll) > 0.01f) bossZoom = Mathf.Clamp(bossZoom - scroll * 2f, BossZoomMin, BossZoomMax);
             if (Input.GetMouseButton(1))

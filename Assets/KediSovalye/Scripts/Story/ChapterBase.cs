@@ -237,29 +237,38 @@ namespace KediSovalye
             SetArrow(true);
             var dir = to.normalized;
             float pulse = 0.5f + 0.5f * Mathf.Sin(Time.time * 5f);
-            guideArrow.position = hero.unit.Pos + dir * (1.7f + pulse * 0.25f) + Vector3.up * 0.08f;
+            guideArrow.position = hero.unit.Pos + dir * (2.1f + pulse * 0.3f) + Vector3.up * 0.08f;
             guideArrow.rotation = Quaternion.LookRotation(dir);
-            guideMat.color = new Color(Pal.UIGold.r, Pal.UIGold.g, Pal.UIGold.b, 0.55f + 0.4f * pulse);
+            Mat.SetFxColor(guideMat, new Color(1f, 0.78f, 0.3f, 0.45f + 0.45f * pulse));
         }
 
         void SetArrow(bool on) { if (guideArrow != null && guideArrow.gameObject.activeSelf != on) guideArrow.gameObject.SetActive(on); }
 
         void BuildArrow()
         {
-            // Düz altın ok (iki yüzlü üçgen ok başı), zeminde
-            var m = new Mesh { name = "yonOku" };
-            var v = new[] { new Vector3(0, 0, 0.75f), new Vector3(-0.5f, 0, -0.2f), new Vector3(0, 0, 0.05f), new Vector3(0.5f, 0, -0.2f) };
-            m.vertices = v;
-            m.triangles = new[] { 0, 2, 1, 0, 3, 2, 0, 1, 2, 0, 2, 3 };
-            m.RecalculateNormals(); m.RecalculateBounds();
+            // WoW tarzı yön işareti: iki kat çift ok (chevron), koyu kehribar kenar + parlak altın iç; düz bej üçgen kâğıt gibi duruyordu
+            Mesh Chevrons(float grow)
+            {
+                var v = new System.Collections.Generic.List<Vector3>(); var tri = new System.Collections.Generic.List<int>();
+                foreach (float z0 in new[] { 0f, 0.42f })
+                {
+                    float w = 0.42f + grow, th = 0.16f + grow * 0.8f, z = z0 - grow * 0.3f;
+                    int b0 = v.Count;
+                    v.Add(new Vector3(-w, 0, z)); v.Add(new Vector3(0, 0, z + 0.38f + grow)); v.Add(new Vector3(w, 0, z));
+                    v.Add(new Vector3(w, 0, z - th)); v.Add(new Vector3(0, 0, z + 0.38f - th * 1.3f)); v.Add(new Vector3(-w, 0, z - th));
+                    int[] q = { 0, 1, 4, 0, 4, 5, 1, 2, 3, 1, 3, 4 };
+                    foreach (var i in q) tri.Add(b0 + i);
+                    for (int i = 0; i < q.Length; i += 3) { tri.Add(b0 + q[i]); tri.Add(b0 + q[i + 2]); tri.Add(b0 + q[i + 1]); }
+                }
+                var m = new Mesh { name = "yonOku" }; m.SetVertices(v); m.SetTriangles(tri, 0); m.RecalculateNormals(); m.RecalculateBounds();
+                return m;
+            }
             var go = new GameObject("GorevOku");
             go.transform.SetParent(transform, false);
-            go.AddComponent<MeshFilter>().sharedMesh = m;
-            var mr = go.AddComponent<MeshRenderer>();
+            var rim = KS.Part(go.transform, Chevrons(0.07f), Mat.FxAlpha(new Color(0.25f, 0.12f, 0.02f, 0.75f)), new Vector3(0, -0.005f, 0), Vector3.one, shadows: false);
             guideMat = new Material(Mat.FxAdd(Pal.UIGold));
-            mr.sharedMaterial = guideMat;
-            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            go.transform.localScale = Vector3.one * 1.3f;
+            KS.Part(go.transform, Chevrons(0f), guideMat, Vector3.zero, Vector3.one, shadows: false);
+            go.transform.localScale = Vector3.one * 0.95f;
             guideArrow = go.transform;
         }
 
@@ -387,7 +396,7 @@ namespace KediSovalye
             foreach (var p in new[] { new Vector3(-12, 0, 0), new Vector3(12, 0, 0), new Vector3(0, 0, 14), new Vector3(0, 0, -12) })
             {
                 var l = new GameObject("arenaIsigi").AddComponent<Light>(); l.transform.SetParent(transform, false); l.transform.position = origin + p + Vector3.up * 3;
-                l.type = LightType.Point; l.color = lightColor; l.range = 18; l.intensity = 1.8f; l.shadows = LightShadows.None;
+                l.type = LightType.Point; l.color = lightColor; l.range = 18; l.intensity = prop == "ThroneArena" ? 0.85f : 1.8f; l.shadows = LightShadows.None;   // taht salonunun açık mermeri 1.8'de soluk lavantaya dönüyordu
             }
             var bd = KS.Node("ArenaArkaPlan", transform, origin);
             LevelBuilder.Backdrop(bd, backdrop, 70f, 45f);
@@ -478,8 +487,15 @@ namespace KediSovalye
                         }
                     break;
                 case ExitStyle.Bridge:
-                    // Karanlık uçurum şeridi; taşlar sonradan yükselecek
-                    KS.Part(root, KS.Cube, Mat.Lit(KS.Hex("0a0710"), 0, 0), new Vector3(0, -0.05f, 2f), new Vector3(9f, 0.1f, 5f), shadows: false);
+                    // Mor ışıltılı yarık (yumuşak kenarlı karanlık + mor hale); taşlar sonradan yükselecek. Eski: düz siyah küp
+                    {
+                        var quad = Resources.GetBuiltinResource<Mesh>("Quad.fbx");
+                        KS.Part(root, quad, Mat.FxAdd(new Color(0.5f, 0.15f, 0.95f, 0.55f), Tex.SoftDot()), new Vector3(0, 0.02f, 2f), new Vector3(12f, 8f, 1f), new Vector3(90, 0, 0), false);
+                        KS.Part(root, quad, Mat.FxAlpha(new Color(0.02f, 0f, 0.05f, 0.95f), Tex.SoftDot()), new Vector3(0, 0.03f, 2f), new Vector3(10f, 6.2f, 1f), new Vector3(90, 0, 0), false);
+                        KS.Part(root, quad, Mat.FxAlpha(new Color(0.01f, 0f, 0.03f, 0.9f), Tex.SoftDot()), new Vector3(0, 0.035f, 2f), new Vector3(7.5f, 4.4f, 1f), new Vector3(90, 0, 0), false);
+                        var lv = new GameObject("yarikIsigi").AddComponent<Light>(); lv.transform.SetParent(root, false); lv.transform.localPosition = new Vector3(0, 0.6f, 2f);
+                        lv.type = LightType.Point; lv.color = new Color(0.6f, 0.25f, 1f); lv.range = 7f; lv.intensity = 1.6f; lv.shadows = LightShadows.None;
+                    }
                     Fx.Loop(root, new Vector3(0, -0.2f, 2f), new Color(0.6f, 0.2f, 1f, 0.5f), 12, 0.8f, 0.6f, 2f, -0.3f, 3f, true);
                     for (int i = 0; i < 6; i++)
                     {
@@ -498,14 +514,29 @@ namespace KediSovalye
                     KS.Part(socket, KS.Cylinder, Mat.Lit(KS.Hex("3a2a20"), 0.6f, 0.4f), new Vector3(0, 0.5f, 0), new Vector3(0.9f, 0.5f, 0.9f));
                     KS.Part(socket, MeshGen.Torus(0.55f, 0.08f), Mat.Lit(KS.Hex("2a2a2a"), 0.8f, 0.4f), new Vector3(0, 1.0f, 0), Vector3.one);
                     break;
-                case ExitStyle.Bridge:    // Ay aynası
-                    KS.Part(socket, KS.Cube, stone, new Vector3(0, 0.6f, 0), new Vector3(0.7f, 1.2f, 0.7f));
-                    KS.Part(socket, KS.Cylinder, Mat.Lit(KS.Hex("cfd8ff"), 0.9f, 0.95f), new Vector3(0, 1.9f, 0), new Vector3(1.3f, 0.06f, 1.3f), new Vector3(70, 0, 0));
+                case ExitStyle.Bridge:    // Ay aynası: basamaklı kaide, altın silmeler, altın çerçeveli parlayan ay diski
+                {
+                    socket.rotation = Quaternion.LookRotation(-fwd);
+                    var gold = Mat.Lit(Pal.Gold, 0.9f, 0.7f, KS.Hex("2a1800"));
+                    KS.Part(socket, KS.Cylinder, stone, new Vector3(0, 0.12f, 0), new Vector3(1.7f, 0.12f, 1.7f));
+                    KS.Part(socket, KS.Cylinder, stone, new Vector3(0, 0.34f, 0), new Vector3(1.25f, 0.1f, 1.25f));
+                    KS.Part(socket, KS.Cylinder, stone, new Vector3(0, 0.85f, 0), new Vector3(0.75f, 0.45f, 0.75f));
+                    KS.Part(socket, MeshGen.Torus(0.4f, 0.05f), gold, new Vector3(0, 1.32f, 0), Vector3.one);
+                    KS.Part(socket, KS.Cylinder, gold, new Vector3(0, 1.55f, 0), new Vector3(0.12f, 0.22f, 0.12f));
+                    KS.Part(socket, MeshGen.Torus(0.66f, 0.07f), gold, new Vector3(0, 2.25f, 0), Vector3.one, new Vector3(90, 0, 0));
+                    KS.Part(socket, KS.Cylinder, Mat.Lit(KS.Hex("cfd8ff"), 0.9f, 0.95f, new Color(0.35f, 0.4f, 0.6f)), new Vector3(0, 2.25f, 0), new Vector3(1.22f, 0.025f, 1.22f), new Vector3(90, 0, 0));
+                    KS.Part(socket, MeshGen.Torus(0.5f, 0.03f), Mat.Lit(color * 0.3f, 0, 0.6f, color * 1.4f), new Vector3(0, 2.25f, -0.03f), Vector3.one, new Vector3(90, 0, 0), false);
                     break;
-                default:                  // Rünlü kaide
-                    KS.Part(socket, KS.Cylinder, stone, new Vector3(0, 0.55f, 0), new Vector3(0.9f, 0.55f, 0.9f));
-                    KS.Part(socket, MeshGen.Torus(0.6f, 0.05f), Mat.Lit(color * 0.5f, 0, 0.6f), new Vector3(0, 1.12f, 0), Vector3.one);
+                }
+                default:                  // Rünlü kaide: basamaklı taş, altın silme, parlayan rün halkası
+                {
+                    var gold = Mat.Lit(Pal.Gold, 0.9f, 0.7f, KS.Hex("2a1800"));
+                    KS.Part(socket, KS.Cylinder, stone, new Vector3(0, 0.12f, 0), new Vector3(1.6f, 0.12f, 1.6f));
+                    KS.Part(socket, KS.Cylinder, stone, new Vector3(0, 0.62f, 0), new Vector3(0.95f, 0.5f, 0.95f));
+                    KS.Part(socket, MeshGen.Torus(0.5f, 0.05f), gold, new Vector3(0, 1.12f, 0), Vector3.one);
+                    KS.Part(socket, MeshGen.Torus(0.62f, 0.035f), Mat.Lit(color * 0.3f, 0, 0.6f, color * 1.6f), new Vector3(0, 0.26f, 0), Vector3.one, default, false);
                     break;
+                }
             }
 
             // ---- Eşya: yerde parlıyor, alınır

@@ -446,6 +446,8 @@ namespace KediSovalye
         public void SetBoss(Unit b)
         {
             boss = b;
+            CameraRig.BossFocus = b;   // her boss dövüşünde geniş açı arena kamerası
+            if (b == null) { BossAI.SafeSpots.Clear(); BossAI.MarkOn = false; }
             if (bossBar) bossBar.gameObject.SetActive(b != null);
             if (b != null && bossName) bossName.text = Loc.T(b.displayName);
             bossAI = b != null ? b.GetComponent<BossAI>() : null;
