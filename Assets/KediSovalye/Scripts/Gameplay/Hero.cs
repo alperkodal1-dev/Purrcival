@@ -74,8 +74,9 @@ namespace KediSovalye
         void UpdateSheath()
         {
             if (unit.rig == null || unit.rig.backSocket == null) return;
-            if (Unit.Nearest(unit.Pos, Team.Enemy, 7f) != null) lastCombat = Time.time;
-            // Her kılıç savaş dışında omuzdan sırta takılır (kedi ve Aldric), düşman yaklaşınca çekilir
+            // WoW tarzı (kullanıcı, 2.12 gece): savaş = saldırmak ya da vurulmak (yakındaki düşman tek başına saymaz; fare kamplarıyla
+            // dolu Bölüm I'de kedi hiç savaş dışına çıkmıyor, hançerler hep elde kalıyordu). 4 sn dövüş yoksa silahlar kına/sırta takılır.
+            if (attackTarget != null && !attackTarget.Dead && KS.FlatDist(unit.Pos, attackTarget.Pos) < 9f) lastCombat = Time.time;
             bool want = Time.time - lastCombat > 4f && !unit.rig.Busy;
             if (want && !unit.rig.sheathed) { unit.rig.SetSheathed(true); AudioFX.Play("equip", 0.3f, 0.1f); }
         }
@@ -185,6 +186,7 @@ namespace KediSovalye
             u.radius = 0.42f;
             u.moveSpeed = 5.2f;
             u.snappy = true;   // çevik rogue: anında hızlanır/döner (kontrol kolaylığı)
+            u.Damaged += (dmg, src) => { var hh = u.GetComponent<Hero>(); if (hh != null) hh.lastCombat = Time.time; };
             u.attackRange = 1.7f;
             u.attackCooldown = 0.75f;
             u.hpBarHeight = 2.1f;

@@ -743,11 +743,24 @@ namespace KediSovalye
             var chrome = new System.Collections.Generic.List<GameObject>();
             foreach (Transform ch in panel) if (ch != skipRt) chrome.Add(ch.gameObject);
             Transform spk = null, prevSpk = null; float spkH = 2.1f; bool camUsed = false;
+            // Konuşan kadrajda değilse (kameranın arkasında / ekran dışında) yazı alttaki portreli şeride geçer:
+            // eskiden balon gizleniyor, şerit de kapalı kaldığı için replik hiç görünmüyordu (kullanıcı, 2.12 gece: farenin diyalogları)
+            bool bubbleOff = false;
+            void SetBubbleOff(bool off)
+            {
+                if (off == bubbleOff) return;
+                bubbleOff = off;
+                foreach (var go in chrome) if (go) go.SetActive(off);
+                if (off) bubbleCg.alpha = 0f;
+            }
             void PlaceBubble()
             {
                 if (spk == null || CameraRig.I == null || CameraRig.I.cam == null) return;
                 var sp = CameraRig.I.cam.WorldToScreenPoint(spk.position + Vector3.up * (spkH + 0.35f));
-                if (sp.z < 0) { bubbleCg.alpha = 0; return; }
+                var vp = CameraRig.I.cam.WorldToViewportPoint(spk.position + Vector3.up * (spkH * 0.6f));
+                bool onScreen = sp.z > 0 && vp.x > 0.04f && vp.x < 0.96f && vp.y > 0.04f && vp.y < 0.96f;
+                SetBubbleOff(!onScreen);
+                if (!onScreen) return;
                 RectTransformUtility.ScreenPointToLocalPointInRectangle(overlayLayer, sp, null, out var lp);
                 var half = overlayLayer.rect.size * 0.5f;
                 float w = bubble.sizeDelta.x * 0.5f + 20f;
@@ -810,6 +823,7 @@ namespace KediSovalye
                     camUsed = true;
                 }
                 bool bubbleMode = spk != null;
+                bubbleOff = !bubbleMode;
                 foreach (var go in chrome) if (go) go.SetActive(!bubbleMode);
                 if (!bubbleMode) bubbleCg.alpha = 0f;
                 else
@@ -863,9 +877,10 @@ namespace KediSovalye
                     t += Time.unscaledDeltaTime * 55f;
                     shown = Mathf.Min(full.Length, (int)t);
                     outText.text = full.Substring(0, shown);
+                    if (bubbleMode) body.text = outText.text;
                     PlaceBubble();
                     if (Input.GetKeyDown(KeyCode.Escape)) skipAll = true;
-                    if (Advance() || skipAll) { shown = full.Length; outText.text = full; }
+                    if (Advance() || skipAll) { shown = full.Length; outText.text = full; if (bubbleMode) body.text = full; }
                     yield return null;
                 }
                 hint.gameObject.SetActive(true);

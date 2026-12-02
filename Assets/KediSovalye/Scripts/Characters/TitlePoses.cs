@@ -74,11 +74,9 @@ namespace KediSovalye
 
             var head = Models.FindDeep(transform, "mixamorig:Head") ?? Models.FindDeep(transform, "Head");
             if (head != null) AddEyes(head);
-            if (kneel)
-            {
-                if (rig != null && rig.weapon != null)
-                    rig.weapon.rotation = Quaternion.AngleAxis(-8f, transform.right) * Quaternion.LookRotation(transform.forward, Vector3.down);
-            }
+            // Diz çökmüş (köprü sahnesi): kılıç iki elin ortasından yere saplı, ucu yere değer (kullanıcı, 2.12 gece:
+            // "kılıcı karşıya bakıyor, yere saplansın"). Eldeki kılıç gizlenir; kalkınca (bileşen silinince) geri gelir.
+            if (kneel) PlantSword();
             // Kullanıcı (2.12 gece): yayılarak durmasın, ciddi dursun → Mixamo "Great Sword Idle" (dik duruş, kılıç sağ elde aşağıda).
             // Kılıç yere saplanmaz, elde kalır (PlantSword artık kullanılmıyor).
         }
@@ -150,7 +148,12 @@ namespace KediSovalye
             planted.SetPositionAndRotation(Vector3.Lerp(planted.position, grip, 0.5f), Quaternion.Slerp(planted.rotation, rot, 0.35f));
         }
 
-        void OnDestroy() { if (graph.IsValid()) graph.Destroy(); }
+        void OnDestroy()
+        {
+            if (graph.IsValid()) graph.Destroy();
+            if (planted != null) Destroy(planted.gameObject);
+            if (rig != null && rig.weapon != null) rig.weapon.gameObject.SetActive(true);
+        }
 
         void AddEyes(Transform head)
         {
@@ -219,6 +222,50 @@ namespace KediSovalye
         }
 
         void OnDestroy() { if (graph.IsValid()) graph.Destroy(); }
+    }
+
+    /// <summary>
+    /// Nöbet duruşu (kullanıcı, 2.12 gece: "diyalogtan sonra kılıcı yere doğru, stand konumunda, topuzundan tutsun"):
+    /// Aldric ayakta, kılıcı önünde ucu yere saplı, iki eli kabzanın topuzunda (IK). Bacak/gövde bekleme klibiyle nefes alır.
+    /// </summary>
+    [DefaultExecutionOrder(150)]
+    public class SentinelPose : MonoBehaviour
+    {
+        public float height = 3f;
+        Rig rig; Transform planted, lU, lF, lH, rU, rF, rH; Vector3 pommel;
+        IEnumerator Start()
+        {
+            rig = GetComponent<Rig>();
+            if (rig != null && rig.weapon != null) rig.weapon.gameObject.SetActive(false);
+            yield return null; yield return null;
+            Transform F(string n) => Models.FindDeep(transform, "mixamorig:" + n);
+            lU = F("LeftArm"); lF = F("LeftForeArm"); lH = F("LeftHand"); rU = F("RightArm"); rF = F("RightForeArm"); rH = F("RightHand");
+            float sole = float.MaxValue;
+            foreach (var t in GetComponentsInChildren<Transform>()) if (t.name.Contains("Foot") || t.name.Contains("Toe")) sole = Mathf.Min(sole, t.position.y);
+            if (sole == float.MaxValue) sole = transform.position.y;
+            // Topuz bel hizasında, gövdenin önünde; kılıç dik, ucu ayak tabanında
+            pommel = transform.position + transform.forward * (0.17f * height) + Vector3.up * (0.43f * height);
+            var sd = Models.AldricSword; sd.glow *= 0.3f;
+            float s = Mathf.Max(0.2f, (pommel.y - sole) / (0.13f + sd.bladeLength + sd.modelHiltLength));
+            var grip = pommel - Vector3.up * (sd.modelHiltLength * 0.6f * s);
+            planted = new GameObject("NobetKilici").transform;
+            planted.SetParent(transform, false);
+            planted.SetPositionAndRotation(grip, Quaternion.LookRotation(transform.forward, Vector3.down));   // ağız aşağı
+            Models.BuildSword(planted, sd, s);
+            Fx.Burst(new Vector3(grip.x, sole + 0.05f, grip.z), new Color(1f, 0.85f, 0.45f), 18, 2f, 0.2f, 0.5f, -0.3f, true, 0.3f);
+        }
+        void LateUpdate()
+        {
+            if (planted == null || lH == null || rH == null) return;
+            var side = transform.right * (0.035f * height);
+            IK.TwoBone(lU, lF, lH, pommel - side, -transform.right - transform.up * 0.5f);
+            IK.TwoBone(rU, rF, rH, pommel + side, transform.right - transform.up * 0.5f);
+        }
+        void OnDestroy()
+        {
+            if (planted != null) Destroy(planted.gameObject);
+            if (rig != null && rig.weapon != null) rig.weapon.gameObject.SetActive(true);
+        }
     }
 
     /// <summary>Pozun en alçak noktası (ayak, parmak, diz) zemine oturur: diz çökme gibi kliplerde karakter havada süzülmez.</summary>

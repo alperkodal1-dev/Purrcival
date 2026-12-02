@@ -305,7 +305,7 @@ namespace KediSovalye
         {
             GameManager.I.Cutscene(true);
             var bp = br.transform.position;
-            var spot = World.Resolve(bp + new Vector3(-1.6f, 0, -3.2f), 0.7f);
+            var spot = World.Resolve(bp + new Vector3(-2.2f, 0, -5.4f), 0.7f);   // dereden geri (kullanıcı: çok yakındı, detayları görünsün)
             var aFwd = (bp - spot).Flat().normalized; var aSide = Vector3.Cross(Vector3.up, aFwd);
             if (World.Blocked(spot + aFwd * 2.2f + aSide * 1.2f, 0.5f)) aSide = -aSide;
             // Önce Aldric'in belireceği yere, önden ve hafif yandan yakın çekim (diz çökmüş hali kadrajın ortasında)
@@ -363,7 +363,10 @@ namespace KediSovalye
                              new Line("hero", "Aldric... the Undying. So the legends are true!"),
                              new Line("aldric", "Legends are only knights who refused to give up. Be one of them, little knight."),
                              new Line("aldric", "When the darkness grows too strong, call on the seal. My oath still stands."));
-            // Aldric kaybolmaz: köprünün başında kılıcı yere saplı, nöbet tutar gibi dikilir (bölüm boyunca orada)
+            // Aldric kaybolmaz: köprünün başında kılıcı önünde yere saplı, iki eli topuzda nöbet tutar (bölüm boyunca orada)
+            var tk = al.GetComponent<TitleKnight>(); if (tk != null) Destroy(tk);
+            yield return null;
+            al.gameObject.AddComponent<SentinelPose>();
             yield return new WaitForSeconds(0.5f);
             al.unit.invulnerable = 99999f; al.unit.showHpBar = false;
             al.unit.team = Team.Neutral;   // düşmanlar onu hedef almasın
