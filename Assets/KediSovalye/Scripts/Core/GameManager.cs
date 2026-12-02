@@ -283,6 +283,23 @@ namespace KediSovalye
             if (hs.Count > 0) { hs.Sort(); dio.transform.position += Vector3.up * (surfaceY + center.y - hs[hs.Count / 2]); }
         }
 
+        // ------------------------------------------------------------------ Arena (PvP, hikâyeden ayrı: Scripts/Arena)
+        /// <summary>Ana menü → Arena: giriş sahnesi kaldırılır, Arena modu seviye kökü olarak kurulur (ana menüye dönünce silinir).</summary>
+        public void StartArena()
+        {
+            if (storyStarting) return;
+            StopAllCoroutines();
+            Paused = false; Time.timeScale = GameManager.Speed;
+            if (titleStage != null) Destroy(titleStage);
+            ClearLevel();
+            UI.I?.Letterbox(false); PostFX.I?.SetCinematic(false); PostFX.I?.SetEclipse(false); PostFX.I?.SetFlashback(false);
+            UI.I?.HideForMode();
+            CameraRig.I.EndOrbit();
+            state = State.Menu;
+            levelRoot = new GameObject("ArenaMode");
+            levelRoot.AddComponent<PvP.ArenaMatch>();
+        }
+
         // ------------------------------------------------------------------ Bölümler
         public void NewGame()
         {

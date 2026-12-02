@@ -1371,6 +1371,15 @@ namespace KediSovalye
         }
 
         // ================================================================== Menüler
+        /// <summary>Başka bir mod (Arena) kendi arayüzünü açarken: hikâye HUD'u ve menüler kapanır.</summary>
+        public void HideForMode()
+        {
+            hud.gameObject.SetActive(false);
+            hero = null;
+            ClearMenus();
+            SetBoss(null);
+        }
+
         void ClearMenus()
         {
             foreach (Transform c in menuLayer) Destroy(c.gameObject);
@@ -1402,20 +1411,23 @@ namespace KediSovalye
 
             // Hikâye Modu: ilerleme varsa kaldığı bölümden devam eder
             var d = SaveSystem.Data;
-            var story = UISkin.WowButton(t, "Story Mode", new Vector2(0.2f, 0), new Vector2(0, 330), new Vector2(500, 110), () => GameManager.I.PlayStory(), 44);
+            bool prog = SaveSystem.HasProgress;
+            var story = UISkin.WowButton(t, "Story Mode", new Vector2(0.2f, 0), new Vector2(0, prog ? 400 : 330), new Vector2(500, 110), () => GameManager.I.PlayStory(), 44);
             anim.items.Add((RectTransform)story.transform);
-            if (SaveSystem.HasProgress)
+            if (prog)
             {
                 int ch = Mathf.Clamp(d.currentChapter, 0, GameManager.ChapterNames.Length - 1);
-                var cap = UISkin.Rect("devam", t, new Vector2(0.2f, 0), new Vector2(0.5f, 0.5f), new Vector2(0, 256), new Vector2(700, 40));
+                var cap = UISkin.Rect("devam", t, new Vector2(0.2f, 0), new Vector2(0.5f, 0.5f), new Vector2(0, 326), new Vector2(700, 40));
                 UISkin.Label(cap, "Continue · " + GameManager.ChapterNames[ch], 24, new Color(UISkin.Parchment.r, UISkin.Parchment.g, UISkin.Parchment.b, 0.85f), TextAnchor.MiddleCenter);
                 anim.items.Add(cap);
                 // Baştan başlamak için (onay ister): bölüm seçimi değil, sadece yeni oyun
-                var ng = UISkin.WowButton(t, "New Game", new Vector2(0.2f, 0), new Vector2(0, 182), new Vector2(500, 78), () => ConfirmRestart(true), 30);
+                var ng = UISkin.WowButton(t, "New Game", new Vector2(0.2f, 0), new Vector2(0, 252), new Vector2(500, 78), () => ConfirmRestart(true), 30);
                 anim.items.Add((RectTransform)ng.transform);
             }
-            bool prog = SaveSystem.HasProgress;
-            var settings = UISkin.WowButton(t, "Settings", new Vector2(0.2f, 0), new Vector2(0, prog ? 96 : 170), new Vector2(500, prog ? 78 : 96), () => ShowSettings(true), prog ? 30 : 36);
+            // Arena (PvP): hikâyeden ayrı mod (Scripts/Arena)
+            var arena = UISkin.WowButton(t, "Arena", new Vector2(0.2f, 0), new Vector2(0, prog ? 162 : 212), new Vector2(500, prog ? 86 : 100), () => GameManager.I.StartArena(), prog ? 34 : 40);
+            anim.items.Add((RectTransform)arena.transform);
+            var settings = UISkin.WowButton(t, "Settings", new Vector2(0.2f, 0), new Vector2(0, prog ? 76 : 100), new Vector2(500, prog ? 70 : 86), () => ShowSettings(true), prog ? 28 : 34);
             anim.items.Add((RectTransform)settings.transform);
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -1531,7 +1543,8 @@ namespace KediSovalye
             UISkin.Img(p, UISkin.Panel, Color.white);
             UISkin.Label(UISkin.Rect("b", p, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -20), new Vector2(560, 80)), "Paused", 48, UISkin.Gold, TextAnchor.MiddleCenter, true);
             UISkin.Button(p, "Resume", new Vector2(0.5f, 1), new Vector2(0, -170), new Vector2(460, 88), () => GameManager.I.Pause(false));
-            UISkin.Button(p, "Restart Chapter", new Vector2(0.5f, 1), new Vector2(0, -280), new Vector2(460, 88), () => { GameManager.I.Pause(false); GameManager.I.RetryChapter(); }, 28);
+            if (GameManager.I.current != null)   // Arena modunda hikâye bölümü yok
+                UISkin.Button(p, "Restart Chapter", new Vector2(0.5f, 1), new Vector2(0, -280), new Vector2(460, 88), () => { GameManager.I.Pause(false); GameManager.I.RetryChapter(); }, 28);
             UISkin.Button(p, "Settings", new Vector2(0.5f, 1), new Vector2(0, -390), new Vector2(460, 88), ShowSettings);
             UISkin.Button(p, "Main Menu", new Vector2(0.5f, 1), new Vector2(0, -500), new Vector2(460, 88), () => { GameManager.I.Pause(false); GameManager.I.ShowTitle(); });
         }
