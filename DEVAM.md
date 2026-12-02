@@ -365,3 +365,10 @@ Oyunun tamamı bu repodadır (Unity 6000.0.32f1, URP). Hikaye: `HIKAYE.md`, Unit
 - **Simgeler:** My Assets paketlerinden elle eşleştirme (`PackLinker.IconPicks`); efsaneviler için kullanıcının ChatGPT görselleri `Resources/UI/Icons/item_{id}.png` (öncelikli).
 - **Kedi sırt hançeri:** kabza sağ omzun üstünde, bıçak sırttan boşluklu çapraz (sırt yuvası bel hizasındaydı, bacaklarda kayboluyordu).
 - **Bot:** varsayılan normal hız (hasar x1, mana gerçek, hep ölümsüz); eski hızlı mod `-fast`. Raid davranışı: güvenli halkaya koşar, işareti kenara taşır, kesilebilir büyüyü keser.
+
+## 2.12 öğle — QA turları run72-74 (normal hızda bot, kareler incelendi)
+- **Bot:** varsayılan normal oyuncu (hasar x1, gerçek mana, ölümsüz); `-fast` eski hızlı mod. Ulaşılamayan düşmanı 8 sn sonra 30 sn yok sayar (boss hariç). Son tam koşu run74: 19.5 dk, 0 hata (B1 204 sn, B2 210, Ara 337, B3 186, B4 218).
+- **Düzeltilenler:** boss ölünce yardımcılar dağılır (`Story.DispelAdds`; B3'te kafes arkasına sıkışan fare 12 dk kilitliyordu); tüm boss dövüşlerinde arena kamerası `UI.SetBoss` üzerinden (Nyxmaw dahil), mesafe 15-21 m; is rengi duman (`PackFx.SpawnTinted`); altın çift yön oku; Ara Bölüm yumuşak kar yamaları; taht salonu ışığı 0.85; çıkış yarığı + ay aynası + rünlü kaide yeniden; **Bölüm III ilk 10 sn siyah** → `CameraRig.SnapTo` çekim modunu kapatmıyordu (kamera Ara Bölüm mağarasında kalıyordu).
+- **Stealth (V, eski Gölge Adımı İnfazı):** hedef seçili olmalı; 1. basış 10 sn gizlilik (`Unit.stealthed`, düşmanlar hedef alamaz, %55 hız, şeffaf titreşen gölge, `Rig.sneak` çok alçak sinsi yürüyüş, otomatik saldırı yok, başka yetenek bozar); gizliyken 2. basış: arkada belirip ağır çekim infaz. Bekleme gizlilik bitince başlar.
+- **Oyun hızı:** `GameManager.Speed` = 0.85 (tüm `Time.timeScale = 1` yerine).
+- **Bilinen/sırada:** Gnasher/Muhafız yeni mekanikleri bot hızlı öldürdüğü için her koşuda görünmeyebilir; çok sayıda üst üste hasar sayısı (dönüş vuruşu) sadeleştirilebilir; kale duvarları koddan, Tripo/Meshy surları gelirse daha iyi olur.
