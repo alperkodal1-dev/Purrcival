@@ -201,7 +201,37 @@ namespace KediSovalye
             for (int i = 0; i < 12; i++) { yield return new WaitForSeconds(0.2f); Shot("sk_shadow_" + i.ToString("00")); }
             Note("SKILLTEST e1 dead=" + e1.unit.Dead);
             for (int i = 0; i < 15; i++) { yield return new WaitForSeconds(0.5f); Shot("sk_pvp_" + i.ToString("00")); }
-            Note("SKILLTEST DONE");
+            // Görünür ekipman: efsanevi miğfer/zırh/çizme giyilince kahramanda ve çanta önizlemesinde görünüyor mu
+            foreach (var id in new[] { "h_horned", "a_oath", "b_moonstride", "r_swift", "am_moon" }) { Loot.Give(id); Gear.Equip(id); }
+            foreach (var u in Unit.All.ToArray()) if (u.team == Team.Enemy) u.gameObject.SetActive(false);
+            yield return new WaitForSeconds(2.5f);
+            // Deney: aynı modeller kahramanın önünde yerde, ayrı obje olarak (görünüyorsa sorun kemiğe takmada)
+            var fwd2 = CameraRig.I.transform.forward.Flat().normalized; var rt2 = Vector3.Cross(Vector3.up, fwd2);
+            int gi = 0;
+            foreach (var gm in new[] { "Gear_Helm", "Gear_Armor", "Gear_BootL" })
+            {
+                var pf = Resources.Load<GameObject>("Props/" + gm);
+                if (pf == null) { Note("GEARTEST no prefab " + gm); continue; }
+                var go = Instantiate(pf); go.name = "Deney_" + gm;
+                Models.ApplyTextures(go, gm);
+                var bb = Props.BoundsOf(go); float lg = Mathf.Max(bb.size.x, Mathf.Max(bb.size.y, bb.size.z));
+                go.transform.localScale *= 1.0f / Mathf.Max(0.001f, lg);
+                go.transform.position = h.unit.Pos + fwd2 * 2.5f + rt2 * (gi - 1) * 1.3f + Vector3.up * 0.5f;
+                int rc = 0; foreach (var rr in go.GetComponentsInChildren<Renderer>()) { rc++; Note($"GEARTEST {gm} renderer={rr.GetType().Name} enabled={rr.enabled} active={rr.gameObject.activeInHierarchy} layer={rr.gameObject.layer} mat={(rr.sharedMaterial ? rr.sharedMaterial.shader.name : "null")}"); }
+                Note($"GEARTEST {gm} renderers={rc} bounds={Props.BoundsOf(go).size}");
+                gi++;
+            }
+            yield return new WaitForSeconds(0.5f); Shot("sk_gear_ground");
+            CameraRig.I.Orbit(h.unit.Pos + Vector3.up * 1f, 4f);   // test karesi: yakın (oyunda kullanılmaz)
+            CameraRig.I.distance = 4.5f;
+            yield return new WaitForSeconds(0.8f); Shot("sk_gear_front");
+            yield return new WaitForSeconds(1.6f); Shot("sk_gear_side");
+            CameraRig.I.EndOrbit();
+            yield return new WaitForSeconds(1f); Shot("sk_gear_game");
+            var bag = GameObject.Find("CantaBtn") ?? GameObject.Find("Canta");
+            UI.I.SendMessage("ShowInventory", SendMessageOptions.DontRequireReceiver);
+            yield return new WaitForSecondsRealtime(1.5f); Shot("sk_gear_sheet");
+            Note("SKILLTEST DONE"); Time.timeScale = 1f;
             yield return new WaitForSeconds(1f);
             Application.Quit();
         }

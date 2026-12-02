@@ -27,10 +27,10 @@ namespace KediSovalye
         // up/fwd: karakter boyuna oranla kemikten kaydırma, yaw: modelin yön düzeltmesi (derece)
         static readonly Piece[] Pieces =
         {
-            new Piece { item = "h_horned",     model = "Gear_Helm",  bone = "Head",      size = 0.42f, up = 0.16f, fwd = 0.02f, yaw = 0f,   glow = true },   // berserker kurt miğferi: ağzı +Z (öne), boynuzlarla başı sarar
-            new Piece { item = "a_oath",       model = "Gear_Armor", bone = "Spine2",    size = 0.42f, up = -0.02f, fwd = 0.02f, yaw = 180f, glow = true },
-            new Piece { item = "b_moonstride", model = "Gear_BootL", bone = "LeftFoot",  size = 0.16f, up = -0.03f, fwd = 0.02f, yaw = 180f, glow = true },
-            new Piece { item = "b_moonstride", model = "Gear_BootR", bone = "RightFoot", size = 0.16f, up = -0.03f, fwd = 0.02f, yaw = 180f, glow = true },
+            new Piece { item = "h_horned",     model = "Gear_Helm",  bone = "Head",      size = 0.62f, up = 0.19f, fwd = 0.02f, yaw = 0f,   glow = true },   // berserker kurt miğferi: ağzı +Z (öne), boynuzlarla başı sarar
+            new Piece { item = "a_oath",       model = "Gear_Armor", bone = "Spine2",    size = 0.56f, up = -0.03f, fwd = 0.02f, yaw = 180f, glow = true },
+            new Piece { item = "b_moonstride", model = "Gear_BootL", bone = "LeftFoot",  size = 0.23f, up = -0.03f, fwd = 0.02f, yaw = 180f, glow = true },
+            new Piece { item = "b_moonstride", model = "Gear_BootR", bone = "RightFoot", size = 0.23f, up = -0.03f, fwd = 0.02f, yaw = 180f, glow = true },
         };
 
         readonly List<GameObject> spawned = new List<GameObject>();
