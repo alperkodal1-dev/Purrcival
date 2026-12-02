@@ -96,10 +96,13 @@ namespace KediSovalye
             var isCape = new bool[bones.Length]; for (int i = 0; i < bones.Length; i++) isCape[i] = bones[i] != null && bones[i].name.Contains("Cape");
             var vs = src.vertices; var uv = src.uv; var bw = src.boneWeights;
             if (uv == null || uv.Length != vs.Length) return null;
+            // Yukarı eksen: mesh'in en uzun kenarı (Blender'dan gelen modellerde mesh z-yukarı kalabiliyor)
+            var bsz = src.bounds.size; int ax = bsz.y >= bsz.x && bsz.y >= bsz.z ? 1 : (bsz.z >= bsz.x ? 2 : 0);
+            Vector3 upV = ax == 1 ? Vector3.up : ax == 2 ? Vector3.forward : Vector3.right;
             Vector3 all = Vector3.zero, cape = Vector3.zero; int nc = 0; float minY = float.MaxValue, maxY = float.MinValue;
             for (int v = 0; v < vs.Length; v++)
             {
-                all += vs[v]; minY = Mathf.Min(minY, vs[v].y); maxY = Mathf.Max(maxY, vs[v].y);
+                float hv = vs[v][ax]; all += vs[v]; minY = Mathf.Min(minY, hv); maxY = Mathf.Max(maxY, hv);
                 if (bw != null && bw.Length == vs.Length)
                 {
                     var b = bw[v]; float w = (isCape[b.boneIndex0] ? b.weight0 : 0) + (isCape[b.boneIndex1] ? b.weight1 : 0) + (isCape[b.boneIndex2] ? b.weight2 : 0) + (isCape[b.boneIndex3] ? b.weight3 : 0);
@@ -107,7 +110,7 @@ namespace KediSovalye
                 }
             }
             all /= vs.Length; if (nc == 0) return null; cape /= nc;
-            var back = cape - all; back.y = 0; back.Normalize();
+            var back = cape - all; back -= upV * Vector3.Dot(back, upV); back.Normalize();
             float hgt = Mathf.Max(0.001f, maxY - minY);
             var m = Object.Instantiate(src); m.name = src.name + "_pelerinsiz";
             int removed = 0;
@@ -118,7 +121,7 @@ namespace KediSovalye
                 {
                     int a = tri[t], b = tri[t + 1], c = tri[t + 2];
                     var cen = (vs[a] + vs[b] + vs[c]) / 3f; var cu = (uv[a] + uv[b] + uv[c]) / 3f;
-                    float hy = (cen.y - minY) / hgt;
+                    float hy = (cen[ax] - minY) / hgt;
                     bool behind = Vector3.Dot(cen - all, back) > 0.02f * hgt;
                     if (behind && hy > 0.05f && hy < 0.82f)
                     {
@@ -129,7 +132,7 @@ namespace KediSovalye
                 }
                 m.SetTriangles(keep, s);
             }
-            Debug.Log($"[CapeStrip] {removed} pelerin üçgeni çıkarıldı");
+            Debug.Log($"[CapeStrip] {removed} pelerin üçgeni çıkarıldı (yukarı ekseni {ax})");
             return m;
         }
     }

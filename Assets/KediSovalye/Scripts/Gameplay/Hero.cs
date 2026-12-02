@@ -24,7 +24,7 @@ namespace KediSovalye
             }
         }
         /// <summary>Sonraki derece için gereken seviye (WC3: normal 1-3-5, ulti 6).</summary>
-        public int NextRankLevel => ult ? 6 : Mathf.Max(reqLevel, 1 + Rank * 2);
+        public int NextRankLevel => ult ? 8 : Mathf.Max(reqLevel, 1 + Rank * 3);   // dereceler Sv 1-4-7, ulti Sv 8 (yetenekler daha yavaş açılsın)
         public bool RelicOk => string.IsNullOrEmpty(requiresRelic) || Relics.Has(requiresRelic);
         public bool CanLearn => RelicOk && Rank < MaxRank && SaveSystem.Data.level >= NextRankLevel && Hero.SkillPoints > 0;
         /// <summary>Derece gücü: hasar/iyileştirme çarpanı (1 → 1.0, 2 → 1.35, 3 → 1.7).</summary>
@@ -116,10 +116,10 @@ namespace KediSovalye
             }
         }
 
-        public int XpNext => 150 + (Level - 1) * 110;   // her seviye belirgin şekilde daha fazla XP ister (hızlı seviye atlanmasın)
+        public int XpNext => 260 + (Level - 1) * 190;   // kullanıcı: seviye çok hızlı geliyordu (eski 150 + 110/seviye)   // her seviye belirgin şekilde daha fazla XP ister (hızlı seviye atlanmasın)
 
         /// <summary>Bölümlerin hedef seviyesi: I → 1, II → 5, Ara → (Aldric), III → 9, IV → 13. Altındaysa bölüm başında yükseltilir.</summary>
-        public static readonly int[] ChapterMinLevel = { 1, 5, 5, 9, 13 };
+        public static readonly int[] ChapterMinLevel = { 1, 4, 4, 7, 10 };
         public static void EnsureChapterLevel(int chapter)
         {
             var d = SaveSystem.Data;
@@ -163,7 +163,7 @@ namespace KediSovalye
                 new Ability { id = "light", key = "C", name = "Holy Light", desc = "Restores 35% of your health and halves damage taken for 6 s.", cooldown = 14f, manaCost = 25, color = KS.Hex("fff1a8") },
                 new Ability { id = "dash", key = "Shift", name = "Moon Step", desc = "Power of the Moon Cloak: dash forward, take no damage while dashing, and slam into enemies in your path.", cooldown = 5f, manaCost = 10, color = KS.Hex("6f9bff"), requiresRelic = Relics.MoonCloak },
                 new Ability { id = "ulti", ult = true, requiresRelic = Relics.OathSigil, key = "R", name = "Aldric's Call", desc = "ULTIMATE: Summons the legendary Aldric the Undying to your side for 25 seconds. His arrival sends out a shockwave.", cooldown = 60f, manaCost = 60, color = KS.Hex("ff9a2e") },
-                new Ability { id = "shadow", key = "V", name = "Shadowstep Execution", reqLevel = 7, desc = "Vanish into shadow, reappear behind a nearby enemy and execute it with both daggers. Does not work on bosses.", cooldown = 18f, manaCost = 35, color = KS.Hex("6fb0ff") },
+                new Ability { id = "shadow", key = "V", name = "Shadowstep Execution", reqLevel = 10, desc = "Vanish into shadow, reappear behind a nearby enemy and execute it with both daggers. Does not work on bosses.", cooldown = 18f, manaCost = 35, color = KS.Hex("6fb0ff") },
                 new Ability { id = "combo", ult = true, free = true, requiresRelic = Relics.Bond, key = "T", name = "Moon & Oath Strike", desc = "COMBO: Purrcival leaps into the air as Aldric slams his sword down. Huge area damage and stun. Usable while Aldric is with you.", cooldown = 25f, manaCost = 50, color = KS.Hex("bfe8ff") },
             };
             I = h;
