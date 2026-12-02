@@ -121,10 +121,12 @@ namespace KediSovalye
             if (titleCape != null) StartCoroutine(titleCape.Action());
             var cam = CameraRig.I;
             float d0 = cam.distance, t = 0;
-            while (t < 1.9f)
+            // Aldric ayağa kalkıp kılıcını çekene dek (en çok 5.5 sn) kamera yavaşça yaklaşır
+            float total = titleAldric != null ? 4.2f : 1.9f;
+            while (t < 1.9f || (titleAldric != null && !titleAldric.actionDone && t < 5.5f))
             {
                 t += Time.unscaledDeltaTime;
-                cam.distance = Mathf.Lerp(d0, d0 * 0.82f, KS.EaseInOut(Mathf.Clamp01(t / 1.9f)));
+                cam.distance = Mathf.Lerp(d0, d0 * 0.82f, KS.EaseInOut(Mathf.Clamp01(t / total)));
                 yield return null;
             }
             yield return UI.I.FadeTo(1f, 0.45f);
@@ -181,6 +183,7 @@ namespace KediSovalye
             aldGo.transform.rotation = Quaternion.Euler(0, YawTo(aldGo.transform.position), 0);
             Models.Arslan(aldGo.transform);
             titleAldric = aldGo.AddComponent<TitleKnight>();
+            // Kullanıcı (2.12 gece): giriş ekranında ilk hali daha iyiydi → ayakta nöbet duruşu, Story Mode'da doğrudan kılıcını çeker (diz çökme yok)
             TitleLive.Build(T, aldGo.transform);   // dönen Ay Taşı, Aldric ruh parıltısı, sis, gökte Nyxmaw silueti
 
             // Kenarlarda ağaçlar (merkezi açık bırak)

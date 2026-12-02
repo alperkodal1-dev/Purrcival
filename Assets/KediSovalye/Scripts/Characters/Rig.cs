@@ -68,7 +68,8 @@ namespace KediSovalye
             {
                 // Mixamo "Slam" klibi olan karakterde (Muhafız: Mutant Jump Attack) yere vuruş kendi klibiyle
                 if (act == "slam" && animator.HasState(0, Animator.StringToHash("Slam"))) { animator.CrossFadeInFixedTime("Slam", 0.1f); return; }
-                if (act == "roll" && HasRoll) { animator.CrossFadeInFixedTime("Roll", 0.08f); return; }   // Mixamo Stand To Roll (kedi + Aldric)
+                if (act == "roll" && HasRoll) { animator.CrossFadeInFixedTime("Roll", 0.08f); return; }
+                if (act == "standup" && animator.HasState(0, Animator.StringToHash("StandUp"))) { animator.CrossFadeInFixedTime("StandUp", 0.15f); return; }   // diz çöküşten kalkış   // Mixamo Stand To Roll (kedi + Aldric)
                 if (act == "combo" && animator.HasState(0, Animator.StringToHash("Combo"))) { animator.CrossFadeInFixedTime("Combo", 0.12f); return; }   // Aldric: Two Hand Sword Combo
                 // İkinci vuruş klibi (Aldric: Standing Melee Attack Downward): sırayla değişen saldırı
                 if (act == "attack2" && !dualWield && animator.HasState(0, Animator.StringToHash("Attack2"))) { animator.CrossFadeInFixedTime("Attack2", 0.1f); return; }
@@ -482,7 +483,7 @@ namespace KediSovalye
                 // Ayak kaymasın: koşarken animasyon hızı gerçek hıza bağlı (yavaş yürürken adım da yavaş);
                 // vuruş/büyü gibi eylemlerde normal hız
                 if (!dead)
-                    animator.speed = action == "roll" ? RollAnimSpeed : action == "" && speed01 > 0.3f ? Mathf.Clamp(speed01 / strideRef, 0.7f, 1.25f) * (dualWield ? (sneak && !HasSneakClip ? 0.78f : strideMul) : 1f) : 1f;   // sinsice: ağır, uzun adımlar
+                    animator.speed = action == "roll" ? RollAnimSpeed : action == "standup" ? 2f : action == "" && speed01 > 0.3f ? Mathf.Clamp(speed01 / strideRef, 0.7f, 1.25f) * (dualWield ? (sneak && !HasSneakClip ? 0.78f : strideMul) : 1f) : 1f;   // sinsice: ağır, uzun adımlar
 
                 // Gövde dinamiği: dönüş hızına göre viraja eğilme, ivmeye göre öne/arkaya yaslanma (yaylı, yumuşak)
                 float yaw = transform.eulerAngles.y;

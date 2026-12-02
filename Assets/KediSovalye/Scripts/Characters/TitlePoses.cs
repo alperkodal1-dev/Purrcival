@@ -11,7 +11,9 @@ namespace KediSovalye
     /// </summary>
     public static class TitleClip
     {
-        public static bool Play(Component owner, Animator anim, string key, string fbxPath, out PlayableGraph graph, bool loop = true)
+        /// <summary>Son oynatılan klibin (hızla ölçeklenmiş) süresi.</summary>
+        public static float LastLength;
+        public static bool Play(Component owner, Animator anim, string key, string fbxPath, out PlayableGraph graph, bool loop = true, float speed = 1f)
         {
             graph = default;
             if (anim == null) return false;
@@ -27,6 +29,8 @@ namespace KediSovalye
             if (clip == null) return false;
             var p = AnimationPlayableUtilities.PlayClip(anim, clip, out graph);
             p.SetDuration(double.MaxValue);
+            if (speed != 1f) p.SetSpeed(speed);
+            LastLength = clip.length / Mathf.Max(0.01f, speed);
             if (owner is MonoBehaviour mb) mb.StartCoroutine(loop ? Loop(p, clip.length) : Hold(p, clip.length));
             return true;
         }
@@ -68,8 +72,10 @@ namespace KediSovalye
         {
             rig = GetComponent<Rig>();
             var anim = rig != null ? rig.animator : GetComponentInChildren<Animator>();
-            // Kullanıcı (2.12 gece): TitleStand = "Sheath A Great Sword 2" (kılıcı sırta takar): bir kez oynar, son pozda kalır
-            TitleClip.Play(this, anim, kneel ? "kneel" : "titlestand", "Assets/KediSovalye/Resources/Models/Aldric.fbx", out graph, loop: kneel);
+            // Diz çökmüş: Kneel klibi. Ayakta (giriş ekranı, köprü): bekleme klibi + nöbet duruşu (kılıç önünde yere saplı, eller topuzda).
+            // Kullanıcı (2.12 gece): kılıcı sırta takma klibinde el ters duruyordu → giriş ekranında da topuzdan tutan duruş.
+            if (kneel) TitleClip.Play(this, anim, "kneel", "Assets/KediSovalye/Resources/Models/Aldric.fbx", out graph, loop: true);
+            else sentinel = gameObject.AddComponent<SentinelPose>();
             yield return null; yield return null;   // poz otursun
 
             var head = Models.FindDeep(transform, "mixamorig:Head") ?? Models.FindDeep(transform, "Head");
@@ -112,6 +118,29 @@ namespace KediSovalye
         }
 
         bool raising; Transform hL, hR;
+        SentinelPose sentinel;
+        /// <summary>Story Mode hareketi bitti (giriş ekranı kararmayı bunu bekler).</summary>
+        public bool actionDone;
+
+        /// <summary>
+        /// Diz çökmüşken ayağa kalkış (kullanıcının Mixamo "Standing" klibi, 1.5x): kılıç kalkış boyunca yerde saplı kalır.
+        /// toSentinel: kalkınca nöbet duruşu (kılıç önünde yere saplı, eller topuzda); değilse kılıç ele geçer.
+        /// </summary>
+        public IEnumerator StandUp(bool toSentinel)
+        {
+            if (!kneel) yield break;
+            var anim = rig != null ? rig.animator : GetComponentInChildren<Animator>();
+            if (graph.IsValid()) graph.Destroy();
+            float len = 1.8f;
+            if (TitleClip.Play(this, anim, "standup", "Assets/KediSovalye/Resources/Models/Aldric.fbx", out graph, loop: false, speed: 1.5f)) len = TitleClip.LastLength;
+            AudioFX.Play("equip", 0.5f, 0);
+            yield return new WaitForSeconds(len);
+            kneel = false;
+            if (graph.IsValid()) graph.Destroy();   // bekleme klibi devralır (nefes)
+            if (planted != null) { Destroy(planted.gameObject); planted = null; }
+            if (toSentinel) sentinel = gameObject.AddComponent<SentinelPose>();
+            else if (rig != null && rig.weapon != null) rig.weapon.gameObject.SetActive(true);
+        }
 
         /// <summary>
         /// Story Mode'a basınca: animatör kontrolcüsüne dönülmez (geçiş kolları bozuyordu). Blender'da hazırlanan
@@ -119,8 +148,24 @@ namespace KediSovalye
         /// </summary>
         public IEnumerator Action()
         {
-            // Poz hiç değişmez (kollar bozulmasın): Aldric kılıcı önünde yere saplı, iki eli kabzanın topuzunda durur.
-            // Sadece gözleri parlar ve kılıçtan mavi güç dalgası yükselir.
+            // Giriş ekranı (kullanıcı, 2.12 gece): diz çökmüşse önce ayağa kalkar, sonra kılıcını çeker
+            if (kneel)
+            {
+                yield return StandUp(false);
+                var an = rig != null ? rig.animator : GetComponentInChildren<Animator>();
+                TitleClip.Play(this, an, "titleraise", "Assets/KediSovalye/Resources/Models/Aldric.fbx", out graph, loop: false, speed: 1.3f);
+                AudioFX.Play("swing", 0.8f, 0);
+            }
+            // Kullanıcı (2.12 gece): New Game / Story Mode'a basınca saplı kılıcını yerden çeker (Great Sword Power Up), gözleri parlar
+            else if (sentinel != null)
+            {
+                Destroy(sentinel); sentinel = null;   // saplı kılıç kalkar, kılıç yine elde
+                yield return null;
+                var anim = rig != null ? rig.animator : GetComponentInChildren<Animator>();
+                if (graph.IsValid()) graph.Destroy();
+                TitleClip.Play(this, anim, "titleraise", "Assets/KediSovalye/Resources/Models/Aldric.fbx", out graph, loop: false);
+                AudioFX.Play("swing", 0.8f, 0);
+            }
             var blade = planted != null ? planted : rig != null ? rig.weapon : null;
             if (blade != null)
             {
@@ -133,6 +178,8 @@ namespace KediSovalye
             if (blade != null) Fx.Burst(blade.position + Vector3.up * 0.8f, new Color(0.45f, 0.85f, 1f), 55, 4f, 0.2f, 0.7f, 0f, true, 0.3f);
             AudioFX.Play("summon", 0.55f, 0);
             CameraRig.I?.Shake(0.12f, 0.35f);
+            yield return new WaitForSecondsRealtime(0.5f);
+            actionDone = true;
         }
 
         void LateUpdate()
@@ -152,6 +199,7 @@ namespace KediSovalye
         {
             if (graph.IsValid()) graph.Destroy();
             if (planted != null) Destroy(planted.gameObject);
+            if (sentinel != null) Destroy(sentinel);
             if (rig != null && rig.weapon != null) rig.weapon.gameObject.SetActive(true);
         }
 

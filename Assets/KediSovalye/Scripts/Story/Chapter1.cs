@@ -341,20 +341,10 @@ namespace KediSovalye
             // Ayağa kalkış: yakın çekimde diz çökmüş halden kalkar (gövde yükselir, altın ışık söner)
             CameraRig.I.Shot(spot + aFwd * 2.8f + aSide * 1.6f + Vector3.up * 1.6f, spot + aFwd * 2.5f + aSide * 1.4f + Vector3.up * 1.8f, spot + Vector3.up * 1.4f, 3f, closeUp: true);
             yield return new WaitForSeconds(0.4f);
-            Destroy(kneel);
-            yield return null;
-            al.unit.FaceInstant(hero.unit.Pos - al.unit.Pos);
-            al.gameObject.AddComponent<TitleKnight>();
-            var arig = al.unit.rig;
-            if (arig != null)
-            {
-                for (float t = 0; t < 1f; t += Time.deltaTime / 0.9f)
-                {
-                    arig.poseDrop = 0.55f * (1f - t * t * (3 - 2 * t));
-                    yield return null;
-                }
-                arig.poseDrop = 0f;
-            }
+            // Kullanıcı (2.12 gece): diz çöküşten Mixamo "Standing" klibiyle ayağa kalkar; kılıç bu sırada yerde saplı kalır,
+            // kalkınca nöbet duruşu (kılıç önünde, eller topuzda) — omuz/kılıç bozulması olmadan
+            al.unit.FaceInstant(hero.unit.Pos - al.unit.Pos);   // kalkarken kahramana döner (saplı kılıç da onunla döner)
+            yield return kneel.StandUp(true);
             Fx.Burst(al.unit.Pos + Vector3.up * 1.2f, new Color(1f, 0.85f, 0.4f), 24, 2.5f, 0.2f, 0.7f, -0.6f, true, 0.4f);
             // Konuşma: ikisi birlikte yandan
             ShotTwo(al.unit.Pos, hero.unit.Pos, 1.2f, 8f);
@@ -365,14 +355,19 @@ namespace KediSovalye
                              new Line("aldric", "When the darkness grows too strong, call on the seal. My oath still stands."));
             // Aldric kaybolmaz: köprünün başında kılıcı önünde yere saplı, iki eli topuzda nöbet tutar (bölüm boyunca orada)
             var tk = al.GetComponent<TitleKnight>(); if (tk != null) Destroy(tk);
-            yield return null;
-            al.gameObject.AddComponent<SentinelPose>();
-            yield return new WaitForSeconds(0.5f);
             al.unit.invulnerable = 99999f; al.unit.showHpBar = false;
             al.unit.team = Team.Neutral;   // düşmanlar onu hedef almasın
             al.transform.SetParent(transform, true);   // bölüm bitince onunla birlikte kalkar
             CameraRig.I.EndOrbit();
             GameManager.I.Cutscene(false);
+            yield return null; yield return null;
+            // Oyun kamerasına dönük durur (kullanıcı, 2.12 gece: yüzü ekrana dönük, detayları görünsün), sonra nöbet duruşu kurulur
+            if (CameraRig.I != null && CameraRig.I.cam != null)
+            {
+                var toCam = -CameraRig.I.cam.transform.forward; toCam.y = 0;
+                if (toCam.sqrMagnitude > 0.01f) al.unit.FaceInstant(toCam.normalized);
+            }
+            al.gameObject.AddComponent<SentinelPose>();
         }
     }
 }

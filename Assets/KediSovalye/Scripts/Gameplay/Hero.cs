@@ -343,6 +343,22 @@ namespace KediSovalye
             if (GameManager.CanControl) scriptedDir = Vector3.zero;
             if (!GameManager.CanControl) { unit.Move(scriptedDir, dt, 0.5f); return; }   // ara sahnede yürütülebilir (arena girişi)
             if (unit.stunTime > 0) { moveTarget = null; unit.Move(Vector3.zero, dt); return; }   // sersem: hareket/saldırı yok
+            // Boşta bekleme (kullanıcı, 2.12 gece): kedi 12 sn hiç oynanmazsa (savaş dışında) diz çöker; hareket/tuş gelince ayağa kalkar
+            if (!isAldric && unit.rig != null)
+            {
+                bool anyInput = Input.anyKey || Input.touchCount > 0 || Joystick.Active || moveTarget != null || attackTarget != null;
+                if (afkKneel)
+                {
+                    if (anyInput) { afkKneel = false; idleFor = 0f; unit.rig.Play("standup", 1.4f); lockT = Mathf.Max(lockT, 1.2f); }
+                    else { unit.Move(Vector3.zero, dt); return; }
+                }
+                else
+                {
+                    bool calm = !anyInput && Time.time - lastCombat > 4f && unit.rig.speed01 < 0.05f && unit.rig.action == "";
+                    idleFor = calm ? idleFor + dt : 0f;
+                    if (idleFor > 12f && unit.rig.PlayState("Kneel", 0.4f)) afkKneel = true;
+                }
+            }
 
             ReadKeyboard();
             if (attackTarget != null && (attackTarget.Dead || !attackTarget.isActiveAndEnabled || KS.FlatDist(unit.Pos, attackTarget.Pos) > 30f)) attackTarget = null;
@@ -903,6 +919,7 @@ namespace KediSovalye
         }
 
         float rollCd;
+        bool afkKneel; float idleFor;
         System.Collections.IEnumerator DoRoll()
         {
             Vector3 dir = joystick.sqrMagnitude > 0.05f ? CameraRig.I.ToWorldDir(new Vector3(joystick.x, 0, joystick.y)) : transform.forward;
