@@ -184,6 +184,7 @@ namespace KediSovalye
             u.displayName = "Sir Purrcival";
             u.radius = 0.42f;
             u.moveSpeed = 5.2f;
+            u.snappy = true;   // çevik rogue: anında hızlanır/döner (kontrol kolaylığı)
             u.attackRange = 1.7f;
             u.attackCooldown = 0.75f;
             u.hpBarHeight = 2.1f;

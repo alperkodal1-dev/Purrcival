@@ -142,8 +142,10 @@ namespace KediSovalye
         /// <summary>Ayarlar: true = kamera kahramanın arkasında (WoW), false = klasik yukarıdan (WC3).</summary>
         public static bool Chase
         {
-            get => !ForceClassic && !BossCamActive && (ForceChase || PlayerPrefs.GetInt("cam_chase", 1) == 1);   // varsayılan: arkadan (WoW); boss dövüşünde arena kamerası
-            set { PlayerPrefs.SetInt("cam_chase", value ? 1 : 0); PlayerPrefs.Save(); if (I != null && !value) { I.yaw = 0f; I.distance = DefaultDistance; } }
+            // Kullanıcı (2.12 gece): "kontrol etmekte zorlanıyorum" → varsayılan klasik kamera, hareket kameraya göre (Android joystick'iyle aynı).
+            // Yeni anahtar: eski "arkadan" tercihi bu varsayılanı ezmesin. Ayarlar'dan yine arkadan kameraya geçilebilir.
+            get => !ForceClassic && !BossCamActive && (ForceChase || PlayerPrefs.GetInt("cam_chase2", 0) == 1);
+            set { PlayerPrefs.SetInt("cam_chase2", value ? 1 : 0); PlayerPrefs.Save(); if (I != null && !value) { I.yaw = 0f; I.distance = DefaultDistance; } }
         }
         public static bool ForceChase, ForceClassic;   // bot testleri: oyuncunun ayarını değiştirmeden   // bot testi (-chase): oyuncunun ayarını değiştirmeden
         // ---------------------------------------------------------------- Boss arenası: geniş açı serbest kamera
