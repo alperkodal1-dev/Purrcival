@@ -275,6 +275,11 @@ namespace KediSovalye
         float curSpeed; Vector3 lastDir;
         public float CurrentSpeed => curSpeed;
         const float AccelTime = 0.22f, DecelTime = 0.14f;
+        /// <summary>Çevik kontrol (kahraman, kullanıcı 2.12 gece: "kontrol etmekte zorlanıyorum"): anında hızlanır/durur,
+        /// keskin dönüşte yavaşlamaz, yönü hemen döner. Düşmanlar ve Aldric ağır kalır.</summary>
+        public bool snappy;
+        float Accel => snappy ? 0.07f : AccelTime;
+        float Decel => snappy ? 0.05f : DecelTime;
 
         /// <summary>keepFacing: yüz dönmez (WoW geri yürüme / yana kayma).</summary>
         /// <summary>Anında dur (dövüşte ayak kaymasın): hız sıfırlanır, koşu animasyonu söner.</summary>
@@ -291,7 +296,7 @@ namespace KediSovalye
             if (dir.sqrMagnitude < 0.0001f)
             {
                 // Durma: kısa bir yavaşlama (hemen kesilmez), sonra bekleme pozuna yumuşak geçiş
-                curSpeed = Mathf.MoveTowards(curSpeed, 0f, Mathf.Max(0.01f, moveSpeed) / DecelTime * dt);
+                curSpeed = Mathf.MoveTowards(curSpeed, 0f, Mathf.Max(0.01f, moveSpeed) / Decel * dt);
                 if (curSpeed > 0.05f && lastDir.sqrMagnitude > 0.5f) transform.position = World.Resolve(BlockByUnits(Pos, Pos + lastDir * curSpeed * dt), radius);
                 if (rig) rig.speed01 = Mathf.Lerp(rig.speed01, moveSpeed > 0 ? curSpeed / moveSpeed : 0, dt * 12f);
                 return;
@@ -300,12 +305,12 @@ namespace KediSovalye
             var before = Pos;
             // Keskin dönüşte yavaşla: arkaya dönerken neredeyse yerinde döner
             float turn = keepFacing ? 0f : Vector3.Angle(transform.forward.Flat(), dir);
-            float want = full * (turn > 110f ? 0.3f : turn > 50f ? 0.7f : 1f);
-            curSpeed = Mathf.MoveTowards(curSpeed, want, (curSpeed < want ? full / AccelTime : full / DecelTime) * dt);
-            lastDir = Vector3.Slerp(lastDir.sqrMagnitude > 0.5f ? lastDir : dir, dir, Mathf.Clamp01(dt * 14f)).normalized;
+            float want = snappy ? full : full * (turn > 110f ? 0.3f : turn > 50f ? 0.7f : 1f);
+            curSpeed = Mathf.MoveTowards(curSpeed, want, (curSpeed < want ? full / Accel : full / Decel) * dt);
+            lastDir = snappy ? dir : Vector3.Slerp(lastDir.sqrMagnitude > 0.5f ? lastDir : dir, dir, Mathf.Clamp01(dt * 14f)).normalized;
             var target = BlockByUnits(Pos, Pos + lastDir * curSpeed * dt);
             transform.position = World.Resolve(target, radius);
-            if (!keepFacing) Face(dir, dt);
+            if (!keepFacing) Face(dir, dt, snappy ? 22f : 10f);
             float moved = KS.FlatDist(before, Pos) / Mathf.Max(0.0001f, full * dt);
             if (rig) rig.speed01 = Mathf.Lerp(rig.speed01, Mathf.Clamp01(moved), dt * 10f);
             if (team == Team.Player && Hero.I != null && Hero.I.unit == this && moved > 0.3f)
