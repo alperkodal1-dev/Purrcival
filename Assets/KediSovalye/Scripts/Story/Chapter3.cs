@@ -181,12 +181,39 @@ namespace KediSovalye
             Objective("Enter the throne room");
             yield return WaitReach(new Vector3(0, 0, 18), 4f);
             yield return EnterArena("ThroneArena", "Castle", new Color(0.75f, 0.45f, 1f), 30f, 11f);   // Tripo taht salonu (~30 m)   // büyük ölçekte zemin plakaları kopuk görünüyordu
-            var boss = (RatKingAI)EnemyAI.Spawn(Models.RatKind.Kral, AP(new Vector3(0, 0, 5.5f), new Vector3(0, 0, 23)), 180, transform);
-            Story.Entrance(boss.unit, new Color(0.7f, 0.3f, 1f));
+            var boss = (RatKingAI)EnemyAI.Spawn(Models.RatKind.Kral, AP(new Vector3(0, 0, 5.5f), new Vector3(0, 0, 23)), 0, transform);
+            // Kral kahramana sırtı dönük: elindeki çalıntı Ay Taşı parçası mor parlıyor. Konuşurken yavaşça döner,
+            // alayla güler, sonra asasını yere vurup mor büyü sütunu çağırır.
+            GameManager.I.Cutscene(true);
+            boss.enabled = false;
+            boss.unit.FaceInstant(Vector3.forward);
+            var shard = KS.Part(boss.transform, KS.Sphere, Mat.Lit(KS.Hex("9fdcff"), 0.2f, 0.9f, KS.Hex("8a5cff") * 2f), boss.unit.Pos + Vector3.forward * 1.4f + Vector3.up * (boss.unit.hpBarHeight * 0.55f), Vector3.one * 0.45f, name: "AyTasiParcasi").transform;
+            var shardL = new GameObject("parcaIsigi").AddComponent<Light>(); shardL.transform.SetParent(shard, false);
+            shardL.type = LightType.Point; shardL.color = new Color(0.65f, 0.45f, 1f); shardL.range = 9f; shardL.intensity = 3f;
+            var kp = boss.unit.Pos; var hp3 = hero.unit.Pos;
+            CameraRig.I.Shot(hp3 + Vector3.up * 3f + Vector3.right * 2.5f, hp3 + (kp - hp3) * 0.35f + Vector3.up * 3.2f + Vector3.right * 2f, kp + Vector3.up * 2.5f, 6f);
+            yield return new WaitForSeconds(1.0f);
+            yield return Say(new Line("king", "Hehehe... do you hear it, kitty? The Moonstone sings to me. Such a pretty, pretty song..."));
+            yield return TurnUnit(boss.unit, hp3 - kp, 1.8f);
             yield return Say(
                 new Line("king", "Fine! You've cornered me... but a cornered rat bites!"),
-                new Line("hero", "Give back the Moonstone, Gnawrath. Last chance."),
-                new Line("king", "Never! SKREEEE!"));
+                new Line("hero", "Give back the Moonstone, Gnawrath. Last chance."));
+            boss.unit.rig?.Play("victory", 2f);   // Taunt
+            yield return new WaitForSeconds(1.6f);
+            boss.unit.rig?.PlayState("Idle", 0.2f);
+            yield return Say(new Line("king", "Never! SKREEEE!"));
+            boss.unit.rig?.Play("cast", 1.4f);    // 2H Magic Area Attack: asayı yere vurur
+            yield return new WaitForSeconds(0.7f);
+            Fx.Pillar(boss.unit.Pos, new Color(0.6f, 0.25f, 1f), 18f, 2f, 1.5f);
+            Fx.Shockwave(boss.unit.Pos, new Color(0.7f, 0.35f, 1f), 9f, 0.6f);
+            AudioFX.Play("slam", 1f, 0); AudioFX.Play("roar", 0.7f, 0);
+            CameraRig.I.Shake(0.5f, 0.6f);
+            Destroy(shard.gameObject, 0.1f);
+            Story.Entrance(boss.unit, new Color(0.7f, 0.3f, 1f));
+            yield return new WaitForSeconds(0.8f);
+            boss.enabled = true;
+            CameraRig.I.EndOrbit(); CameraRig.I.SnapTo(hero.transform.position);
+            GameManager.I.Cutscene(false);
             // Yarı canda zehir atıp kaçma: RatKingAI.PoisonFlee
             yield return Story.BossFight(boss, "Defeat King Gnawrath");
 

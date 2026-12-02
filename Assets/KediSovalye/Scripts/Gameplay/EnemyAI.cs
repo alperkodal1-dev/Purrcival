@@ -55,10 +55,10 @@ namespace KediSovalye
                     u.xpReward = 70; u.goldReward = 10; u.radius = 0.55f; u.hpBarHeight = 1.9f; break;
                 case Models.RatKind.Kaptan:
                     u.displayName = "Captain Gnasher"; u.maxHp = 1100; u.damage = 22; u.moveSpeed = 3.2f; u.attackRange = 2f; u.attackCooldown = 1.7f; u.armor = 6;
-                    u.xpReward = 250; u.goldReward = 60; u.radius = 1.1f; u.isBoss = true; u.hpBarHeight = 3.8f; u.attackRange = 2.5f; u.showHpBar = false; u.aggroRange = 12f; break;
+                    u.xpReward = 250; u.goldReward = 60; u.radius = 1.1f * Models.BossGrow; u.isBoss = true; u.hpBarHeight = 3.8f * Models.BossGrow; u.attackRange = 2.5f * Models.BossGrow; u.showHpBar = false; u.aggroRange = 12f; break;
                 case Models.RatKind.Kral:
                     u.displayName = "King Gnawrath"; u.maxHp = 2800; u.damage = 26; u.moveSpeed = 3f; u.attackRange = 2.2f; u.attackCooldown = 1.6f; u.armor = 8;
-                    u.xpReward = 500; u.goldReward = 150; u.radius = 1.05f; u.isBoss = true; u.hpBarHeight = 3.6f; u.attackRange = 2.7f; u.showHpBar = false; u.aggroRange = 14f; break;
+                    u.xpReward = 500; u.goldReward = 150; u.radius = 1.05f * Models.BossGrow; u.isBoss = true; u.hpBarHeight = 3.6f * Models.BossGrow; u.attackRange = 2.7f * Models.BossGrow; u.showHpBar = false; u.aggroRange = 14f; break;
             }
             // Bölüm ilerledikçe biraz güçlensinler
             float chap = GameManager.I != null ? GameManager.I.Chapter : 0;

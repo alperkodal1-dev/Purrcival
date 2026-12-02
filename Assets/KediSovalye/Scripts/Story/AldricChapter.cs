@@ -122,22 +122,57 @@ namespace KediSovalye
             // ---- Shadewing
             yield return WaitReach(new Vector3(0, 0, 8), 4f);
             var sw = ShadewingAI.SpawnShadewing(new Vector3(0, 0, 16), transform);
+            GameManager.I.Cutscene(true);
+            sw.enabled = false;
+            sw.unit.FaceInstant(hero.unit.Pos - sw.unit.Pos);
+            CameraRig.I.Shot(hero.unit.Pos + new Vector3(-3f, 2f, -5f), hero.unit.Pos + new Vector3(-2f, 2.5f, -3f), new Vector3(0, 9f, 16f), 5f);
+            yield return Say(new Line("", "A shadow passes over the moon. Wings beat like war drums above the pass..."));
+            yield return SkyLanding(sw.unit, 14f, 3.2f, 6);   // kanat çırparak dikine iner
+            sw.unit.rig?.Play("cast", 1.6f);                  // kükreme
             Story.Entrance(sw.unit, new Color(0.6f, 0.3f, 1f));
             yield return Say(new Line("", "Shadewing, Nyxmaw's guardian, descends from the sky!"),
                              new Line("aldric", "To reach your master, I must first break your wings."));
+            sw.enabled = true;
+            CameraRig.I.EndOrbit(); CameraRig.I.SnapTo(hero.transform.position);
+            GameManager.I.Cutscene(false);
             yield return Story.BossFight(sw, "Defeat Shadewing");
 
             // ---- Zirve: Nyxmaw
             Objective("Enter Nyxmaw's lair");
             yield return WaitReach(new Vector3(0, 0, 22), 4f);
             yield return EnterArena("DragonCave", "", new Color(0.55f, 0.45f, 0.85f), 30f, 12f);   // Nyxmaw'in yuvasi: dagin icindeki ejder magarasi (koddan)   // Tripo dağ zirvesi (~29 m), ortada Ay Taşı   // koddan dağ zirvesi (Tripo MountainArena büyütülünce bulanık/köşeliydi)
-            var nyx = WyrmAI.SpawnWyrm(AP(new Vector3(0, 0, 6), new Vector3(0, 0, 30)), transform, 1.8f);   // genç ejder: dev ama final kadar değil (kullanıcı: ejderler büyüsün)
+            // Genç Nyxmaw, Ay Taşı kaidesinin başında sırtı dönük: taşa pençe atıp ışığını emiyor. Aldric seslenince döner ve kükrer.
+            var nyx = WyrmAI.SpawnWyrm(AP(new Vector3(0, 0, -3.5f), new Vector3(0, 0, 30)), transform, 1.8f);   // genç ejder: dev ama final kadar değil (kullanıcı: ejderler büyüsün)
             nyx.unit.maxHp = 3600; nyx.unit.hp = 3600; nyx.skipTier = true;
             nyx.unit.displayName = "Nyxmaw, the Young Wyrm";   // 300 yıl önce: henüz Tutulma Ejderi değil
             nyx.transform.localScale = Vector3.one * 0.8f;   // geçmiş sahnesi: final zorluğu değil
+            GameManager.I.Cutscene(true);
+            nyx.enabled = false; nyx.unit.invulnerable = 999f;
+            var lairStone = arena ?? nyx.unit.Pos + Vector3.forward * 3.5f;
+            nyx.unit.FaceInstant(lairStone - nyx.unit.Pos);
+            Speakers.Register("nyxmaw", nyx.transform, nyx.unit.hpBarHeight * 0.8f);
+            CameraRig.I.Shot(hero.unit.Pos + new Vector3(3f, 3f, -4f), hero.unit.Pos + new Vector3(2.5f, 4f, -1f), lairStone + Vector3.up * 3f, 7f);
+            for (int i = 0; i < 3; i++)
+            {
+                nyx.unit.rig?.Play("attack", 1.1f);   // taşa pençe
+                yield return new WaitForSeconds(0.55f);
+                Fx.Burst(lairStone + Vector3.up * 1.5f, new Color(0.6f, 0.85f, 1f, 0.8f), 16, 4f, 0.4f, 0.8f, 0.3f, true, 1f);
+                Fx.Pillar(lairStone, new Color(0.55f, 0.3f, 1f), 8f, 0.6f, 0.6f);
+                AudioFX.Play("crit", 0.5f, 0.1f);
+                CameraRig.I.Shake(0.2f, 0.25f);
+                yield return new WaitForSeconds(0.6f);
+            }
+            yield return Say(new Line("aldric", "NYXMAW! Step away from the Moonstone!"));
+            yield return TurnUnit(nyx.unit, hero.unit.Pos - nyx.unit.Pos, 1.4f);
+            nyx.unit.rig?.Play("cast", 1.8f);   // kükreme
+            AudioFX.Play("roar", 1f, 0);
             Story.Entrance(nyx.unit, new Color(0.6f, 0.2f, 1f));
             yield return Say(new Line("", "NYXMAW, the dragon of darkness."),
+                             new Line("nyxmaw", "A lone knight? The king sends me a snack... how thoughtful."),
                              new Line("aldric", "You will not touch the Moonstone, beast. This is my oath!"));
+            nyx.unit.invulnerable = 0f; nyx.enabled = true;
+            CameraRig.I.EndOrbit(); CameraRig.I.SnapTo(hero.transform.position);
+            GameManager.I.Cutscene(false);
             nyx.alerted = true;
             UI.I.SetBoss(nyx.unit);
             UI.I.SetObjective("Weaken Nyxmaw");

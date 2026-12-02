@@ -196,7 +196,23 @@ namespace KediSovalye
             yield return new WaitForSeconds(1.0f);
             var guard = GuardianAI.SpawnGuardian(gatePos, transform);
             guard.unit.FaceInstant(hp - gatePos);
-            Story.Entrance(guard.unit, new Color(0.6f, 0.2f, 1f));
+            // Taş heykel yerin altından yükselir: önce zemin mor çatlar, toz ve sarsıntı, sonra gövde yavaşça çıkar
+            float gh = guard.unit.hpBarHeight + 0.5f;
+            if (guard.unit.rig) guard.unit.rig.airY = -gh;
+            var crackC = new Color(0.65f, 0.3f, 1f);
+            for (int i = 0; i < 10; i++) { var d = Quaternion.Euler(0, i * 36f, 0) * Vector3.forward; Fx.Telegraph(gatePos + d * 2.2f, 1.2f, 2.6f, new Color(crackC.r, crackC.g, crackC.b, 0.5f)); }
+            Fx.Shockwave(gatePos, crackC, 7f, 0.8f);
+            AudioFX.Play("slam", 0.8f, 0);
+            yield return new WaitForSeconds(0.6f);
+            for (float k = 0; k < 1f; k += Time.deltaTime / 2.6f)
+            {
+                if (guard.unit.rig) guard.unit.rig.airY = Mathf.Lerp(-gh, 0f, Mathf.SmoothStep(0, 1, k));
+                CameraRig.I.Shake(0.12f, 0.15f);
+                if (Random.value < 0.25f) Fx.Burst(gatePos + new Vector3(Random.Range(-2f, 2f), 0.2f, Random.Range(-2f, 2f)), new Color(0.55f, 0.5f, 0.6f, 0.7f), 6, 3f, 0.4f, 0.8f, -0.1f, false, 1f);
+                yield return null;
+            }
+            if (guard.unit.rig) guard.unit.rig.airY = 0f;
+            Story.Entrance(guard.unit, new Color(0.6f, 0.2f, 1f));   // gözleri mor yanar
             yield return new WaitForSeconds(0.8f);
             for (float k = 0; k < 1f; k += Time.deltaTime / 2.4f)
             {

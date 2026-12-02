@@ -86,6 +86,25 @@ namespace KediSovalye
 
         bool HasParam(string n) { if (animParams == null) Trigger("_"); return animParams != null && animParams.Contains(n); }
 
+        /// <summary>Ara sahne: kontrolcüdeki adlı duruma yumuşak geçiş (Sit, StandUp, Walk, Idle...). Durum yoksa false.</summary>
+        public bool PlayState(string state, float fade = 0.25f)
+        {
+            if (!animator) return false;
+            int h = Animator.StringToHash(state);
+            if (!animator.HasState(0, h)) return false;
+            animator.CrossFadeInFixedTime(h, fade, 0);
+            return true;
+        }
+
+        /// <summary>Mixamo uçuş klibi (Fly) olan modeller: havadayken uçuş döngüsü oynar. Klip yoksa false döner.</summary>
+        public bool SetFlying(bool on)
+        {
+            if (!animator || !HasParam("Fly")) return false;
+            if (dead) on = false;   // ölüm klibi uçuş döngüsüne ezilmesin
+            if (animator.GetBool("Fly") != on) animator.SetBool("Fly", on);
+            return true;
+        }
+
         public bool Busy => action != "" && actionT < actionDur;
         /// <summary>Oynayan eylemin ilerlemesi (0..1); eylem yoksa -1.</summary>
         public float ActionProgress => action != "" && actionDur > 0f ? Mathf.Clamp01(actionT / actionDur) : -1f;

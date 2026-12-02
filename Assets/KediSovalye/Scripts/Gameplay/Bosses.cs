@@ -66,7 +66,7 @@ namespace KediSovalye
             { "Charge", "Charge" }, { "Slam", "Ground Slam" }, { "TripleSlam", "Triple Strike" }, { "PoisonBarrage", "Poison Flask Rain" },
             { "Earthquake", "Earthquake" }, { "RockThrow", "Boulder Throw" }, { "SpikeField", "Stone Spikes" }, { "Stomp", "Stomp" },
             { "DiveClaw", "Dive Claw" }, { "WingGust", "Wing Gust" }, { "Fireballs", "Fireballs" }, { "SkyFire", "Sky Fire" },
-            { "Breath", "Flame Breath" }, { "InfernoSpin", "Inferno Vortex" }, { "TailSweep", "Tail Sweep" }, { "Meteors", "Meteor Rain" },
+            { "Breath", "Flame Breath" }, { "AirGale", "Sky Gale" }, { "InfernoSpin", "Inferno Vortex" }, { "TailSweep", "Tail Sweep" }, { "Meteors", "Meteor Rain" },
             { "Bolts", "Shadow Bolts" }, { "WingGale", "Wing Storm" }, { "Eclipse", "Eclipse" }, { "MoonRain", "Moon Rain" },
             { "CleavingSwipe", "Cleaving Swipe" }, { "LunarEclipse", "Lunar Eclipse" }, { "FlameCone", "Flame Breath" }, { "SearingBrand", "Searing Brand" },
             { "DarkMending", "Dark Mending" }, { "PlagueMark", "Plague Mark" }, { "UmbralCollapse", "Umbral Collapse" },
@@ -466,7 +466,7 @@ namespace KediSovalye
             u.team = Team.Enemy;
             u.displayName = "Corrupted Guardian";
             u.maxHp = 1700; u.damage = 28; u.armor = 12; u.moveSpeed = 2.4f; u.attackRange = 2.6f; u.attackCooldown = 2f;
-            u.radius = 1.15f; u.isBoss = true; u.showHpBar = false; u.hpBarHeight = 4.3f; u.attackRange = 2.6f; u.aggroRange = 14f; u.xpReward = 400; u.goldReward = 90;
+            u.radius = 1.15f * Models.BossGrow; u.isBoss = true; u.showHpBar = false; u.hpBarHeight = 4.3f * Models.BossGrow; u.attackRange = 2.6f * Models.BossGrow; u.aggroRange = 14f; u.xpReward = 400; u.goldReward = 90;
             var ai = go.AddComponent<GuardianAI>();
             ai.unit = u; ai.home = pos; ai.kind = Models.RatKind.Iri;
             // Özel model (Tripo → Tools/blender/auto_rig.py → Resources/Models/Guardian.fbx) varsa onu kullan
@@ -636,7 +636,7 @@ namespace KediSovalye
             u.team = Team.Enemy;
             u.displayName = "Shadewing, Guardian of Nyxmaw";
             u.maxHp = 2600; u.damage = 30; u.armor = 10; u.moveSpeed = 3.6f; u.attackRange = 2.4f; u.attackCooldown = 1.5f;
-            u.radius = 2.8f; u.isBoss = true; u.showHpBar = false; u.hpBarHeight = 10f; u.attackRange = 5.6f; u.aggroRange = 18f; u.xpReward = 600; u.goldReward = 120;
+            u.radius = 2.8f * Models.DragonGrow; u.isBoss = true; u.showHpBar = false; u.hpBarHeight = 10f * Models.DragonGrow; u.attackRange = 5.6f * Models.DragonGrow; u.aggroRange = 18f; u.xpReward = 600; u.goldReward = 120;
             var ai = go.AddComponent<ShadewingAI>();
             ai.unit = u; ai.home = pos; ai.kind = Models.RatKind.Iri; ai.leash = 60f;
             var rig = Models.Shadewing(go.transform);
@@ -775,8 +775,8 @@ namespace KediSovalye
             var u = go.AddComponent<Unit>();
             u.team = Team.Enemy;
             u.displayName = "Nyxmaw, the Eclipse Wyrm";
-            u.maxHp = 7000; u.damage = 40; u.armor = 14; u.moveSpeed = 2.2f * Mathf.Sqrt(size); u.attackRange = 3.6f * size; u.attackCooldown = 2.2f;
-            u.radius = 1.8f * size; u.isBoss = true; u.showHpBar = false; u.hpBarHeight = 6f * size; u.aggroRange = 30f; u.xpReward = 1500; u.goldReward = 500;
+            u.maxHp = 7000; u.damage = 40; u.armor = 14; u.moveSpeed = 2.2f * Mathf.Sqrt(size); u.attackRange = 3.6f * size * Models.DragonGrow; u.attackCooldown = 2.2f;
+            u.radius = 1.8f * size * Models.DragonGrow; u.isBoss = true; u.showHpBar = false; u.hpBarHeight = 6f * size * Models.DragonGrow; u.aggroRange = 30f; u.xpReward = 1500; u.goldReward = 500;
             var ai = go.AddComponent<WyrmAI>();
             ai.unit = u; ai.home = pos; ai.kind = Models.RatKind.Kral; ai.leash = 999f; ai.size = size;
             var rig = Models.Wyrm(go.transform, size);
@@ -805,11 +805,60 @@ namespace KediSovalye
             }
         }
 
-        bool didInferno;
+        bool didInferno, didAirGale;
+
+        /// <summary>
+        /// Göksel Kanat Fırtınası: Nyxmaw kanat çırparak havalanır, havada asılı kalıp hedefin altına 3 kez
+        /// kanat darbesi indirir (uyarı dairesi → şok dalgası, hasar ve geri savrulma), sonra sertçe yere iner.
+        /// </summary>
+        IEnumerator AirGale()
+        {
+            busy = true;
+            var wings = GetComponent<WingSpread>() ?? gameObject.AddComponent<WingSpread>();
+            var model = unit.rig != null ? unit.rig.model : null;
+            float alt = 6.5f * Mathf.Sqrt(size);
+            UI.I.Toast("Nyxmaw takes to the air! Dodge the wing blasts!");
+            AudioFX.Play("roar", 1f, 0);
+            if (model) yield return wings.Fly(model, Vector3.zero, Vector3.up * alt, 2.4f, 4, true, true);
+            var c = new Color(0.75f, 0.6f, 1f, 0.6f);
+            int blasts = phase >= 2 ? 4 : 3;
+            for (int b = 0; b < blasts && !unit.Dead; b++)
+            {
+                var t = Target;
+                var at = t != null ? t.Pos : unit.Pos + transform.forward * 6f;
+                if (t != null) unit.FaceInstant(t.Pos - unit.Pos);
+                float rad = 4.2f;
+                Fx.Telegraph(at, rad, 1.1f, c);
+                // Güçlü çırpış: kanatlar geniş açılır (havadaki çırpış evresi dışarıdan sürülür)
+                for (float k = 0; k < 1f; k += Time.deltaTime / 1.1f) { wings.phase = 0.75f + k * 2f; yield return null; }
+                wings.phase = -1f;
+                CameraRig.I.Shake(0.4f, 0.45f);
+                AudioFX.Play("spin", 1f, 0.1f); AudioFX.Play("slam", 0.7f, 0.1f);
+                Fx.Shockwave(at, new Color(0.8f, 0.7f, 1f), rad * 2.2f, 0.5f);
+                Fx.Burst(at + Vector3.up * 0.4f, new Color(0.85f, 0.8f, 0.95f, 0.65f), 26, 8f, 0.5f, 0.9f, 0.4f, false, 1.5f);
+                foreach (var u in Unit.InRadius(at, rad, Team.Player))
+                {
+                    u.TakeDamage(phase >= 2 ? 20 : 15, unit);
+                    var away = (u.Pos - at).Flat(); if (away.sqrMagnitude < 0.01f) away = (u.Pos - unit.Pos).Flat();
+                    StartCoroutine(PushBack(u, away.normalized, 4f, 0.4f));
+                }
+                yield return new WaitForSeconds(0.45f);
+            }
+            if (model) yield return wings.Fly(model, Vector3.up * alt, Vector3.zero, 1.6f, 2, true, false);
+            wings.forceFly = false;
+            CameraRig.I.Shake(0.55f, 0.6f);
+            Fx.Shockwave(unit.Pos, new Color(0.6f, 0.3f, 1f), 8f, 0.5f);
+            AudioFX.Play("slam", 1f, 0);
+            foreach (var u in Unit.InRadius(unit.Pos, 3.5f * Mathf.Sqrt(size), Team.Player)) u.TakeDamage(22, unit);
+            yield return new WaitForSeconds(1.0f);   // iniş sonrası nefeslenir: saldırı fırsatı
+            busy = false;
+        }
 
         protected override IEnumerator UseSkill()
         {
             float r = Random.value;
+            // Kullanıcı (2.12 akşam): savaş açılışı havadan — kalkar, kanat çırpar, havadan kanatla vurur, iner
+            if (!didAirGale || (r > 0.9f && phase >= 1)) { didAirGale = true; return AirGale(); }
             // Faz 1'den itibaren: ortadaki mührün üstüne uçup dönerek alev püskürtür
             if (phase >= 1 && (!didInferno || r < 0.22f)) { didInferno = true; return InfernoSpin(); }
             nyxSkill++;
@@ -1004,12 +1053,19 @@ namespace KediSovalye
         public float Bob => lastBob;
         UnityEngine.Transform l1, l2, r1, r2, model; Rig rig; UnityEngine.Light fill;
         float flyT, flyK, lastBob, prevStroke, sideL = 1f, sideR = -1f;
-        static UnityEngine.Transform Bone(UnityEngine.Transform root, string a, string b) => Models.FindDeep(root, a) ?? Models.FindDeep(root, b);
+        static UnityEngine.Transform Bone(UnityEngine.Transform root, string a, string b) =>
+            Models.FindDeep(root, a) ?? Models.FindDeep(root, "mixamorig:" + a) ?? Models.FindDeep(root, b) ?? Models.FindDeep(root, "mixamorig:" + b);
         void Start()
         {
             // İskelet kemikleri: WingLeft1 (omuz) / WingLeft2 (uç) — eski kod "WingLeft" arıyordu, hiç bulunamıyordu
-            l1 = Bone(transform, "WingLeft1", "WingLeft"); l2 = Models.FindDeep(transform, "WingLeft2");
-            r1 = Bone(transform, "WingRight1", "WingRight"); r2 = Models.FindDeep(transform, "WingRight2");
+            l1 = Bone(transform, "WingLeft1", "WingLeft"); l2 = Bone(transform, "WingLeft2", "WingLeft2");
+            r1 = Bone(transform, "WingRight1", "WingRight"); r2 = Bone(transform, "WingRight2", "WingRight2");
+            // Mixamo iskeletli ejder (Nyxmaw, Shadewing): ayrı kanat kemiği yok, zar el/kol kemiklerine bağlı → kollar çırpılır
+            if (l1 == null && r1 == null)
+            {
+                l1 = Models.FindDeep(transform, "mixamorig:LeftArm"); l2 = Models.FindDeep(transform, "mixamorig:LeftForeArm");
+                r1 = Models.FindDeep(transform, "mixamorig:RightArm"); r2 = Models.FindDeep(transform, "mixamorig:RightForeArm");
+            }
             var u = GetComponent<Unit>(); if (u != null && u.rig != null) { model = u.rig.model; rig = u.rig; }
             // Yön: ön eksen etrafında + dönüş sağdaki (+X) kanadı kaldırır; kemiğin gerçek tarafına göre işaret seçilir
             if (l1) sideL = UnityEngine.Vector3.Dot(l1.position - transform.position, transform.right) >= 0f ? 1f : -1f;
@@ -1108,8 +1164,10 @@ namespace KediSovalye
             if (rig != null)
             {
                 rig.airBob = bob; lastBob = bob;
+                // Mixamo iskeletli ejder (Shadewing): kanat kemiği yok, uçuşu "Fly" klibi oynar (gövde klipte zaten yatay)
+                bool clipFly = rig.SetFlying(flyK > 0.5f);
                 // Gövde: kalkışta hafif öne, süzülürken yatay uçuş duruşu (dikine "asansör" gibi yükselmesin)
-                float wantPitch = flyK * (phase >= 0f ? 14f : 30f);
+                float wantPitch = clipFly ? 0f : flyK * (phase >= 0f ? 14f : 30f);
                 rig.airPitch = UnityEngine.Mathf.Lerp(rig.airPitch, wantPitch, 1f - UnityEngine.Mathf.Exp(-dt * 3f));
                 // Dolgu ışığı: karanlık ejder lav/gece arka planında kara siluet olmasın
                 if (fill == null)

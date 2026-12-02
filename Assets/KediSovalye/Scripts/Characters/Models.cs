@@ -559,12 +559,14 @@ namespace KediSovalye
         }
 
         // ---------------------------------------------------------------- Fareler
+        /// <summary>Kullanıcı (2.12 gece): bosslar normalden belirgin iri görünsün (Gnasher, Kral, Muhafız).</summary>
+        public const float BossGrow = 1.3f;
         public enum RatKind { Asker, Sapanci, Iri, Kral, Kaptan, Buyucu, Okcu, Kalkan }
 
         public static Rig Rat(Transform parent, RatKind kind)
         {
             string mdl = kind == RatKind.Okcu ? "Rat_Archer" : kind == RatKind.Kalkan ? "Rat_Shield" : "Rat_" + (kind == RatKind.Buyucu ? RatKind.Sapanci : kind);
-            var custom = TryCustom(parent, mdl, kind == RatKind.Kral ? 3.0f : kind == RatKind.Kaptan ? 3.2f : kind == RatKind.Iri ? 1.7f : kind == RatKind.Kalkan ? 1.45f : kind == RatKind.Okcu ? 1.3f : 1.25f);
+            var custom = TryCustom(parent, mdl, kind == RatKind.Kral ? 3.0f * BossGrow : kind == RatKind.Kaptan ? 3.2f * BossGrow : kind == RatKind.Iri ? 1.7f : kind == RatKind.Kalkan ? 1.45f : kind == RatKind.Okcu ? 1.3f : 1.25f);
             if (custom != null)
             {
                 if (custom.weapon != null) RatWeapon(custom.weapon, kind);
@@ -725,21 +727,23 @@ namespace KediSovalye
         }
 
         // ---------------------------------------------------------------- Ejderhalar
+        /// <summary>Kullanıcı (2.12 akşam): ejderler biraz daha büyük.</summary>
+        public const float DragonGrow = 1.25f;
         /// <summary>Nyxmaw: dört ayaklı dev gölge ejderha (Tripo modeli yoksa basit yer tutucu).</summary>
         public static Rig Wyrm(Transform parent, float size = 1f)
         {
-            var custom = TryCustom(parent, "Nyxmaw", 7.5f * size);
+            var custom = TryCustom(parent, "Nyxmaw", 7.5f * DragonGrow * size);
             if (custom != null) return custom;
             return DragonPlaceholder(parent, 3.2f, KS.Hex("2a1840"), KS.Hex("b35cff"));
         }
 
         /// <summary>Bozulmuş Muhafız (Bölüm II boss'u). Model yoksa null: taş kedi heykeli yedeği kullanılır.</summary>
-        public static Rig Guardian(Transform parent) => TryCustom(parent, "Guardian", 4.6f);   // boss: normallerden belirgin iri
+        public static Rig Guardian(Transform parent) => TryCustom(parent, "Guardian", 4.6f * BossGrow);   // boss: normallerden belirgin iri
 
         /// <summary>Shadewing: Nyxmaw'ın iki ayaklı ejderha muhafızı.</summary>
         public static Rig Shadewing(Transform parent)
         {
-            var custom = TryCustom(parent, "Shadewing", 9.0f);   // kullanıcı (2.12 öğleden sonra): ejderler daha büyük, uçarken okunur olsun
+            var custom = TryCustom(parent, "Shadewing", 9.0f * DragonGrow);   // kullanıcı (2.12 öğleden sonra): ejderler daha büyük, uçarken okunur olsun
             if (custom != null) return custom;
             return DragonPlaceholder(parent, 1.6f, KS.Hex("2b1a52"), KS.Hex("9b6bff"));
         }

@@ -102,7 +102,7 @@ namespace KediSovalye.EditorTools
             foreach (var c in clips)
             {
                 string n = c.name.ToLowerInvariant();
-                bool loop = n.Contains("idle") || n.Contains("run") || n.Contains("walk") || n.Contains("victory") || n.Contains("kneel") || n.Contains("titlestand");
+                bool loop = n.Contains("idle") || n.Contains("run") || n.Contains("walk") || n == "sit" || n.Contains("victory") || n.Contains("kneel") || n.Contains("titlestand") || n.EndsWith("fly");
                 c.loopTime = loop;
                 c.loopPose = loop;
                 c.lockRootRotation = true;
@@ -252,6 +252,29 @@ namespace KediSovalye.EditorTools
             OneShot("Dash", "Dash", Find(clips, "dash", "roll"));
             OneShot("Victory", "Victory", Find(clips, "victory", "dance"), false);
             OneShot("Interact", "Interact", Find(clips, "interact", "pickup"));
+            // Uçuş döngüsü (Mixamo "Flying Idle", ejderler): "Fly" bool açıkken her durumdan girer, kapanınca beklemeye döner
+            var flyClip = clips.FirstOrDefault(c => c.name.ToLowerInvariant().EndsWith("fly"));
+            if (flyClip != null)
+            {
+                ctrl.AddParameter("Fly", AnimatorControllerParameterType.Bool);
+                var fly = sm.AddState("Fly"); fly.motion = flyClip;
+                var toFly = sm.AddAnyStateTransition(fly); toFly.hasExitTime = false; toFly.duration = 0.35f; toFly.canTransitionToSelf = false;
+                toFly.AddCondition(AnimatorConditionMode.If, 0, "Fly");
+                var land = fly.AddTransition(idle); land.hasExitTime = false; land.duration = 0.35f;
+                land.AddCondition(AnimatorConditionMode.IfNot, 0, "Fly");
+            }
+            // Ara sahne klipleri (Sit, StandUp, Walk...): eşlenmemiş her klip kendi adıyla durum olur (Rig.PlayState ile oynatılır);
+            // tek seferlik olanlar bitince beklemeye döner
+            var used = new HashSet<Motion>(sm.states.Select(s => s.state.motion).Where(m => m != null));
+            foreach (var c in clips)
+            {
+                if (used.Contains(c) || sm.states.Any(s => s.state.name == c.name)) continue;
+                var st = sm.AddState(c.name); st.motion = c;
+                if (!c.isLooping)
+                {
+                    var back = st.AddTransition(idle); back.hasExitTime = true; back.exitTime = 0.95f; back.duration = 0.25f;
+                }
+            }
             // Dururken başlayan saldırı/büyü koşmaya başlayınca bacakları kilitlemesin: kısa geçişle koşuya döner
             if (runClip != null)
                 foreach (var st in sm.states)

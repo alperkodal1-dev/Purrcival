@@ -15,7 +15,8 @@ namespace KediSovalye
         // ---- Sahnedeki konuşmacıyı bulma (konuşma balonu + WC3 kamera)
         static readonly System.Collections.Generic.Dictionary<string, Transform> reg = new System.Collections.Generic.Dictionary<string, Transform>();
         /// <summary>Unit olmayan konuşmacılar (yaşlı, NPC) kendini kaydeder.</summary>
-        public static void Register(string id, Transform t) { if (t != null) reg[id] = t; }
+        public static void Register(string id, Transform t, float height = 0f) { if (t != null) { reg[id] = t; if (height > 0f) regH[id] = height; else regH.Remove(id); } }
+        static readonly System.Collections.Generic.Dictionary<string, float> regH = new System.Collections.Generic.Dictionary<string, float>();
 
         /// <summary>Konuşan karakterin sahnedeki gövdesi (yoksa null → alt şerit). height: baş üstü yüksekliği.</summary>
         public static Transform Find(string id, out float height)
@@ -30,7 +31,7 @@ namespace KediSovalye
                 var a = Object.FindObjectOfType<ArslanAI>();
                 if (a != null && a.isActiveAndEnabled) { height = 2.4f; return a.transform; }
             }
-            if (reg.TryGetValue(id, out var r) && r != null && r.gameObject.activeInHierarchy) return r;
+            if (reg.TryGetValue(id, out var r) && r != null && r.gameObject.activeInHierarchy) { if (regH.TryGetValue(id, out var rh)) height = rh; return r; }
             string name = Name(id);
             if (string.IsNullOrEmpty(name)) return null;
             Transform best = null; float bd = float.MaxValue;
@@ -102,6 +103,30 @@ namespace KediSovalye
         /// Sinematik konuşma: bantlar kayarak gelir, kamera konuşulan noktanın (ör. boss) etrafında yavaşça döner,
         /// diyalog biter, kamera kahramana döner. Oyun içi ani diyalog yerine boss girişlerinde kullanılır.
         /// </summary>
+        /// <summary>Boss giriş sahneleri: birimi yavaşça bir yöne döndürür.</summary>
+        protected IEnumerator TurnUnit(Unit u, Vector3 dir, float dur)
+        {
+            if (u == null) yield break;
+            dir.y = 0; if (dir.sqrMagnitude < 0.001f) yield break;
+            var from = u.transform.rotation; var to = Quaternion.LookRotation(dir.normalized);
+            for (float k = 0; k < 1f && u != null; k += Time.deltaTime / dur) { u.transform.rotation = Quaternion.Slerp(from, to, Mathf.SmoothStep(0, 1, k)); yield return null; }
+            if (u != null) u.transform.rotation = to;
+        }
+
+        /// <summary>Kanatlı boss gökten kanat çırparak iner (Rig.airY yüksekten sıfıra), iniş tozu ve sarsıntı.</summary>
+        protected IEnumerator SkyLanding(Unit u, float alt, float dur, int beats)
+        {
+            if (u == null || u.rig == null || u.rig.model == null) yield break;
+            var w = u.GetComponent<WingSpread>() ?? u.gameObject.AddComponent<WingSpread>();
+            u.rig.airY = alt;
+            yield return w.Fly(u.rig.model, Vector3.up * alt, Vector3.zero, dur, beats, true, false);
+            w.forceFly = false;
+            Fx.Shockwave(u.Pos, new Color(0.7f, 0.6f, 0.9f), 9f, 0.6f);
+            Fx.Burst(u.Pos + Vector3.up * 0.3f, new Color(0.55f, 0.5f, 0.55f, 0.8f), 40, 6f, 0.8f, 1.2f, -0.2f, false, 2f);
+            AudioFX.Play("slam", 1f, 0);
+            CameraRig.I.Shake(0.6f, 0.7f);
+        }
+
         protected IEnumerator CinematicSay(Vector3 focus, float dist, params Line[] lines)
         {
             GameManager.I.Cutscene(true);
@@ -358,9 +383,12 @@ namespace KediSovalye
         /// Tripo arena modelini ana haritadan uzakta kurar, zemin yüksekliğini ışın atarak bulur,
         /// ekranı karartıp kahramanı (ve yakındaki dostları) arenaya taşır.
         /// </summary>
+        public const float ArenaGrow = 1.3f;
         protected IEnumerator EnterArena(string prop, string backdrop, Color lightColor, float scale = 60f, float ringR = 21f, bool stayDark = false, Vector3? at = null)
         {
             var origin = at ?? new Vector3(600f, 0, 0);
+            // Kullanıcı (2.12 akşam): boss arenaları kenarlara doğru daha geniş olsun → model ve halka birlikte büyür
+            scale *= ArenaGrow; ringR *= ArenaGrow;
             // "VillageSquare": koddan kurulan köy meydanı (Tripo VillageGate sadece tabansız çit halkasıydı)
             // "MoonTemple": koddan Ay Tapınağı avlusu (Tripo TempleArena büyütülünce zemin kabartmaları devleşiyordu)
             bool temple = prop == "MoonTemple";
@@ -425,10 +453,10 @@ namespace KediSovalye
             if (square && th != null) KS.Part(transform, MeshGen.Ground(scale * 6f, scale * 6f, 2), Mat.Lit(Color.Lerp(th.grassA, Color.black, 0.35f), 0, 0.05f), origin + new Vector3(0, -0.6f, 0), Vector3.one, shadows: false, name: "ArenaDisZemin");   // dokulu zeminin altında kalsın
             // Sınır halkası, ışıklar, arka plan
             for (int i = 0; i < 48; i++) { float a = i / 48f * Mathf.PI * 2; World.Add(origin + new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * ringR, 1.2f); }
-            foreach (var p in new[] { new Vector3(-12, 0, 0), new Vector3(12, 0, 0), new Vector3(0, 0, 14), new Vector3(0, 0, -12) })
+            foreach (var p0 in new[] { new Vector3(-12, 0, 0), new Vector3(12, 0, 0), new Vector3(0, 0, 14), new Vector3(0, 0, -12) })
             {
-                var l = new GameObject("arenaIsigi").AddComponent<Light>(); l.transform.SetParent(transform, false); l.transform.position = origin + p + Vector3.up * 3;
-                l.type = LightType.Point; l.color = lightColor; l.range = 18; l.intensity = prop == "ThroneArena" ? 0.85f : 1.8f; l.shadows = LightShadows.None;   // taht salonunun açık mermeri 1.8'de soluk lavantaya dönüyordu
+                var l = new GameObject("arenaIsigi").AddComponent<Light>(); l.transform.SetParent(transform, false); var p = p0 * ArenaGrow; l.transform.position = origin + p + Vector3.up * 3;
+                l.type = LightType.Point; l.color = lightColor; l.range = 18f * ArenaGrow; l.intensity = prop == "ThroneArena" ? 0.85f : 1.8f; l.shadows = LightShadows.None;   // taht salonunun açık mermeri 1.8'de soluk lavantaya dönüyordu
             }
             var bd = KS.Node("ArenaArkaPlan", transform, origin);
             LevelBuilder.Backdrop(bd, backdrop, 70f, 45f);

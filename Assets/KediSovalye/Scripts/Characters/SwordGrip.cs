@@ -89,8 +89,12 @@ namespace KediSovalye
         Transform rU, rF, rH, spine;
         float armLen;
 
+        /// <summary>Aldric Mixamo'ya alındı (2.12): Great Sword klipleri zaten iki elli savuruş; kollar koddan sürülmez.</summary>
+        public static bool CodeSwings = false;
+
         bool SwingPose()
         {
+            if (!CodeSwings) return false;
             float at = rig.ActionProgress;
             Key[] keys = rig.action == "attack" ? Diagonal : rig.action == "attack2" ? Sweep : rig.action == "slam" || rig.action == "cleave" ? Overhead : null;
             if (keys == null || at < 0f) return false;

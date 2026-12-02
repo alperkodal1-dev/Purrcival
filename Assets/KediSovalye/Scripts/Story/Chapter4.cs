@@ -166,6 +166,82 @@ namespace KediSovalye
             GameManager.I.Cutscene(false);
         }
 
+        /// <summary>Nyxmaw'ın tahtı: dev kara taş oturak + yüksek arkalık + kolçaklar, ay kristalleri ve mor parlayan oymalar.
+        /// Mixamo oturma klibinde kalça boyun ~%25'inde: oturak yüksekliği ejder boyuna göre.</summary>
+        void BuildThrone(Vector3 seat, float H)
+        {
+            var root = KS.Node("NyxmawTahti", transform, Vector3.zero);
+            var stone = Mat.Lit(KS.Hex("3a3346"), 0.1f, 0.35f);
+            var trim = Mat.Lit(KS.Hex("2c2338"), 0.3f, 0.5f, KS.Hex("7a35ff") * 0.8f);
+            var glow = Mat.FxAdd(new Color(0.65f, 0.35f, 1f, 0.7f));
+            var crystal = Mat.Lit(KS.Hex("9fdcff"), 0.2f, 0.9f, KS.Hex("6fb8ff") * 1.6f);
+            var back = Vector3.forward;   // taht kuzeyde, ejder güneye bakar
+            float sw = H * 0.5f, sd = H * 0.32f, sh = H * 0.24f;
+            var sc = seat + back * H * 0.14f;   // oturak merkezi kalçanın arkasında
+            // Basamaklı kaide
+            KS.Part(root, KS.Cube, stone, sc + Vector3.up * 0.25f + back * 0.5f, new Vector3(sw * 1.5f, 0.5f, sd * 1.9f), name: "kaide");
+            KS.Part(root, KS.Cube, trim, sc + Vector3.up * 0.52f - back * (sd * 0.95f - 0.4f), new Vector3(sw * 1.5f, 0.06f, 0.25f), shadows: false, name: "kaideSiri");
+            // Oturak
+            KS.Part(root, KS.Cube, stone, sc + Vector3.up * sh * 0.5f, new Vector3(sw, sh, sd), name: "oturak");
+            KS.Part(root, KS.Cube, trim, sc + Vector3.up * sh, new Vector3(sw * 1.04f, H * 0.012f, sd * 1.04f), name: "oturakSiri");
+            // Kolçaklar
+            foreach (float sgn in new[] { -1f, 1f })
+            {
+                var ap = sc + Vector3.right * sgn * sw * 0.55f;
+                KS.Part(root, KS.Cube, stone, ap + Vector3.up * sh * 0.75f, new Vector3(sw * 0.12f, sh * 1.5f, sd * 1.05f), name: "kolcak");
+                KS.Part(root, KS.Sphere, crystal, ap + Vector3.up * sh * 1.6f - back * sd * 0.45f, Vector3.one * H * 0.05f, name: "kolcakKristal");
+            }
+            // Arkalık: yüksek, sivri uçlu, oymalı
+            var bp = sc + back * sd * 0.55f;
+            KS.Part(root, KS.Cube, stone, bp + Vector3.up * H * 0.45f, new Vector3(sw * 1.05f, H * 0.9f, H * 0.06f), name: "arkalik");
+            KS.Part(root, MeshGen.Cone(4, sw * 0.42f, H * 0.35f), stone, bp + Vector3.up * H * 0.9f, Vector3.one, new Vector3(0, 45f, 0), name: "arkalikUcu");
+            foreach (float sgn in new[] { -1f, 1f })
+            {
+                KS.Part(root, MeshGen.Cone(4, sw * 0.14f, H * 0.3f), stone, bp + Vector3.right * sgn * sw * 0.48f + Vector3.up * H * 0.9f, Vector3.one, new Vector3(0, 45f, sgn * -8f), name: "yanSivri");
+                KS.Part(root, KS.Cube, glow, bp - back * H * 0.032f + Vector3.right * sgn * sw * 0.3f + Vector3.up * H * 0.5f, new Vector3(H * 0.012f, H * 0.6f, 0.02f), shadows: false, name: "oyma");
+            }
+            // Arkalıkta ay kristali + tutulma halkası
+            var moonP = bp - back * H * 0.04f + Vector3.up * H * 0.68f;
+            KS.Part(root, KS.Sphere, crystal, moonP, new Vector3(H * 0.16f, H * 0.16f, H * 0.04f), name: "ayKristali");
+            KS.Part(root, KS.Cylinder, glow, moonP - back * 0.05f, new Vector3(H * 0.24f, 0.02f, H * 0.24f), new Vector3(90f, 0, 0), shadows: false, name: "tutulmaHalkasi");
+            // Işıklar
+            var l = new GameObject("tahtIsigi").AddComponent<Light>(); l.transform.SetParent(root.transform, false);
+            l.transform.position = sc + Vector3.up * H * 0.6f - back * H * 0.35f;
+            l.type = LightType.Point; l.color = new Color(0.75f, 0.55f, 1f); l.range = H * 2.2f; l.intensity = 6f; l.shadows = LightShadows.None;
+            var l2 = new GameObject("ayKristaliIsigi").AddComponent<Light>(); l2.transform.SetParent(root.transform, false);
+            l2.transform.position = moonP - back * 1.5f;
+            l2.type = LightType.Point; l2.color = new Color(0.6f, 0.85f, 1f); l2.range = H * 1.2f; l2.intensity = 4f;
+            // Tepeden soluk ay ışığı huzmesi: tahttaki ejder karanlıkta kaybolmasın (kullanıcı karanlık sahneleri fark ediyor)
+            var sp = new GameObject("tahtAyHuzmesi").AddComponent<Light>(); sp.transform.SetParent(root.transform, false);
+            sp.transform.position = seat + Vector3.up * H * 1.6f - back * H * 0.5f;
+            sp.transform.rotation = Quaternion.LookRotation((seat + Vector3.up * H * 0.3f) - sp.transform.position);
+            sp.type = LightType.Spot; sp.spotAngle = 70f; sp.color = new Color(0.7f, 0.8f, 1f); sp.range = H * 3f; sp.intensity = 8f; sp.shadows = LightShadows.None; l2.shadows = LightShadows.None;
+            // Yanlarda iki sütun + kristal uç
+            foreach (float sgn in new[] { -1f, 1f })
+            {
+                var cp = sc + Vector3.right * sgn * sw * 1.1f + back * sd * 0.2f;
+                if (Props.Fit("Pillar", root.transform, cp, 0f, H * 0.7f) == null)
+                    KS.Part(root, KS.Cylinder, stone, cp + Vector3.up * H * 0.35f, new Vector3(H * 0.08f, H * 0.35f, H * 0.08f), name: "sutun");
+                KS.Part(root, MeshGen.Cone(6, H * 0.05f, H * 0.18f), crystal, cp + Vector3.up * H * 0.7f, Vector3.one, name: "sutunKristali");
+            }
+        }
+
+        /// <summary>Nyxmaw tahtından yavaşça (Mixamo Walk klibi) hedefe yürür.</summary>
+        IEnumerator NyxWalk(WyrmAI nyx, Vector3 to, float dur, System.Action done)
+        {
+            var from = nyx.transform.position;
+            nyx.unit.rig?.PlayState("Walk", 0.35f);
+            for (float k = 0; k < 1f && nyx != null; k += Time.deltaTime / dur)
+            {
+                var p = Vector3.Lerp(from, to, k); p.y = 0f;
+                nyx.transform.position = p;
+                if (Random.value < 0.04f) CameraRig.I.Shake(0.15f, 0.2f);   // ağır adımlar
+                yield return null;
+            }
+            if (nyx != null) nyx.transform.position = new Vector3(to.x, 0, to.z);
+            done?.Invoke();
+        }
+
         IEnumerator GrowCrack(Vector3 from, Vector3 dir, float len, Material m)
         {
             var t = KS.Part(transform, KS.Cube, m, from + Vector3.up * 0.04f, new Vector3(0.12f, 0.02f, 0.01f), new Vector3(0, Quaternion.LookRotation(dir).eulerAngles.y, 0), shadows: false).transform;
@@ -214,7 +290,31 @@ namespace KediSovalye
             // Not: Tripo VolcanoArena derin bir krater; zemini yanlış seviyeye oturuyor ve kamera duvarın içinde kalıyor.
             // Final dövüşleri bölümün kendi lav sahnesinde kalır.
             var sw = ShadewingAI.SpawnShadewing(AP(new Vector3(0, 0, 6), new Vector3(0, 0, 10)), transform);
+            // Shadewing kraterin üstünde geniş daireler çizer (kanat çırpar), sonra kahramanın önüne dalışla konar
+            GameManager.I.Cutscene(true);
+            sw.enabled = false;
+            var swLand = sw.unit.Pos;
+            var swW = sw.GetComponent<WingSpread>() ?? sw.gameObject.AddComponent<WingSpread>();
+            swW.forceFly = true;
+            if (sw.unit.rig) sw.unit.rig.airY = 12f;
+            CameraRig.I.Shot(hero.unit.Pos + new Vector3(-4f, 2.5f, -5f), hero.unit.Pos + new Vector3(4f, 3f, -5f), swLand + Vector3.up * 8f, 5f);
+            for (float k = 0; k < 1f; k += Time.deltaTime / 4.2f)
+            {
+                float ang = k * Mathf.PI * 2.4f;
+                var p = swLand + new Vector3(Mathf.Cos(ang) * 9f, 0, Mathf.Sin(ang) * 9f);
+                var tan = new Vector3(-Mathf.Sin(ang), 0, Mathf.Cos(ang));
+                sw.transform.position = p; sw.transform.rotation = Quaternion.LookRotation(tan);
+                if (sw.unit.rig) sw.unit.rig.airY = 12f + Mathf.Sin(k * Mathf.PI * 3f) * 1.2f;
+                yield return null;
+            }
+            sw.transform.position = swLand;
+            sw.unit.FaceInstant(hero.unit.Pos - swLand);
+            yield return SkyLanding(sw.unit, 12f, 1.4f, 2);   // dalış
+            sw.unit.rig?.Play("cast", 1.6f);
             Story.Entrance(sw.unit, new Color(0.6f, 0.3f, 1f));
+            sw.enabled = true;
+            CameraRig.I.EndOrbit(); CameraRig.I.SnapTo(hero.transform.position);
+            GameManager.I.Cutscene(false);
             yield return Say(new Line("aldric", "Shadewing! Its master sent its sentinel before waking."),
                              new Line("hero", "The knight who beat you 300 years ago is not alone anymore!"));
             yield return Story.BossFight(sw, "Defeat Shadewing");
@@ -222,17 +322,52 @@ namespace KediSovalye
             // ---- Çöküş: Shadewing'in ölümüyle yuvanın zemini yarılır, aşağıdaki dev mağaraya (Nyxmaw'ın asıl ini) düşülür
             yield return Collapse();
 
-            // ---- Nyxmaw
-            yield return new WaitForSeconds(0.6f);
-            CameraRig.I.Shake(0.6f, 2.5f);
-            AudioFX.Play("roar", 1f, 0);
-            var nyx = WyrmAI.SpawnWyrm(AP(new Vector3(0, 0, 5), new Vector3(0, 0, 8)), transform);
+            // ---- Nyxmaw: salonun kuzeyindeki tahtında oturur (kullanıcı 2.12 akşam). Salona düşünce diyalog başlar,
+            // ilk sözlerinden sonra tahtından kalkar, konuşmaya devam ederken yavaşça yürüyerek iner; diyalog bitince savaş başlar
+            // (ilk yeteneği havalanıp kanatla vuruş: WyrmAI.AirGale).
+            yield return new WaitForSeconds(0.4f);
+            GameManager.I.Cutscene(true);
+            var c0 = arena ?? hero.unit.Pos;
+            float R = World.ArenaCenter.HasValue ? World.ArenaRadius : 18f;
+            var seat = c0 + new Vector3(0, 0, R * 0.55f);
+            var nyx = WyrmAI.SpawnWyrm(seat, transform);
             nyx.home = arena ?? nyx.home;   // Cehennem Girdabı krater ortasında
+            nyx.enabled = false; nyx.unit.invulnerable = 999f;
+            nyx.transform.position = seat; nyx.unit.FaceInstant(Vector3.back);
+            float H = 7.5f * Models.DragonGrow * nyx.size;   // ejder boyu (Models.Wyrm ile aynı)
+            BuildThrone(seat, H);
+            nyx.unit.rig?.PlayState("Sit", 0f);
+            Speakers.Register("nyxmaw", nyx.transform, H * 0.75f);   // konuşurken kamera/balon ejderin başında
+            // Salonun ortasından, yüksekten tahta geniş çekim (ejder ~20 m)
+            CameraRig.I.Shot(c0 + new Vector3(-H * 0.35f, H * 0.45f, -R * 0.25f), c0 + new Vector3(-H * 0.2f, H * 0.5f, R * 0.05f), seat + Vector3.up * H * 0.4f, 7f);
+            yield return new WaitForSeconds(1.2f);
+            yield return Say(
+                new Line("", "At the far end of the hall, upon a throne of black stone and moon-crystal, something vast was waiting."),
+                new Line("nyxmaw", "So... the little cat crawls into my hall. And the knight who sealed me, still walking."),
+                new Line("nyxmaw", "Three hundred years I sat in this darkness, counting the moons I would devour."));
+            // Tahtından kalkar
+            AudioFX.Play("roar", 0.9f, 0);
+            CameraRig.I.Shake(0.4f, 1.6f);
+            nyx.unit.rig?.PlayState("StandUp", 0.3f);
+            CameraRig.I.Shot(c0 + new Vector3(H * 0.4f, H * 0.35f, -R * 0.1f), c0 + new Vector3(H * 0.3f, H * 0.4f, R * 0.1f), seat + Vector3.up * H * 0.55f, 4f);
+            yield return new WaitForSeconds(2.8f);
             Story.Entrance(nyx.unit, new Color(0.6f, 0.2f, 1f));
+            // Yavaşça yürür; diyalog yürürken sürer
+            var walkTo = c0 + new Vector3(0, 0, R * 0.18f);
+            bool walking = true;
+            StartCoroutine(NyxWalk(nyx, walkTo, 6f, () => walking = false));
             yield return Say(
                 new Line("", "NYXMAW, the Eclipse Wyrm, freed from its 300-year seal."),
+                new Line("nyxmaw", "Your moon is already mine. Tonight I swallow what is left of it... and you with it."),
                 new Line("aldric", "We meet again, beast. But this time I have a cat at my side."),
                 new Line("hero", "And this cat's sword burns with moonlight!"));
+            while (walking) yield return null;
+            World.Add(seat + Vector3.forward * H * 0.18f, H * 0.2f);   // taht engeli (ejder indikten sonra)
+            nyx.unit.rig?.PlayState("Idle", 0.3f);
+            nyx.unit.invulnerable = 0f; nyx.enabled = true;
+            GameManager.I.Cutscene(false);
+            CameraRig.I.Shake(0.6f, 1.5f);
+            AudioFX.Play("roar", 1f, 0);
             nyx.onPhase = ph =>
             {
                 if (ph == 1) UI.I.Toast("Nyxmaw called its whelps!");

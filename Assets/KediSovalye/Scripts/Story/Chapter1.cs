@@ -236,9 +236,27 @@ namespace KediSovalye
             if (stars2) Destroy(stars2.gameObject);
             Story.Entrance(cap.unit, new Color(1f, 0.4f, 0.2f));
             yield return new WaitForSeconds(0.8f);
+            // Gnasher'ın gösterisi: tayfasına bağırır, kaslarını şişirir, kükreyip yere vurur (her boss girişi farklı)
+            cap.unit.rig?.Play("interact", 1.6f);   // Yelling Out
             yield return CinematicSay(cap.transform.position, 9f,
                 new Line("gnasher", "Hehehe... still dizzy, kitty? The king told me to finish you off!"),
+                new Line("gnasher", "Crew! Gather 'round! Watch yer captain crush the village hero!"));
+            foreach (var u in Unit.InRadius(cap.unit.Pos, 30f, Team.Enemy)) if (u != cap.unit) u.rig?.Play("cast", 1.2f);
+            UI.I.Toast(Loc.T("The rat crew cheers: GNASHER! GNASHER!"));
+            cap.unit.rig?.Play("victory", 2.2f);    // Flexing
+            CameraRig.I.Shake(0.2f, 0.5f);
+            yield return new WaitForSeconds(2.0f);
+            cap.unit.rig?.PlayState("Idle", 0.25f);
+            yield return CinematicSay(cap.transform.position, 9f,
                 new Line("hero", "You first, captain. I'll tie a knot in your tail!"));
+            cap.unit.rig?.Play("cast", 1.6f);       // Mutant Roaring + yere vuruş
+            AudioFX.Play("roar", 1f, 0);
+            yield return new WaitForSeconds(0.9f);
+            Fx.Shockwave(cap.unit.Pos, new Color(1f, 0.5f, 0.2f), 8f, 0.5f);
+            Fx.Burst(cap.unit.Pos + Vector3.up * 0.3f, new Color(0.6f, 0.5f, 0.4f, 0.8f), 30, 5f, 0.6f, 1f, -0.2f, false, 1.5f);
+            AudioFX.Play("slam", 0.9f, 0);
+            CameraRig.I.Shake(0.45f, 0.5f);
+            yield return new WaitForSeconds(0.7f);
             CameraRig.I.target = hero.transform;
             CameraRig.I.SnapTo(hero.transform.position);
             GameManager.I.Cutscene(false);
