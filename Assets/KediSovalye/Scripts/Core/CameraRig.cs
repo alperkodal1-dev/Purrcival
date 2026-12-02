@@ -92,7 +92,7 @@ namespace KediSovalye
             from = FreeSpot(from, look); to = FreeSpot(to, look);
             orbitMode = true; showcase = false; shotMode = true; shotFrom = from; shotTo = to; shotLook = look; shotT = 0; shotDur = Mathf.Max(0.1f, dur); shotCloseUp = closeUp; framePull = 0; losRaise = 0; losScanT = 0; losEvalT = 0; losOffset = losWant = Vector3.zero; }
         bool shotCloseUp;
-        public void SnapTo(Vector3 p) { focus = p; orbitMode = false; Apply(0); }
+        public void SnapTo(Vector3 p) { focus = p; orbitMode = false; showcase = false; shotMode = false; Apply(0); }   // çekim modu da kapanmalı: önceki bölümün son çekiminde (Ara Bölüm mağarası) asılı kalıyordu → Bölüm III ilk 10 sn siyah
 
         public void Orbit(Vector3 center, float dist) { orbitMode = true; showcase = false; orbitCenter = center; distance = Mathf.Max(dist, CineMinDist); losScanT = 0; }
         bool showcase; float showPitch;

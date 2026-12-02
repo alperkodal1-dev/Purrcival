@@ -779,7 +779,7 @@ namespace KediSovalye
             else if (enemy != null)
             {
                 if (ebd < chaseBest - 0.5f || ebd < h.unit.attackRange + enemy.radius + 0.6f) { chaseBest = Mathf.Min(chaseBest, ebd); chaseT = Time.time; }
-                else if (Time.time - chaseT > 8f) { ignoreUntil[enemy] = Time.time + 30f; Note($"UNREACHABLE {enemy.displayName} at {enemy.Pos} - ignoring"); chaseUnit = null; enemy = null; }
+                else if (Time.time - chaseT > 8f && !enemy.isBoss) { ignoreUntil[enemy] = Time.time + 30f; Note($"UNREACHABLE {enemy.displayName} at {enemy.Pos} - ignoring"); chaseUnit = null; enemy = null; }
             }
             if (enemy != null)
             {
