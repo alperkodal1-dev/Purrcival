@@ -567,15 +567,17 @@ namespace KediSovalye.PvP
             // Üstte maç türü
             TR(s, "tur", new Vector2(0.5f, 1), new Vector2(0, -48), new Vector2(1400, 40), "Rated Arena  ·  1v1  ·  Best of 3", 26, new Color(1f, 0.92f, 0.75f, 0.9f), TextAnchor.MiddleCenter, true);
             // Arena adı + ayraç + alt başlık
-            var title = TR(s, "ad", new Vector2(0.5f, 0), new Vector2(0, 345), new Vector2(1600, 100), map.name, 84, UISkin.Gold, TextAnchor.MiddleCenter, true);
-            var ol = title.gameObject.AddComponent<Outline>(); ol.effectColor = new Color(0.15f, 0.08f, 0, 0.9f); ol.effectDistance = new Vector2(3, -3);
+            var title = TR(s, "ad", new Vector2(0.5f, 0), new Vector2(0, 345), new Vector2(1600, 100), map.name, 88, UISkin.Gold, TextAnchor.MiddleCenter, true);
+            Fancy(title, true);
+            // Üstte canlı portreli VS kartları (kim kime karşı, rütbeleri)
+            Versus(s, new Vector2(-260, 330), 0.62f);   // sağdaki kurallar paneliyle çakışmasın
             DividerLine(s, new Vector2(0.5f, 0), new Vector2(0, 282), 560f);
             TR(s, "alt", new Vector2(0.5f, 0), new Vector2(0, 232), new Vector2(1600, 40), map.subtitle, 28, UISkin.Parchment);
             // Eşleşme satırı
             var d = ArenaSave.Data;
             string me = ChampInfo.Name(m.playerChamp) + " <color=#bfb49a>(" + ArenaRanks.Of(d.rating).name + " " + d.rating + ")</color>";
             string them = m.enemyName + " <color=#bfb49a>(" + ArenaRanks.Of(m.enemyRating).name + " " + m.enemyRating + ")</color>";
-            TR(s, "vs", new Vector2(0.5f, 0), new Vector2(0, 186), new Vector2(1600, 36), "<color=#ffcf6b>" + me + "</color>     VS     <color=#c99bff>" + them + "</color>", 24, Color.white, TextAnchor.MiddleCenter, true);
+            Fancy(TR(s, "vs", new Vector2(0.5f, 0), new Vector2(0, 186), new Vector2(1600, 36), "<color=#ffcf6b>" + me + "</color>     VS     <color=#c99bff>" + them + "</color>", 24, Color.white, TextAnchor.MiddleCenter, true), false);
 
             // Süslü yükleme çubuğu (paket çerçevesi varsa o, yoksa altın çerçeve)
             var pb = R(s, "bar", new Vector2(0.5f, 0), new Vector2(0, 112), new Vector2(1240, 64));
@@ -590,14 +592,52 @@ namespace KediSovalye.PvP
             if (frame == null) UISkin.Img(UISkin.Stretch("cerceve", pb, -3), UISkin.GoldSlot, Color.white).type = Image.Type.Sliced;
             loadPct = T(R(pb, "yuzde", Mid, Vector2.zero, new Vector2(300, 40)), "0%", 22, Color.white, TextAnchor.MiddleCenter, true);
             // İpucu (en altta)
-            TR(s, "ipucu", new Vector2(0.5f, 0), new Vector2(0, 46), new Vector2(1600, 34), "<color=#ffd36b>Tip:</color> " + map.tip, 24, new Color(0.92f, 0.9f, 0.85f), TextAnchor.MiddleCenter);
-            // Arena kuralları (maç öncesi tek bilgilendirme; dövüşte bildirim yağmuru yok)
-            var rules = R(s, "kurallar", new Vector2(1, 0.5f), new Vector2(-400, 170), new Vector2(680, 480));
-            UISkin.Img(rules, UISkin.Square, new Color(0.01f, 0.015f, 0.05f, 0.78f)).raycastTarget = false;
-            UISkin.Img(UISkin.Stretch("kenar", rules, -2), UISkin.GoldSlot, new Color(0.8f, 0.8f, 0.88f, 0.8f)).type = Image.Type.Sliced;
-            WowKit.Label(rules, "b", new Vector2(0.5f, 1), new Vector2(0, -34), new Vector2(600, 40), "Arena Rules", 30, WowKit.Title, TextAnchor.MiddleCenter, true);
-            WowKit.Divider(rules, new Vector2(0.5f, 1), new Vector2(0, -70), 420);
-            RulesBlock(rules, new Vector2(0.5f, 1), new Vector2(0, -268), 610, 23, 94);
+            Fancy(TR(s, "ipucu", new Vector2(0.5f, 0), new Vector2(0, 46), new Vector2(1600, 34), "<color=#ffd36b>Tip:</color> " + map.tip, 24, new Color(0.92f, 0.9f, 0.85f), TextAnchor.MiddleCenter), false);
+            // Kullanıcı (5.12): Arena kuralları yükleme ekranında WoW görev metni gibi TEK TEK belirir (sarmaşık çerçeve);
+            // ekran tüm kurallar okunana kadar kalır (LoadingMinTime)
+            var rules = R(s, "kurallar", new Vector2(1, 0.5f), new Vector2(-420, 120), new Vector2(720, 120 + 96 * Rules.Length));
+            WowFrame(rules, true);
+            UISkin.Img(R(rules, "ustIsik", new Vector2(0.5f, 1), new Vector2(0, -40), new Vector2(700, 140)), UISkin.Soft, new Color(1f, 0.8f, 0.4f, 0.12f)).raycastTarget = false;
+            Fancy(WowKit.Label(rules, "b", new Vector2(0.5f, 1), new Vector2(0, -46), new Vector2(620, 46), "Arena Rules", 36, WowKit.Title, TextAnchor.MiddleCenter, true), true);
+            WowKit.Divider(rules, new Vector2(0.5f, 1), new Vector2(0, -86), 440);
+            var rb = R(rules, "liste", new Vector2(0.5f, 1), new Vector2(0, -110 - 48 * Rules.Length), new Vector2(640, 96 * Rules.Length));
+            StartCoroutine(RevealRules(rb, 640f, 96f));
+        }
+
+        /// <summary>Yükleme ekranı en az bu kadar kalır: her kural okunabilsin.</summary>
+        public float LoadingMinTime => 1.6f + RuleRevealGap * Rules.Length + 1.6f;
+        const float RuleRevealGap = 1.7f;
+
+        IEnumerator RevealRules(RectTransform root, float width, float lineH)
+        {
+            yield return new WaitForSecondsRealtime(1.2f);
+            for (int i = 0; i < Rules.Length; i++)
+            {
+                if (root == null) yield break;
+                var (_, col, text) = Rules[i];
+                float y = lineH * Rules.Length * 0.5f - lineH * (i + 0.5f);
+                var row = R(root, "kural" + i, Mid, new Vector2(0, y), new Vector2(width, lineH - 6));
+                var cg = row.gameObject.AddComponent<CanvasGroup>(); cg.alpha = 0f;
+                var gl = UISkin.Img(R(row, "parilti", new Vector2(0, 0.5f), new Vector2(width * 0.5f, 0), new Vector2(width + 80, lineH + 30)), UISkin.Soft, new Color(col.r, col.g, col.b, 0.0f));
+                gl.raycastTarget = false;
+                var dot = R(row, "tas", new Vector2(0, 0.5f), new Vector2(26, lineH * 0.18f), new Vector2(22, 22));
+                UISkin.Img(R(dot, "hale", Mid, Vector2.zero, new Vector2(54, 54)), UISkin.Soft, new Color(col.r, col.g, col.b, 0.6f)).raycastTarget = false;
+                UISkin.Img(dot, UISkin.Round, col).raycastTarget = false;
+                var lbl = WowKit.Label(row, "k", new Vector2(0, 0.5f), new Vector2(width * 0.5f + 28, 0), new Vector2(width - 70, lineH - 8), text, 23, new Color(0.96f, 0.93f, 0.87f), TextAnchor.MiddleLeft);
+                Fancy(lbl, false);
+                AudioFX.Play("click", 0.55f, 0.1f);
+                for (float k = 0; k < 1f; k += Time.unscaledDeltaTime / 0.45f)
+                {
+                    if (row == null) yield break;
+                    float e = KS.EaseInOut(k);
+                    cg.alpha = e;
+                    row.anchoredPosition = new Vector2(Mathf.Lerp(60f, 0f, e), y);
+                    gl.color = new Color(col.r, col.g, col.b, 0.28f * Mathf.Sin(k * Mathf.PI));
+                    yield return null;
+                }
+                if (row != null) { cg.alpha = 1f; row.anchoredPosition = new Vector2(0, y); gl.color = new Color(col.r, col.g, col.b, 0f); }
+                yield return new WaitForSecondsRealtime(RuleRevealGap - 0.45f);
+            }
         }
 
         public void SetLoading(float k)

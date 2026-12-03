@@ -187,7 +187,7 @@ namespace KediSovalye.PvP
                 if (rig != null && rig.weapon != null)
                 {
                     BuildRifle(rig.weapon);
-                    rig.gameObject.AddComponent<RifleGrip>().rifle = rig.weapon.GetChild(rig.weapon.childCount - 1);
+                    rig.gameObject.AddComponent<RifleGrip>().rifle = rig.weapon.GetChild(rig.weapon.childCount - 1); { var fg = rig.GetComponent<WeaponFingerGrip>(); if (fg != null) fg.twoHanded = true; }
                 }
                 resource = 100f;
                 abilities = new[]
@@ -205,7 +205,7 @@ namespace KediSovalye.PvP
                     new ArenaAbility { id = "flare", icon = "ulti", key = "6", k1 = KeyCode.Alpha6, k2 = KeyCode.T, name = "Flare", cost = 10, cooldown = 20f, color = KS.Hex("ffd36b"),
                         desc = "Fire a flare over your target (or yourself): reveals hidden enemies within 10 m for 5 s." },
                     new ArenaAbility { id = "trap", icon = "light", key = "7", k1 = KeyCode.Alpha7, k2 = KeyCode.G, name = "Freezing Trap", cost = 20, cooldown = 24f, color = KS.Hex("8fe8ff"),
-                        desc = "Drop a trap at your feet. It arms after 1 s; the first enemy to step on it is frozen solid for 3 s (stunned). Lasts 30 s. Trap, then Rat Leap away!" },
+                        desc = "Drop a trap at your feet. It arms after 1 s; the first enemy to step on it is frozen solid for 4 s (stunned). Lasts 30 s. Trap, then Rat Leap away!" },
                 };
             }
             else

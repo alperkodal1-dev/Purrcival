@@ -190,7 +190,7 @@ namespace KediSovalye
         public static IEnumerator LionheartOnslaught(Unit u, Team enemies)
         {
             const float Dur = 3.3f / 0.85f;   // klip 99 kare / 30 fps, HeavyKnight temposu
-            float[] hitAt = { 0.8f, 1.55f, 2.35f, 3.15f };
+            float[] hitAt = { 0.78f, 1.57f, 2.0f, 2.75f };   // 5.12: Two Hand Sword Combo vuruş kareleri 20/40/51/70 (tempo 0.85)
             u.rig?.Play("combo", Dur);
             AudioFX.Play("roar", 0.5f, 0);
             float t = 0; int hi = 0; var gold = new Color(1f, 0.75f, 0.35f);
@@ -208,7 +208,7 @@ namespace KediSovalye
                     {
                         bool crit = Random.value < 0.15f;
                         h.TakeDamage(u.damage * (last ? 2.2f : 1.2f) * (crit ? 2 : 1), u, crit);
-                        if (last) h.Stun(1.2f);
+                        if (last) h.Stun(4f);   // 5.12: sersemletmeler 4 sn
                         any = true;
                     }
                     if (last)
@@ -310,7 +310,7 @@ namespace KediSovalye
 
         /// <summary>Aldric'in normal vuruşları (kullanıcının Mixamo klipleri): sırayla Standing Melee Attack Horizontal / Downward.</summary>
         // Saldırı klipleri kırpıldı (Attack 14-66, Attack2 12-60; 3.12): doğal hızda (HeavyKnight 0.85 × 1.176 = 1.0) oynar, kılıç ~0.57 sn'de iner
-        public const float SwingAnimSpeed = 1f / 0.85f, SwingDur = 1.8f, SwingImpact = 0.72f, Swing2Dur = 1.27f, Swing2Impact = 0.57f;   // 4.12: Mixamo Great Sword Power/Downward Slash (iki elli)
+        public const float SwingAnimSpeed = 1f / 0.85f, SwingDur = 1.27f, SwingImpact = 0.57f, Swing2Dur = 0.9f, Swing2Impact = 0.73f;   // 5.12: Attack = Great Sword Downward Slash, Attack2 = kullanıcının Two Hand Sword Combo kesiti (18-44); eski Power Slash dönüyordu   // 4.12: Mixamo Great Sword Power/Downward Slash (iki elli)
 
         /// <summary>Kombo: Aldric hedefin yanına ışınlanır ve kılıcını yere vurur.</summary>
         public void JoinCombo(Vector3 center)

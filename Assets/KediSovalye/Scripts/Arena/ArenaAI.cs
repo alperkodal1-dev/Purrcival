@@ -232,11 +232,12 @@ namespace KediSovalye.PvP
                 if (me.Ready("sinister")) { me.CastId("sinister"); dustComboUntil = 0f; return; }
                 return;
             }
-            if (!u.stealthed && visible && d < 3.5f && me.Ready("dust") && me.Ready("ambush") && me.resource >= 88f && f.unit.stunTime <= 0f
-                && f.tempestT <= 0f && f.unit.hp > f.unit.maxHp * 0.3f && Roll(0.2f + 0.4f * skill))
+            // WoW rogue (kullanıcı 5.12): Blind (8 sn) → kaç, savaştan çık, yeniden gizlen → gölgeden açılış (Pounce)
+            if (!u.stealthed && visible && d < 6f && me.Ready("dust") && f.unit.stunTime <= 0f && f.tempestT <= 0f
+                && (me.Ready("pounce") || hp < 0.6f) && Roll(0.25f + 0.45f * skill))
             {
                 me.CastId("dust");
-                dustComboUntil = Time.time + 2.6f;
+                retreatUntil = Time.time + ArenaFighter.BlindDur - 0.5f;
                 return;
             }
             me.target = f.unit; me.chase = true; me.moveTarget = null;

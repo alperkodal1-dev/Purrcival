@@ -167,7 +167,7 @@ namespace KediSovalye.PvP
             {
                 var outerTex = m.id == "moonfall" ? Tex.Marble(43, KS.Hex("4a5268"), KS.Hex("343a4c"), KS.Hex("1e2230")) : Tex.Stone(44, KS.Hex("3a3440"), KS.Hex("4c4552"), 4);
                 var om = Mat.Lit(Color.white, 0.04f, 0.2f, default, outerTex);
-                KS.Part(root, WorldRing(c, R + 1.2f, R + 70f, 5f), om, c + Vector3.up * 0.01f, Vector3.one, shadows: false, name: "DisAvluZemini");
+                KS.Part(root, WorldRing(c, R + 1.2f, R + 70f, 5f), om, c - Vector3.up * 0.01f, Vector3.one, shadows: false, name: "DisAvluZemini");
             }
             float centerR = Fortress(root, c, R, m);
 
@@ -389,8 +389,8 @@ namespace KediSovalye.PvP
             // Kenar: koyu taş şerit + altın kakma (zeminle duvar arasındaki dikiş görünmesin)
             var dark = Mat.Lit(KS.Hex("3a3d46"), 0.1f, 0.35f);
             var gold = Mat.Lit(KS.Hex("e2bd6a"), 0.9f, 0.75f, KS.Hex("402800"));
-            KS.Part(root, MeshGen.Ring(radius - 0.9f, radius + 0.6f, 128), dark, c + Vector3.up * 0.03f, Vector3.one, new Vector3(90, 0, 0), shadows: false, name: "zeminKenar");
-            KS.Part(root, MeshGen.Ring(radius - 1.05f, radius - 0.9f, 128), gold, c + Vector3.up * 0.035f, Vector3.one, new Vector3(90, 0, 0), shadows: false, name: "zeminKakma");
+            KS.Part(root, MeshGen.Ring(radius - 0.9f, radius + 0.6f, 128), dark, c + Vector3.up * 0.045f, Vector3.one, new Vector3(90, 0, 0), shadows: false, name: "zeminKenar");
+            KS.Part(root, MeshGen.Ring(radius - 1.05f, radius - 0.9f, 128), gold, c + Vector3.up * 0.065f, Vector3.one, new Vector3(90, 0, 0), shadows: false, name: "zeminKakma");
         }
 
         /// <summary>
@@ -611,13 +611,17 @@ namespace KediSovalye.PvP
             var gold = Mat.Lit(KS.Hex("e2bd6a"), 0.9f, 0.7f, KS.Hex("402800"));
             var dark = Mat.Lit(KS.Hex("2c2e36"), 0.1f, 0.3f);
             // Merkez madalyonu + iç halkalar (zemin yüksekliğinde gömülü)
-            KS.Part(t, WorldRing(c, 0f, 7.2f, 3.5f), Mat.Lit(Color.Lerp(m.accent, Color.white, 0.45f), 0.05f, 0.45f, default, Tex.Marble(57, KS.Hex("9aa3b4"), KS.Hex("6a7690"), KS.Hex("3a4050"))), c + Vector3.up * 0.022f, Vector3.one, shadows: false, name: "zeminMadalyon");
+            KS.Part(t, WorldRing(c, 0f, 7.2f, 3.5f), Mat.Lit(Color.Lerp(m.accent, Color.white, 0.45f), 0.05f, 0.45f, default, Tex.Marble(57, KS.Hex("9aa3b4"), KS.Hex("6a7690"), KS.Hex("3a4050"))), c + Vector3.up * 0.04f, Vector3.one, shadows: false, name: "zeminMadalyon");   // 5.12: zeminden ayrık (titreşen çizgi olmasın)
             // (Kullanıcı 4.12: ortadaki halkalar kaldırıldı)
             // Madalyonda 8 köşeli ay yıldızı (ince altın şeritler)
+            // Kullanıcı (5.12): "ortadan yanlara uzanan çizgiler sürekli parlasın, kaybolmasın, göz yormasın": eskiden zeminden 8 mm
+            // yukarıda parlak metaldi → uzaktan derinlik çakışması + kamera dönerken parıltı sıçraması (yanıp sönme). Şimdi zeminden
+            // belirgin yüksek, mat altın + sabit, yumuşak kendi ışığı (titreşim/nabız yok).
+            var glowGold = Mat.Lit(KS.Hex("d9b35e"), 0.15f, 0.25f, KS.Hex("8a5a10"));
             for (int i = 0; i < 8; i++)
             {
                 var dir = Quaternion.Euler(0, i * 45f, 0) * Vector3.forward;
-                KS.Part(t, KS.Cube, gold, c + dir * 4.1f + Vector3.up * 0.03f, new Vector3(0.14f, 0.02f, 5.6f), new Vector3(0, i * 45f, 0), shadows: false, name: "zeminYildiz");
+                KS.Part(t, KS.Cube, glowGold, c + dir * 4.1f + Vector3.up * 0.07f, new Vector3(0.18f, 0.05f, 5.6f), new Vector3(0, i * 45f, 0), shadows: false, name: "zeminYildiz");
             }
             // Aşınma/kir lekeleri: düz zemin tekdüze görünmesin
             var stain = Mat.FxAlpha(new Color(0.08f, 0.06f, 0.05f, 0.35f), Tex.SoftDot());
@@ -625,7 +629,7 @@ namespace KediSovalye.PvP
             {
                 var pp = c + Quaternion.Euler(0, Rf(0, 360), 0) * Vector3.forward * Rf(9f, R - 2f);
                 float sz = Rf(2.5f, 6.5f);
-                KS.Part(t, KS.Quad, stain, pp + Vector3.up * 0.03f, new Vector3(sz, sz * Rf(0.6f, 1f), 1f), new Vector3(90, Rf(0, 360), 0), shadows: false, name: "zeminLeke");
+                KS.Part(t, KS.Quad, stain, pp + Vector3.up * 0.05f, new Vector3(sz, sz * Rf(0.6f, 1f), 1f), new Vector3(90, Rf(0, 360), 0), shadows: false, name: "zeminLeke");
             }
             // Sur dibi: moloz + haritaya göre yığınlar (odaların önü ve minyon kapıları hariç)
             string[] heap = m.id switch

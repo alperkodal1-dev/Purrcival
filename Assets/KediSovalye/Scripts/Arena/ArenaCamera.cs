@@ -42,7 +42,7 @@ namespace KediSovalye.PvP
             c.rig = r; c.cam = r.cam;
             r.enabled = false;   // hikâye kamerası arenada devre dışı
             c.enabled = true;
-            if (c.cam != null) { c.storyFov = c.cam.fieldOfView; c.storyNear = c.cam.nearClipPlane; c.cam.fieldOfView = 55f; c.cam.farClipPlane = 400f; c.cam.nearClipPlane = 0.08f; }   // WoW: geniş görüş açısı
+            if (c.cam != null) { c.storyFov = c.cam.fieldOfView; c.storyNear = c.cam.nearClipPlane; c.cam.fieldOfView = 55f; c.cam.farClipPlane = 300f; c.cam.nearClipPlane = 0.25f;   /* 5.12: derinlik hassasiyeti (zeminde titreşen çizgiler); kamera artık objelere çarpıyor */ }   // WoW: geniş görüş açısı
             I = c;
             CameraRig.ShakeHook = Shake;
             return c;

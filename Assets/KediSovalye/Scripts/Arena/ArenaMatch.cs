@@ -149,11 +149,12 @@ namespace KediSovalye.PvP
             LevelBuilder.ApplySky(map.sky);
             AudioFX.PlayAmbience(map.ambience);
             AudioFX.StepKind = "step_rock";
-            // Yükleme çubuğu: en az 3.5 sn (görsel okunabilsin)
-            while (shown < 3.5f)
+            // Yükleme çubuğu: kurallar tek tek okunabilsin diye en az LoadingMinTime (kullanıcı 5.12)
+            float minT = ui.LoadingMinTime;
+            while (shown < minT)
             {
                 shown += Time.unscaledDeltaTime;
-                ui.SetLoading(Mathf.Clamp01(0.15f + shown / 3.5f * 0.85f));
+                ui.SetLoading(Mathf.Clamp01(0.15f + shown / minT * 0.85f));
                 yield return null;
             }
             yield return UI.I.FadeTo(1f, 0.35f);

@@ -9,7 +9,7 @@ namespace KediSovalye.PvP
     public class ArenaTrap : MonoBehaviour
     {
         ArenaFighter owner; float t; bool armed; Material ringMat;
-        const float ArmTime = 1f, Life = 30f, Radius = 1.4f, Freeze = 3f;
+        const float ArmTime = 1f, Life = 30f, Radius = 1.4f, Freeze = 4f;
         static readonly Color Ice = new Color(0.56f, 0.91f, 1f);
 
         public static ArenaTrap Drop(Vector3 p, ArenaFighter owner)

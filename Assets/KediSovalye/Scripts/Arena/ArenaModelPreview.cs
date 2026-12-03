@@ -26,7 +26,7 @@ namespace KediSovalye.PvP
             if (c == Champion.Hunter)
             {
                 rig = Models.TryCustomPublic(p.holder, "Hunter_Gnasher", 2.5f);
-                if (rig != null && rig.weapon != null) { ArenaFighter.BuildRifleStatic(rig.weapon); rig.gameObject.AddComponent<RifleGrip>().rifle = rig.weapon.GetChild(rig.weapon.childCount - 1); }
+                if (rig != null && rig.weapon != null) { ArenaFighter.BuildRifleStatic(rig.weapon); rig.gameObject.AddComponent<RifleGrip>().rifle = rig.weapon.GetChild(rig.weapon.childCount - 1); var fg = rig.GetComponent<WeaponFingerGrip>(); if (fg != null) fg.twoHanded = true; }
             }
             else if (c == Champion.Warlock)
             {

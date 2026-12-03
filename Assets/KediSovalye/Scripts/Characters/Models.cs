@@ -302,7 +302,7 @@ namespace KediSovalye
                 }
                 if (custom != null)
                 {
-                    if (custom.weapon != null && !o.elder) CatDaggers(custom, parent, Items.Get(o.swordId), rogue);
+                    if (custom.weapon != null && !o.elder) { CatDaggers(custom, parent, Items.Get(o.swordId), rogue); var fg = custom.GetComponent<WeaponFingerGrip>(); if (fg != null) fg.left = true; }
                     if (custom.weapon != null && o.elder) NpcWeapon(custom.weapon, "Elder");
                     // Kullanıcı (2.12 gece): "çok garip yürüyor" → kedi Mixamo'da riglendi, klipler doğal; koddan çömelme/eğilme/kol açma kapalı
                     if (rogue) { custom.gaitScale = 0f; custom.strideMul = 1.0f; custom.runRef = 5.39f; custom.backRef = 2.04f; custom.sneakRef = 2.82f; custom.strafeRef = 3.6f; }   // 5.12: adım eşitleme hikâyede de (kayma yok)
@@ -503,6 +503,7 @@ namespace KediSovalye
                     if (custom.backSocket != null) custom.backSocket.position += -parent.forward * AldricCapeGap + Vector3.up * 0.35f;   // kullanıcı (5.12): sırtta aşağıda duruyordu, yukarı alındı
                     // İki elle tutuş (sol el kabzada); sol el hedefi göğse çok yaklaşırsa o karede devre dışı (kol gövdeye gömülmesin)
                     custom.gameObject.AddComponent<TwoHandedGrip>();
+                    var fg = custom.GetComponent<WeaponFingerGrip>(); if (fg != null) fg.twoHanded = true;
                 }
                 return custom;
             }
@@ -973,6 +974,7 @@ namespace KediSovalye
             }
             rig.aimL = rig.aimR = false;
             rig.CaptureBase();
+            if (socket != null) rig.gameObject.AddComponent<WeaponFingerGrip>();   // 5.12: silahı kavrasın (parmaklar yumruk)
             return rig;
         }
 

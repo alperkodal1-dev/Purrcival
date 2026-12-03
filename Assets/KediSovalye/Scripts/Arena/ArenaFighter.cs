@@ -106,7 +106,7 @@ namespace KediSovalye.PvP
                     new ArenaAbility { id = "ambush", icon = "combo", key = "5", k1 = KeyCode.Alpha5, k2 = KeyCode.R, name = "Moon Execution", cost = 60, cooldown = 12f, color = KS.Hex("b77bff"),
                         desc = "Execute strike: 3.2x damage. From stealth and from behind the target: +30% damage." },
                     new ArenaAbility { id = "dust", icon = "light", key = "6", k1 = KeyCode.Alpha6, k2 = KeyCode.F, name = "Moon Dust", cost = 30, cooldown = 24f, color = KS.Hex("cfe8ff"),
-                        desc = "Throw blinding moon dust at a visible enemy within 10 m: disoriented for 3 s. Any damage breaks it — use it to escape and vanish. No effect on a warrior in Lion's Tempest." },
+                        desc = "Throw blinding moon dust at a visible enemy within 10 m: disoriented for 8 s. Any damage breaks it — use it to escape and vanish. No effect on a warrior in Lion's Tempest." },
                     new ArenaAbility { id = "pounce", icon = "dash", key = "1", k1 = KeyCode.Alpha1, k2 = KeyCode.Q, name = "Shadow Pounce", cost = 40, cooldown = 6f, color = KS.Hex("9f8cff"), stealthOnly = true,
                         desc = "STEALTH. Leap on the target from the shadows: stunned for 4 s. Breaks stealth — follow up with your combo." },
                     new ArenaAbility { id = "garrote", icon = "combo", key = "2", k1 = KeyCode.Alpha2, k2 = KeyCode.E, name = "Moonfang Ambush", cost = 60, cooldown = 6f, color = KS.Hex("d07bff"), stealthOnly = true,
@@ -133,9 +133,9 @@ namespace KediSovalye.PvP
                     new ArenaAbility { id = "onslaught", icon = "lion_onslaught", key = "2", k1 = KeyCode.Alpha2, k2 = KeyCode.E, name = "Lionheart Onslaught", cost = 35, cooldown = 16f, color = KS.Hex("ffb347"),
                         desc = "Four heavy strikes stepping forward. The last one stuns." },
                     new ArenaAbility { id = "charge", icon = "shield_charge", key = "3", k1 = KeyCode.Alpha3, k2 = KeyCode.C, name = "Charge", cost = 0, cooldown = 18f, color = KS.Hex("ff8a4a"),
-                        desc = "Rush to your target 6-20 m away (even behind a pillar), stunning it for 1 s. Generates 20 Rage." },
+                        desc = "Rush to your target 6-20 m away (even behind a pillar), stunning it for 4 s. Generates 20 Rage." },
                     new ArenaAbility { id = "shout", icon = "ulti", key = "4", k1 = KeyCode.Alpha4, k2 = KeyCode.F, name = "Battle Shout", cost = 0, cooldown = 10f, color = KS.Hex("ff5a3c"),
-                        desc = "No target needed. A roar within 10 yards: hidden rogues are revealed and can't vanish for 4 s. +10% damage for 8 s." },
+                        desc = "No target needed. A roar within 10 yards: enemies are slowed by 50% for 3 s, hidden rogues are revealed and can't vanish for 4 s. +10% damage for 8 s." },
                     new ArenaAbility { id = "flame", icon = "fire_nova", key = "5", k1 = KeyCode.Alpha5, k2 = KeyCode.R, name = "Lion's Flame", cost = 50, cooldown = 40f, color = KS.Hex("ff7a2e"),
                         desc = "ULTIMATE: three waves of fire around you, with burning." },
                     new ArenaAbility { id = "tempest", icon = "lion_onslaught", key = "6", k1 = KeyCode.Alpha6, k2 = KeyCode.T, name = "Lion's Tempest", cost = 25, cooldown = 30f, color = KS.Hex("ffd56b"),
@@ -1082,7 +1082,7 @@ namespace KediSovalye.PvP
             }
             if (t != null && !t.Dead && KS.FlatDist(unit.Pos, t.Pos) < unit.radius + t.radius + 1.5f)
             {
-                t.Stun(1.0f);
+                t.Stun(StunDur);   // kullanıcı (5.12): sersemletmeler 4 sn
                 Strike(t, 0.6f, false);
                 Fx.Shockwave(t.Pos, new Color(1f, 0.6f, 0.3f), 2.5f, 0.35f);
                 CameraRig.I?.Shake(0.25f, 0.25f);
@@ -1114,10 +1114,17 @@ namespace KediSovalye.PvP
                     target = f.unit; chase = true;
                 }
                 f.revealedT = 4f;
+                // Kullanıcı (5.12): Battle Shout pasifi — narayı duyan 3 sn %50 yavaşlar (Piercing Howl gibi)
+                if (!f.SlowImmune && f.tempestT <= 0f)
+                {
+                    f.slowT = Mathf.Max(f.slowT, 3f); f.slowPct = Mathf.Max(f.slowPct, 0.5f);
+                    FloatingText.Show(f.unit.Pos + Vector3.up * (f.unit.hpBarHeight + 0.3f), "Slowed", red, 0.9f);
+                }
             }
         }
         // ================================================================== Ay Tozu (Blind benzeri kaçış kontrolü)
         public float dustT;   // >0: ay tozuyla sersem; herhangi bir hasar bozar
+        public const float BlindDur = 8f, StunDur = 4f;
         IEnumerator DoDust(ArenaFighter t)
         {
             lockT = 0.35f;
@@ -1135,8 +1142,9 @@ namespace KediSovalye.PvP
             }
             if (t == null || t.unit.Dead || t.tempestT > 0f) yield break;
             t.poisonT = 0f; t.unit.burnTime = 0f;   // WoW Blind gibi: üstündeki zehir/yanma silinir (yoksa ilk tikte bozulurdu)
-            t.unit.Stun(3f);
-            t.dustT = 3f;
+            // Kullanıcı (5.12): Blind 8 sn sürer, herhangi bir hasar bozar; rogue bu sürede kaçıp yeniden gizlenir
+            t.unit.Stun(BlindDur);
+            t.dustT = BlindDur;
             t.target = null;
             Fx.Burst(t.unit.Pos + Vector3.up * (t.unit.hpBarHeight * 0.8f), moon, 50, 2.5f, 0.35f, 1.2f, -0.2f, true, 0.8f);
             FloatingText.Show(t.unit.Pos + Vector3.up * (t.unit.hpBarHeight + 0.5f), "Disoriented", moon, 1.1f);
