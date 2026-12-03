@@ -538,3 +538,30 @@ Dal `arena-pvp`, son commit `56b66f1` (push'lu); bu bölümdeki her şey çalı�
   - Buff/debuff: buff_venom, buff_lionheart, buff_keeneye, buff_pact, buff_might, buff_moonsight, buff_prep, debuff_frozen, debuff_locked, debuff_fear, debuff_slow, debuff_stun, debuff_revealed
   - Gelen görselleri 256x256'ya kırp, `ArenaAbility.icon` ve buff satırına bağla.
 - **Arena40 son sonuç (2 maç oynandı):** Warrior–Hunter 1:2 (Hunter %30 ve %67 canla) → Hunter, Warrior'a karşı hâlâ güçlü; Warrior gücünü/yakın hasar bonusunu ya da Hunter kaçışlarını (Rat Leap 12 sn, Frost Net, Trap 4 sn) yeniden dengele.
+
+## 3.12 sabah — Arena41/42 (kullanıcı işte; main'de, commit EDİLMEDİ)
+- **Arena41 bot (4 maç, hız 1.0, beceri 0.95):** Rogue–Warrior 2:1 (Rogue), Warrior–Hunter 2:0 (Warrior %69/%19). Arena40 ile toplam Warrior–Hunter 3:2 → denge sayılarına dokunulmadı; Rogue Warrior'a karşı 4:1 önde, sıradaki dengeleme ona bakmalı.
+- **Aldric kayması:** `Rig.animSpeed01` = max(speed01, ölçülen gerçek hız / runRef); kodla taşınan anlarda (Charge, Onslaught, itilme) Idle yerine koşu klibi.
+- **Portre kadrajı:** `ArenaModelPreview` kafayı her kare (animasyondan sonra) izler, Head–HeadTop_End arası yüz ortası.
+- **Parmak kavrama:** `WeaponFingerGrip` avuç yönü artık silahın uzun ekseni üzerindeki en yakın noktadan (sap); ters bükülme riski azaldı.
+- **Buff/debuff simge satırı:** `ArenaBuffRow` (ArenaWowUI.cs): çerçeve altında kare simgeler, kalan süre, yığın, fareyle WoW ipucu, debufflar kırmızı kenar. Simge: `Resources/Arena/Icons/{buff_*,debuff_*,ab_*}.png`, yoksa eski üretilen simge.
+- **Ayak simgesi:** Frost Net'in parlak buz diski kaldırıldı (kullanıcı: "karakterin ortasındaki halka"); sersem/korku/donma/kör/yavaşlama ayakta kameraya dönük küçük debuff simgesi (`UpdateFeetIcon`).
+- **Gnawrath:** mor ana ışık bütün zemini boyuyordu → sıcak meşale ışığı; zemin ve orta madalyon koyu sıcak taş (mor yalnız vurgu).
+- **Sakin mod oyalanması:** Aldric (Mixamo'ya Aldric yüklendi → "Great Sword Admiring Idle" = FidgetAdmire, "Great Sword Strike A Pose Idle" = FidgetPose, `Builds/mixamo/Aldric3`), kılıcı çeker, klibi oynar, takar. Kedi: Mixamo'da çevirme klibi yok → hançerler kodla kabza etrafında 2 takla (`ArenaFighter.Twirl`). Savaş dışı, kınında, 9-15 sn durunca. **Mixamo'da şu an yüklü karakter: Aldric** (kedi için yeniden yüklemek gerek).
+- **Bot silah incelemesi:** `-weaponProbe` → her maçın ilk turunda: bekleme odasında oyalanma yakın çekimi (`_sakin_`), kapı açılınca Guardian gizlenir, tur saati durur (`ArenaMatch.HoldClock`), oyuncu her yeteneği + 2 saldırı + koşu/geri/yana/zıplama/sersem oynar, 2 açıdan HUD'suz kare (`_silah_`). Ellere yakın çekim (`_el_sag/_el_sol`).
+- **Silah incelemesi sonuçları (Arena42→48, `-weaponProbe`):**
+  - Aldric'in kılıcı her eylemde yana bakıyordu: `TwoHandedGrip` kabza yönünü doğuştan 2 kare sonra ölçüyordu; arenada kılıç sırtta (eller kabzada değil) → rastgele yön. Artık kılıç sırttayken/eylemde ölçülmez, Models'in Blender ölçümlü ekseni kalır. Arena48'de kılıç iki elde dik, savuruşlar doğru. (Aldric'in eldiveninde yalnız işaret parmağı kemiği var: `WeaponFingerGrip.AlignRod` ona uygulanmıyor.)
+  - Warlock asası ters (küre yerde): `WeaponFingerGrip.alignRod` asayı yumruk çizgisine (serçe→işaret) hizalar. Kedinin hançerleri de (EnableAlign). Tempest yatay kılıcında ve hançer taklasında hizalama durur (`suspendAlign`).
+  - Hunter tüfeği ateşte yana bakıyordu: `RifleGrip` namluyu ateş/nişanda hedefe, beklemede öne-aşağı çevirir.
+  - Bone Ward iç içe iki küre gibiydi (paket "shield" + 3 halka) → tek küre.
+  - Bot: inceleme kamerası yakın, kök tuval gizli; rakip ve oyuncu gizliliği kırılır.
+- **Gnawrath:** mor, hikâyedeki Castle temasından (mor ortam/sis/gölge) geliyordu → `ArenaMaps.GnawrathTheme` (sıcak meşale). Dikkat: static alan sırası yüzünden ilk sürüm null'dı (Arena46/47 harita kurulurken çöktü) → tembel özellik.
+- **Büyü efektleri (kullanıcı: WC3/WoW kalitesi, sade):** `ArenaFighter.Vfx` + `PackFx.SpawnRot`; arena anahtarları `a_*` (PackLinks.asset'e eklenen Hovl: Freeze circle, Snow hit, Electro hit, Smoke vortex, Green hit, Snow slash, Portal green, Lightning aura, Electro slash) ve `g_*` her zaman açık. PackLinks.asset git'te yok (ignore) — yalnız ana klasörde.
+- **Asset Store (kullanıcı onayıyla hesaba eklendi, projeye İNDİRİLMEDİ):** Free Game VFX Collection (URP, Eric VFX: ateş topu, portal, kesik, isabetler), Free Slash VFX (MaykerStudio), Lightning Bolt Effect (Digital Ruby), Free Poison Orb VFX. İndirmek için Unity Editor → Package Manager → My Assets (ekran kontrol izni masaüstünde onaylanmalı). Gelince: ateş topu → Powder/Lion's Flame, portal → Moon Step/Rat Burrow, yıldırım → Shadow Bolt, zehir → Plague Rot.
+- **Açık:** Aldric idleMove ölçümü inceleme koşusunda anlamsız (ışınlama); normal bot koşusuyla tekrar ölç. Rogue gizlenip tur süresini dolduruyor (Arena41/45 Rogue–Warlock 240 sn).
+- **Arena49 → 50 grafik turu (kullanıcı: "arenanın ortasında görüntü bozukluğu, her yeri incele"):**
+  - **Asıl hata:** `MeshGen.Ring` zaten yatay (XZ) üretiliyor; 18 çağrı ayrıca `Vector3(90,0,0)` döndürüp halkayı DİKİNE kaldırıyordu → yarısı zeminde, "yarım kubbe"/dev yay: Guardian işareti, seçim halkası (kırmızı yaylar), Brute's Might altın yayları, arena kenar halkası (haritanın üstünde dev kemer), bekleme odası doğuş halkası, buz kökü diski, Moon Sight, tuzak; hikâyede LevelBuilder ay çemberleri ve Bölüm 1 aurası. Hepsi `Vector3.zero`.
+  - Orta: 8 altın ışın şeridi kaldırıldı (5.12'de kullanıcı "sürekli parlasın" demişti — beğenmezse sade geri konur), madalyon soluk taş, bariyerin orta mühür halkaları kaldırıldı, kaide çemberi yumuşak, bariyer ışıması 0.08.
+  - Guardian işaret halkası kaldırıldı. Kafa portresinde parçacıklar kapalı (oyuncu Rogue portresi simsiyahtı).
+  - Warlock asası: eksen/baş tespiti yalnız MeshRenderer (silah izi TrailRenderer "en uzun parça" seçiliyordu).
+  - Rogue: tur 110 sn'yi geçince saklanma döngüsü biter (`ArenaBrain.LateFight`); gizliyken ve 150 sn'den sonra can yenilenmesi yok (`RegenCutoff`). Arena49: Rogue–Warlock turları 196–240 sn.
