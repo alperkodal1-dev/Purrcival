@@ -305,7 +305,7 @@ namespace KediSovalye
                     if (custom.weapon != null && !o.elder) CatDaggers(custom, parent, Items.Get(o.swordId), rogue);
                     if (custom.weapon != null && o.elder) NpcWeapon(custom.weapon, "Elder");
                     // Kullanıcı (2.12 gece): "çok garip yürüyor" → kedi Mixamo'da riglendi, klipler doğal; koddan çömelme/eğilme/kol açma kapalı
-                    if (rogue) { custom.gaitScale = 0f; custom.strideMul = 1.0f; }
+                    if (rogue) { custom.gaitScale = 0f; custom.strideMul = 1.0f; custom.runRef = 5.39f; custom.backRef = 2.04f; custom.sneakRef = 2.82f; custom.strafeRef = 3.6f; }   // 5.12: adım eşitleme hikâyede de (kayma yok)
                     if (!o.elder && !rogue) custom.gameObject.AddComponent<CapeStrip>();   // eski chibi kedi: mavi pelerin üçgenleri silinir (yeni modelde pelerin yok)
                     return custom;
                 }
@@ -500,7 +500,7 @@ namespace KediSovalye
                     custom.SetWeaponHome(custom.weapon.parent);
                     BuildSword(custom.weapon, AldricWeapon, AldricSwordScale);
                     // Sırttaki kılıç pelerinin içinde kalıyordu: soket pelerinin dışına (arkaya) alınır, kılıç pelerinin üstünde görünür
-                    if (custom.backSocket != null) custom.backSocket.position -= parent.forward * AldricCapeGap;
+                    if (custom.backSocket != null) custom.backSocket.position += -parent.forward * AldricCapeGap + Vector3.up * 0.35f;   // kullanıcı (5.12): sırtta aşağıda duruyordu, yukarı alındı
                     // İki elle tutuş (sol el kabzada); sol el hedefi göğse çok yaklaşırsa o karede devre dışı (kol gövdeye gömülmesin)
                     custom.gameObject.AddComponent<TwoHandedGrip>();
                 }

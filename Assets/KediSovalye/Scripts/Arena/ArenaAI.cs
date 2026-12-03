@@ -14,7 +14,7 @@ namespace KediSovalye.PvP
         float think;
         Vector3 holdDir;
         Vector3 lastKnown; float lastSeenT = -99f;
-        float retreatUntil, hiddenSince = -1f;
+        float retreatUntil, hiddenSince = -1f, stalkSince = -1f;
         bool holdKeep;
         public string state = "";   // bot teşhisi: son karar            // holdDir yönünde yürürken yüz rakipte kalsın (WoW strafe: rakibin etrafında dönme)
         float dustComboUntil;     // Ay Tozu → arkaya geç → Moon Execution açılışı
@@ -60,7 +60,7 @@ namespace KediSovalye.PvP
             {
                 if (orb == null) continue;
                 float od = KS.FlatDist(me.unit.Pos, orb.transform.position);
-                if (od < 14f && me.sightT <= 0f && (!visible || d > 8f) && me.lockT <= 0f) { state = "orb"; me.target = null; me.moveTarget = orb.transform.position; return; }
+                if (me.sightT <= 0f && me.lockT <= 0f && ((!visible && f.unit.stealthed) || (od < 14f && d > 8f))) { state = "orb"; me.target = null; me.moveTarget = orb.transform.position; return; }
             }
             // Herkes: rakip büyü yapıyorsa (uzun döküm) kes ya da görüşü kır — profesyonel oyuncu refleksi
             // Kapılar açıldıysa odada oyalanma (kamp yok): önce dışarı
@@ -126,11 +126,7 @@ namespace KediSovalye.PvP
             if (me.Ready("tempest") && real <= ArenaFighter.TempestRadius && Roll(0.3f * skill)) { me.CastId("tempest"); return; }
             // Son görülen yere git, sonra sütunlar arasında devriye
             if (Time.time - lastSeenT < 7f && KS.FlatDist(me.unit.Pos, lastKnown) > 2f) { me.moveTarget = lastKnown; return; }
-            var pil = m.layout.pillars;
-            if (pil.Count == 0) return;
-            var goal = pil[patrolIdx % pil.Count] + (m.layout.center - pil[patrolIdx % pil.Count]).normalized * 3.5f;
-            if (KS.FlatDist(me.unit.Pos, goal) < 2f) patrolIdx++;
-            me.moveTarget = goal;
+            Patrol(m);
             // Sezgi: gizli rogue yakınsa ona doğru dön
             if (real < 7f && Roll(0.3f * skill)) me.moveTarget = f.unit.Pos;
         }
@@ -179,20 +175,52 @@ namespace KediSovalye.PvP
                 if (u.stealthed && (hp >= 0.7f || !hideMore)) retreatUntil = 0f;
                 return;
             }
-            if (TryBrute(m, true, d)) return;
+            // Kullanıcı (5.12): dövüş başlayınca rogue gizlilikte kalsın — minyonlarla uğraşıp gizliliği bozmaz.
+            // Bariyer düşene kadar kendi yarısında, bariyerin yakınında siper arkasında bekler; bariyer kalkınca gizlilikten açılış.
+            if (u.stealthed && !m.BarrierOpen)
+            {
+                me.target = null;
+                var wait = World.Resolve(m.layout.center + new Vector3(Mathf.Sin(Time.time * 0.2f) * 6f, 0, me.homeHalf * 5f), u.radius + 0.3f);
+                me.moveTarget = KS.FlatDist(u.Pos, wait) > 1.5f ? (Vector3?)wait : null;
+                return;
+            }
+            if (!u.stealthed && TryBrute(m, true, d)) return;
 
             if (u.stealthed)
             {
                 // Arkasından yaklaş: rakibin sırtının 1.4 m gerisi
-                var behind = f.unit.Pos - f.transform.forward.Flat().normalized * 1.4f;
+                var behind = World.Resolve(f.unit.Pos - f.transform.forward.Flat().normalized * 1.4f, u.radius + 0.1f);
                 bool isBehind = Vector3.Angle(f.transform.forward.Flat(), (u.Pos - f.unit.Pos).Flat()) > 110f;
-                me.moveTarget = d > 4f || !isBehind ? (Vector3?)behind : null;
-                if (d <= 2.6f && me.Ready("ambush") && (isBehind || skill < 0.5f || Roll(0.15f))) { me.CastId("ambush"); }
+                // Sinsice yaklaşma uzun sürmesin (5.12 bot: rogue 40 sn rakibin 5 m yanında gizli bekleyip canını doldurdu):
+                // 4 sn içinde arkaya geçemezse doğrudan üstüne gider ve açılışı her açıdan yapar
+                if (d < 12f) { if (stalkSince < 0f) stalkSince = Time.time; } else stalkSince = -1f;
+                bool impatient = stalkSince > 0f && Time.time - stalkSince > 4f;
+                me.moveTarget = impatient ? (d > 2.2f ? (Vector3?)f.unit.Pos : null) : d > 4f || !isBehind ? (Vector3?)behind : null;
+                // WoW açılışı: Shadow Pounce (4 sn sersem) → arkaya geç → kombo; büyücüye/okçuya ya da can düşükken önce sersemlet.
+                // Rakip zaten zayıfsa ya da Pounce hazır değilse Moonfang Ambush ile ağır açılış.
+                if (d <= 3.0f && (isBehind || impatient || skill < 0.5f || Roll(0.15f)))
+                {
+                    me.target = f.unit;
+                    int pi = me.AbilityIndex("pounce");
+                    float pcd = pi >= 0 ? me.abilities[pi].cd : 99f;
+                    if (pcd > 0f && pcd < 2.5f && f.unit.hp > f.unit.maxHp * 0.35f && !impatient) return;   // Pounce birazdan hazır: gölgede bekle
+                    bool burst = f.unit.hp < f.unit.maxHp * 0.35f || !me.Ready("pounce");
+                    if (!burst && me.Ready("pounce")) { me.CastId("pounce"); dustComboUntil = 0f; return; }
+                    if (me.Ready("garrote")) { me.CastId("garrote"); return; }
+                    if (me.Ready("ambush")) { me.CastId("ambush"); return; }
+                }
+                else if (impatient && d <= 2.6f && me.Ready("sinister")) { me.target = f.unit; me.CastId("sinister"); }
                 return;
             }
             // Açıkta: dövüş
             if (!me.InCombat && !me.FoeSeesMe() && me.Ready("stealth")) { me.CastId("stealth"); return; }
             bool behindNow = Vector3.Angle(f.transform.forward.Flat(), (u.Pos - f.unit.Pos).Flat()) > 110f;
+            // WoW stun-lock döngüsü (kullanıcı, 5.12): Pounce → sersemlik boyunca vur → sersemlik bitmeden Vanish → yeniden Pounce.
+            // Vanish beklemedeyse: sersemlik biterken Ay Tozu (3 sn kör) → sütun arkasına kaç → gizlen → yeniden açılış.
+            if (f.unit.stunTime > 0f && f.unit.stunTime < 0.6f && d < 6f && me.Ready("vanish") && Roll(0.6f + 0.4f * skill))
+            { me.CastId("vanish"); return; }
+            if (Time.time - me.lastPounceT < 7f && f.unit.stunTime <= 0f && visible && d < 9f && me.Ready("dust") && f.tempestT <= 0f && Roll(0.5f + 0.5f * skill))
+            { me.CastId("dust"); retreatUntil = Time.time + 6f; me.lastPounceT = -99f; return; }
             // Ay Tozu kombosu (WoW Gouge → arkaya geç → açılış): rakip kör, rogue vurmadan arkasına geçer, toz bitmeden infaz
             if (Time.time < dustComboUntil && f.dustT > 0f)
             {
@@ -244,7 +272,9 @@ namespace KediSovalye.PvP
             if (!f.castingSpell || me.unit.stealthed && !me.IsRogue) return false;
             float react = Mathf.Lerp(0.25f, 0.85f, skill);
             if (!Roll(react)) return false;
-            // Kesme: Rogue Ay Tozu (sersemletme büyüyü bozar), Warrior Charge (sersemletir)
+            // Kesme: önce Kick/Pummel (yakındaysa, 4 sn kilit), sonra Rogue Ay Tozu, Warrior Charge
+            if (d <= (me.IsRogue ? 3.0f : me.unit.attackRange + 0.4f) && (me.Ready("kick") || me.Ready("pummel")))
+            { me.target = f.unit; me.CastId(me.IsRogue ? "kick" : "pummel"); return true; }
             if (me.IsRogue && d < 10f && me.Ready("dust") && f.tempestT <= 0f) { me.CastId("dust"); return true; }
             if (me.IsWarrior && d >= 6f && d <= 19f && me.Ready("charge")) { me.CastId("charge"); return true; }
             // Görüş kırma: yakında siper varsa arkasına geç (Shadow Bolt / Aimed Shot / Fear boşa gider)
@@ -277,6 +307,7 @@ namespace KediSovalye.PvP
                 if (f.unit.stealthed && real < 16f && me.Ready("flare") && Roll(0.35f + 0.5f * skill)) { me.target = null; me.CastId("flare"); return; }
                 me.target = null;
                 if (Time.time - lastSeenT < 6f) me.moveTarget = lastKnown; else Patrol(m);
+                if (KS.FlatDist(u.Pos, f.unit.Pos) < 7f && Roll(0.3f * skill)) me.moveTarget = f.unit.Pos;   // sezgi: yakındaki gizli rogue'a dön
                 return;
             }
             me.target = f.unit; me.chase = true; me.moveTarget = null;
@@ -285,13 +316,16 @@ namespace KediSovalye.PvP
             // Yakın: kaç (Rat Leap), donmuşsa uzaklaş
             if (foeMelee && d < 4.5f)
             {
+                // WoW klasiği: ayağının dibine Freezing Trap → Rat Leap ile geri sıçra; rakip kovalarken tuzağa basar
+                if (me.Ready("trap") && f.tempestT <= 0f && f.unit.stunTime <= 0f && me.Ready("disengage")) { me.CastId("trap"); return; }
                 if (me.Ready("net") && f.tempestT <= 0f && f.rootT <= 0f) { me.CastId("net"); kiteUntil = Time.time + 1.2f; return; }
                 if (me.Ready("disengage")) { me.CastId("disengage"); kiteUntil = Time.time + 0.8f; return; }
             }
             if (foeMelee && d < 10f && me.Ready("concussive") && f.slowT <= 0f && f.rootT <= 0f && f.tempestT <= 0f) { me.CastId("concussive"); kiteUntil = Time.time + 1f; return; }
             if (foeMelee && d < 7f && me.Ready("net") && f.rootT <= 0f && f.tempestT <= 0f && Roll(0.5f + 0.4f * skill)) { me.CastId("net"); kiteUntil = Time.time + 1.5f; return; }
             // Kite: yavaşlamış/donmuş rakipten uzaklaş, sonra dön ve ateş et
-            if (foeMelee && Time.time < kiteUntil && d < 12f && (f.slowT > 0f || f.rootT > 0f || f.fearT > 0f || d < 6f))
+            // Dipteyse (ölü bölge) araç kalmasa da kaç: melee dibinde hunter +%30 hasar yer
+            if (foeMelee && ((Time.time < kiteUntil && d < 12f && (f.slowT > 0f || f.rootT > 0f || f.fearT > 0f || d < 6f)) || d < ArenaFighter.HunterMinRange + 0.8f))
             {
                 var away = (u.Pos - f.unit.Pos).Flat().normalized;
                 var c = m.layout.center; if (KS.FlatDist(u.Pos, c) > m.layout.ringR - 5f) away = (away + (c - u.Pos).Flat().normalized * 0.9f).normalized;   // duvara sıkışma
@@ -322,6 +356,7 @@ namespace KediSovalye.PvP
             {
                 me.target = null;
                 if (Time.time - lastSeenT < 6f) me.moveTarget = lastKnown; else Patrol(m);
+                if (KS.FlatDist(u.Pos, f.unit.Pos) < 7f && Roll(0.3f * skill)) me.moveTarget = f.unit.Pos;   // sezgi: yakındaki gizli rogue'a dön
                 return;
             }
             me.target = f.unit; me.chase = true; me.moveTarget = null;
@@ -351,14 +386,36 @@ namespace KediSovalye.PvP
             if (me.Ready("bolt") && Roll(0.55f + 0.4f * skill)) { me.CastId("bolt"); return; }
         }
 
+        /// <summary>
+        /// Gizli rakibi arama (kullanıcı, 5.12: "rogue saklanırsa onu bulmaya çalışsın"): son görüldüğü sütundan başlayarak
+        /// her sütunun BENDEN bakınca arka tarafını kontrol eder (rogue'un saklanacağı yer). Rakip görülünce sıra sıfırlanır.
+        /// </summary>
         void Patrol(ArenaMatch m)
         {
             var pil = m.layout.pillars;
             if (pil.Count == 0) return;
-            var goal = pil[patrolIdx % pil.Count] + (m.layout.center - pil[patrolIdx % pil.Count]).normalized * 3.5f;
-            if (KS.FlatDist(me.unit.Pos, goal) < 2f) patrolIdx++;
+            if (searchOrder == null || searchOrder.Length != pil.Count || searchFrom != lastSeenT)
+            {
+                // Son görülen yere en yakın sütundan başla
+                searchFrom = lastSeenT;
+                searchOrder = new int[pil.Count];
+                for (int i = 0; i < pil.Count; i++) searchOrder[i] = i;
+                var lk = lastKnown;
+                System.Array.Sort(searchOrder, (a, b) => KS.FlatDist(pil[a], lk).CompareTo(KS.FlatDist(pil[b], lk)));
+                patrolIdx = 0; patrolBest = float.MaxValue; patrolClock = 0f;
+            }
+            int pi = searchOrder[patrolIdx % pil.Count];
+            float pr = pi < m.layout.pillarRadii.Count ? m.layout.pillarRadii[pi] : m.layout.pillarR;
+            var away = (pil[pi] - me.unit.Pos).Flat(); if (away.sqrMagnitude < 0.01f) away = Vector3.forward;
+            var goal = World.Resolve(pil[pi] + away.normalized * (pr + 1.6f), me.unit.radius + 0.3f);
+            float gd = KS.FlatDist(me.unit.Pos, goal);
+            // 3 sn yaklaşamadıysa (siper/kanat arkasında kalan nokta) sıradaki sütuna geç — yerinde sayıp kalmasın
+            if (gd < patrolBest - 0.5f) { patrolBest = gd; patrolClock = 0f; }
+            else patrolClock += Time.deltaTime;
+            if (gd < 2f || patrolClock > 3f) { patrolIdx++; patrolBest = float.MaxValue; patrolClock = 0f; }
             me.moveTarget = goal;
         }
+        float patrolBest = float.MaxValue, patrolClock, searchFrom = -1f; int[] searchOrder;
 
         /// <summary>Rakibe göre en uzak sütunun arka tarafı.</summary>
         Vector3 HideSpot(ArenaMatch m, Vector3 threat)
@@ -431,17 +488,18 @@ namespace KediSovalye.PvP
             go.transform.rotation = Quaternion.LookRotation((home - entry).Flat().normalized + Vector3.forward * 0.001f);
             var u = go.AddComponent<Unit>();
             u.team = Team.Neutral;
-            u.displayName = brute ? "Moon-Mad Brute" : "Rat Raider";
+            u.displayName = brute ? "Moonstone Guardian" : "Rat Raider";
             var mi = go.AddComponent<ArenaMinion>();
             mi.unit = u; mi.brute = brute; mi.match = m; mi.home = home; mi.side = side;
             var pos = entry;
             Rig rig;
             if (brute)
             {
-                u.maxHp = 720; u.armor = 4; u.damage = 32; u.attackRange = 2.2f; u.attackCooldown = 2f;
-                u.moveSpeed = 3.4f; u.radius = 1.1f; u.hpBarHeight = 3.4f; u.isElite = true;
-                rig = Models.Rat(go.transform, Models.RatKind.Iri);
-                if (rig != null && rig.model != null) rig.model.localScale *= 1.8f;
+                // Hikâyedeki Guardian boss modeli (arenaya göre küçük); mekanikler eski Brute'unki. Kısa sürsün: ~15-20 sn'de düşer.
+                u.maxHp = 560; u.armor = 4; u.damage = 32; u.attackRange = 2.6f; u.attackCooldown = 2f;
+                u.moveSpeed = 3.4f; u.radius = 1.2f; u.hpBarHeight = 4.0f; u.isElite = true;
+                rig = Models.TryCustomPublic(go.transform, "Guardian", 3.8f);
+                if (rig == null) { rig = Models.Rat(go.transform, Models.RatKind.Iri); if (rig != null && rig.model != null) rig.model.localScale *= 1.8f; }
             }
             else
             {
@@ -482,6 +540,7 @@ namespace KediSovalye.PvP
         {
             if (unit == null || unit.Dead) return;
             float dt = Time.deltaTime;
+            if (brute) { GuardianUpdate(dt); return; }
             if (!Active || unit.stunTime > 0f || slamming) { unit.Move(Vector3.zero, dt); return; }
             if (atkT > 0) atkT -= dt;
             if (slamCd > 0) slamCd -= dt;
@@ -538,6 +597,94 @@ namespace KediSovalye.PvP
             var f = t != null ? t.GetComponent<ArenaFighter>() : null;
             if (f == null) return 1f;
             return f.IsRanged ? 0.45f : 0.75f;
+        }
+
+        // ================================================================== Guardian (kullanıcı 5.12)
+        // Yerinden kıpırdamaz; hedefe yavaşça döner. Klipler tam uzunlukta oynar, hasar vuruşun indiği karede
+        // (Mixamo Guardian2: Attack 81 kare → 40. kare, Slam 112 → 51, Cast 163 → 49). Uzaktaki hedefe ay büyüsü.
+        float boltCd = 2f; bool busy;
+        const float GAtkImpact = 1.33f, GAtkCd = 3.0f, GSlamImpact = 1.7f, GSlamR = 5f, GBoltRelease = 1.6f;
+        void GuardianUpdate(float dt)
+        {
+            unit.Move(Vector3.zero, dt);
+            if (!Active || unit.stunTime > 0f || busy) return;
+            if (atkT > 0) atkT -= dt;
+            if (slamCd > 0) slamCd -= dt;
+            if (boltCd > 0) boltCd -= dt;
+            bool walled = match.layout != null && match.layout.barrier != null && !match.layout.barrier.IsOpen;
+            if (target != null && (target.Dead || target.stealthed || KS.FlatDist(target.Pos, unit.Pos) > 26f || (walled && match.layout.HalfOf(target.Pos) != side))) target = null;
+            if (target == null)
+            {
+                Unit best = null; float bd = 16f;
+                foreach (var f in ArenaFighter.All)
+                {
+                    if (f == null || f.unit.Dead || f.unit.stealthed) continue;
+                    if (walled && match.layout.HalfOf(f.unit.Pos) != side) continue;
+                    float d = KS.FlatDist(unit.Pos, f.unit.Pos);
+                    if (d < bd) { bd = d; best = f.unit; }
+                }
+                target = best;
+            }
+            if (target == null) { unit.hp = Mathf.Min(unit.maxHp, unit.hp + unit.maxHp * 0.03f * dt); return; }
+            unit.Face(target.Pos - unit.Pos, dt, 3.5f);
+            float dist = KS.FlatDist(unit.Pos, target.Pos);
+            float reach = unit.attackRange + target.radius + 0.4f;
+            if (slamCd <= 0f && dist < GSlamR - 0.5f) { StartCoroutine(GuardianSlam()); return; }
+            if (dist <= reach && atkT <= 0f) { StartCoroutine(GuardianSwing(target)); return; }
+            if (dist > reach + 1f && boltCd <= 0f) { StartCoroutine(GuardianBolt(target)); return; }
+        }
+
+        IEnumerator GuardianSwing(Unit t)
+        {
+            busy = true; atkT = GAtkCd;
+            unit.rig?.Play("attack", 2.6f);
+            for (float k = 0; k < GAtkImpact; k += Time.deltaTime) { if (unit.Dead) yield break; if (t != null) unit.Face(t.Pos - unit.Pos, Time.deltaTime, 2.5f); yield return null; }
+            busy = false;
+            if (t != null && !t.Dead && KS.FlatDist(unit.Pos, t.Pos) <= unit.attackRange + t.radius + 0.9f && Vector3.Angle(transform.forward, (t.Pos - unit.Pos).Flat()) < 70f)
+            {
+                t.TakeDamage(unit.damage * Random.Range(0.9f, 1.1f) * VsFighter(t), unit);
+                Fx.Burst(t.Pos + Vector3.up * 1.2f, new Color(0.75f, 0.85f, 1f), 18, 3f, 0.2f, 0.4f, 0f, true, 0.2f);
+                AudioFX.Play("hit", 0.6f);
+            }
+        }
+
+        IEnumerator GuardianSlam()
+        {
+            busy = true; slamCd = 10f;
+            var c = unit.Pos;
+            unit.rig?.Play("slam", 3.6f);
+            AudioFX.Play("roar", 0.6f, 0);
+            Fx.Telegraph(c, GSlamR, GSlamImpact, new Color(1f, 0.35f, 0.2f));
+            yield return new WaitForSeconds(GSlamImpact);
+            if (unit.Dead) { busy = false; yield break; }
+            Fx.Shockwave(c, new Color(1f, 0.6f, 0.3f), GSlamR, 0.45f);
+            Fx.Burst(c + Vector3.up * 0.3f, new Color(0.7f, 0.6f, 0.5f), 40, 5f, 0.4f, 0.8f, 1f, false, 1.5f);
+            CameraRig.I?.Shake(0.3f, 0.35f);
+            AudioFX.Play("slam", 0.9f, 0);
+            foreach (var f in ArenaFighter.All)
+                if (f != null && !f.unit.Dead && KS.FlatDist(f.unit.Pos, c) <= GSlamR + f.unit.radius)
+                { f.unit.TakeDamage(unit.damage * 1.3f * VsFighter(f.unit), unit); f.unit.Stun(0.6f); }
+            yield return new WaitForSeconds(0.9f);   // toparlanma (klip bitimi)
+            busy = false;
+        }
+
+        IEnumerator GuardianBolt(Unit t)
+        {
+            busy = true; boltCd = 4.5f;
+            unit.rig?.Play("cast", 2.2f);
+            var col = new Color(0.65f, 0.8f, 1f);
+            var glow = Fx.Loop(transform, Vector3.up * unit.hpBarHeight * 0.65f + transform.forward * 0.8f, col, 20, 0.3f, 0.15f, 0.6f, -0.2f, 0.3f, true);
+            for (float k = 0; k < GBoltRelease; k += Time.deltaTime) { if (unit.Dead) break; if (t != null) unit.Face(t.Pos - unit.Pos, Time.deltaTime, 3f); yield return null; }
+            if (glow) { glow.Stop(); Destroy(glow.gameObject, 1f); }
+            busy = false;
+            if (unit.Dead || t == null || t.Dead || t.stealthed) yield break;
+            if (match.layout != null && match.layout.LineBlocked(unit.Pos, t.Pos)) yield break;
+            ArenaProjectile.Fire(unit.Pos + Vector3.up * unit.hpBarHeight * 0.65f + transform.forward * 1f, t, 22f, col, 0.4f, () =>
+            {
+                if (t == null || t.Dead) return;
+                t.TakeDamage(unit.damage * 0.9f * VsFighter(t), unit);
+                Fx.Burst(t.Pos + Vector3.up * 1.2f, col, 24, 3f, 0.25f, 0.5f, 0f, true, 0.3f);
+            });
         }
 
         IEnumerator Slam()

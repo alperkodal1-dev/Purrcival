@@ -169,7 +169,7 @@ namespace KediSovalye.PvP
             ClearActors();
             foreach (var g in new[] { layout.gateSouth, layout.gateNorth }) g.Close();
             layout.barrier?.Close();
-            mightTaken = false;
+            mightTaken = false; barrierCounting = false;
             actors = new GameObject("Actors").transform;
             actors.SetParent(transform, false);
 
@@ -225,27 +225,28 @@ namespace KediSovalye.PvP
             FightTime = 0f;
             AudioFX.PlayMusic("boss");
             ui.Banner("FIGHT!", 1.4f);
-            ui.RaidWarning("The Arena battle has begun!");
+            ui.RaidWarning("The Arena battle has begun!  A Moonstone Guardian rises in each half — slay yours first for Brute's Might!");
             AudioFX.Play("roar", 0.6f, 0);
 
             // İki yarıya toplu minyon grubu: Brute + 3 fare, iki yan kapıdan birlikte girer
             SpawnPack(-1); SpawnPack(1);
             ui.ShowBriefing(false);
-            float firstClear = -1f, barrierAt = -1f; bool sightSpawned = false;
+            float firstClear = -1f, hiddenFor = 0f;
             while (!player.unit.Dead && !enemy.unit.Dead && FightTime < RoundLimit)
             {
                 FightTime += Time.deltaTime;
-                // Moon Sight: bariyer düştükten 45 sn sonra iki yanda birer küre (gizlilik oyununu bitirir)
-                if (BarrierOpen && barrierAt < 0f) barrierAt = FightTime;
-                if (!sightSpawned && barrierAt >= 0f && FightTime - barrierAt >= MoonSightDelay)
+                // Moon Sight (kullanıcı, 5.12): biri 45 sn kesintisiz gizli kalırsa iki yanda birer küre belirir; alan gizliyi görür.
+                // Küre alınınca ya da gizli açığa çıkınca sayaç sıfırlanır; tekrar 45 sn saklanırsa yine çıkar.
+                if (player.unit.stealthed || enemy.unit.stealthed) hiddenFor += Time.deltaTime; else hiddenFor = 0f;
+                if (hiddenFor >= MoonSightDelay && ArenaMoonSight.All.Count == 0)
                 {
-                    sightSpawned = true;
+                    hiddenFor = 0f;
                     float R = layout.ringR;
                     ArenaMoonSight.Spawn(layout.center + new Vector3(R * 0.45f, 0, 0), actors, this);   // yan siperin önünde (arkasında ulaşılamıyordu)
                     ArenaMoonSight.Spawn(layout.center - new Vector3(R * 0.45f, 0, 0), actors, this);
                     ui.RaidWarning("Moon Sight orbs have appeared on the flanks!", KS.Hex("9fc2ff"));
                 }
-                if (!BarrierOpen)
+                if (!BarrierOpen && !barrierCounting)
                 {
                     bool s = PackCleared(-1), n = PackCleared(1);
                     if ((s || n) && firstClear < 0f)
@@ -313,18 +314,41 @@ namespace KediSovalye.PvP
 
         void SpawnPack(int side)
         {
-            var home = side < 0 ? layout.packSouth : layout.packNorth;
-            var entries = side < 0 ? layout.entrySouth : layout.entryNorth;
-            minions.Add(ArenaMinion.Spawn(true, entries[0], home, side, actors, this));
-            minions.Add(ArenaMinion.Spawn(false, entries[1], home + new Vector3(2.2f, 0, 0), side, actors, this));
-            minions.Add(ArenaMinion.Spawn(false, entries[0] + new Vector3(0, 0, side * 1.5f), home + new Vector3(-2.2f, 0, 0), side, actors, this));
-            minions.Add(ArenaMinion.Spawn(false, entries[1] + new Vector3(0, 0, side * 1.5f), home + new Vector3(0, 0, -side * 2.2f), side, actors, this));
+            // Kullanıcı (5.12): Guardian bekleme odasının çıkışının hemen önünde, açık alanda doğar ve yerinden kıpırdamaz
+            var gate = side < 0 ? layout.gateSouth : layout.gateNorth;
+            var gp = gate != null ? gate.transform.position : (side < 0 ? layout.packSouth : layout.packNorth);
+            // Kullanıcı (5.12): kapının dibinde oyuncu ne olduğunu anlamadan burun buruna geliyordu → kapı ile bariyerin
+            // arasındaki açık alanda (kapıdan ~%60 uzak), altında parlayan işaret dairesi
+            float gd = KS.FlatDist(gp, layout.center);
+            var home = World.Resolve(gp + (layout.center - gp).Flat().normalized * Mathf.Min(14f, gd * 0.6f), 1.4f);
+            var mark = KS.Part(actors, MeshGen.Ring(2.6f, 3.0f, 64), Mat.FxAdd(new Color(0.65f, 0.8f, 1f, 0.75f)), home + Vector3.up * 0.06f, Vector3.one, new Vector3(90, 0, 0), shadows: false, name: "guardianIsareti");
+            KS.Part(mark.transform, MeshGen.Ring(0f, 2.6f, 64, true), Mat.FxAdd(new Color(0.4f, 0.55f, 1f, 0.12f)), Vector3.zero, Vector3.one, Vector3.zero, shadows: false);
+            var entries = new[] { home };
+            // Kullanıcı (5.12): fareler kaldırıldı — her tarafta yalnız Guardian (eski Brute'un mekanikleriyle). İlk kesen buff'ı alır.
+            var gmi = ArenaMinion.Spawn(true, entries[0], home, side, actors, this);
+            minions.Add(gmi);
+            mark.transform.SetParent(gmi.transform, true);   // Guardian ölünce/kaybolunca işaret de gider
         }
 
         bool PackCleared(int side)
         {
             foreach (var mi in minions) if (mi != null && mi.side == side && !mi.unit.Dead) return false;
             return true;
+        }
+
+        bool barrierCounting;
+        IEnumerator BarrierCountdown()
+        {
+            barrierCounting = true;
+            for (int n = 3; n >= 1; n--)
+            {
+                if (!FightOn) yield break;
+                ui.Banner(n.ToString(), 0.6f);
+                AudioFX.Play("click", 0.8f, 0);
+                yield return new WaitForSeconds(1f);
+            }
+            barrierCounting = false;
+            OpenBarrier();
         }
 
         void OpenBarrier()
@@ -347,23 +371,17 @@ namespace KediSovalye.PvP
                 // Kural (kullanıcı): Brute'unu ilk kesen buff'ı alır, bariyer hemen kalkar, rakibin Brute'u yok olur
                 foreach (var other in minions.ToArray())
                     if (other != null && other != mi && other.brute && !other.unit.Dead) other.Vanish();
-                OpenBarrier();
-                if (layout.HalfOf(f.unit.Pos) != f.homeHalf)
-                {
-                    // Karşı yarıda öldürdü: buff hemen düşer (kural)
-                    FloatingText.Show(f.unit.Pos + Vector3.up * 3f, "Might lost (enemy half)", new Color(1f, 0.5f, 0.4f), 1f);
-                    ui.RaidWarning((f.isPlayer ? "You" : f.displayName) + " slew the Brute in enemy territory: no Brute's Might.", new Color(1f, 0.55f, 0.45f));
-                    return;
-                }
+                // Kullanıcı (5.12): kesildikten sonra 3 sn sayılır, sonra bariyer düşer (gizlenmek, hazırlanmak için)
+                StartCoroutine(BarrierCountdown());
                 f.bruteMight = true; f.mightT = ArenaFighter.MightDur;
                 var gold = new Color(1f, 0.8f, 0.35f);
                 Fx.Pillar(f.unit.Pos, gold, 8f, 1f, 1.6f);
                 Fx.Burst(f.unit.Pos + Vector3.up, gold, 40, 3f, 0.3f, 1f, -0.4f, true, 0.6f);
-                FloatingText.Show(f.unit.Pos + Vector3.up * (f.unit.hpBarHeight + 0.6f), "BRUTE'S MIGHT +20%", gold, 1.2f);
+                FloatingText.Show(f.unit.Pos + Vector3.up * (f.unit.hpBarHeight + 0.6f), "BRUTE'S MIGHT +15%", gold, 1.2f);
                 AudioFX.Play("levelup", 0.7f, 0);
                 // Tek, net duyuru: kim aldı + neye dikkat etmeli (aura ve buff simgesi de gösterir)
-                if (f.isPlayer) ui.RaidWarning("You slew the Brute! Brute's Might: +20% damage while you stay in your half.", gold);
-                else ui.RaidWarning(f.displayName + " slew the Brute! They deal +20% damage in their half — lure them out.", KS.Hex("ff7a5a"));
+                if (f.isPlayer) ui.RaidWarning("You slew your Guardian first! Brute's Might: +15% damage for 30 s — press the attack.", gold);
+                else ui.RaidWarning(f.displayName + " slew their Guardian first! +15% damage for 30 s — kite, hide or stall until it fades.", KS.Hex("ff7a5a"));
             }
             else
             {

@@ -560,10 +560,10 @@ namespace KediSovalye
             EnterCombat();
             attackTimer = unit.attackCooldown;
             // Aldric iki elli ağır savuruş (TwoHandedGrip): daha uzun, vuruş kılıcın indiği anda
-            float swingDur = isAldric ? ArslanAI.SwingDur : 0.55f;
+            float swingDur = isAldric ? ArslanAI.SwingDur : 0.75f;   // kedi (5.12): Mixamo "Stabbing" saplama klipleri
             unit.rig.Play(altSwing ? "attack2" : "attack", swingDur);
             altSwing = !altSwing;
-            pendingHitT = isAldric ? ArslanAI.SwingImpact : 0.24f;
+            pendingHitT = isAldric ? ArslanAI.SwingImpact : 0.27f;   // bıçak 0.27 sn'de saplanır
             pendingHitTarget = t;
             AudioFX.Play("swing", 0.45f);
         }

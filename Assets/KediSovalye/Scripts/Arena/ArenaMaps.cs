@@ -65,8 +65,9 @@ namespace KediSovalye.PvP
         /// <summary>p bir bekleme odasındaysa o odanın kapısının hemen dışı (arena tarafı), değilse null.</summary>
         public Vector3? RoomExit(Vector3 p)
         {
-            if (InRoom(roomSouth, p)) return new Vector3(center.x, 0, roomSouth.yMax + 2.2f);
-            if (InRoom(roomNorth, p)) return new Vector3(center.x, 0, roomNorth.yMin - 2.2f);
+            // Kapı aralığında kalmasın (5.12: warlock eşikte durup büyü atıyordu): oda + kapı önündeki 3 m de "oda" sayılır
+            if (InRoom(roomSouth, p) || (Mathf.Abs(p.x - center.x) < 4f && p.z > roomSouth.yMax - 0.5f && p.z < roomSouth.yMax + 2.6f)) return new Vector3(center.x, 0, roomSouth.yMax + 4f);
+            if (InRoom(roomNorth, p) || (Mathf.Abs(p.x - center.x) < 4f && p.z < roomNorth.yMin + 0.5f && p.z > roomNorth.yMin - 2.6f)) return new Vector3(center.x, 0, roomNorth.yMin - 4f);
             return null;
         }
         /// <summary>Kapıdan geçerek gitmek için ara nokta: biri odada diğeri dışarıdaysa kapı önü/arkası.</summary>
@@ -131,7 +132,7 @@ namespace KediSovalye.PvP
                 prop = "DragonSanctum", scale = 66f, ringR = 34f, backdrop = "Temple", wallModel = "TempleWall",
                 theme = MoonNight, accent = KS.Hex("8fd0ff"), light = new Color(0.6f, 0.75f, 1f) },
             new ArenaMapDef { id = "pawhaven", name = "Pawhaven Square", subtitle = "Gnasher's poisoned square, rebuilt as a fighting pit",
-                tip = "Slay your Brute first: +20% damage while you hold your own half.", sky = "dusk", ambience = "village",
+                tip = "Slay your Brute first: +15% damage for 30 seconds.", sky = "dusk", ambience = "village",
                 prop = "GnasherArena", scale = 76f, ringR = 34f, backdrop = "Pawhaven", wallModel = "VillageWall",
                 theme = Sunset, accent = KS.Hex("ffcf6b"), light = new Color(1f, 0.8f, 0.55f) },
             new ArenaMapDef { id = "frostpeak", name = "Frostpeak Summit", subtitle = "Where Aldric chained the dragon",
@@ -139,7 +140,7 @@ namespace KediSovalye.PvP
                 prop = "MountainArena", scale = 76f, yaw = 180f, ringR = 34f, backdrop = "Mountain", wallModel = "WallSegment",
                 theme = LevelBuilder.Mountain, accent = KS.Hex("cfe8ff"), light = new Color(0.85f, 0.92f, 1f) },
             new ArenaMapDef { id = "gnawrath", name = "Throne of Gnawrath", subtitle = "The rat king's hall, now a gladiator ring",
-                tip = "Crossing into enemy territory removes the Brute's Might.", sky = "dark", ambience = "castle",
+                tip = "Brute's Might lasts 30 s: if the enemy has it, kite and stall.", sky = "dark", ambience = "castle",
                 prop = "ThroneArena", scale = 76f, ringR = 34f, backdrop = "Castle", wallModel = "WallSegment",
                 theme = LevelBuilder.Castle, accent = KS.Hex("b77bff"), light = new Color(0.75f, 0.45f, 1f), lightIntensity = 0.9f },
         };
@@ -224,6 +225,8 @@ namespace KediSovalye.PvP
                 Fx.Loop(root, e + Vector3.up * 0.2f, new Color(0.75f, 0.55f, 1f, 0.7f), 10, 0.4f, 0.15f, 1.2f, -0.4f, 1.2f, true);
             }
             L.ringR = R;
+            AddPropObstacles(root, c, R, L);   // kullanıcı (5.12): karakterler hiçbir objenin içine giremesin
+            DoubleSided(root);                 // kullanıcı (5.12): hiçbir obje kaybolmasın (tek yüzlü modeller arkadan/içeriden görünmezdi)
             AddCameraColliders(root);   // WoW kamerası duvar/kule/sütun arkasına düşmesin
             return L;
         }
@@ -394,6 +397,69 @@ namespace KediSovalye.PvP
         /// WoW kamerası için çarpışma yüzeyleri: arena modeli, duvarlar, kapı binası, sütunlar ("Ignore Raycast" katmanında
         /// görünmez kopya; oyunun diğer ışın testlerini etkilemez). Yassı zemin parçaları ve efektler atlanır.
         /// </summary>
+        /// <summary>Arena objelerinin malzemeleri çift yüzlü çizilir (URP Lit/Simple Lit "_Cull" = 0). Kamera duvar/süs içine
+        /// yaklaştığında ya da modelin arka yüzü göründüğünde obje "kaybolmasın". Efekt malzemelerine dokunulmaz.</summary>
+        static void DoubleSided(Transform root)
+        {
+            var done = new System.Collections.Generic.HashSet<Material>();
+            foreach (var r in root.GetComponentsInChildren<MeshRenderer>(true))
+                foreach (var mt in r.sharedMaterials)
+                {
+                    if (mt == null || !done.Add(mt)) continue;
+                    if (mt.name.Contains("Fx") || mt.renderQueue >= 3000) continue;
+                    if (mt.HasProperty("_Cull")) mt.SetFloat("_Cull", 0f);
+                    mt.doubleSidedGI = true;
+                }
+        }
+
+        static bool IsFxOrFlat(MeshRenderer r, Bounds b)
+        {
+            if (b.size.y < 0.45f) return true;   // zemin, halı, halka, gölge diski
+            var mt = r.sharedMaterial;
+            if (mt != null)
+            {
+                string mn = mt.name, sn = mt.shader != null ? mt.shader.name : "";
+                if (mn.Contains("Fx") || sn.Contains("Particles") || sn.Contains("Sprites")) return true;   // ışık, perde, rün parıltısı
+            }
+            string n = r.name.ToLowerInvariant();
+            return n.Contains("zemin") || n.Contains("perde") || n.Contains("isima") || n.Contains("halka") || n.Contains("golge") || n.Contains("isik") || n.Contains("minyon");
+        }
+
+        /// <summary>
+        /// Kullanıcı (5.12): "objelerin içine hiçbir şekilde giremesin". Eskiden yalnız sütun/siper/duvarın engeli vardı; mangal,
+        /// moloz, fıçı, heykel, sancak direği gibi süslerin içinden geçiliyordu. Arena içindeki her yere basan objeye (yerde duran,
+        /// diz boyunu aşan, ≤ 6 m geniş) kendi taban genişliğinde daire engel eklenir; zaten bir engelin içindekiler atlanır.
+        /// Bariyer/kapı (kendi açılır-kapanır engelleri var) ve ışık/efekt parçaları hariç.
+        /// </summary>
+        static void AddPropObstacles(Transform root, Vector3 c, float R, ArenaLayout L)
+        {
+            var skip = new System.Collections.Generic.List<Transform>();
+            if (L.barrier != null) skip.Add(L.barrier.transform);
+            if (L.gateNorth != null) skip.Add(L.gateNorth.transform);
+            if (L.gateSouth != null) skip.Add(L.gateSouth.transform);
+            int n = 0;
+            foreach (var r in root.GetComponentsInChildren<MeshRenderer>())
+            {
+                if (!r.enabled) continue;
+                bool sk = false; foreach (var t in skip) if (r.transform.IsChildOf(t)) { sk = true; break; }
+                if (sk) continue;
+                var b = r.bounds;
+                if (IsFxOrFlat(r, b)) continue;
+                if (b.min.y > 0.9f) continue;                        // duvara asılı sancak/meşale: yere basmıyor
+                float ext = Mathf.Max(b.extents.x, b.extents.z);
+                if (ext > 3f) continue;                              // sur, oda duvarı, zemin parçası: kendi çizgi engelleri var
+                var p = new Vector3(b.center.x, 0, b.center.z);
+                if (KS.FlatDist(p, c) > R + 1f) continue;            // sur dışı manzara
+                float rad = Mathf.Clamp(Mathf.Min(b.extents.x, b.extents.z) * 0.5f + ext * 0.45f, 0.3f, 2.6f);
+                bool covered = false;
+                foreach (var o in World.Obstacles) if (o.active && KS.FlatDist(o.p, p) + rad * 0.6f <= o.r) { covered = true; break; }
+                if (covered) continue;
+                World.Add(p, rad);
+                n++;
+            }
+            Debug.Log($"[PvP] obje engelleri: {n}");
+        }
+
         public static void AddCameraColliders(Transform root)
         {
             int meshN = 0, boxN = 0;
@@ -405,7 +471,9 @@ namespace KediSovalye.PvP
                 var b = r.bounds;
                 if (b.size.y < 1.2f || b.max.y < 1.5f) continue;   // zemin, halı, yassı süs
                 // WoW gibi: küçük süsler (meşale, sancak, fıçı, oda heykeli) kamerayı itmez; yalnız duvar/kule/anıt/siper
-                if (b.size.y < 2.6f || Mathf.Max(b.size.x, b.size.z) < 1.1f) continue;
+                // Kullanıcı (5.12): kamera hiçbir objenin içine girmesin (içeriden bakınca obje görünmez/saydam oluyordu):
+                // eskiden yalnız 2.6 m üstü büyük objeler; şimdi 1.2 m üstü her katı obje (ışık/efekt parçaları hariç)
+                if (IsFxOrFlat(r, b) || Mathf.Max(b.size.x, b.size.z) < 0.5f) continue;
                 string n = mf.name.ToLowerInvariant();
                 if (n.Contains("zemin") || n.Contains("perde") || n.Contains("isima")) continue;
                 var go = new GameObject("kameraCarpisma");

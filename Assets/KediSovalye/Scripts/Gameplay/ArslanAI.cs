@@ -459,11 +459,12 @@ namespace KediSovalye
     public class HeavyKnight : MonoBehaviour
     {
         public float tempo = 0.85f;
+        public float turnMul = 0.45f;   // arena (5.12): 0.85 — yavaş dönünce etrafında dolaşan rakibe hiç vuramıyordu
         Unit u; Rig rig; bool applied;
         void Start()
         {
             u = GetComponent<Unit>(); rig = GetComponentInChildren<Rig>();
-            if (u != null && !applied) { applied = true; u.moveSpeed *= tempo; u.turnMul = 0.45f; u.attackCooldown /= tempo; u.damage /= tempo; }
+            if (u != null && !applied) { applied = true; u.moveSpeed *= tempo; u.turnMul = turnMul; u.attackCooldown /= tempo; u.damage /= tempo; }
         }
         void LateUpdate()
         {

@@ -247,11 +247,47 @@ namespace KediSovalye
         public float gaitScale = 1f;
         /// <summary>Koşu / geri yürüme / gizli yürüyüş kliplerinin doğal yer hızı (m/sn, Blender'da ölçülür). 0: eski davranış.</summary>
         public float runRef, backRef, sneakRef;
+        float measuredSpeed;
+        public float MeasuredSpeed => measuredSpeed;
+        /// <summary>Hareket teşhisi (ArenaBot DIAG): adım-hız uyumsuzluğu, yürürken bekleme klibi (kayma) süreleri.</summary>
+        public float slideSec, idleMoveSec;
+        static readonly string[] DiagStates = { "Idle", "Run", "RunBack", "StrafeL", "StrafeR", "TurnL", "TurnR", "Sneak", "Attack", "Attack2", "Combo", "Cast", "Channel", "Throw", "Area", "Jump", "Tempest", "Spin", "Hit", "Interact", "Death", "Ambush", "Sinister" };
+        public string StateName()
+        {
+            if (!animator) return "-";
+            int h = animator.GetCurrentAnimatorStateInfo(0).shortNameHash;
+            foreach (var n in DiagStates) if (Animator.StringToHash(n) == h) return n;
+            return "?";
+        }
         Unit unitRef;
         /// <summary>Koşu klibi hız çarpanı (dualWield). Chibi: RogueStride; yeni Purrcival daha uzun, akıcı adım.</summary>
         public float strideMul = RogueStride;
         // WoW tarzı hançer çekme/takma: kollar kalçaya iner, kavrar, çeker (drawT 0→drawDur)
         float drawT = 99f; const float DrawDur = 0.55f;
+
+        /// <summary>
+        /// Kullanıcı (5.12): "kedi yürürken bacaklarını çok ayırıyor". Mixamo koşu/yana koşu/sinsi yürüyüş klipleri kedi
+        /// oranlarında ayakları kalçanın çok dışına atıyor. Klip oynadıktan sonra her bacakta ayağın yanal taşması (kalça
+        /// genişliğinin dışında kalan kısım) uyluk döndürülerek kısmen geri alınır; adım ritmi ve ileri-geri hareket aynı kalır.
+        /// </summary>
+        public float legNarrow = 0.6f;
+        void NarrowLegs(float run)
+        {
+            if (legNarrow <= 0f || !upLegL || !upLegR || !footL || !footR || airY > 0.05f) return;
+            var right = transform.right;
+            float half = Mathf.Abs(Vector3.Dot(upLegR.position - upLegL.position, right)) * 0.5f;
+            float k = legNarrow * Mathf.Lerp(0.5f, 1f, Mathf.Clamp01(run * 1.5f));
+            foreach (var (ul, ft, side) in new[] { (upLegL, footL, -1f), (upLegR, footR, 1f) })
+            {
+                var v = ft.position - ul.position;
+                float lat = Vector3.Dot(v, right);                 // kalçaya göre yanal konum
+                float target = side * half * 0.35f;               // ayak kalçanın hemen altında (biraz içeride)
+                float excess = lat - target;
+                if (excess * side <= 0f) continue;                // içeride ya da çapraz: dokunma
+                var vNew = v - right * (excess * k);
+                ul.rotation = Quaternion.FromToRotation(v, vNew) * ul.rotation;
+            }
+        }
 
         void RogueGait(float dt)
         {
@@ -294,6 +330,8 @@ namespace KediSovalye
                 drop += Mathf.Abs(Mathf.Sin(phase)) * 0.025f * legLen * run * gaitScale;
                 hipsB.position -= up * drop;
             }
+
+            NarrowLegs(run);
 
             // Kollar: hançerler aşağıda, biraz geride ve yana açık (vururken saldırı klibi oynar)
             drawT += dt;
@@ -513,6 +551,7 @@ namespace KediSovalye
                     var vel = (pos - lastPos) / dt; vel.y = 0; lastPos = pos;
                     var local = transform.InverseTransformDirection(vel);
                     float spd = vel.magnitude;
+                    measuredSpeed = Mathf.Lerp(measuredSpeed, spd, 1f - Mathf.Exp(-dt * 12f));
                     float wantSide = 0f;
                     if (spd > 0.8f && local.z > -0.35f * spd) { float k = local.x / spd; if (Mathf.Abs(k) > 0.78f) wantSide = Mathf.Sign(k); }
                     sideW = Mathf.MoveTowards(sideW, wantSide, dt * 6f);
@@ -526,6 +565,12 @@ namespace KediSovalye
                         animator.SetFloat("Turn", wantTurn);
                     }
                 }
+                // Teşhis: belirgin hızla yer değiştirirken taban katmanda bekleme/dönme klibi → ayaklar yürümeden kayıyor
+                if (measuredSpeed > 1.0f && action == "" && !dead)
+                {
+                    int sh = animator.GetCurrentAnimatorStateInfo(0).shortNameHash;
+                    if (sh == Animator.StringToHash("Idle") || sh == Animator.StringToHash("TurnL") || sh == Animator.StringToHash("TurnR")) idleMoveSec += dt;
+                }
                 if (action != "") { actionT += dt; if (actionT >= actionDur) { if (action == "roll" && HasRoll) animator.CrossFadeInFixedTime("Idle", 0.15f); action = ""; } }
                 float sp = action == "spin" ? KS.EaseInOut(Mathf.Clamp01(actionT / actionDur)) * 720f : 0f;
 
@@ -537,9 +582,13 @@ namespace KediSovalye
                     if (runRef > 0f && action == "" && speed01 > 0.3f)
                     {
                         if (unitRef == null) unitRef = GetComponent<Unit>();
-                        float v = unitRef != null ? unitRef.CurrentSpeed : 0f;
+                        // Gerçek yer değiştirme de sayılır (5.12): Charge/sıçrama/itilme gibi kodla taşınan hareketlerde
+                        // Unit hızı 0 görünüyor, bacaklar yavaş kalıp karakter kayıyordu
+                        float v = Mathf.Max(unitRef != null ? unitRef.CurrentSpeed : 0f, measuredSpeed);
                         float rf = sneak && HasSneakClip && sneakRef > 0f ? sneakRef : strafing && strafeRef > 0f ? strafeRef : moveDir < 0f && backRef > 0f ? backRef : runRef;
-                        if (v > 0.2f) animator.speed = Mathf.Clamp(v / rf, 0.55f, 1.75f);
+                        if (v > 0.2f) animator.speed = Mathf.Clamp(v / rf, 0.55f, 3.2f);
+                        // Teşhis (bot): klibin adım hızı gerçek hızdan %30'dan fazla saparsa "kayma" sayılır
+                        if (v > 0.8f && Mathf.Abs(animator.speed * rf - v) > v * 0.3f) slideSec += dt;
                     }
 
                 // Gövde dinamiği: dönüş hızına göre viraja eğilme, ivmeye göre öne/arkaya yaslanma (yaylı, yumuşak)

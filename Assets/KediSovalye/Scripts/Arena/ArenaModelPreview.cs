@@ -71,6 +71,33 @@ namespace KediSovalye.PvP
 
         public void Rotate(float deg) { yaw += deg; }
 
+        // ---- Canlı portre (hikâyedeki PortraitStudio gibi): kamera kafaya yakın, karakter Idle'da nefes alır, göz kırpar
+        float modelH;
+        public static ArenaModelPreview CreatePortrait(Champion c, ArenaWeapon weapon, float slot, int size = 256, bool mirror = false)
+        {
+            var p = Create(c, weapon, slot, size, size);
+            p.yaw = mirror ? 28f : -28f;
+            p.FrameHead(c);
+            return p;
+        }
+        void FrameHead(Champion c)
+        {
+            float h = c == Champion.Rogue ? 1.8f : c == Champion.Warrior ? 3.0f : c == Champion.Hunter ? 2.5f : 2.7f;
+            modelH = h;
+            Transform head = FindDeep(holder, "Head");
+            var hp = head != null ? head.position : holder.position + Vector3.up * h * 0.82f;
+            cam.fieldOfView = 26f;
+            cam.transform.position = hp + new Vector3(0f, h * 0.03f, h * 0.5f);
+            cam.transform.LookAt(hp + Vector3.up * h * 0.01f);
+            cam.backgroundColor = new Color(0.05f, 0.045f, 0.07f, 1f);
+        }
+        static Transform FindDeep(Transform t, string suffix)
+        {
+            if (t.name.EndsWith(suffix)) return t;
+            foreach (Transform ch in t) { var r = FindDeep(ch, suffix); if (r != null) return r; }
+            return null;
+        }
+
         void Update()
         {
             if (holder != null) holder.localRotation = Quaternion.Slerp(holder.localRotation, Quaternion.Euler(0f, yaw, 0f), 1f - Mathf.Exp(-Time.unscaledDeltaTime * 14f));
