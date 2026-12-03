@@ -537,3 +537,4 @@ Dal `arena-pvp`, son commit `56b66f1` (push'lu); bu bölümdeki her şey çalı�
   - Warlock: ab_bolt, ab_rot, ab_fear, ab_siphon, ab_ward, ab_burrow
   - Buff/debuff: buff_venom, buff_lionheart, buff_keeneye, buff_pact, buff_might, buff_moonsight, buff_prep, debuff_frozen, debuff_locked, debuff_fear, debuff_slow, debuff_stun, debuff_revealed
   - Gelen görselleri 256x256'ya kırp, `ArenaAbility.icon` ve buff satırına bağla.
+- **Arena40 son sonuç (2 maç oynandı):** Warrior–Hunter 1:2 (Hunter %30 ve %67 canla) → Hunter, Warrior'a karşı hâlâ güçlü; Warrior gücünü/yakın hasar bonusunu ya da Hunter kaçışlarını (Rat Leap 12 sn, Frost Net, Trap 4 sn) yeniden dengele.
