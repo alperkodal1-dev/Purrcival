@@ -524,3 +524,16 @@ Dal `arena-pvp`, son commit `56b66f1` (push'lu); bu bölümdeki her şey çalı�
 - **Arena görüntü:** zemin katmanları ayrıldı, ortadaki yıldız çizgileri mat altın + sabit ışık (yanıp sönmez), kamera near 0.25 / far 300 (z-fighting), objeler çift yüzlü (`ArenaMaps.DoubleSided`), Guardian kapı ile bariyer arasında + işaret dairesi, kapı eşiğinde kalma düzeltildi.
 - **Teşhis:** bot DIAG satırında `anim=` `as=` `mv=` `slide=` `idleMove=` (Rig.slideSec/idleMoveSec). Arena39'da Warrior idleMove ~3.9 sn (yürürken Idle klibi) — incelenmeli.
 - **Sıradaki:** yeni build (Arena41) → bot ile parmak kavrama, Aldric yeni saldırıları, kedinin saplamaları, yükleme ekranı kurallarını görüntüden kontrol; Warrior idleMove sebebi; hikâyede kedi koşusu/saldırısı kontrolü.
+
+### 5.12 — Arena40 bot koşusu bulguları + yapılacaklar (yeni oturum)
+- **Sonuçlar (kısmi):** Rogue–Warrior 2:0 (Rogue %6 / %22 canla), Warrior–Hunter 1. tur Warrior %18 canla.
+- **Hareket teşhisi:** Warrior idleMove 2.3 sn (yürürken Idle klibi — önceki 3.9), slide 1.3 sn; Hunter/Rogue ≤1.2. Aldric'te kodla taşınan anlarda (Onslaught adımları, Charge sonu?) Idle'da kalıyor — `Rig` Idle→Run geçişi Speed parametresine bakıyor, kodla taşımada `speed01` düşük kalıyor olabilir.
+- **Görüntü:** Aldric Attack2 (kombo kesiti) kılıcı omuz üstüne kaldırıyor (iyi). Attack (Downward Slash) bir karede kılıç gövde önünde yatay — savuruşu kare kare kontrol et. **Aldric HUD portresi** yüz yerine kask tepesini gösteriyor → `ArenaModelPreview.FrameHead` (Aldric için kafa kemiği/kamera yüksekliği). Parmak kavrama bu açıdan görünmüyor: botun `CloseUp`'ına ellere yakın bir kare ekle.
+- **Bot kamerası** bekleme odasında hâlâ bazen parmaklık arkasında (yalnız bot görüntüsü).
+- **YAPILACAK — Buff/debuff simgeleri:** Bufflar şu an yazı. WoW gibi simge satırı yap (çerçevenin altında küçük kareler + kalan süre + fareyle açıklama), simgeler `Resources/Arena/Icons/{ab_*,buff_*,debuff_*}.png`'den yüklensin, yoksa eski simge. Kullanıcı simgeleri ChatGPT'de yapacak; liste (şablon: "World of Warcraft style square ability icon, 512x512, hand-painted fantasy art, dramatic rim lighting, dark vignette at the edges, no text, no border, no frame, centered subject: ..."):
+  - Rogue: ab_sinister, ab_fan, ab_moonstep, ab_stealth, ab_ambush, ab_dust, ab_kick, ab_vanish, ab_pounce, ab_garrote
+  - Warrior: ab_shout, ab_tempest, ab_pummel (lionstrike/onslaught/charge mevcut)
+  - Hunter: ab_aimed, ab_powder, ab_concussive, ab_net, ab_disengage, ab_flare, ab_trap
+  - Warlock: ab_bolt, ab_rot, ab_fear, ab_siphon, ab_ward, ab_burrow
+  - Buff/debuff: buff_venom, buff_lionheart, buff_keeneye, buff_pact, buff_might, buff_moonsight, buff_prep, debuff_frozen, debuff_locked, debuff_fear, debuff_slow, debuff_stun, debuff_revealed
+  - Gelen görselleri 256x256'ya kırp, `ArenaAbility.icon` ve buff satırına bağla.
