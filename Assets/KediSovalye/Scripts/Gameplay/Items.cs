@@ -24,6 +24,8 @@ namespace KediSovalye
         public bool modelTipDown = true;    // Tripo kılıçları ucu aşağıda gelir
         public float modelGripFrac = 0.13f; // Kabza merkezi: kabza ucundan itibaren toplam boyun oranı
         public float modelHiltLength = 0.32f;
+        // Alev efekti ağız boyunca: modelde ağız kısaysa/balçak iriyse (ör. Aldric'in lav kılıcı) alev balçağa taşmasın
+        public float fxShift = 0f, fxLen = 1f;
 
         public Color RarityColor => Items.RarityColor(rarity);
         public string RarityName => rarity switch

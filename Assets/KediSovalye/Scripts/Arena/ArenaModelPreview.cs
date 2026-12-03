@@ -14,6 +14,29 @@ namespace KediSovalye.PvP
         Camera cam;
         public float yaw = -20f;
 
+        /// <summary>Şampiyon modeli + silahı (efsanevi görünüm dahil): önizleme, giriş ekranı vitrini aynı kurulumu kullanır.</summary>
+        public static Rig BuildChampion(Transform holder, Champion c, ArenaWeapon weapon)
+        {
+            bool rogue = c == Champion.Rogue;
+            Rig rig;
+            if (c == Champion.Hunter)
+            {
+                rig = Models.TryCustomPublic(holder, "Hunter_Gnasher", 2.5f);
+                if (rig != null && rig.weapon != null) { ArenaFighter.BuildRifleStatic(rig.weapon); rig.gameObject.AddComponent<RifleGrip>().rifle = rig.weapon.GetChild(rig.weapon.childCount - 1); var fg = rig.GetComponent<WeaponFingerGrip>(); if (fg != null) fg.twoHanded = true; }
+            }
+            else if (c == Champion.Warlock)
+            {
+                rig = Models.TryCustomPublic(holder, "Warlock_RatKing", 2.7f);
+                if (rig != null && rig.weapon != null) { Models.RatWeapon(rig.weapon, Models.RatKind.Kral); var fgw = rig.GetComponent<WeaponFingerGrip>(); if (fgw != null) { fgw.alignRod = true; fgw.scepter = true; } }
+            }
+            else { rig = rogue ? Models.CatKnight(holder, new Models.CatOpts { swordId = "patikoy" }) : Models.Arslan(holder); WeaponFingerGrip.EnableAlign(rig); }
+            if (rig != null && !ChampInfo.Ranged(c)) rig.SetSheathed(false, true);
+            if (rig != null) ArenaFighter.ApplyWeaponVisual(rig, rogue, weapon);
+            return rig;
+        }
+
+        public static float Height(Champion c) => c == Champion.Rogue ? 1.8f : c == Champion.Warrior ? 3.0f : c == Champion.Hunter ? 2.5f : 2.7f;
+
         public static ArenaModelPreview Create(Champion c, ArenaWeapon weapon, float slot = 0f, int rtW = 560, int rtH = 760)
         {
             var go = new GameObject("KarakterOnizleme");
@@ -22,26 +45,10 @@ namespace KediSovalye.PvP
             p.holder = new GameObject("model").transform;
             p.holder.SetParent(go.transform, false);
             bool rogue = c == Champion.Rogue;
-            Rig rig;
-            if (c == Champion.Hunter)
-            {
-                rig = Models.TryCustomPublic(p.holder, "Hunter_Gnasher", 2.5f);
-                if (rig != null && rig.weapon != null) { ArenaFighter.BuildRifleStatic(rig.weapon); rig.gameObject.AddComponent<RifleGrip>().rifle = rig.weapon.GetChild(rig.weapon.childCount - 1); var fg = rig.GetComponent<WeaponFingerGrip>(); if (fg != null) fg.twoHanded = true; }
-            }
-            else if (c == Champion.Warlock)
-            {
-                rig = Models.TryCustomPublic(p.holder, "Warlock_RatKing", 2.7f);
-                if (rig != null && rig.weapon != null) Models.RatWeapon(rig.weapon, Models.RatKind.Kral);
-            }
-            else rig = rogue ? Models.CatKnight(p.holder, new Models.CatOpts { swordId = "patikoy" }) : Models.Arslan(p.holder);
-            if (rig != null && !ChampInfo.Ranged(c))
-            {
-                rig.SetSheathed(false, true);
-                ArenaFighter.ApplyWeaponVisual(rig, rogue, weapon);
-            }
+            var rig = BuildChampion(p.holder, c, weapon);
             float h = rogue ? 1.8f : c == Champion.Warrior ? 3.0f : c == Champion.Hunter ? 2.5f : 2.7f;
             // Zemin: yumuşak koyu disk (model havada durmasın)
-            KS.Part(go.transform, MeshGen.Ring(0f, h * 0.45f, 48, true), Mat.FxAlpha(new Color(0.05f, 0.04f, 0.08f, 0.55f)), Vector3.up * 0.01f, Vector3.one, new Vector3(90, 0, 0), shadows: false, name: "golge");
+            KS.Part(go.transform, MeshGen.Ring(0f, h * 0.45f, 48, true), Mat.FxAlpha(new Color(0.05f, 0.04f, 0.08f, 0.55f)), Vector3.up * 0.01f, Vector3.one, Vector3.zero, shadows: false, name: "golge");
             p.rt = new RenderTexture(rtW, rtH, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4, name = "KarakterRT" };
             p.cam = new GameObject("kamera").AddComponent<Camera>();
             p.cam.transform.SetParent(go.transform, false);
@@ -84,12 +91,73 @@ namespace KediSovalye.PvP
         {
             float h = c == Champion.Rogue ? 1.8f : c == Champion.Warrior ? 3.0f : c == Champion.Hunter ? 2.5f : 2.7f;
             modelH = h;
-            Transform head = FindDeep(holder, "Head");
-            var hp = head != null ? head.position : holder.position + Vector3.up * h * 0.82f;
+            portraitHead = FindBone(holder, "Head") ?? FindDeep(holder, "Head");
+            portraitTop = FindBone(holder, "HeadTop_End");
             cam.fieldOfView = 26f;
-            cam.transform.position = hp + new Vector3(0f, h * 0.03f, h * 0.5f);
-            cam.transform.LookAt(hp + Vector3.up * h * 0.01f);
             cam.backgroundColor = new Color(0.05f, 0.045f, 0.07f, 1f);
+            portrait = true; camInit = false;
+            // Yüz ışığı: gece sahnesinde (giriş ekranı) ortam ışığı çok düşük; siyah tüylü Purrcival portrede görünmüyordu (Arena58)
+            var fl = new GameObject("yuzIsigi").AddComponent<Light>();
+            fl.transform.SetParent(cam.transform, false); fl.transform.localPosition = new Vector3(h * 0.12f, h * 0.08f, 0f);
+            fl.type = LightType.Point; fl.color = new Color(1f, 0.93f, 0.85f); fl.intensity = 2.2f; fl.range = h * 1.6f; fl.shadows = LightShadows.None;
+            fl.cullingMask = 1 << KS.LayerPortrait;
+            fl.gameObject.layer = KS.LayerPortrait;
+            AimPortrait(1f);
+        }
+
+        // Arena40: kafa kemiği model oluşturulur oluşturulmaz (animasyon daha bir kare oynamadan) okunuyordu →
+        // Aldric'te kask tepesi, kedide boyun kürkü görünüyordu. Artık her kare animasyondan sonra yüzün ortası
+        // (Head ile HeadTop_End arası) izlenir.
+        bool portrait, camInit;
+        Transform portraitHead, portraitTop;
+        Vector3 camCenter;
+        void AimPortrait(float k)
+        {
+            if (cam == null) return;
+            float h = modelH;
+            Vector3 c;
+            if (portraitHead != null && portraitTop != null) c = Vector3.Lerp(portraitHead.position, portraitTop.position, 0.4f);
+            else if (portraitHead != null) c = portraitHead.position + Vector3.up * h * 0.05f;
+            else c = transform.position + Vector3.up * h * 0.86f;
+            // Kafa kemiği dönen gövdeyle yana kayabilir; kamera yalnız yüksekliği ve ileri-geri izler, model ortada kalır
+            // Arena62 teşhisi: kedinin kafası bekleme duruşunda merkezden ~0.4 m yanda; x'i merkeze kilitlemek kafayı kadraj dışına atıyordu
+            c.x = Mathf.Lerp(transform.position.x, c.x, 0.9f); c.z = Mathf.Lerp(transform.position.z, c.z, 0.5f);
+            // Arena58-60: giriş ekranında Rogue portresi boştu (kamera kafanın üstüne bakıyordu). Kafa noktası gövde
+            // sınırlarının dışındaysa ya da tepeye çok uzaksa, kadraj gövdenin üst kısmına göre kurulur.
+            if (TryBodyBounds(out var bb))
+            {
+                float topY = bb.max.y;
+                bool off = c.y > topY + h * 0.02f || c.y < topY - h * 0.35f || Mathf.Abs(c.x - bb.center.x) > bb.extents.x + 0.1f;
+                if (off) c = new Vector3(bb.center.x, topY - h * 0.13f, bb.center.z);
+            }
+            camCenter = camInit ? Vector3.Lerp(camCenter, c, k) : c; camInit = true;
+            cam.transform.position = camCenter + new Vector3(0f, h * 0.025f, h * 0.55f);
+            cam.transform.LookAt(camCenter);
+        }
+        void LateUpdate() { if (portrait) AimPortrait(1f - Mathf.Exp(-Time.unscaledDeltaTime * 6f)); }
+
+        public string DebugInfo => $"head={(portraitHead != null ? portraitHead.name + portraitHead.position : "yok")} top={(portraitTop != null ? portraitTop.name + portraitTop.position : "yok")} center={camCenter} body={(TryBodyBounds(out var bb) ? bb.ToString() : "yok")}";
+        SkinnedMeshRenderer[] bodies;
+        bool TryBodyBounds(out Bounds b)
+        {
+            b = default;
+            if (bodies == null && holder != null) bodies = holder.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            if (bodies == null) return false;
+            bool any = false;
+            foreach (var r in bodies)
+            {
+                if (r == null || !r.enabled || !r.gameObject.activeInHierarchy) continue;
+                if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
+            }
+            return any;
+        }
+
+        static Transform FindBone(Transform t, string name)
+        {
+            // Tam ad eşleşmesi (mixamorig:Head / Head); "AxeHead" gibi parçalar yanlışlıkla seçilmesin
+            if (t.name == name || t.name.EndsWith(":" + name)) return t;
+            foreach (Transform ch in t) { var r = FindBone(ch, name); if (r != null) return r; }
+            return null;
         }
         static Transform FindDeep(Transform t, string suffix)
         {
@@ -102,7 +170,12 @@ namespace KediSovalye.PvP
         {
             if (holder != null) holder.localRotation = Quaternion.Slerp(holder.localRotation, Quaternion.Euler(0f, yaw, 0f), 1f - Mathf.Exp(-Time.unscaledDeltaTime * 14f));
             // Sonradan eklenen parçacıklar (silah parıltısı) da önizleme katmanında kalsın
-            if (Time.frameCount % 30 == 0) KS.SetLayerRecursive(gameObject, KS.LayerPortrait);
+            if (Time.frameCount % 30 == 0)
+            {
+                KS.SetLayerRecursive(gameObject, KS.LayerPortrait);
+                // Kafa portresinde silah parıltısı/dumanı kameranın önünü kapatıyordu (Arena48: oyuncu Rogue portresi simsiyah)
+                if (portrait) foreach (var pr in GetComponentsInChildren<ParticleSystemRenderer>()) pr.enabled = false;
+            }
         }
 
         void OnDestroy()

@@ -388,19 +388,55 @@ namespace KediSovalye
             }
         }
 
+        // ---- WoW tarzı el çizimi arayüz parçaları (ChatGPT ile üretildi, 3.12): Resources/UI/Wow/*.png
+        static readonly System.Collections.Generic.Dictionary<string, Sprite> wowParts = new System.Collections.Generic.Dictionary<string, Sprite>();
+        /// <summary>9-dilim sprite: kenarlar (sol, alt, sağ, üst) uzamaz, orta uzar. Dosya yoksa null (eski çizim kullanılır).</summary>
+        public static Sprite WowPart(string name, Vector4 border)
+        {
+            if (wowParts.TryGetValue(name, out var sp)) return sp;
+            var t = Resources.Load<Texture2D>("UI/Wow/" + name);
+            if (t != null) { t.wrapMode = TextureWrapMode.Clamp; sp = Sprite.Create(t, new Rect(0, 0, t.width, t.height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, border); }
+            return wowParts[name] = sp;
+        }
+        static readonly Vector4 BigB = new Vector4(128, 46, 128, 46), SmallB = new Vector4(64, 30, 64, 30);
+        public static Sprite WowPanel => WowPart("panel", new Vector4(60, 58, 60, 58));
+        public static Sprite WowBanner => WowPart("banner", new Vector4(140, 52, 140, 52));
+        public static Sprite WowDivider => WowPart("divider", new Vector4(70, 0, 70, 0));
+        public static Sprite WowClose => WowPart("close", Vector4.zero);
+
+        /// <summary>Paneli el çizimi altın çerçeveli koyu taş yapar (varsa). borderPx: ekranda kenar kalınlığı.</summary>
+        public static bool ApplyWowPanel(Image img, float borderPx = 56f)
+        {
+            var sp = WowPanel; if (sp == null || img == null) return false;
+            img.sprite = sp; img.type = Image.Type.Sliced; img.color = Color.white;
+            img.pixelsPerUnitMultiplier = 58f / borderPx;
+            return true;
+        }
+
         /// <summary>WoW giriş ekranı düğmesi: kırmızı-altın, altın yazı, gölgeli, üstüne gelince parlar.</summary>
         public static Button WowButton(Transform parent, string label, Vector2 anchor, Vector2 pos, Vector2 size, System.Action onClick, int fontSize = 34)
         {
             var b = Button(parent, label, anchor, pos, size, onClick, fontSize);
             var img = b.GetComponent<Image>(); img.sprite = WowRed; img.type = Image.Type.Sliced;
             var cols = b.colors; cols.highlightedColor = new Color(1.25f, 1.15f, 1.05f); cols.pressedColor = new Color(0.75f, 0.6f, 0.6f); b.colors = cols;
+            // El çizimi düğme (varsa): büyük/küçük set, üzerine gelince ve basınca ayrı resim (SpriteSwap)
+            bool big = size.y >= 90f;
+            string n = big ? "btn_big" : "btn_small"; var bd = big ? BigB : SmallB;
+            var normal = WowPart(n, bd);
+            if (normal != null)
+            {
+                img.sprite = normal; img.color = Color.white;
+                img.pixelsPerUnitMultiplier = normal.rect.height / size.y;   // kenar süsleri düğme yüksekliğiyle orantılı
+                b.transition = Selectable.Transition.SpriteSwap;
+                b.spriteState = new SpriteState { highlightedSprite = WowPart(n + "_hover", bd), pressedSprite = WowPart(n + "_pressed", bd), selectedSprite = normal };
+            }
             var txt = b.GetComponentInChildren<Text>();
             txt.color = new Color(1f, 0.84f, 0.32f);
             var o = txt.gameObject.AddComponent<Outline>(); o.effectColor = new Color(0.15f, 0.02f, 0, 0.95f); o.effectDistance = new Vector2(2, -2);
             txt.gameObject.AddComponent<Shadow>().effectColor = new Color(0, 0, 0, 0.7f);
             // Dış parıltı: düğmenin arkasında yumuşak kırmızı hale
             var glow = Stretch("hale", b.transform, -18); glow.SetAsFirstSibling();
-            var gi = glow.gameObject.AddComponent<Image>(); gi.sprite = Soft ?? Round; gi.color = new Color(1f, 0.2f, 0.1f, 0.22f); gi.raycastTarget = false;
+            var gi = glow.gameObject.AddComponent<Image>(); gi.sprite = Soft ?? Round; gi.color = new Color(1f, 0.2f, 0.1f, normal != null ? 0.12f : 0.22f); gi.raycastTarget = false;
             return b;
         }
     }

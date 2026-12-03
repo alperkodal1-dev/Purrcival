@@ -328,8 +328,8 @@ namespace KediSovalye
             var stone = Mat.Lit(Color.white, 0.05f, 0.25f, default, Tex.Stone(11, KS.Hex("6f747c"), KS.Hex("a9afb8"), 4));
             var snow = Mat.Lit(KS.Hex("eef4ff"), 0f, 0.35f);
             // Zeminde eski yemin halkası: soluk mavi rün çemberi + sekiz yönde gömülü taş
-            KS.Part(t, MeshGen.Ring(5.6f, 5.8f, 64), Mat.FxAdd(new Color(moon.r, moon.g, moon.b, 0.45f)), c + Vector3.up * 0.06f, Vector3.one, new Vector3(90, 0, 0), shadows: false);
-            KS.Part(t, MeshGen.Ring(2.8f, 2.95f, 48), Mat.FxAdd(new Color(moon.r, moon.g, moon.b, 0.35f)), c + Vector3.up * 0.06f, Vector3.one, new Vector3(90, 0, 0), shadows: false);
+            KS.Part(t, MeshGen.Ring(5.6f, 5.8f, 64), Mat.FxAdd(new Color(moon.r, moon.g, moon.b, 0.45f)), c + Vector3.up * 0.06f, Vector3.one, Vector3.zero, shadows: false);
+            KS.Part(t, MeshGen.Ring(2.8f, 2.95f, 48), Mat.FxAdd(new Color(moon.r, moon.g, moon.b, 0.35f)), c + Vector3.up * 0.06f, Vector3.one, Vector3.zero, shadows: false);
             for (int i = 0; i < 8; i++)
                 KS.Part(t, KS.Cube, Mat.Lit(moon, 0, 0.5f, moon * 1.2f), P(i * 45f, 5.7f) + Vector3.up * 0.04f, new Vector3(0.4f, 0.05f, 0.4f), new Vector3(0, i * 45f, 0), shadows: false);
             // Kar öbekleri (yassı, kenarlara yakın)
@@ -387,8 +387,8 @@ namespace KediSovalye
             var stone = Mat.Lit(Color.white, 0.05f, 0.25f, default, Tex.Stone(7, KS.Hex("7d8794"), KS.Hex("b5bec8"), 4));
 
             // Ortada hilal mühür: parlayan halkalar + hilal + rün taşları (zemine gömülü, savaşa engel değil)
-            KS.Part(t, MeshGen.Ring(3.6f, 3.85f, 64), Mat.FxAdd(new Color(moon.r, moon.g, moon.b, 0.85f)), c + Vector3.up * 0.06f, Vector3.one, new Vector3(90, 0, 0), shadows: false);
-            KS.Part(t, MeshGen.Ring(5.2f, 5.35f, 64), Mat.FxAdd(new Color(moon.r, moon.g, moon.b, 0.5f)), c + Vector3.up * 0.06f, Vector3.one, new Vector3(90, 0, 0), shadows: false);
+            KS.Part(t, MeshGen.Ring(3.6f, 3.85f, 64), Mat.FxAdd(new Color(moon.r, moon.g, moon.b, 0.85f)), c + Vector3.up * 0.06f, Vector3.one, Vector3.zero, shadows: false);
+            KS.Part(t, MeshGen.Ring(5.2f, 5.35f, 64), Mat.FxAdd(new Color(moon.r, moon.g, moon.b, 0.5f)), c + Vector3.up * 0.06f, Vector3.one, Vector3.zero, shadows: false);
             KS.Part(t, KS.Quad, Mat.FxAdd(new Color(moon.r, moon.g, moon.b, 0.45f), Tex.SoftDot()), c + Vector3.up * 0.07f, Vector3.one * 9f, new Vector3(90, 0, 0), shadows: false);
             for (int i = 0; i < 18; i++)   // hilal: kalın yay
             {

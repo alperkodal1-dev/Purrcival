@@ -33,10 +33,16 @@ namespace KediSovalye.PvP
         readonly Dictionary<string, int> wins = new Dictionary<string, int>();
         readonly Dictionary<string, int> games = new Dictionary<string, int>();
         readonly Dictionary<string, int> pairWins = new Dictionary<string, int>();
+        /// <summary>-weaponProbe: her maçın ilk turunda oyuncu sınıfının bütün eylemleri yakın çekimle (silah tutuşu incelemesi).</summary>
+        public static readonly bool WeaponProbeOn = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-weaponProbe") >= 0;
         static readonly bool Tune = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-arenaTune") >= 0;
         readonly Dictionary<string, float> dps = new Dictionary<string, float>();
         readonly Dictionary<string, int> dpsN = new Dictionary<string, int>();
         int escapes;
+        /// <summary>-arenaPro: oyuncu e-sporcu gibi — fareyle kamera (rakibe çevirme, tarama, zoom), sık zıplama; takılma/donma kaydı.</summary>
+        public static readonly bool Pro = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-arenaPro") >= 0;
+        float camScanDir = 1f, camNoiseT, camYawVel, hitchCount, stallP, stallE, nextStallShot, nextFightShot; int fightShotN;
+        string lastHitchPhase;
 
         void Start()
         {
@@ -44,6 +50,8 @@ namespace KediSovalye.PvP
             outDir = Arg("-arenaOut", Path.Combine(Application.persistentDataPath, "arenabot"));
             Directory.CreateDirectory(outDir);
             maxMatches = int.Parse(Arg("-arenaMatches", "3"));
+            var fm = Arg("-arenaMaps", "");
+            if (fm != "") ArenaMatch.ForceMaps = fm.Split(',');
             skill = float.Parse(Arg("-arenaSkill", "0.6"), System.Globalization.CultureInfo.InvariantCulture);
             Application.runInBackground = true;   // pencere odağı kaybolunca donmasın
             GameManager.Speed = float.Parse(Arg("-arenaSpeed", "1.6"), System.Globalization.CultureInfo.InvariantCulture);
@@ -56,6 +64,87 @@ namespace KediSovalye.PvP
         }
 
         void OnDestroy() { Application.logMessageReceived -= OnLog; log?.Dispose(); }
+
+        void Update()
+        {
+            if (m == null) return;
+            float udt = Time.unscaledDeltaTime;
+            // Kare donması: 100 ms'den uzun kare (yükleme ekranları dışında) kaydedilir
+            if (udt > 0.1f && Time.realtimeSinceStartup > 8f && m.phase != ArenaMatch.Phase.Loading)
+            {
+                hitchCount++;
+                string ph = m.phase.ToString();
+                Note($"HITCH {udt * 1000f:0}ms phase={ph}");
+                lastHitchPhase = ph;
+            }
+            if (!Pro) return;
+            var p = m.player; var e = m.enemy;
+            if (p == null || p.unit == null) return;
+            ProCamera(p, e, udt);
+            if (m.FightOn)
+            {
+                Stall(p, ref stallP, udt);
+                if (e != null && e.unit != null) Stall(e, ref stallE, udt);
+                if (Time.time > nextFightShot) { nextFightShot = Time.time + 9f; Shot($"pro_savas{++fightShotN}"); }
+            }
+            else { stallP = stallE = 0f; }
+        }
+
+        /// <summary>İnsan gibi fare: rakip görünürse kamerayı rakibe çevirir (hızlı ama sınırlı dönüş, hafif titreme), görünmüyorsa çevreyi tarar.</summary>
+        void ProCamera(ArenaFighter p, ArenaFighter e, float dt)
+        {
+            var cam = ArenaCamera.I;
+            if (cam == null || cam.IsInspecting || cam.target != p.transform) return;
+            float want = cam.yaw, wantPitch = 16f, wantZoom = 12f;
+            bool see = e != null && e.unit != null && !e.unit.Dead && p.CanSee(e.unit);
+            if (see)
+            {
+                var d = e.unit.Pos - p.unit.Pos; d.y = 0f; float dist = d.magnitude;
+                want = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
+                wantZoom = dist < 5f ? 9.5f : dist < 14f ? 12.5f : 15.5f;   // yakın dövüşte içeri, menzilde dışarı
+                wantPitch = dist < 5f ? 14f : 20f;
+            }
+            else if (m.FightOn)
+            {
+                // Rakip gizlide: kamerayı yavaşça döndürerek arar (oyuncu "etrafı kollar")
+                want = cam.yaw + camScanDir * 70f * dt * 6f;
+                camNoiseT -= dt; if (camNoiseT <= 0f) { camNoiseT = UnityEngine.Random.Range(1.5f, 3.5f); if (UnityEngine.Random.value < 0.4f) camScanDir = -camScanDir; }
+                wantZoom = 14f; wantPitch = 24f;
+            }
+            else { want = p.transform.eulerAngles.y; wantZoom = 11f; }
+            // Fare: hedefe doğru ivmeli dönüş (en fazla ~300°/sn), küçük el titremesi
+            float diff = Mathf.DeltaAngle(cam.yaw, want);
+            float maxV = 300f;
+            camYawVel = Mathf.Lerp(camYawVel, Mathf.Clamp(diff * 6f, -maxV, maxV), 1f - Mathf.Exp(-dt * 10f));
+            float yaw = cam.yaw + camYawVel * dt + Mathf.PerlinNoise(Time.unscaledTime * 0.7f, 3.1f) * 0.6f - 0.3f;
+            float pitch = Mathf.Lerp(cam.pitch, wantPitch, 1f - Mathf.Exp(-dt * 3f));
+            float zoom = Mathf.Lerp(cam.zoom, wantZoom, 1f - Mathf.Exp(-dt * 2f));
+            cam.BotLook(yaw, pitch, zoom);
+        }
+
+        static string NearObs(Vector3 p)
+        {
+            var sb = new System.Text.StringBuilder();
+            foreach (var o in World.Obstacles)
+                if (o.active && KS.FlatDist(p, o.p) < o.r + 1.5f)
+                    sb.Append($"[({o.p.x:0.0},{o.p.z:0.0}) r{o.r:0.00} y{(o.yMin < -900f ? "-" : o.yMin.ToString("0.0"))}..{(o.yMax > 900f ? "-" : o.yMax.ToString("0.0"))}{(o.tag != null ? " " + o.tag.GetType().Name : "")}]");
+            return sb.ToString();
+        }
+
+        /// <summary>Yürümek isteyip yerinde sayma (1.5 sn+): STALL kaydı ve görüntü.</summary>
+        void Stall(ArenaFighter f, ref float acc, float dt)
+        {
+            bool wants = f.wantDir.sqrMagnitude > 0.25f || f.moveTarget.HasValue;
+            bool blocked = f.castingSpell || f.lockT > 0f || f.rootT > 0f || f.unit.stunTime > 0f || f.unit.Dead || f.Airborne;
+            float mv = f.unit.rig != null ? f.unit.rig.MeasuredSpeed : 1f;
+            if (wants && !blocked && mv < 0.25f) acc += dt; else acc = 0f;
+            if (acc > 1.5f)
+            {
+                acc = 0f;
+                Note($"STALL {f.champ} pos=({f.unit.Pos.x:0.0},{f.unit.Pos.z:0.0}) wd={f.wantDir.magnitude:0.0} mt={(f.moveTarget.HasValue ? f.moveTarget.Value.ToString() : "-")} brain={(f.brain != null ? f.brain.state : "-")} anim={(f.unit.rig != null ? f.unit.rig.StateName() : "-")} y={f.unit.Pos.y:0.00} steer={f.lastSteer} obs={NearObs(f.unit.Pos)}");
+                if (Time.time > nextStallShot) { nextStallShot = Time.time + 8f; Shot($"takilma_{f.champ}"); }
+            }
+        }
 
         void OnLog(string cond, string stack, LogType type)
         {
@@ -134,6 +223,7 @@ namespace KediSovalye.PvP
             p.autopilot = true;
             p.brain = new ArenaBrain(p, skill);
             e.brain = new ArenaBrain(e, skill);
+            if (Pro) { p.brain.pro = true; p.brain.jumpMul = 5f; }
             yield return new WaitForSeconds(1f);
             Shot($"m{mi + 1}r{round}_oda");
             if (round == 1) yield return EscapeTest(p);
@@ -147,7 +237,18 @@ namespace KediSovalye.PvP
                 yield return new WaitForSeconds(0.4f);
                 m.ui.CloseInspect();
             }
-            if (round == 1 && m.phase == ArenaMatch.Phase.Prep) yield return AnimProbe(p, mi);   // tek maç Aldric, çift maç kedi
+            if (round == 1 && m.phase == ArenaMatch.Phase.Prep && !WeaponProbeOn) yield return AnimProbe(p, mi);   // tek maç Aldric, çift maç kedi
+            if (round == 1 && WeaponProbeOn && m.phase == ArenaMatch.Phase.Prep)
+            {
+                // Sakin mod oyalanması (Aldric: kılıca bakma/poz, kedi: hançer taklası) — bekleme odasında yakın çekim
+                var pb0 = p.brain; p.brain = null; p.forcedDir = null;
+                yield return new WaitForSeconds(0.6f);
+                if (p.unit.stealthed) p.BreakStealth(true);
+                p.ForceFidget();
+                for (int k = 0; k < 5 && m.phase == ArenaMatch.Phase.Prep; k++) { yield return new WaitForSeconds(0.8f); yield return CloseUp(p, $"m{mi + 1}_sakin_{p.champ}_{k}", 0.6f); }
+                p.brain = pb0;
+            }
+            if (round == 1 && WeaponProbeOn) yield return WeaponProbe(p, e, mi);
             // Kapı
             while (m.phase == ArenaMatch.Phase.Prep) yield return null;
             float gateT = Time.time;
@@ -333,6 +434,153 @@ namespace KediSovalye.PvP
             w.forcedDir = null; w.forcedKeepFacing = false;
             // Yerinde dönüş
             for (int i = 0; i < 20; i++) { w.transform.Rotate(0, 150f * Time.deltaTime, 0); if (i == 12) yield return CloseUp(w, $"m{mi + 1}_anim_{w.champ}_turn", 0.55f); yield return null; }
+            // Parmak kavrama (WeaponFingerGrip): silah tutan ellere yakın çekim, iki yandan
+            yield return new WaitForSeconds(0.4f);
+            yield return HandCloseUp(w, $"m{mi + 1}_anim_{w.champ}_el_sag", true);
+            yield return HandCloseUp(w, $"m{mi + 1}_anim_{w.champ}_el_sol", false);
+        }
+
+        /// <summary>
+        /// Silah incelemesi (kullanıcı 5.12: "skill atarken, kaçarken, her aksiyonda silahı nasıl tutuyor, silahla mı vuruyor,
+        /// silah ters mi bakıyor — tek tek yakın çekimle incele"). Kapılar açılınca: Guardian'lar gizlenir, tur saati durur,
+        /// iki dövüşçü kendi yarısının açık ortasına alınır, rakip kıpırdamaz. Oyuncu her yeteneği, iki saldırıyı ve
+        /// hareketleri (koşu, geri, yana, zıplama, sersem) oynar; her biri 3 anda, 2 açıdan, HUD'suz yakın çekim.
+        /// Kareler: {n}_m{maç}_silah_{sınıf}_{eylem}_{an}{açı}.png → şerit hâlinde incelenir.
+        /// </summary>
+        IEnumerator WeaponProbe(ArenaFighter p, ArenaFighter e, int mi)
+        {
+            while (m.phase == ArenaMatch.Phase.Prep) yield return null;
+            if (!m.FightOn || p == null || e == null) yield break;
+            yield return new WaitForSeconds(1.5f);
+            ArenaMatch.HoldClock = true;
+            var guards = FindObjectsByType<ArenaMinion>(FindObjectsSortMode.None);
+            foreach (var g in guards) if (g != null) g.gameObject.SetActive(false);
+            var pb = p.brain; var eb = e.brain;
+            p.brain = null; e.brain = null; p.autopilot = true;
+            m.ui.SetHudVisible(false);
+            var c = m.layout.center;
+            var home = (p.unit.Pos - c).Flat(); home = home.sqrMagnitude > 0.01f ? home.normalized : Vector3.back;
+            var side = Vector3.Cross(Vector3.up, home).normalized;
+            var ppos = World.Resolve(c + home * Mathf.Min(10f, m.layout.ringR * 0.45f), p.unit.radius);
+            Vector3 Place(float dist) => World.Resolve(ppos + side * dist, e.unit.radius);
+            void Setup()
+            {
+                p.unit.hp = p.unit.maxHp; e.unit.hp = e.unit.maxHp; p.unit.invulnerable = 5f;
+                p.resource = p.maxResource; p.lockT = 0f; p.target = e.unit; p.forcedDir = null; p.forcedKeepFacing = false;
+                e.unit.stunTime = 0f;
+                // Rakip gizlenirse (rogue) hedef alınamıyor, hedefli yetenekler hiç atılmıyordu (Arena42 Warlock: bolt/rot/fear/siphon)
+                if (e.unit.stealthed) e.BreakStealth(true);
+                e.revealedT = 30f;
+                if (p.unit.stealthed) p.BreakStealth(true);   // Arena45: kedi gizlilikte yarı saydamdı, hançerler seçilmiyordu
+            }
+            p.transform.position = ppos; e.transform.position = Place(3.2f);
+            Setup(); p.unit.Face(e.unit.Pos - p.unit.Pos, 1f, 999f);
+            yield return new WaitForSeconds(0.6f);
+            string who = p.champ.ToString();
+            // 1) Duruş ve iki saldırı
+            yield return ProbeShots(p, $"m{mi + 1}_silah_{who}_idle", new[] { 0f });
+            foreach (var act in new[] { "attack", "attack2" })
+            {
+                Setup(); p.unit.Face(e.unit.Pos - p.unit.Pos, 1f, 999f);
+                p.unit.rig.Play(act, 1.1f);
+                yield return ProbeShots(p, $"m{mi + 1}_silah_{who}_{act}", new[] { 0.2f, 0.45f, 0.8f });
+                yield return new WaitForSeconds(0.5f);
+            }
+            // 2) Her yetenek (gizlilik isteyenler önce gizlenir; Charge için rakip uzağa)
+            for (int i = 0; i < p.abilities.Length; i++)
+            {
+                var a = p.abilities[i];
+                // Önceki kanal/büyü (Siphon Life 3 sn) sürerken yeni yetenek atılamıyordu (Arena48: ward/burrow atılmadı)
+                for (float w0 = Time.time; (p.castingSpell || p.lockT > 0f) && Time.time - w0 < 4f; ) yield return null;
+                Setup();
+                e.transform.position = Place(a.id == "charge" ? 11f : a.id == "aimed" || a.id == "bolt" || a.id == "fear" ? 8f : 2.6f);
+                p.transform.position = ppos;
+                p.unit.Face(e.unit.Pos - p.unit.Pos, 1f, 999f);
+                if (a.stealthOnly && !p.unit.stealthed) { p.lastCombat = -99f; p.revealedT = 0f; p.EnterStealth(); yield return new WaitForSeconds(0.4f); }
+                foreach (var b in p.abilities) b.cd = 0f;
+                p.resource = p.maxResource;
+                bool ok = p.Cast(i);
+                Note($"PROBE {who} {a.id} cast={ok}");
+                if (!ok) continue;
+                yield return ProbeShots(p, $"m{mi + 1}_silah_{who}_{a.id}", new[] { 0.15f, 0.45f, 0.9f });
+                yield return new WaitForSeconds(1.2f);
+                if (p.unit.stealthed) p.BreakStealth(true);
+                p.fearT = 0f; p.rootT = 0f;
+            }
+            // 3) Hareketler: koşu, geri, yana, zıplama, sersem
+            Setup(); e.transform.position = Place(14f); p.transform.position = ppos;
+            var fwd = -side;
+            p.unit.Face(fwd, 1f, 999f);
+            p.forcedDir = fwd; yield return new WaitForSeconds(0.5f);
+            yield return ProbeShots(p, $"m{mi + 1}_silah_{who}_kosu", new[] { 0f, 0.25f });
+            p.forcedDir = null; yield return new WaitForSeconds(0.4f);
+            p.transform.position = ppos; p.unit.Face(fwd, 1f, 999f);
+            p.forcedKeepFacing = true; p.forcedDir = -fwd; yield return new WaitForSeconds(0.5f);
+            yield return ProbeShots(p, $"m{mi + 1}_silah_{who}_geri", new[] { 0f });
+            p.forcedDir = home; yield return new WaitForSeconds(0.5f);
+            yield return ProbeShots(p, $"m{mi + 1}_silah_{who}_yana", new[] { 0f });
+            p.forcedDir = null; p.forcedKeepFacing = false; yield return new WaitForSeconds(0.4f);
+            p.Jump(); yield return ProbeShots(p, $"m{mi + 1}_silah_{who}_ziplama", new[] { 0.2f });
+            yield return new WaitForSeconds(1f);
+            p.unit.stunTime = 2.5f; yield return ProbeShots(p, $"m{mi + 1}_silah_{who}_sersem", new[] { 0.6f });
+            yield return new WaitForSeconds(2.2f);
+            // Geri al
+            Setup();
+            foreach (var g in guards) if (g != null) g.gameObject.SetActive(true);
+            p.brain = pb; e.brain = eb;
+            m.ui.SetHudVisible(true);
+            ArenaMatch.HoldClock = false;
+            if (m.player != null) ArenaCamera.I?.Follow(m.player.transform, false);
+            Note($"PROBE {who} done");
+        }
+
+        /// <summary>Eylem başladıktan sonra verilen anlarda iki açıdan (ön-sağ, arka-sol) karakter boyu yakın çekim.</summary>
+        IEnumerator ProbeShots(ArenaFighter f, string tag, float[] times)
+        {
+            var cam = ArenaCamera.I;
+            if (cam == null || f == null) yield break;
+            float t0 = Time.time;
+            for (int k = 0; k < times.Length; k++)
+            {
+                while (Time.time - t0 < times[k]) yield return null;
+                float h = f.unit.hpBarHeight;
+                var look = f.unit.Pos + Vector3.up * h * 0.5f;
+                int ai = 0;
+                foreach (var ang in new[] { 35f, 205f })
+                {
+                    var dir = Quaternion.Euler(0f, ang, 0f) * f.transform.forward;
+                    dir = (dir + Vector3.up * 0.3f).normalized;
+                    float want = h * 0.62f + 0.9f;   // Arena42: karakter kadrajda küçüktü, silah seçilmiyordu
+                    if (Physics.SphereCast(look, 0.25f, dir, out var hit, want, ArenaCamera.CollisionMask, QueryTriggerInteraction.Ignore)) want = Mathf.Max(1.2f, hit.distance - 0.2f);
+                    var pos = look + dir * want;
+                    cam.Inspect(pos, pos, look);
+                    yield return null; yield return null;
+                    Shot($"{tag}_{k}{(ai == 0 ? "a" : "b")}");
+                    yield return new WaitForEndOfFrame();
+                    ai++;
+                }
+            }
+        }
+
+        IEnumerator HandCloseUp(ArenaFighter f, string tag, bool rightSide)
+        {
+            var cam = ArenaCamera.I;
+            if (cam == null || f == null || f.unit.rig == null) yield break;
+            var hand = Models.FindDeep(f.transform, rightSide ? "mixamorig:RightHand" : "mixamorig:LeftHand");
+            if (hand == null) yield break;
+            float h = f.unit.hpBarHeight;
+            var look = hand.position;
+            var side = (rightSide ? f.transform.right : -f.transform.right) + f.transform.forward * 0.8f;
+            var dir = (side.normalized + Vector3.up * 0.25f).normalized;
+            float want = Mathf.Max(0.9f, h * 0.38f);
+            if (Physics.SphereCast(look, 0.15f, dir, out var hit, want, ArenaCamera.CollisionMask, QueryTriggerInteraction.Collide)) want = Mathf.Max(0.5f, hit.distance - 0.1f);
+            var pos = look + dir * want;
+            cam.Inspect(pos, pos, look);
+            yield return null; yield return null;
+            Shot(tag);
+            yield return new WaitForEndOfFrame();
+            yield return null;
+            if (m.player != null) cam.Follow(m.player.transform, false);
         }
 
         IEnumerator Overview(string tag)
@@ -399,6 +647,7 @@ namespace KediSovalye.PvP
             foreach (var kv in pairWins) Note($"   pair {kv.Key} = {kv.Value}");
             if (Tune) { PlayerPrefs.SetString(ChampInfo.TuneKey, ChampInfo.TuneString()); PlayerPrefs.Save(); Note("TUNE -> " + ChampInfo.TuneString()); }
             Note($"escapes={escapes}");
+            Note($"hitches={hitchCount}");
         }
     }
 }

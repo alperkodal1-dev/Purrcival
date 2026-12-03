@@ -60,6 +60,7 @@ namespace KediSovalye
         {
             Time.timeScale = Speed; ShowTitle();
             if (ArenaLaunch) StartArena();
+            else if (TitleProbe.Enabled) gameObject.AddComponent<TitleProbe>();
         }
 
         void Update()
@@ -111,13 +112,92 @@ namespace KediSovalye
         public void PlayStory()
         {
             if (storyStarting) return;
-            if (titleStage != null && state == State.Title) StartCoroutine(StoryIntroCo());
+            if (titleStage != null && state == State.Title && titleChamp != null) StartCoroutine(ChampionStoryCo());
+            else if (titleStage != null && state == State.Title) StartCoroutine(StoryIntroCo());
             else if (SaveSystem.HasProgress) Continue();
             else NewGame();
         }
 
         bool storyStarting;
         TitleKnight titleAldric;
+        GameObject titleHeroGo;
+        TitleChampion titleChamp;
+        Vector3 titleCamCenter; float titleCamDist, titleCamPitch;
+
+        /// <summary>
+        /// Giriş ekranı (kullanıcı 3.12): seçilen şampiyon sahnede tek başına kalır (Purrcival ile Aldric gizlenir), kamera ona
+        /// döner ve şampiyon gösteriş klibini oynar. Klip bitince döner (menü bundan sonra belirir).
+        /// </summary>
+        public IEnumerator ShowcaseChampion(KediSovalye.PvP.Champion c)
+        {
+            if (titleStage == null) yield break;
+            if (titleHeroGo != null) titleHeroGo.SetActive(false);
+            if (titleAldric != null) titleAldric.gameObject.SetActive(false);
+            if (titleChamp != null) Destroy(titleChamp.gameObject);
+            var T = titleStage.transform;
+            var pos = T.position + new Vector3(0.6f, 0.4f, 0.2f);
+            titleChamp = TitleChampion.Spawn(T, pos, 180f + 10f, c);   // kameraya (−z) dönük, hafif yan
+            float h = titleChamp.height;
+            CameraRig.I.Showcase(pos + Vector3.up * (h * 0.52f), 2.0f + h * 1.15f, 4f);
+            float t = 0f; bool cleared = false;
+            while (titleChamp != null && !titleChamp.done && t < 5f)
+            {
+                t += Time.unscaledDeltaTime;
+                if (!cleared && t > 0.5f) { cleared = true; HideTitleOccluders(); }
+                yield return null;
+            }
+            if (!cleared) HideTitleOccluders();
+        }
+
+        /// <summary>Vitrinde kamera ile şampiyon arasındaki dekor (kaya, mezar taşı) gizlenir (Arena58: Hunter'ı kaya kapatıyordu).</summary>
+        readonly System.Collections.Generic.List<Renderer> titleHidden = new System.Collections.Generic.List<Renderer>();
+        void HideTitleOccluders()
+        {
+            var cam = Camera.main;
+            if (cam == null || titleChamp == null || titleStage == null) return;
+            var target = titleChamp.transform.position + Vector3.up * titleChamp.height * 0.5f;
+            var from = cam.transform.position;
+            float dist = Vector3.Distance(from, target);
+            foreach (var r in titleStage.GetComponentsInChildren<Renderer>())
+            {
+                if (!r.enabled || r.transform.IsChildOf(titleChamp.transform) || r is ParticleSystemRenderer) continue;
+                bool hit = false;
+                // Merkez ve üç yan ışın (gövdenin üst/alt/yanları) — iri kayanın kenarı da yakalanır
+                foreach (var off in new[] { Vector3.zero, Vector3.up * titleChamp.height * 0.4f, Vector3.down * titleChamp.height * 0.4f, cam.transform.right * titleChamp.height * 0.3f, -cam.transform.right * titleChamp.height * 0.3f })
+                {
+                    var dir = (target + off) - from;
+                    if (r.bounds.IntersectRay(new Ray(from, dir.normalized), out float d) && d < dist - titleChamp.height * 0.35f && !r.bounds.Contains(target)) { hit = true; break; }
+                }
+                if (hit) { r.enabled = false; titleHidden.Add(r); }
+            }
+        }
+
+        /// <summary>"Change champion": vitrindeki şampiyon kalkar, Purrcival ile Aldric geri gelir, kamera eski yerine.</summary>
+        public void ResetTitleChampions()
+        {
+            if (titleChamp != null) Destroy(titleChamp.gameObject);
+            titleChamp = null;
+            foreach (var r in titleHidden) if (r != null) r.enabled = true;
+            titleHidden.Clear();
+            if (titleHeroGo != null) titleHeroGo.SetActive(true);
+            if (titleAldric != null) titleAldric.gameObject.SetActive(true);
+            if (titleStage != null) CameraRig.I.Showcase(titleCamCenter, titleCamDist, titleCamPitch);
+        }
+
+        /// <summary>Şampiyon seçiliyken Story Mode: menü kaybolur, kamera yaklaşır, karartma, bölüm.</summary>
+        IEnumerator ChampionStoryCo()
+        {
+            storyStarting = true;
+            StartCoroutine(UI.I.HideTitleMenu());
+            var cam = CameraRig.I;
+            float d0 = cam.distance;
+            for (float t = 0; t < 1.2f; t += Time.unscaledDeltaTime) { cam.distance = Mathf.Lerp(d0, d0 * 0.85f, KS.EaseInOut(t / 1.2f)); yield return null; }
+            yield return UI.I.FadeTo(1f, 0.45f);
+            storyStarting = false;
+            UI.I.StartCoroutine(UI.I.FadeTo(0f, 0.5f));
+            if (SaveSystem.HasProgress) Continue();
+            else NewGame();
+        }
         TitleCape titleCape;
 
         /// <summary>Story Mode'a basınca: menü kaybolur, kamera yaklaşır, Aldric kılıcını kaldırır, Purrcival savurur, sonra bölüm.</summary>
@@ -184,6 +264,7 @@ namespace KediSovalye
             heroGo.transform.rotation = Quaternion.Euler(0, YawTo(heroGo.transform.position) + 6f, 0);
             Models.CatKnight(heroGo.transform, new Models.CatOpts { swordId = SaveSystem.Data.equipped });
             titleCape = heroGo.AddComponent<TitleCape>();
+            titleHeroGo = heroGo; titleChamp = null;
             // Aldric: yanında ayakta, ciddi duruş, kızıl gözleri kameraya kilitli
             var aldGo = new GameObject("TitleAldric");
             aldGo.transform.SetParent(T, false);
@@ -211,6 +292,7 @@ namespace KediSovalye
             key.type = LightType.Point; key.range = 14; key.intensity = 2.1f; key.color = KS.Hex("d6e2ff");   // ay ışığı (sıcak ışık zırhı turuncuya boyuyordu)
             CameraRig.I.target = null;
             CameraRig.I.Showcase(camCenter, camDist, camPitch);
+            titleCamCenter = camCenter; titleCamDist = camDist; titleCamPitch = camPitch;
             // Ayakları zemine oturt (havada süzülmesinler): poz oturduktan sonra bir kare bekle
             StartCoroutine(SnapFeetLater(new[] { heroGo.transform, aldGo.transform }, dio));
         }

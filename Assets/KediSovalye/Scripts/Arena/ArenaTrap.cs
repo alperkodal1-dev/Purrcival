@@ -19,7 +19,7 @@ namespace KediSovalye.PvP
             var tr = go.AddComponent<ArenaTrap>();
             tr.owner = owner;
             tr.ringMat = Mat.FxAdd(new Color(Ice.r, Ice.g, Ice.b, 0.9f));
-            KS.Part(go.transform, MeshGen.Ring(Radius * 0.85f, Radius, 48), tr.ringMat, Vector3.zero, Vector3.one, new Vector3(90, 0, 0), shadows: false);
+            KS.Part(go.transform, MeshGen.Ring(Radius * 0.85f, Radius, 48), tr.ringMat, Vector3.zero, Vector3.one, Vector3.zero, shadows: false);
             // Kapan dişleri: altı küçük buz sivrisi
             var spike = Mat.FxAdd(new Color(0.7f, 0.95f, 1f, 0.7f));
             for (int i = 0; i < 6; i++)
@@ -52,6 +52,7 @@ namespace KediSovalye.PvP
             f.Root(Freeze);   // buz görseli
             FloatingText.Show(f.unit.Pos + Vector3.up * (f.unit.hpBarHeight + 0.6f), "FREEZING TRAP!", Ice, 1.2f);
             Fx.Shockwave(transform.position, Ice, 2.4f, 0.35f);
+            ArenaFighter.Vfx("a_snowhit", f.unit.Pos + Vector3.up * 1f, 0.9f, 1.5f);
             Fx.Burst(f.unit.Pos + Vector3.up * 1f, Ice, 50, 3f, 0.3f, 0.8f, -0.2f, true, 0.6f);
             AudioFX.Play("crit", 0.7f, 0.2f);
             if (owner.match != null && (owner.isPlayer || f.isPlayer)) owner.match.ui?.Toast(f.isPlayer ? "You stepped into a Freezing Trap!" : "Freezing Trap caught " + f.displayName + "!", Ice);

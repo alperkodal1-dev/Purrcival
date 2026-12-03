@@ -34,6 +34,10 @@ namespace KediSovalye.PvP
 
         public bool ControlEnabled => phase == Phase.Prep || phase == Phase.Fight;
         public bool FightOn => phase == Phase.Fight;
+        /// <summary>Bot (silah incelemesi): tur saati durur.</summary>
+        public static bool HoldClock;
+        static int arenaTrack = -1;
+        public static string[] ForceMaps; static int forceMapIdx;
         public float PrepElapsed { get; private set; }
         public float PrepLength { get; private set; }
         public float FightTime { get; private set; }
@@ -134,6 +138,12 @@ namespace KediSovalye.PvP
             var d = ArenaSave.Data;
             int idx;
             do idx = Random.Range(0, ArenaMaps.All.Length); while (ArenaMaps.All.Length > 1 && idx == d.lastMap);
+            // Bot: harita sırası zorlanabilir (-arenaMaps frostpeak,gnawrath,...): yeni düzenler ilk koşuda görülsün
+            if (ForceMaps != null && ForceMaps.Length > 0)
+            {
+                string want = ForceMaps[forceMapIdx++ % ForceMaps.Length];
+                for (int i = 0; i < ArenaMaps.All.Length; i++) if (ArenaMaps.All[i].id == want) { idx = i; break; }
+            }
             d.lastMap = idx; ArenaSave.Save();
             map = ArenaMaps.All[idx];
             ui.ShowLoading(map);
@@ -224,7 +234,9 @@ namespace KediSovalye.PvP
             layout.gateSouth.Open(); layout.gateNorth.Open();
             phase = Phase.Fight;
             FightTime = 0f;
-            AudioFX.PlayMusic("boss");
+            // Gerilimli, davullu arena müziği (her tur sıradaki parça; aynı parça art arda gelmez)
+            arenaTrack = (arenaTrack + 1 + Random.Range(0, AudioFX.ArenaThemes.Length - 1)) % AudioFX.ArenaThemes.Length;
+            AudioFX.PlayMusic(AudioFX.ArenaThemes[arenaTrack]);
             ui.Banner("FIGHT!", 1.4f);
             ui.RaidWarning("The Arena battle has begun!  A Moonstone Guardian rises in each half — slay yours first for Brute's Might!");
             AudioFX.Play("roar", 0.6f, 0);
@@ -235,7 +247,7 @@ namespace KediSovalye.PvP
             float firstClear = -1f, hiddenFor = 0f;
             while (!player.unit.Dead && !enemy.unit.Dead && FightTime < RoundLimit)
             {
-                FightTime += Time.deltaTime;
+                if (!HoldClock) FightTime += Time.deltaTime;   // bot silah incelemesi sırasında tur süresi akmaz
                 // Moon Sight (kullanıcı, 5.12): biri 45 sn kesintisiz gizli kalırsa iki yanda birer küre belirir; alan gizliyi görür.
                 // Küre alınınca ya da gizli açığa çıkınca sayaç sıfırlanır; tekrar 45 sn saklanırsa yine çıkar.
                 if (player.unit.stealthed || enemy.unit.stealthed) hiddenFor += Time.deltaTime; else hiddenFor = 0f;
@@ -289,7 +301,9 @@ namespace KediSovalye.PvP
             GameManager.I?.SetState(GameManager.State.Menu);
             var d = ArenaSave.Data;
             int oldRating = d.rating, oldRank = ArenaRanks.IndexOf(d.bestRating);
-            int delta = ArenaRewards.RatingDelta(d.rating, enemyRating, won);
+            d.winStreak = won ? d.winStreak + 1 : 0;
+            d.bestStreak = Mathf.Max(d.bestStreak, d.winStreak);
+            int delta = ArenaRewards.RatingDelta(d.rating, enemyRating, won, d.winStreak);
             int coins = ArenaRewards.Coins(won, PlayerWins);
             d.rating = Mathf.Max(0, d.rating + delta);
             d.bestRating = Mathf.Max(d.bestRating, d.rating);
@@ -322,13 +336,13 @@ namespace KediSovalye.PvP
             // arasındaki açık alanda (kapıdan ~%60 uzak), altında parlayan işaret dairesi
             float gd = KS.FlatDist(gp, layout.center);
             var home = World.Resolve(gp + (layout.center - gp).Flat().normalized * Mathf.Min(14f, gd * 0.6f), 1.4f);
-            var mark = KS.Part(actors, MeshGen.Ring(2.6f, 3.0f, 64), Mat.FxAdd(new Color(0.65f, 0.8f, 1f, 0.75f)), home + Vector3.up * 0.06f, Vector3.one, new Vector3(90, 0, 0), shadows: false, name: "guardianIsareti");
-            KS.Part(mark.transform, MeshGen.Ring(0f, 2.6f, 64, true), Mat.FxAdd(new Color(0.4f, 0.55f, 1f, 0.12f)), Vector3.zero, Vector3.one, Vector3.zero, shadows: false);
+            // Köprülü harita: kapıdan ortaya giden eksende köprü rampası var → Guardian rampanın yanına (nokta simetrik)
+            if (layout.bridge) home = World.Resolve(home + Vector3.right * (side < 0 ? 8.5f : -8.5f), 1.4f);
+            // Arena48 bot/kullanıcı: Guardian altındaki işaret halkası + dolgu yarım kubbe gibi görünüyordu ("karakterin ortasındaki halka") → kaldırıldı
             var entries = new[] { home };
             // Kullanıcı (5.12): fareler kaldırıldı — her tarafta yalnız Guardian (eski Brute'un mekanikleriyle). İlk kesen buff'ı alır.
             var gmi = ArenaMinion.Spawn(true, entries[0], home, side, actors, this);
             minions.Add(gmi);
-            mark.transform.SetParent(gmi.transform, true);   // Guardian ölünce/kaybolunca işaret de gider
         }
 
         bool PackCleared(int side)

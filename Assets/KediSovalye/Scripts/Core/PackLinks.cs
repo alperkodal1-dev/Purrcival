@@ -55,7 +55,10 @@ namespace KediSovalye
             "ground_hit", "poof", "smoke_bomb", "shield", "teleport", "boss_enter",
             // Unity Particle Pack (gerçekçi): sadece ortam — meşale/kamp ateşi/büyük alev, ateş böcekleri, toz, sis, buhar
             "torch_flame", "campfire", "big_fire", "fireflies", "dust_motes", "ground_fog", "steam" };   // dışarıda: dash/death/slam (ekranı kaplayan dev duman)
-        public static GameObject Effect(string key) { if (!UseEffects && !AllowedEffects.Contains(key)) return null; var p = I; if (p == null) return null; foreach (var l in p.effects) if (l.key == key && l.prefab) return l.prefab; return null; }
+        // Arena büyüleri (kullanıcı 5.12: "WC3 tarzı buz/ateş/yıldırım/zehir/kılıç darbesi/ışınlanma"): Hovl + JMO paket
+        // efektleri; "a_" (arena için eklenen Hovl), "g_" (galeride seçilen) anahtarları ve hücum kesiği her zaman açık
+        static bool ArenaKey(string key) => key.StartsWith("a_") || key.StartsWith("g_") || key == "charge_slash";
+        public static GameObject Effect(string key) { if (!UseEffects && !AllowedEffects.Contains(key) && !ArenaKey(key)) return null; var p = I; if (p == null) return null; foreach (var l in p.effects) if (l.key == key && l.prefab) return l.prefab; return null; }
     }
 
     /// <summary>Paket efekti oynat (yoksa false döner, çağıran kendi efektini kullanır).</summary>
@@ -71,6 +74,18 @@ namespace KediSovalye
             foreach (var ps in go.GetComponentsInChildren<ParticleSystem>()) { var m = ps.main; m.scalingMode = ParticleSystemScalingMode.Hierarchy; }
             Object.Destroy(go, life);
             return true;
+        }
+
+        /// <summary>Yönlü paket efekti (kılıç kesiği vb. karakterin baktığı yöne). Yoksa null.</summary>
+        public static GameObject SpawnRot(string key, Vector3 pos, Quaternion rot, float scale = 1f, float life = 2f)
+        {
+            var pf = PackLinks.Effect(key);
+            if (pf == null) return null;
+            var go = Object.Instantiate(pf, pos, rot * pf.transform.rotation);
+            go.transform.localScale *= scale;
+            foreach (var ps in go.GetComponentsInChildren<ParticleSystem>()) { var m = ps.main; m.scalingMode = ParticleSystemScalingMode.Hierarchy; }
+            Object.Destroy(go, life);
+            return go;
         }
 
         /// <summary>

@@ -134,6 +134,13 @@ namespace KediSovalye.PvP
         }
         float lastManual = -99f;
 
+        /// <summary>Bot "fare" kamerası (-arenaPro): sağ tık sürükleyen oyuncu gibi yaw/pitch/zoom verir; otomatik arkaya dönme devre dışı kalır.</summary>
+        public void BotLook(float newYaw, float newPitch, float newZoom)
+        {
+            yaw = newYaw; pitch = Mathf.Clamp(newPitch, -5f, 55f); zoom = Mathf.Clamp(newZoom, 2.5f, zoomMax);
+            lastManual = Time.unscaledTime;
+        }
+
         /// <summary>Tıklama mı (sürükleme değil)? ArenaFighter hedef seçimi/yürüme için bırakma anında sorar.</summary>
         public bool WasClick(int button) => Input.GetMouseButtonUp(button) && dragDist <= 6f;
 

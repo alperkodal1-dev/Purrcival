@@ -53,7 +53,11 @@ namespace KediSovalye
             // Bekleme klibinin ilk karelerinde ölçülür, el soketine göre sabitlenir (her klipte el ile birlikte döner).
             var rHand = Models.FindDeep(transform, "mixamorig:RightHand");
             var home = rig.WeaponHomeT;
-            if (rHand != null && home != null)
+            // Arena45 bot (3.12): arenada Aldric kılıcı sırtında (sakin mod) doğuyor; eller kabzada değilken ölçülen yön
+            // rastgeleydi → kılıç bütün maç boyunca yana/aşağı bakıyordu. Kılıç sırttayken ya da bir eylem oynarken ölçülmez,
+            // Models'teki Blender ölçümlü kabza ekseni kalır.
+            bool canMeasure = !rig.sheathed && rig.action == "" && rig.animSpeed01 < 0.2f;
+            if (canMeasure && rHand != null && home != null)
             {
                 var g = lH.position - rHand.position;
                 float span = g.magnitude, body = Mathf.Max(0.5f, GetComponentInParent<Unit>() != null ? GetComponentInParent<Unit>().hpBarHeight : 3f);

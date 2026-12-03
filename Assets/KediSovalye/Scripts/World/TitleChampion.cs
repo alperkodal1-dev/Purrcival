@@ -1,0 +1,71 @@
+using System.Collections;
+using UnityEngine;
+using UnityEngine.Playables;
+using KediSovalye.PvP;
+
+namespace KediSovalye
+{
+    /// <summary>
+    /// Giriş ekranı vitrini (kullanıcı 3.12): oyuncu bir şampiyon seçince sahnede yalnız o kalır ve kendine özel bir
+    /// gösteriş klibi oynar (Mixamo "Title*" klibi varsa o, yoksa karakterin en karakteristik klibi), sonra bekleme duruşuna döner.
+    /// Silahı kuşanılı arena silahıdır (efsanevi ise parıltısıyla).
+    /// </summary>
+    public class TitleChampion : MonoBehaviour
+    {
+        public Champion champ;
+        public bool done;
+        public float height;
+        Rig rig;
+        PlayableGraph graph;
+
+        /// <summary>Gösteriş klibi: önce özel (Mixamo'dan "TitleShow"), yoksa yedek. Anahtarlar klip adında aranır.</summary>
+        static (string fbx, string[] keys) Signature(Champion c) => c switch
+        {
+            Champion.Rogue => ("CatRogue", new[] { "titleshow", "victory", "spin" }),
+            Champion.Warrior => ("Aldric", new[] { "titleshow", "titleraise", "fidgetpose" }),
+            Champion.Hunter => ("Hunter_Gnasher", new[] { "titleshow", "attack2", "attack" }),
+            _ => ("Warlock_RatKing", new[] { "titleshow", "area", "channel" }),
+        };
+
+        public static TitleChampion Spawn(Transform parent, Vector3 pos, float yaw, Champion c)
+        {
+            var go = new GameObject("TitleChampion_" + c);
+            go.transform.SetParent(parent, true);
+            go.transform.SetPositionAndRotation(pos, Quaternion.Euler(0, yaw, 0));
+            var t = go.AddComponent<TitleChampion>();
+            t.champ = c;
+            t.height = ArenaModelPreview.Height(c);
+            t.rig = ArenaModelPreview.BuildChampion(go.transform, c, ArenaShop.Equipped(ChampInfo.Key(c)));
+            // Gece sahnesinde şampiyon karanlıkta kalıyordu (Arena58): önden sıcak ana ışık, arkadan sınıf renginde kenar ışığı
+            float h = t.height;
+            void L(Vector3 local, Color col, float inten, float range)
+            {
+                var l = new GameObject("vitrinIsik").AddComponent<Light>();
+                l.transform.SetParent(go.transform, false); l.transform.localPosition = local;
+                l.type = LightType.Point; l.color = col; l.intensity = inten; l.range = range; l.shadows = LightShadows.None;
+            }
+            L(new Vector3(-h * 0.5f, h * 0.9f, h * 0.9f), new Color(1f, 0.9f, 0.78f), 2.6f, h * 3.2f);       // ön-yan (kameraya dönük taraf: yerel +z)
+            var cc = ChampInfo.ClassColor(c);
+            L(new Vector3(h * 0.6f, h * 1.1f, -h * 0.8f), Color.Lerp(cc, Color.white, 0.35f), 3.2f, h * 3f);   // arka kenar
+            L(new Vector3(0f, h * 0.15f, h * 0.7f), new Color(0.7f, 0.75f, 1f), 0.9f, h * 2f);                 // alttan dolgu
+            return t;
+        }
+
+        IEnumerator Start()
+        {
+            yield return null; yield return null;   // bekleme duruşu otursun
+            var anim = rig != null ? rig.animator : GetComponentInChildren<Animator>();
+            var (fbx, keys) = Signature(champ);
+            float len = 0f;
+            foreach (var k in keys)
+                if (TitleClip.Play(this, anim, k, "Assets/KediSovalye/Resources/Models/" + fbx + ".fbx", out graph, loop: false)) { len = TitleClip.LastLength; break; }
+            AudioFX.Play(champ == Champion.Warlock ? "magic" : champ == Champion.Hunter ? "gate" : "swing", 0.55f, 0);
+            if (len > 0f) yield return new WaitForSeconds(Mathf.Min(len, 4.5f));
+            else yield return new WaitForSeconds(1.2f);
+            if (graph.IsValid()) graph.Destroy();   // animatör bekleme klibine döner (nefes)
+            done = true;
+        }
+
+        void OnDestroy() { if (graph.IsValid()) graph.Destroy(); }
+    }
+}

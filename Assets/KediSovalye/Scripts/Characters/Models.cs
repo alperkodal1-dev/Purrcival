@@ -262,10 +262,11 @@ namespace KediSovalye
         {
             if (d.flame.a > 0)
             {
-                var ps = Fx.Loop(root, new Vector3(0, 0.13f + d.bladeLength * 0.5f, 0), d.flame, 55, 0.5f, 0.22f, 0.55f, -0.6f, 0.05f, false, false);
-                var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Box; sh.scale = new Vector3(d.bladeWidth, d.bladeLength * 0.9f, 0.02f);
-                var ps2 = Fx.Loop(root, new Vector3(0, 0.13f + d.bladeLength * 0.5f, 0), Color.Lerp(d.flame, Color.white, 0.5f), 12, 0.9f, 0.08f, 0.9f, -0.5f, 0.05f, true, false);
-                var sh2 = ps2.shape; sh2.shapeType = ParticleSystemShapeType.Box; sh2.scale = new Vector3(d.bladeWidth * 1.5f, d.bladeLength, 0.05f);
+                float fy = 0.13f + d.bladeLength * 0.5f + d.fxShift, fl = d.bladeLength * d.fxLen;
+                var ps = Fx.Loop(root, new Vector3(0, fy, 0), d.flame, 55, 0.5f, 0.22f, 0.55f, -0.6f, 0.05f, false, false);
+                var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Box; sh.scale = new Vector3(d.bladeWidth, fl * 0.9f, 0.02f);
+                var ps2 = Fx.Loop(root, new Vector3(0, fy, 0), Color.Lerp(d.flame, Color.white, 0.5f), 12, 0.9f, 0.08f, 0.9f, -0.5f, 0.05f, true, false);
+                var sh2 = ps2.shape; sh2.shapeType = ParticleSystemShapeType.Box; sh2.scale = new Vector3(d.bladeWidth * 1.5f, fl, 0.05f);
             }
             if (d.glow.maxColorComponent > 0.5f)
             {
@@ -482,7 +483,9 @@ namespace KediSovalye
         public const float CatBackGap = 0.25f;      // kedinin sırt hançeri ile sırt arası (m)
         public const float AldricCapeGap = 0.24f;   // sırt soketi ile pelerin arası (m)
         public const float AldricSwordScale = 1.15f;   // Aldric'in boyuna göre (1.55 fazla iriydi, garip tutuyordu)
-        public static SwordDef AldricSword => new SwordDef { id = "aldric", bladeColor = KS.Hex("ffb070"), glow = KS.Hex("ff3a00") * 2.0f, guardColor = Pal.Gold, bladeLength = 1.35f, flame = KS.Hex("ff5a14") };
+        // Kullanıcı (3.12): Aldric'in kılıcı Tripo lav kılıcı (Resources/Models/Sword_aldric.glb). Modelde ağız boyun ~%50'si, balçak iri →
+        // toplam boy büyütüldü (1.67 → 1.92 m model, ×1.15), alev yalnız ağız boyunca.
+        public static SwordDef AldricSword => new SwordDef { id = "aldric", bladeColor = KS.Hex("ffb070"), glow = KS.Hex("ff3a00") * 2.0f, guardColor = Pal.Gold, bladeLength = 1.6f, flame = KS.Hex("ff5a14"), fxShift = 0.26f, fxLen = 0.62f };
 
         public static Rig Arslan(Transform parent)
         {
@@ -997,6 +1000,15 @@ namespace KediSovalye
                     mat.SetTexture("_BumpMap", normal);
                     mat.SetFloat("_BumpScale", 1f);
                     mat.EnableKeyword("_NORMALMAP");
+                }
+                // Işıma dokusu (ör. Aldric'in lav kılıcının çatlakları): varsa parlar
+                var emis = Resources.Load<Texture2D>("Models/Tex/" + name + "_Emission");
+                if (emis != null)
+                {
+                    mat.SetTexture("_EmissionMap", emis);
+                    mat.SetColor("_EmissionColor", Color.white * 2.2f);
+                    mat.EnableKeyword("_EMISSION");
+                    mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
                 }
                 mat.name = "KS_" + name;
                 charMats[name] = mat;

@@ -16,8 +16,9 @@ namespace KediSovalye.PvP
         public int moonCoins;
         public string champion = "rogue";            // "rogue" (Purrcival) | "warrior" (Aldric)
         public List<string> owned = new List<string>();
-        public string rogueWeapon = "", warriorWeapon = "";
+        public string rogueWeapon = "", warriorWeapon = "", hunterWeapon = "", warlockWeapon = "";
         public int lastMap = -1;
+        public int winStreak, bestStreak;            // üst üste galibiyet (puan bonusu, kullanıcı 3.12)
     }
 
     public static class ArenaSave
@@ -82,8 +83,10 @@ namespace KediSovalye.PvP
     {
         public string id, name, champion, lore;
         public int rankIndex, price;
+        public int minRating;          // Ranked Market (kullanıcı 3.12): efsanevi silahlar Wrathful Gladiator + 2800 puan ister
         public float dmgPct;
         public Color color;
+        public bool Legendary => rankIndex >= ArenaRanks.All.Length - 1;
     }
 
     public static class ArenaShop
@@ -98,15 +101,22 @@ namespace KediSovalye.PvP
                 lore = "When the moon swallowed the sun, a rogue stole its shadow and bound it in steel." },
             new ArenaWeapon { id = "emberclaw_fangs", champion = "rogue", name = "Emberclaw Fangs", rankIndex = 3, price = 1000, dmgPct = 0.08f, color = KS.Hex("ff6a1a"),
                 lore = "Quenched in the forge-heart of the badger kings. They still smoulder after every kill." },
-            new ArenaWeapon { id = "gladiator_moonfangs", champion = "rogue", name = "Wrathful Gladiator's Moonfangs", rankIndex = 6, price = 1500, dmgPct = 0.10f, color = KS.Hex("ffd36b"),
-                lore = "Awarded only to those whose name is carved on the Moonfall wall." },
+            // Efsanevi: her sınıfa tek silah (Rogue'da çift hançer), yalnız Ranked Market'te, Wrathful Gladiator + 2800 puan
+            new ArenaWeapon { id = "gladiator_moonfangs", champion = "rogue", name = "Wrathful Gladiator's Moonfangs", rankIndex = 6, minRating = LegendaryRating, price = 2500, dmgPct = 0.10f, color = KS.Hex("ffd36b"),
+                lore = "A matched pair, awarded only to those whose name is carved on the Moonfall wall." },
             new ArenaWeapon { id = "lunar_greatblade", champion = "warrior", name = "Lunar Greatblade", rankIndex = 2, price = 350, dmgPct = 0.04f, color = KS.Hex("8fd0ff"),
                 lore = "A great sword quenched in the moon well of the old temple." },
             new ArenaWeapon { id = "eclipse_reaver", champion = "warrior", name = "Eclipse Reaver", rankIndex = 3, price = 700, dmgPct = 0.07f, color = KS.Hex("b77bff"),
                 lore = "Its swing leaves a ring of darkness, like the moon crossing the sun." },
-            new ArenaWeapon { id = "gladiator_moonbrand", champion = "warrior", name = "Wrathful Gladiator's Moonbrand", rankIndex = 6, price = 1500, dmgPct = 0.10f, color = KS.Hex("ffd36b"),
+            new ArenaWeapon { id = "gladiator_moonbrand", champion = "warrior", name = "Wrathful Gladiator's Moonbrand", rankIndex = 6, minRating = LegendaryRating, price = 2500, dmgPct = 0.10f, color = KS.Hex("ffd36b"),
                 lore = "The brand of the arena's champion. Lions bow to whoever lifts it." },
+            new ArenaWeapon { id = "gladiator_thunderbore", champion = "hunter", name = "Wrathful Gladiator's Thunderbore", rankIndex = 6, minRating = LegendaryRating, price = 2500, dmgPct = 0.10f, color = KS.Hex("ff7a2a"),
+                lore = "Its barrel was bored by lightning. Every shot rolls across the arena like a storm." },
+            new ArenaWeapon { id = "gladiator_grimscepter", champion = "warlock", name = "Wrathful Gladiator's Grimscepter", rankIndex = 6, minRating = LegendaryRating, price = 2500, dmgPct = 0.10f, color = KS.Hex("b46bff"),
+                lore = "The skull atop it still whispers the names of every champion it has broken." },
         };
+
+        public const int LegendaryRating = 2800;
 
         public static ArenaWeapon Get(string id)
         {
@@ -118,15 +128,17 @@ namespace KediSovalye.PvP
         public static ArenaWeapon Equipped(string champion)
         {
             var d = ArenaSave.Data;
-            return Get(champion == "rogue" ? d.rogueWeapon : d.warriorWeapon);
+            return Get(champion == "rogue" ? d.rogueWeapon : champion == "warrior" ? d.warriorWeapon : champion == "hunter" ? d.hunterWeapon : d.warlockWeapon);
         }
 
         public static bool Owns(string id) => ArenaSave.Data.owned.Contains(id);
         /// <summary>Kullanıcı 4.12: şimdilik silahlar yalnız Ay Sikkesiyle alınır (unvan kilidi kapalı; rankIndex ileride).</summary>
         public static bool RankLocks = false;
         /// <summary>Wrathful silahları (efsanevi, en üst unvan) daima unvan ister; diğerleri yalnız sikke.</summary>
-        public static bool RankGated(ArenaWeapon w) => RankLocks || w.rankIndex >= ArenaRanks.All.Length - 1;
-        public static bool Unlocked(ArenaWeapon w) => !RankGated(w) || ArenaRanks.BestIndex >= w.rankIndex;
+        public static bool RankGated(ArenaWeapon w) => RankLocks || w.Legendary;
+        public static bool RankOk(ArenaWeapon w) => !RankGated(w) || ArenaRanks.BestIndex >= w.rankIndex;
+        public static bool RatingOk(ArenaWeapon w) => ArenaSave.Data.rating >= w.minRating;
+        public static bool Unlocked(ArenaWeapon w) => RankOk(w) && RatingOk(w);
 
         /// <summary>Satın al (unvan ve sikke yetmeli). Başarılıysa kuşanır.</summary>
         public static bool Buy(ArenaWeapon w, out string reason)
@@ -134,7 +146,8 @@ namespace KediSovalye.PvP
             reason = null;
             var d = ArenaSave.Data;
             if (Owns(w.id)) { Equip(w); return true; }
-            if (!Unlocked(w)) { reason = "Requires rank: " + ArenaRanks.All[w.rankIndex].name; return false; }
+            if (!RankOk(w)) { reason = "Requires rank: " + ArenaRanks.All[w.rankIndex].name; return false; }
+            if (!RatingOk(w)) { reason = "Requires " + w.minRating + " arena rating"; return false; }
             if (d.moonCoins < w.price) { reason = "Not enough Moon Coins"; return false; }
             d.moonCoins -= w.price;
             d.owned.Add(w.id);
@@ -146,15 +159,27 @@ namespace KediSovalye.PvP
         public static void EquipDefault(string champion)
         {
             var d = ArenaSave.Data;
-            if (champion == "rogue") d.rogueWeapon = ""; else d.warriorWeapon = "";
+            Set(champion, "");
             ArenaSave.Save();
         }
 
         public static void Equip(ArenaWeapon w)
         {
             var d = ArenaSave.Data;
-            if (w.champion == "rogue") d.rogueWeapon = d.rogueWeapon == w.id ? "" : w.id;   // tekrar basınca çıkar
-            else d.warriorWeapon = d.warriorWeapon == w.id ? "" : w.id;
+            var cur = Equipped(w.champion);
+            Set(w.champion, cur != null && cur.id == w.id ? "" : w.id);   // tekrar basınca çıkar
+        }
+
+        static void Set(string champion, string id)
+        {
+            var d = ArenaSave.Data;
+            switch (champion)
+            {
+                case "rogue": d.rogueWeapon = id; break;
+                case "warrior": d.warriorWeapon = id; break;
+                case "hunter": d.hunterWeapon = id; break;
+                default: d.warlockWeapon = id; break;
+            }
             ArenaSave.Save();
         }
     }
@@ -162,12 +187,24 @@ namespace KediSovalye.PvP
     /// <summary>Maç sonucu: Elo puan değişimi + Ay Sikkesi.</summary>
     public static class ArenaRewards
     {
-        public static int RatingDelta(int mine, int theirs, bool won)
+        /// <summary>
+        /// Kullanıcı (3.12): her maçta 13–19 puan (rakip güçlüyse çok, zayıfsa az); üst üste galibiyette artar, 5. galibiyetten
+        /// itibaren 40. streak = bu galibiyetle birlikte üst üste kaçıncı (1 = seri yok). Mağlubiyet 13–19 düşürür, seriyi bozar.
+        /// </summary>
+        public const int MinGain = 13, MaxGain = 19, StreakGain = 40, StreakFull = 5;
+        public static int BaseGain(int mine, int theirs, bool won)
         {
-            float expected = 1f / (1f + Mathf.Pow(10f, (theirs - mine) / 400f));
-            const float K = 32f;
-            int delta = Mathf.RoundToInt(K * ((won ? 1f : 0f) - expected));
-            return won ? Mathf.Max(8, delta) : Mathf.Min(-6, delta);
+            float expected = 1f / (1f + Mathf.Pow(10f, (theirs - mine) / 400f));   // 0..1 (yüksek = ben favoriyim)
+            float k = won ? 1f - expected : expected;                               // sürpriz sonuç → çok puan
+            return Mathf.RoundToInt(Mathf.Lerp(MinGain, MaxGain, Mathf.Clamp01(0.5f + (k - 0.5f) * 3.5f)));   // eşit rakip → 16, ±70 puan farkı → ~13/19
+        }
+        public static int RatingDelta(int mine, int theirs, bool won, int streak = 1)
+        {
+            int b = BaseGain(mine, theirs, won);
+            if (!won) return -b;
+            if (streak >= StreakFull) return StreakGain;
+            if (streak <= 1) return b;
+            return Mathf.RoundToInt(Mathf.Lerp(b, StreakGain, (streak - 1) / (float)(StreakFull - 1)));
         }
 
         public static int Coins(bool won, int roundsWon) => won ? 40 + roundsWon * 10 : 12 + roundsWon * 6;

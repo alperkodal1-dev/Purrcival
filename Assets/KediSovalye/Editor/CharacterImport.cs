@@ -242,10 +242,10 @@ namespace KediSovalye.EditorTools
             if (idleCalm != null && idleClip != null) idle.motion = CalmBlend("IdleBlend", idleClip, idleCalm);
             sm.defaultState = idle;
             // Ana menü pozları (TitleStand, Kneel): geçişsiz durumlar; klip kontrolcüde bulunsun diye (mağaza derlemesinde de)
-            foreach (var key in new[] { "titlestand", "kneel", "titleraise" })
+            foreach (var key in new[] { "titlestand", "kneel", "titleraise", "titleshow" })
             {
                 var c = Find(clips, key);
-                if (c != null) sm.AddState(key == "kneel" ? "Kneel" : key == "titleraise" ? "TitleRaise" : "TitleStand").motion = c;
+                if (c != null) sm.AddState(key == "kneel" ? "Kneel" : key == "titleraise" ? "TitleRaise" : key == "titleshow" ? "TitleShow" : "TitleStand").motion = c;
             }
             if (runClip != null)
             {
@@ -325,6 +325,14 @@ namespace KediSovalye.EditorTools
             OneShot("Attack", "Attack", atkClip);
             OneShot("Cast", "Cast", castClip);
             OneShot("Spin", "Spin", spinClip);
+            // Sakin mod hareketleri (kullanıcı 5.12: savaş dışında silahla oyalanma, Mixamo "Great Sword Admiring Idle" vb.):
+            // "Fidget*" klipleri koddan (Rig.PlayState) çağrılır, bitince bekleme duruşuna döner; geçiş koşulu yok
+            foreach (var fc in clips.Where(x => x.name.ToLowerInvariant().Contains("fidget")))
+            {
+                string nm = fc.name.Contains("|") ? fc.name.Substring(fc.name.LastIndexOf('|') + 1) : fc.name;
+                var st = sm.AddState(nm); st.motion = fc;
+                var back = st.AddTransition(idle); back.hasExitTime = true; back.exitTime = 0.94f; back.duration = 0.3f;
+            }
             // Gizlilik yürüyüşü (kedi, Mixamo "Sneak Walk"): Sneak bool açık ve hareket ediyorken döngü
             var sneakClip = clips.FirstOrDefault(x => x.name.ToLowerInvariant().Contains("sneak"));
             if (sneakClip != null)

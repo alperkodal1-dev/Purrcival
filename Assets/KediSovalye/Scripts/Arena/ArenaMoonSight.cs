@@ -27,7 +27,7 @@ namespace KediSovalye.PvP
             s.orb = holder;
             if (!Props.Moonstone(holder, 1.1f, 2.2f))
                 KS.Part(holder, KS.Sphere, Mat.Lit(Col, 0.2f, 0.95f, Col * 2.5f), Vector3.zero, Vector3.one * 0.7f, shadows: false);
-            KS.Part(go.transform, MeshGen.Ring(1.0f, 1.25f, 48), Mat.FxAdd(new Color(Col.r, Col.g, Col.b, 0.8f)), Vector3.up * 0.06f, Vector3.one, new Vector3(90, 0, 0), shadows: false);
+            KS.Part(go.transform, MeshGen.Ring(1.0f, 1.25f, 48), Mat.FxAdd(new Color(Col.r, Col.g, Col.b, 0.8f)), Vector3.up * 0.06f, Vector3.one, Vector3.zero, shadows: false);
             Fx.Loop(go.transform, Vector3.up * 1.3f, Col, 24, 0.5f, 0.2f, 1.2f, -0.3f, 0.6f, true, true);
             var l = new GameObject("isik").AddComponent<Light>(); l.transform.SetParent(go.transform, false); l.transform.localPosition = Vector3.up * 1.5f;
             l.type = LightType.Point; l.color = Col; l.range = 7f; l.intensity = 2.2f; l.shadows = LightShadows.None;

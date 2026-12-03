@@ -16,6 +16,8 @@ namespace KediSovalye.PvP
         Vector3 lastKnown; float lastSeenT = -99f;
         float retreatUntil, hiddenSince = -1f, stalkSince = -1f;
         bool holdKeep;
+        /// <summary>Bot "e-sporcu" modu (-arenaPro, 3.12): zıplama sıklığı çarpanı ve hareket hâlinde strafe-zıplama.</summary>
+        public float jumpMul = 1f; public bool pro;
         public string state = "";   // bot teşhisi: son karar            // holdDir yönünde yürürken yüz rakipte kalsın (WoW strafe: rakibin etrafında dönme)
         float dustComboUntil;     // Ay Tozu → arkaya geç → Moon Execution açılışı
         int patrolIdx;
@@ -46,6 +48,8 @@ namespace KediSovalye.PvP
             think -= dt;
             if (think > 0f) return;
             think = React * Random.Range(0.8f, 1.2f);
+            // E-sporcu: savaşta hareket ederken (yaklaşma, kaçış, etrafında dönme) bunny-hop / strafe-zıplama
+            if (pro && m.FightOn && !me.castingSpell && !me.Airborne && (me.wantDir.sqrMagnitude > 0.25f || me.moveTarget.HasValue || me.chase) && Roll(0.16f)) me.Jump();
             holdDir = Vector3.zero; holdKeep = false;
 
             if (!m.FightOn) { state = "prep"; Prep(m); return; }
@@ -66,6 +70,13 @@ namespace KediSovalye.PvP
             // Kapılar açıldıysa odada oyalanma (kamp yok): önce dışarı
             var exitP = m.layout.RoomExit(me.unit.Pos);
             if (exitP.HasValue && m.FightOn) { state = "exitRoom"; me.target = null; me.moveTarget = exitP.Value; return; }
+            // Menzilli (Hunter/Warlock): rakip gizli değil ama arada duvar/sütun/oda kapısı var → yerinde durup "Not in line of sight"
+            // almak yerine rakibe doğru yürü (bot 64: Hunter–Warlock 240 sn kilitlendi, ikisi de kıpırdamadı)
+            if (visible && (me.champ == Champion.Hunter || me.champ == Champion.Warlock) && m.layout != null && m.layout.LineBlocked(me.unit.Pos, f.unit.Pos))
+            {
+                state = "los d=" + d.ToString("0"); me.target = null; me.moveTarget = f.unit.Pos;
+                return;
+            }
             if (CounterCast(m, f, visible, d)) { state = "counter"; return; }
             state = me.champ + (visible ? " vis" : " hid") + " d=" + d.ToString("0");
             switch (me.champ)
@@ -102,7 +113,7 @@ namespace KediSovalye.PvP
                 // WoW warrior: Charge yalnız rakip uzaklaşınca (yakındayken boşa harcanmaz) — kaçan rogue'u yakalar
                 if (d >= 8f && d <= 19f && me.Ready("charge") && Roll(0.6f + 0.35f * skill)) { me.CastId("charge"); return; }
                 // Kovalarken ara sıra zıplar (WoW oyuncu alışkanlığı)
-                if (d > 4f && d < 12f && Roll(0.03f)) me.Jump();
+                if (d > 4f && d < 12f && Roll(0.03f * jumpMul)) me.Jump();
                 if (d <= 3.8f)
                 {
                     bool stunned = f.unit.stunTime > 0.2f;
@@ -131,11 +142,18 @@ namespace KediSovalye.PvP
             if (real < 7f && Roll(0.3f * skill)) me.moveTarget = f.unit.Pos;
         }
 
+        /// <summary>Bu tur süresinden sonra rogue saklanma döngüsünü bırakır.</summary>
+        public const float LateFight = 110f;
+
         // ------------------------------------------------------------------ Rogue
         void Rogue(ArenaMatch m, ArenaFighter f, bool visible, float d)
         {
             var u = me.unit;
             float hp = u.hp / u.maxHp;
+            // Arena41-49 bot: Rogue turları 200-240 sn sürüyordu (saklan-toparlan döngüsü). Tur uzayınca (WoW'da sönümleme
+            // başlar) rogue kaçıp saklanmayı bırakır, gizlenmeden doğrudan dövüşür → tur bir sonuca gider.
+            bool late = m.FightTime > LateFight;
+            if (late) { retreatUntil = 0f; }
             // Donmuşsa Ay Adımı kökü kırar (menzilli rakibe yetiş)
             if (me.rootT > 0.5f && d > 4f && me.Ready("moonstep") && Roll(0.5f + 0.4f * skill)) { me.moveStepDir = (f.unit.Pos - u.Pos).Flat().normalized; me.CastId("moonstep"); return; }
             // Kaçınma (WoW): warrior ağır seri (Onslaught) / Tempest / Alev başlattıysa Ay Adımı ile yana-geriye yuvarlan
@@ -151,11 +169,11 @@ namespace KediSovalye.PvP
                 ((hp < 0.4f && !me.Ready("moonstep")) || (f.lockT > 1f && d < 5f && Roll(0.3f + 0.5f * skill))))
             {
                 me.CastId("dust");
-                if (hp < 0.6f) retreatUntil = Time.time + 9f;
+                if (hp < 0.6f && !late) retreatUntil = Time.time + 9f;
                 return;
             }
             // Kaçış: canı azsa Ay Adımı ile uzaklaş, sütunun arkasına saklan, gizlen, toparlan
-            if (!u.stealthed && hp < 0.28f && d < 7f && me.Ready("moonstep") && Time.time > retreatUntil)
+            if (!late && !u.stealthed && hp < 0.28f && d < 7f && me.Ready("moonstep") && Time.time > retreatUntil)
             {
                 me.moveStepDir = (u.Pos - f.unit.Pos).Flat().normalized;
                 me.CastId("moonstep");
@@ -164,14 +182,14 @@ namespace KediSovalye.PvP
             }
             // Gizlenip toparlanma kısa sürer (WoW: rogue gizlenip açılışla geri döner; sonsuza dek saklanmaz)
             if (u.stealthed) { if (hiddenSince < 0f) hiddenSince = Time.time; } else hiddenSince = -1f;
-            bool hideMore = u.stealthed && hp < 0.5f && Time.time - hiddenSince < Mathf.Lerp(9f, 5f, skill);
+            bool hideMore = !late && u.stealthed && hp < 0.5f && Time.time - hiddenSince < Mathf.Lerp(9f, 5f, skill);
             if (Time.time < retreatUntil || hideMore)
             {
                 var hide = HideSpot(m, f.unit.Pos);
                 me.target = null;
                 if (!u.stealthed && !me.InCombat && !me.FoeSeesMe() && me.Ready("stealth")) { me.CastId("stealth"); return; }
                 me.moveTarget = hide;
-                if (!u.stealthed && d < 6f && Roll(0.12f)) me.Jump();   // WoW: kaçarken zıplar
+                if (!u.stealthed && d < 6f && Roll(Mathf.Min(0.6f, 0.12f * jumpMul))) me.Jump();   // WoW: kaçarken zıplar
                 if (u.stealthed && (hp >= 0.7f || !hideMore)) retreatUntil = 0f;
                 return;
             }
@@ -213,14 +231,14 @@ namespace KediSovalye.PvP
                 return;
             }
             // Açıkta: dövüş
-            if (!me.InCombat && !me.FoeSeesMe() && me.Ready("stealth")) { me.CastId("stealth"); return; }
+            if (!late && !me.InCombat && !me.FoeSeesMe() && me.Ready("stealth")) { me.CastId("stealth"); return; }
             bool behindNow = Vector3.Angle(f.transform.forward.Flat(), (u.Pos - f.unit.Pos).Flat()) > 110f;
             // WoW stun-lock döngüsü (kullanıcı, 5.12): Pounce → sersemlik boyunca vur → sersemlik bitmeden Vanish → yeniden Pounce.
             // Vanish beklemedeyse: sersemlik biterken Ay Tozu (3 sn kör) → sütun arkasına kaç → gizlen → yeniden açılış.
             if (f.unit.stunTime > 0f && f.unit.stunTime < 0.6f && d < 6f && me.Ready("vanish") && Roll(0.6f + 0.4f * skill))
             { me.CastId("vanish"); return; }
             if (Time.time - me.lastPounceT < 7f && f.unit.stunTime <= 0f && visible && d < 9f && me.Ready("dust") && f.tempestT <= 0f && Roll(0.5f + 0.5f * skill))
-            { me.CastId("dust"); retreatUntil = Time.time + 6f; me.lastPounceT = -99f; return; }
+            { me.CastId("dust"); if (!late) retreatUntil = Time.time + 6f; me.lastPounceT = -99f; return; }
             // Ay Tozu kombosu (WoW Gouge → arkaya geç → açılış): rakip kör, rogue vurmadan arkasına geçer, toz bitmeden infaz
             if (Time.time < dustComboUntil && f.dustT > 0f)
             {
@@ -332,7 +350,7 @@ namespace KediSovalye.PvP
                 var c = m.layout.center; if (KS.FlatDist(u.Pos, c) > m.layout.ringR - 5f) away = (away + (c - u.Pos).Flat().normalized * 0.9f).normalized;   // duvara sıkışma
                 holdDir = away; me.wantDir = away;
                 if (me.Ready("powder") && Roll(0.4f)) me.CastId("powder");   // kaçarken anlık atış
-                if (Roll(0.05f)) me.Jump();
+                if (Roll(Mathf.Min(0.6f, 0.05f * jumpMul))) me.Jump();
                 return;
             }
             // (Eskiden yavaşlatılmamış rakipten de kaçıyordu: atış yapamıyordu. Kite yalnız CC sonrası.)
@@ -381,7 +399,7 @@ namespace KediSovalye.PvP
                 var away = (u.Pos - f.unit.Pos).Flat().normalized;
                 var c = m.layout.center; if (KS.FlatDist(u.Pos, c) > m.layout.ringR - 5f) away = (away + (c - u.Pos).Flat().normalized * 0.9f).normalized;
                 holdDir = away; me.wantDir = away;
-                if (Roll(0.05f)) me.Jump();
+                if (Roll(Mathf.Min(0.6f, 0.05f * jumpMul))) me.Jump();
                 return;
             }
             if (me.Ready("bolt") && Roll(0.55f + 0.4f * skill)) { me.CastId("bolt"); return; }
@@ -532,9 +550,11 @@ namespace KediSovalye.PvP
             Destroy(gameObject);
         }
 
+        float gruntT;
         void OnDamaged(float dmg, Unit src)
         {
             if (src != null && src.GetComponent<ArenaFighter>() != null && !src.stealthed) target = src;
+            if (!unit.Dead && Time.time > gruntT && Random.value < 0.3f) { gruntT = Time.time + 2.5f; ArenaSfx.Play("guardian", unit.Pos, 0.45f, 1f, 0.08f); }   // taş dev homurtusu
         }
 
         void Update()
@@ -654,7 +674,7 @@ namespace KediSovalye.PvP
             busy = true; slamCd = 10f;
             var c = unit.Pos;
             unit.rig?.Play("slam", 3.6f);
-            AudioFX.Play("roar", 0.6f, 0);
+            AudioFX.Play("roar", 0.3f, 0); ArenaSfx.Play("guardian", unit.Pos, 0.6f, 0.85f);
             Fx.Telegraph(c, GSlamR, GSlamImpact, new Color(1f, 0.35f, 0.2f));
             yield return new WaitForSeconds(GSlamImpact);
             if (unit.Dead) { busy = false; yield break; }
@@ -693,7 +713,7 @@ namespace KediSovalye.PvP
             slamming = true; slamCd = 12f;
             var c = unit.Pos;
             unit.rig?.Play("cast", 1.4f);
-            AudioFX.Play("roar", 0.6f, 0);
+            AudioFX.Play("roar", 0.3f, 0); ArenaSfx.Play("guardian", unit.Pos, 0.6f, 0.85f);
             Fx.Telegraph(c, 4f, 1.3f, new Color(1f, 0.35f, 0.2f));
             yield return new WaitForSeconds(1.3f);
             slamming = false;

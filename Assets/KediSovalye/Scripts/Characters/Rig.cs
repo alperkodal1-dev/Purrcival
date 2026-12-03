@@ -251,6 +251,8 @@ namespace KediSovalye
         public float MeasuredSpeed => measuredSpeed;
         /// <summary>Hareket teşhisi (ArenaBot DIAG): adım-hız uyumsuzluğu, yürürken bekleme klibi (kayma) süreleri.</summary>
         public float slideSec, idleMoveSec;
+        /// <summary>Animatöre giden hız: speed01 ya da kodla taşınırken ölçülen gerçek hız (hangisi büyükse).</summary>
+        [HideInInspector] public float animSpeed01;
         static readonly string[] DiagStates = { "Idle", "Run", "RunBack", "StrafeL", "StrafeR", "TurnL", "TurnR", "Sneak", "Attack", "Attack2", "Combo", "Cast", "Channel", "Throw", "Area", "Jump", "Tempest", "Spin", "Hit", "Interact", "Death", "Ambush", "Sinister" };
         public string StateName()
         {
@@ -397,6 +399,7 @@ namespace KediSovalye
                                                           : SheathMove(localStart, localStartR, s ? 0.5f : 0.32f));   // kılıç: omuz üstünden sırta
         }
 
+        public float StateClipLength(string name) => ClipLength(name);
         /// <summary>Kontrolcüdeki klibin süresi (adı ...|Ad ya da Ad); yoksa 0.8 sn.</summary>
         float ClipLength(string name)
         {
@@ -539,7 +542,6 @@ namespace KediSovalye
             if (animator)
             {
                 if (animParams == null) Trigger("_");
-                if (animParams.Contains("Speed")) animator.SetFloat("Speed", speed01);
                 if (animParams.Contains("Sneak")) animator.SetBool("Sneak", sneak && !dead);
                 // Savaş dışı (hançerler kınında) sakin duruş/koşu, savaşta tetikte (kullanıcı, 2.12 gece)
                 if (animParams.Contains("Calm")) { calmW = Mathf.MoveTowards(calmW, sheathed ? 1f : 0f, dt * 2.5f); animator.SetFloat("Calm", calmW); }
@@ -565,6 +567,12 @@ namespace KediSovalye
                         animator.SetFloat("Turn", wantTurn);
                     }
                 }
+                // Kodla taşınan anlarda (Charge sonu, Onslaught adımları, itilme) Unit.Move çağrılmıyor, speed01 düşük
+                // kalıyor ve Idle klibi kayıyordu (Arena40: Aldric idleMove 2.3 sn) → animasyon ölçülen gerçek hızı da görür
+                animSpeed01 = speed01;
+                if (!dead && action == "" && measuredSpeed > 1.0f)
+                    animSpeed01 = Mathf.Max(speed01, Mathf.Clamp(measuredSpeed / (runRef > 0f ? runRef : 5f), 0.45f, 1f));
+                if (animParams.Contains("Speed")) animator.SetFloat("Speed", animSpeed01);
                 // Teşhis: belirgin hızla yer değiştirirken taban katmanda bekleme/dönme klibi → ayaklar yürümeden kayıyor
                 if (measuredSpeed > 1.0f && action == "" && !dead)
                 {
@@ -577,9 +585,9 @@ namespace KediSovalye
                 // Ayak kaymasın: koşarken animasyon hızı gerçek hıza bağlı (yavaş yürürken adım da yavaş);
                 // vuruş/büyü gibi eylemlerde normal hız
                 if (!dead)
-                    animator.speed = action == "roll" ? RollAnimSpeed : action == "standup" ? 2f : action == "" && speed01 > 0.3f ? Mathf.Clamp(speed01 / strideRef, 0.7f, 1.25f) * (dualWield ? (sneak && !HasSneakClip ? 0.78f : strideMul) : 1f) : 1f;   // sinsice: ağır, uzun adımlar
+                    animator.speed = action == "roll" ? RollAnimSpeed : action == "standup" ? 2f : action == "" && animSpeed01 > 0.3f ? Mathf.Clamp(animSpeed01 / strideRef, 0.7f, 1.25f) * (dualWield ? (sneak && !HasSneakClip ? 0.78f : strideMul) : 1f) : 1f;   // sinsice: ağır, uzun adımlar
                     // Adım eşitleme (ayak kaymasın): klibin ölçülen doğal yer hızı biliniyorsa animasyon hızı = gerçek hız / doğal hız
-                    if (runRef > 0f && action == "" && speed01 > 0.3f)
+                    if (runRef > 0f && action == "" && animSpeed01 > 0.3f)
                     {
                         if (unitRef == null) unitRef = GetComponent<Unit>();
                         // Gerçek yer değiştirme de sayılır (5.12): Charge/sıçrama/itilme gibi kodla taşınan hareketlerde

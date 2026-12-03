@@ -187,10 +187,14 @@ namespace KediSovalye.PvP
             var rank = ArenaRanks.Of(d.rating); var next = ArenaRanks.Next(d.rating);
             var em = R(pv, "amblem", new Vector2(0.5f, 1), new Vector2(0, -262), new Vector2(170, 170));
             UISkin.Img(R(em, "isik", Mid, Vector2.zero, new Vector2(300, 300)), UISkin.Soft, new Color(rank.color.r, rank.color.g, rank.color.b, 0.45f)).raycastTarget = false;
-            UISkin.Img(em, UISkin.Round, new Color(0.05f, 0.04f, 0.07f, 1f));
-            UISkin.Img(UISkin.Stretch("ic", em, 14), UISkin.AbilityIcon("ulti", rank.color), Color.white);
-            UISkin.Img(UISkin.Stretch("h1", em, -6), UISkin.Ring, UISkin.Gold);
-            UISkin.Img(UISkin.Stretch("h2", em, 2), UISkin.Ring, rank.color);
+            if (!ArenaBuffRow.PlaceEmblem(em, ArenaRanks.IndexOf(d.rating), false))
+            {
+                UISkin.Img(em, UISkin.Round, new Color(0.05f, 0.04f, 0.07f, 1f));
+                var trophy = ArenaBuffRow.Art("ui_trophy");
+                UISkin.Img(UISkin.Stretch("ic", em, 14), trophy ?? UISkin.AbilityIcon("ulti", rank.color), Color.white);
+                UISkin.Img(UISkin.Stretch("h1", em, -6), UISkin.Ring, UISkin.Gold);
+                UISkin.Img(UISkin.Stretch("h2", em, 2), UISkin.Ring, rank.color);
+            }
             em.gameObject.AddComponent<SlowSpinRing>();
             TR(pv, "rk", new Vector2(0.5f, 1), new Vector2(0, -378), new Vector2(520, 50), rank.name, 38, rank.color, TextAnchor.MiddleCenter, true);
             TR(pv, "pu", new Vector2(0.5f, 1), new Vector2(0, -424), new Vector2(520, 40), "Rating  <color=#ffffff>" + d.rating + "</color>    ·    Best  " + d.bestRating, 24, UISkin.Parchment, TextAnchor.MiddleCenter);
@@ -208,7 +212,7 @@ namespace KediSovalye.PvP
             TR(pv, "sk", new Vector2(0.5f, 1), new Vector2(30, -632), new Vector2(260, 46), d.moonCoins + " Moon Coins", 28, MoonCoin, TextAnchor.MiddleLeft, true);
             joinBtn = (RectTransform)UISkin.WowButton(pv, "Join Battle", new Vector2(0.5f, 0), new Vector2(0, 178), new Vector2(440, 104), () => m.JoinQueue(), 42).transform;
             joinBtn.gameObject.AddComponent<GlowPulse>();
-            Btn(pv, "Armory", new Vector2(0.5f, 0), new Vector2(-150, 74), new Vector2(150, 68), ShowShop, 22);
+            Btn(pv, "Ranked Market", new Vector2(0.5f, 0), new Vector2(-150, 74), new Vector2(190, 68), ShowShop, 20);
             Btn(pv, "Character", new Vector2(0.5f, 0), new Vector2(0, 74), new Vector2(150, 68), () => ArenaCharacterSheet.Toggle(screen, sel), 22);
             Btn(pv, "Bags", new Vector2(0.5f, 0), new Vector2(150, 74), new Vector2(150, 68), ToggleBag, 22);
 
@@ -306,64 +310,15 @@ namespace KediSovalye.PvP
         }
 
         // ================================================================== Efsanevi Cephanelik
-        public void ShowShop()
-        {
-            var d = ArenaSave.Data;
-            var dim = UISkin.Stretch("Dukkan", screen);
-            UISkin.Img(dim, UISkin.Square, new Color(0, 0, 0, 0.6f)).raycastTarget = true;
-            // WoW tüccar penceresi: iki sütun (Purrcival hançerleri / Aldric kılıçları), her satır: yuva + ad + fiyat + düğme
-            var p = WowKit.Window(dim, "p", Mid, new Vector2(0, -10), new Vector2(1480, 960), "Legendary Armory", () => { WowTooltip.Hide(); Destroy(dim.gameObject); });
-            WowKit.Label(p, "s", new Vector2(0.5f, 1), new Vector2(0, -80), new Vector2(1200, 30), "Weapons are bought with Moon Coins. Win arena matches to earn them.", 20, UISkin.Parchment, TextAnchor.MiddleCenter);
-            int col = 0;
-            foreach (var champ in new[] { "rogue", "warrior" })
-            {
-                float x = col == 0 ? -355 : 355;
-                WowKit.Section(p, new Vector2(0.5f, 1), new Vector2(x, -130), 640, champ == "rogue" ? "Purrcival's Daggers" : "Aldric's Great Swords");
-                int row = 0;
-                foreach (var w in ArenaShop.Weapons)
-                {
-                    if (w.champion != champ) continue;
-                    float y = -215 - row * 122;
-                    var cell = R(p, "w" + w.id, new Vector2(0.5f, 1), new Vector2(x, y), new Vector2(650, 110));
-                    UISkin.Img(cell, UISkin.Square, new Color(0, 0, 0, 0.32f)).raycastTarget = false;
-                    bool owned = ArenaShop.Owns(w.id);
-                    bool eq = (champ == "rogue" ? d.rogueWeapon : d.warriorWeapon) == w.id;
-                    var c2 = champ == "rogue" ? Champion.Rogue : Champion.Warrior;
-                    var bw = w;
-                    System.Action act = () =>
-                    {
-                        if (ArenaShop.Buy(bw, out var why)) { AudioFX.Play("coin", 0.8f, 0); WowTooltip.Hide(); Destroy(dim.gameObject); ShowLobby(); ShowShop(); }
-                        else { AudioFX.Play("wrong", 0.4f); RaidWarning(why, KS.Hex("ff3a2a")); }
-                    };
-                    WowKit.ItemSlot(cell, "ikon", new Vector2(0, 0.5f), new Vector2(60, 0), 92, WeaponIcon(champ, w), WowKit.Legendary, ArenaGear.Weapon(c2, w, false, owned ? (eq ? "Equipped" : "Owned · click to equip") : "Price: " + w.price + " Moon Coins"), null, null, act);
-                    WowKit.Label(cell, "n", new Vector2(0, 1), new Vector2(300, -28), new Vector2(330, 34), w.name, 25, WowKit.Legendary, TextAnchor.MiddleLeft, true);
-                    WowKit.Label(cell, "st", new Vector2(0, 1), new Vector2(300, -60), new Vector2(330, 26), "+" + Mathf.RoundToInt(w.dmgPct * 100) + "% damage  ·  " + (champ == "rogue" ? "Daggers" : "Two-Hand Sword"), 18, WowKit.Uncommon, TextAnchor.MiddleLeft);
-                    // Fiyat satırı (WoW tüccarı: sikke ikonu + sayı)
-                    var pr = R(cell, "fiyat", new Vector2(0, 1), new Vector2(300, -88), new Vector2(330, 26));
-                    var coin = WowKit.UI("coins");
-                    if (!owned && coin != null) { var ci = UISkin.Img(R(pr, "c", new Vector2(0, 0.5f), new Vector2(12, 0), new Vector2(24, 25)), coin, Color.white); ci.preserveAspect = true; }
-                    bool afford = d.moonCoins >= w.price;
-                    WowKit.Label(pr, "t", new Vector2(0, 0.5f), new Vector2(owned ? 160 : 186, 0), new Vector2(320, 26), owned ? (eq ? "Equipped" : "In your bags") : w.price.ToString("N0"), 19, owned ? KS.Hex("9fd6ff") : afford ? Color.white : KS.Hex("ff4a3a"), TextAnchor.MiddleLeft, true);
-                    bool locked = !owned && !ArenaShop.Unlocked(w);
-                    string label = eq ? "Unequip" : owned ? "Equip" : locked ? "Locked" : "Buy";
-                    var b = Btn(cell, label, new Vector2(1, 0.5f), new Vector2(-80, 0), new Vector2(140, 64), act, 22);
-                    if (!owned && (!afford || locked)) b.GetComponent<Image>().color = new Color(0.55f, 0.55f, 0.55f);
-                    if (ArenaShop.RankGated(w) && !owned)   // en üst unvan silahı: WoW'daki gibi unvan şartı
-                        WowKit.Label(cell, "unvan", new Vector2(1, 1), new Vector2(-175, -20), new Vector2(330, 24), "Requires " + ArenaRanks.All[w.rankIndex].name, 16, locked ? KS.Hex("ff4a3a") : ArenaRanks.All[w.rankIndex].color, TextAnchor.MiddleRight);
-                    row++;
-                }
-                col++;
-            }
-            WowKit.Divider(p, new Vector2(0.5f, 0), new Vector2(0, 118), 900);
-            WowKit.Money(p, new Vector2(1, 0), new Vector2(-260, 70), d.moonCoins);
-        }
+        /// <summary>Ranked Market (kullanıcı 3.12): WoW tüccar penceresi, sınıf sekmeleri, Dressing Room, satın alma onayı.</summary>
+        public void ShowShop() => ArenaMarket.Open(screen, this);
 
         // ================================================================== Sıra / eşleşme
         /// <summary>Silah ikonu (Resources/Arena/Icons, oyundaki modelden Blender'da render: Tools/blender/arena_icons.py).</summary>
         static readonly Dictionary<string, Sprite> weaponIcons = new Dictionary<string, Sprite>();
         public static Sprite WeaponIcon(string champion, ArenaWeapon w)
         {
-            string id = w != null ? w.id : champion == "rogue" ? "rogue_default" : "warrior_default";
+            string id = w != null ? w.id : champion + "_default";   // rogue/warrior/hunter/warlock_default
             if (weaponIcons.TryGetValue(id, out var s) && s != null) return s;
             var t = Resources.Load<Texture2D>("Arena/Icons/" + id);
             if (t == null) return null;
@@ -489,6 +444,7 @@ namespace KediSovalye.PvP
                     ChampInfo.Name(c) + "  ·  <color=#" + ChampInfo.ClassHex(c) + ">" + ChampInfo.Class(c) + "</color>", 19, UISkin.Parchment, TextAnchor.MiddleCenter);
                 var rk = ArenaRanks.Of(rating);
                 TR(sd, "r", new Vector2(0.5f, 1), new Vector2(0, -218), new Vector2(360, 26), rk.name + "  ·  " + rating, 19, rk.color, TextAnchor.MiddleCenter, true);
+                ArenaBuffRow.PlaceEmblem(R(sd, "amblem", new Vector2(0.5f, 1), new Vector2(0, -262), new Vector2(64, 64)), ArenaRanks.IndexOf(rating), false);
             }
             Side(-250, "You", m.playerChamp, d.rating, KS.Hex("ffcf6b"), false, 30f);
             Side(250, m.enemyName, m.enemyChamp, m.enemyRating, KS.Hex("c99bff"), true, 31f);
@@ -542,7 +498,8 @@ namespace KediSovalye.PvP
                 TR(p, "n", new Vector2(0, 1), new Vector2(370, -60), new Vector2(360, 50), name, 38, col, TextAnchor.MiddleLeft, true);
                 TR(p, "c", new Vector2(0, 1), new Vector2(370, -110), new Vector2(360, 36), ChampName(c), 24, UISkin.Parchment, TextAnchor.MiddleLeft);
                 var rk = ArenaRanks.Of(rating);
-                TR(p, "r", new Vector2(0, 1), new Vector2(370, -160), new Vector2(360, 36), rk.name + "  ·  " + rating, 26, rk.color, TextAnchor.MiddleLeft, true);
+                bool em = ArenaBuffRow.PlaceEmblem(R(p, "amblem", new Vector2(0, 1), new Vector2(392, -160), new Vector2(48, 48)), ArenaRanks.IndexOf(rating), false);
+                TR(p, "r", new Vector2(0, 1), new Vector2(em ? 424 : 370, -160), new Vector2(360, 36), rk.name + "  ·  " + rating, 26, rk.color, TextAnchor.MiddleLeft, true);
             }
             Side(-420, "You", m.playerChamp, d.rating, KS.Hex("ffcf6b"));
             Side(420, m.enemyName, m.enemyChamp, m.enemyRating, KS.Hex("c99bff"));
@@ -647,7 +604,9 @@ namespace KediSovalye.PvP
         }
 
         // ================================================================== HUD
-        Text score, timer, countdown, pName, eName, pHp, eHp, pRes, eRes, pBuffs, eBuffs, half;
+        Text score, timer, countdown, pName, eName, pHp, eHp, pRes, eRes, half;
+        ArenaBuffRow pBuffs, eBuffs;
+        readonly List<ArenaBuff> buffList = new List<ArenaBuff>();
         Image pHpF, eHpF, pResF, eResF;
         RectTransform buffBtn;
         readonly List<(Image cd, Text cdText, Image frame, Text cost)> slots = new List<(Image, Text, Image, Text)>();
@@ -711,11 +670,13 @@ namespace KediSovalye.PvP
                 if (a.stealthOnly) { UISkin.Img(UISkin.Stretch("gizliIsik", slot, -14), UISkin.Round, new Color(0.55f, 0.35f, 1f, 0.55f)).raycastTarget = false; slot.gameObject.SetActive(false); }
                 if (slotBg != null) UISkin.Img(slot, slotBg, Color.white, "zemin");
                 var iconRt = UISkin.Stretch("ikon", slot, slotFr != null ? 13 : 4);
-                var frame = UISkin.Img(iconRt, UISkin.AbilityIcon(a.icon, a.color), Color.white);
+                // 3.12: her yeteneğin kendi el çizimi simgesi (Arena/Icons/ab_{id}), yoksa eski ortak simge
+                var art = ArenaBuffRow.Art("ab_" + a.id);
+                var frame = UISkin.Img(iconRt, art ?? UISkin.AbilityIcon(a.icon, a.color), Color.white);
                 frame.raycastTarget = true;
                 var b = slot.gameObject.AddComponent<Button>(); b.targetGraphic = frame;
                 b.onClick.AddListener(() => m.player?.Cast(idx));
-                var cd = UISkin.Img(iconRt, UISkin.Round, new Color(0, 0, 0, 0.7f), "cd");
+                var cd = UISkin.Img(iconRt, art != null ? UISkin.Square : UISkin.Round, new Color(0, 0, 0, 0.7f), "cd");
                 cd.type = Image.Type.Filled; cd.fillMethod = Image.FillMethod.Radial360; cd.fillOrigin = (int)Image.Origin360.Top; cd.fillClockwise = false; cd.fillAmount = 0;
                 if (slotFr != null) UISkin.Img(UISkin.Stretch("cerceve", slot, -8), slotFr, Color.white);
                 else UISkin.Img(UISkin.Stretch("cerceve", slot, -3), UISkin.Ring, UISkin.Gold);
@@ -734,9 +695,9 @@ namespace KediSovalye.PvP
                 slots.Add((cd, cdt, frame, cost));
             }
             // WoW mikro menü (sağ alt): karakter (C) ve çanta (Shift+B)
-            MicroButton(new Vector2(-196, 70), ArenaGear.SlotSprite("Chest"), new WowItem("Character Info", Color.white).L("Shows your equipment and stats.", null, WowKit.Yellow).L("Key: C"),
+            MicroButton(new Vector2(-196, 70), ArenaBuffRow.Art("ui_character") ?? ArenaGear.SlotSprite("Chest"), new WowItem("Character Info", Color.white).L("Shows your equipment and stats.", null, WowKit.Yellow).L("Key: C"),
                 () => ArenaCharacterSheet.Toggle(screen, m.player != null ? m.player.champ : Champion.Rogue));
-            MicroButton(new Vector2(-86, 70), WowKit.UI("sack"), new WowItem("Backpack", Color.white).L("16 slot bag", null, WowKit.Yellow).L("Key: Shift+B"), ToggleBag);
+            MicroButton(new Vector2(-86, 70), ArenaBuffRow.Art("ui_bag") ?? WowKit.UI("sack"), new WowItem("Backpack", Color.white).L("16 slot bag", null, WowKit.Yellow).L("Key: Shift+B"), ToggleBag);
             // Bekleme odasında inceleme düğmesi (I)
             inspectBtn = (RectTransform)UISkin.WowButton(hud, "Inspect (I)", new Vector2(0.5f, 0), new Vector2(n * 64 + 150, 95), new Vector2(230, 84), () => ToggleInspect(m.player), 28).transform;
             // Bekleme odasında sınıf buff'ı düğmesi
@@ -799,7 +760,7 @@ namespace KediSovalye.PvP
         /// (Resources/UI/HeroFrame, 1774x887): solda canlı 3D portre halkası, sağda can + kaynak yuvaları, altta ince rütbe çubuğu.
         /// Rakip için çerçeve aynalanır (portre sağda); yazılar aynalanmaz. Görsel yoksa eski düz çerçeve.
         /// </summary>
-        void Frame(Vector2 anchor, Vector2 pos, ArenaFighter f, Color nameCol, out Text name, out Image hpF, out Text hp, out Image resF, out Text res, out Text buffs)
+        void Frame(Vector2 anchor, Vector2 pos, ArenaFighter f, Color nameCol, out Text name, out Image hpF, out Text hp, out Image resF, out Text res, out ArenaBuffRow buffs)
         {
             bool right = anchor.x > 0.5f;
             var art = Resources.Load<Texture2D>("UI/HeroFrame");
@@ -864,8 +825,9 @@ namespace KediSovalye.PvP
             var rt2 = T(N("rutbeYazi", fr, 60, 700, 640, 800), rk.name, 20, rk.color, TextAnchor.MiddleCenter, true);
             Fancy(rt2, false);
             // Bufflar (çubukların altında)
-            buffs = T(N("b", fr, 700, 680, 1700, 790), "", 18, UISkin.Parchment, right ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft);
-            Fancy(buffs, false);
+            // Bufflar: WoW simge satırı (çubukların altında; rakipte sağdan sola)
+            buffs = N("b", fr, 700, 690, 1700, 800).gameObject.AddComponent<ArenaBuffRow>();
+            buffs.rightToLeft = right;
         }
 
         /// <summary>Yapay durmasın (kullanıcı 5.12): başlıklarda koyu kontur + yumuşak gölge + üstten alta altın geçiş; gövde yazısında ince kontur + gölge.</summary>
@@ -898,24 +860,41 @@ namespace KediSovalye.PvP
             if (t != null) t.localScale = Vector3.one;
         }
 
-        static string Buffs(ArenaFighter f, bool viewerIsOwner)
+        /// <summary>Buff/debuff listesi (simge dosyaları: Resources/Arena/Icons/{buff_*,debuff_*,ab_*}.png).</summary>
+        static void Buffs(ArenaFighter f, bool viewerIsOwner, bool prep, List<ArenaBuff> l)
         {
-            var l = new List<string>();
-            if (f.classBuff) l.Add(f.IsRogue ? "<color=#7dff6a>Venom</color>" : f.IsWarrior ? "<color=#ff9a4a>Fury x" + f.furyStacks + "</color>" : f.IsHunter ? "<color=#abd473>Keen Eye</color>" : "<color=#b8a6ff>Pact</color>");
-            if (f.rootT > 0f) l.Add("<color=#8fe8ff>Frozen " + Mathf.CeilToInt(f.rootT) + "</color>");
-            if (f.silenceT > 0f) l.Add("<color=#9fd0ff>Locked Out " + Mathf.CeilToInt(f.silenceT) + "</color>");
-            if (f.fearT > 0f) l.Add("<color=#d070ff>Feared " + Mathf.CeilToInt(f.fearT) + "</color>");
-            if (f.unit.absorb > 0f) l.Add("<color=#e8e0ff>Bone Ward " + Mathf.CeilToInt(f.unit.absorb) + "</color>");
-            if (f.bruteMight) l.Add("<color=#ffd36b>Brute's Might +15% " + Mathf.CeilToInt(f.mightT) + "s</color>");
-            if (f.shoutT > 0) l.Add("<color=#ff6a4a>Shout +10%</color>");
-            if (f.unit.stealthed && viewerIsOwner) l.Add("<color=#8fb8ff>Stealth</color>");
-            if (f.slowT > 0 && !f.SlowImmune) l.Add("<color=#9ad0ff>Crippled -30%</color>");
-            if (f.revealedT > 0) l.Add("<color=#ff6a4a>Revealed</color>");
-            if (f.sightT > 0) l.Add("<color=#a6c0ff>Moon Sight " + Mathf.CeilToInt(f.sightT) + "</color>");
-            if (f.dustT > 0) l.Add("<color=#cfe8ff>Disoriented</color>");
-            if (f.unit.stunTime > 0) l.Add("<color=#fff07a>Stunned</color>");
-            if (f.weapon != null) l.Add("<color=#ff9a3c>" + f.weapon.name + "</color>");
-            return string.Join("  ", l);
+            l.Clear();
+            Color good = KS.Hex("abd473");
+            if (prep) l.Add(new ArenaBuff("buff_prep", "light", KS.Hex("b9e4ff"), "Arena Preparation", "Abilities that prepare for battle can be used. The gates open soon."));
+            if (f.classBuff)
+            {
+                if (f.IsRogue) l.Add(new ArenaBuff("buff_venom", "shadow", KS.Hex("7dff6a"), ArenaFighter.ClassBuffName(f.champ), ArenaFighter.ClassBuffDesc(f.champ)));
+                else if (f.IsWarrior) l.Add(new ArenaBuff("buff_lionheart", "ulti", KS.Hex("ff9a4a"), ArenaFighter.ClassBuffName(f.champ), ArenaFighter.ClassBuffDesc(f.champ) + (f.SlowImmune ? " Immune to slows." : ""), -1f, f.furyStacks));
+                else if (f.IsHunter) l.Add(new ArenaBuff("buff_keeneye", "light", good, ArenaFighter.ClassBuffName(f.champ), ArenaFighter.ClassBuffDesc(f.champ)));
+                else l.Add(new ArenaBuff("buff_pact", "shadow", KS.Hex("b8a6ff"), ArenaFighter.ClassBuffName(f.champ), ArenaFighter.ClassBuffDesc(f.champ)));
+            }
+            if (f.bruteMight) l.Add(new ArenaBuff("buff_might", "ulti", KS.Hex("ffd36b"), "Brute's Might", "Damage increased by 15%.", f.mightT));
+            if (f.shoutT > 0) l.Add(new ArenaBuff("ab_shout", "ulti", KS.Hex("ff6a4a"), "Battle Shout", "Damage increased by 10%.", f.shoutT));
+            if (f.unit.absorb > 0f) l.Add(new ArenaBuff("ab_ward", "ulti", KS.Hex("e8e0ff"), "Bone Ward", "Absorbs " + Mathf.CeilToInt(f.unit.absorb) + " damage."));
+            if (f.sightT > 0) l.Add(new ArenaBuff("buff_moonsight", "light", KS.Hex("a6c0ff"), "Moon Sight", "Stealthed enemies are revealed to you.", f.sightT));
+            if (f.unit.stealthed && viewerIsOwner) l.Add(new ArenaBuff("ab_stealth", "shadow", KS.Hex("8fb8ff"), "Stealth", "You are hidden. Your next attack from stealth is empowered."));
+            // Debufflar (kırmızı kenar)
+            if (f.unit.stunTime > 0) l.Add(new ArenaBuff("debuff_stun", "light", KS.Hex("fff07a"), "Stunned", "Cannot move, attack or cast.", f.unit.stunTime, 0, true));
+            if (f.fearT > 0f) l.Add(new ArenaBuff("debuff_fear", "shadow", KS.Hex("d070ff"), "Feared", "Running in fear. Direct damage breaks the effect.", f.fearT, 0, true));
+            if (f.rootT > 0f) l.Add(new ArenaBuff("debuff_frozen", "spin", KS.Hex("8fe8ff"), "Frozen", "Rooted in place. Attacks and spells still work.", f.rootT, 0, true));
+            if (f.silenceT > 0f) l.Add(new ArenaBuff("debuff_locked", "light", KS.Hex("9fd0ff"), "Locked Out", "Cannot cast spells.", f.silenceT, 0, true));
+            if (f.dustT > 0) l.Add(new ArenaBuff("ab_dust", "shadow", KS.Hex("cfe8ff"), "Disoriented", "Blinded by moon dust. Any damage breaks the effect.", f.dustT, 0, true));
+            if (f.slowT > 0 && !f.SlowImmune) l.Add(new ArenaBuff("debuff_slow", "spin", KS.Hex("9ad0ff"), "Crippled", "Movement speed reduced by " + Mathf.RoundToInt(f.slowPct * 100f) + "%.", f.slowT, 0, true));
+            if (f.revealedT > 0) l.Add(new ArenaBuff("debuff_revealed", "light", KS.Hex("ff6a4a"), "Revealed", "Cannot stealth.", f.revealedT, 0, true));
+        }
+
+        /// <summary>Bot yakın çekimleri: HUD gizle/göster.</summary>
+        public void SetHudVisible(bool v)
+        {
+            if (hud != null) hud.gameObject.SetActive(v);
+            // Yakın çekimde duyuru/raid yazıları da kareyi kapatmasın: bütün kök tuval
+            var cv = hud != null ? hud.GetComponentInParent<Canvas>() : null;
+            if (cv != null) cv.rootCanvas.enabled = v;
         }
 
         public void ToggleBag() => ArenaBag.Toggle(screen, () => { if (m.phase == ArenaMatch.Phase.Lobby) ShowLobby(); });
@@ -949,15 +928,15 @@ namespace KediSovalye.PvP
             pResF.fillAmount = p.resource / p.maxResource; pRes.text = p.ResourceName + " " + Mathf.FloorToInt(p.resource);
             if (briefingBuff) briefingBuff.text = p.classBuff ? ArenaFighter.ClassBuffName(p.champ) + " is active." : "Apply " + ArenaFighter.ClassBuffName(p.champ) + " before the gates open (B).";
             if (briefingBuff) briefingBuff.color = p.classBuff ? WowKit.Uncommon : KS.Hex("ffb02e");
-            string prep = m.phase == ArenaMatch.Phase.Prep ? "<color=#b9e4ff>Arena Preparation</color>  " : "";
-            pBuffs.text = prep + Buffs(p, true);
+            bool prep = m.phase == ArenaMatch.Phase.Prep;
+            Buffs(p, true, prep, buffList); pBuffs.Set(buffList);
             UpdateCast(pCast, p); UpdateCast(eCast, e);
             if (miniMap) miniMap.gameObject.SetActive(inspected == null);
             bool hidden = e.unit.stealthed;
             eHpF.fillAmount = e.unit.hp / e.unit.maxHp; eHp.text = hidden ? "Hidden" : Mathf.CeilToInt(e.unit.hp) + " / " + e.unit.maxHp.ToString("0");
             eHpF.color = hidden ? new Color(0.3f, 0.35f, 0.5f) : (eHpF.sprite != UISkin.Square ? Color.white : KS.Hex("3fbf4a"));
             eResF.fillAmount = e.resource / e.maxResource; eRes.text = e.ResourceName;
-            eBuffs.text = prep + Buffs(e, false);
+            Buffs(e, false, prep, buffList); eBuffs.Set(buffList);
             half.text = p.bruteMight ? "Brute's Might: " + Mathf.CeilToInt(p.mightT) + " s" : "";
 
             bool sbar = p.StealthBarActive;
@@ -1277,12 +1256,20 @@ namespace KediSovalye.PvP
             Row(1, KS.Hex("b77bff"), m.enemyName, ChampInfo.Class(m.enemyChamp), m.MatchKillsE, m.MatchDealtE, m.MatchTakenE, m.MatchDodgeE, (eDelta >= 0 ? "+" : "") + eDelta);
 
             var rk = ArenaRanks.Of(d.rating);
-            TR(p, "rt", new Vector2(0.5f, 1), new Vector2(0, -510), new Vector2(1200, 56), "Rating " + oldRating + "  →  " + d.rating + "   (" + (delta >= 0 ? "+" : "") + delta + ")", 38, delta >= 0 ? KS.Hex("8fe08a") : KS.Hex("ff8a7a"), TextAnchor.MiddleCenter, true);
+            TR(p, "rt", new Vector2(0.5f, 1), new Vector2(0, -510), new Vector2(1200, 56), "Rating " + oldRating + "  →  " + d.rating + "   (" + (delta >= 0 ? "+" : "") + delta + ")" + (won && d.winStreak >= 2 ? "   <color=#ffb347>Win streak ×" + d.winStreak + "</color>" : ""), 38, delta >= 0 ? KS.Hex("8fe08a") : KS.Hex("ff8a7a"), TextAnchor.MiddleCenter, true);
             TR(p, "rk", new Vector2(0.5f, 1), new Vector2(0, -572), new Vector2(1200, 52), rankUp ? "NEW RANK: " + ArenaRanks.Of(d.bestRating).name + "!" : rk.name, rankUp ? 44 : 34, rk.color, TextAnchor.MiddleCenter, true);
+            // Rank amblemi ad yazısının iki yanında (yükselişte büyük, parlayan)
+            float es = rankUp ? 110f : 76f, ex = rankUp ? 420f : 300f;
+            for (int sgn = -1; sgn <= 1; sgn += 2)
+            {
+                var er = R(p, "amblem" + sgn, new Vector2(0.5f, 1), new Vector2(sgn * ex, -572), new Vector2(es, es));
+                if (rankUp) UISkin.Img(UISkin.Stretch("isik", er, -30), UISkin.Soft, new Color(rk.color.r, rk.color.g, rk.color.b, 0.5f)).raycastTarget = false;
+                ArenaBuffRow.PlaceEmblem(er, ArenaRanks.IndexOf(rankUp ? d.bestRating : d.rating), false);
+            }
             var coin = R(p, "sikke", new Vector2(0.5f, 1), new Vector2(-160, -645), new Vector2(60, 60));
             UISkin.Img(coin, UISkin.Coin, MoonCoin);
             TR(p, "c", new Vector2(0.5f, 1), new Vector2(40, -645), new Vector2(380, 56), "+" + coins + " Moon Coins", 36, MoonCoin, TextAnchor.MiddleLeft, true);
-            if (rankUp) TR(p, "u", new Vector2(0.5f, 1), new Vector2(0, -705), new Vector2(1200, 36), "New legendary weapons may be unlocked in the Armory.", 22, Dim);
+            if (rankUp) TR(p, "u", new Vector2(0.5f, 1), new Vector2(0, -705), new Vector2(1200, 36), "New weapons may be unlocked in the Ranked Market.", 22, Dim);
             Btn(p, "Queue Again", new Vector2(0.5f, 0), new Vector2(-320, 70), new Vector2(280, 80), () => m.QueueAgain(), 28);
             Btn(p, "Arena Lobby", new Vector2(0.5f, 0), new Vector2(0, 70), new Vector2(280, 80), () => m.ShowLobby(), 28);
             Btn(p, "Main Menu", new Vector2(0.5f, 0), new Vector2(320, 70), new Vector2(280, 80), () => GameManager.I.ShowTitle(), 28);

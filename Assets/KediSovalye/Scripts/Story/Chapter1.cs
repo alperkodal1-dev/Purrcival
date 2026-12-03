@@ -295,7 +295,7 @@ namespace KediSovalye
         {
             var gold = new Color(1f, 0.85f, 0.45f);
             var aura = new GameObject("KutsalIsik").transform; aura.SetParent(t, false);
-            KS.Part(aura, MeshGen.Ring(1.4f, 1.6f, 48), Mat.FxAdd(new Color(gold.r, gold.g, gold.b, 0.8f)), Vector3.up * 0.05f, Vector3.one, new Vector3(90, 0, 0), shadows: false);
+            KS.Part(aura, MeshGen.Ring(1.4f, 1.6f, 48), Mat.FxAdd(new Color(gold.r, gold.g, gold.b, 0.8f)), Vector3.up * 0.05f, Vector3.one, Vector3.zero, shadows: false);
             KS.Part(aura, KS.Quad, Mat.FxAdd(new Color(gold.r, gold.g, gold.b, 0.45f), Tex.SoftDot()), Vector3.up * 0.06f, Vector3.one * 4f, new Vector3(90, 0, 0), shadows: false);
             Fx.Loop(aura, Vector3.up * 0.2f, gold, 24, 1.2f, 0.12f, 1.6f, -1f, 1.3f, true);
             var l = aura.gameObject.AddComponent<Light>(); l.type = LightType.Point; l.color = gold; l.range = 6f; l.intensity = 2.2f; l.shadows = LightShadows.None;

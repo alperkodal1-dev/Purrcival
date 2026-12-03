@@ -122,6 +122,8 @@ namespace KediSovalye.PvP
     {
         public Transform rifle;
         Transform rh, lh; float refDist; float kick; Quaternion lastRot; bool ready;
+        ArenaFighter fighter;
+        Transform lU, lF;   // sol kol (IK: sol el namlunun altını tutar)
         IEnumerator Start()
         {
             yield return null; yield return null; yield return null;
@@ -129,6 +131,7 @@ namespace KediSovalye.PvP
             lh = Models.FindDeep(transform, "mixamorig:LeftHand");
             if (rifle == null || rh == null || lh == null) yield break;
             refDist = (lh.position - rh.position).magnitude;
+            lU = Models.FindDeep(transform, "mixamorig:LeftArm"); lF = Models.FindDeep(transform, "mixamorig:LeftForeArm");
             if (refDist < 0.05f) yield break;
             lastRot = rifle.rotation;
             ready = true;
@@ -142,6 +145,18 @@ namespace KediSovalye.PvP
             if (dl > refDist * 0.45f && dl < refDist * 1.9f)
             {
                 var fwd = dir / dl;
+                // Arena43 bot: Mixamo tüfek kliplerinde iki el arası çizgi neredeyse yana bakıyor → tüfek ateş ederken bile
+                // rakibe değil yana dönüktü. Namlu artık ateş/nişanda hedefe (yoksa karakterin önüne), bekleme/koşuda öne ve
+                // hafif aşağı bakar; el çizgisinden yalnız biraz pay alır (doğal duruş).
+                if (fighter == null) fighter = GetComponentInParent<ArenaFighter>();
+                var rigC = GetComponent<Rig>();
+                bool shooting = fighter != null && (fighter.castingSpell || (rigC != null && rigC.action != "" && rigC.action != "roll"));
+                var body = transform.forward.Flat().normalized;
+                Vector3 aim;
+                if (shooting && fighter.target != null) aim = (fighter.target.Pos + Vector3.up * fighter.target.hpBarHeight * 0.55f - rh.position).normalized;
+                else if (shooting) aim = body;
+                else aim = (body - Vector3.up * 0.45f).normalized;
+                fwd = Vector3.Slerp(fwd, aim, shooting ? 0.92f : 0.75f).normalized;
                 var up = Vector3.ProjectOnPlane(transform.up, fwd);
                 var want = Quaternion.LookRotation(fwd, up.sqrMagnitude > 1e-4f ? up.normalized : Vector3.up);
                 lastRot = Quaternion.Slerp(lastRot, want, 1f - Mathf.Exp(-Time.deltaTime * 30f));
@@ -152,6 +167,55 @@ namespace KediSovalye.PvP
             float k = kick * kick;
             rifle.rotation = Quaternion.AngleAxis(-9f * k, rifle.right) * rifle.rotation;
             rifle.position = rh.position - rifle.forward * 0.12f * k * refDist;
+            // Arena52 bot: sol el tüfekten kopuk, pençe açık boşta sallanıyordu → sol el IK ile namlunun altına (dipçikten el aralığı kadar
+            // ileride). Koşuda klip kolu sallar; ulaşılamayacak kadar uzaksa (yeniden doldurma vb.) zorlanmaz.
+            if (lU != null && lF != null && lh != null)
+            {
+                var grip = rh.position + rifle.forward * Mathf.Clamp(refDist, 0.25f, 0.7f) - rifle.up * 0.04f;
+                float reach = (lF.position - lU.position).magnitude + (lh.position - lF.position).magnitude;
+                if ((grip - lU.position).magnitude < reach * 1.02f)
+                    KediSovalye.IK.TwoBone(lU, lF, lh, grip, -transform.right - transform.up * 0.5f);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Arena ses havuzu (Resources/Audio/Arena/{grup}_{n}): 8 ayrı kaynak — her sesin kendi perdesi (ortak AudioFX kaynağında
+    /// perde değişince üst üste çalan sesler bozuluyordu). Aynı dosya art arda çalmaz; kameradan uzaklığa göre yumuşak kısılır.
+    /// </summary>
+    public static class ArenaSfx
+    {
+        static AudioSource[] pool; static int next;
+        static readonly Dictionary<string, List<AudioClip>> groups = new Dictionary<string, List<AudioClip>>();
+        static readonly Dictionary<string, int> lastPick = new Dictionary<string, int>();
+        static List<AudioClip> Group(string g)
+        {
+            if (groups.TryGetValue(g, out var l)) return l;
+            l = new List<AudioClip>();
+            for (int i = 1; i <= 9; i++) { var c = Resources.Load<AudioClip>("Audio/Arena/" + g + "_" + i); if (c != null) l.Add(c); }
+            groups[g] = l;
+            return l;
+        }
+        public static void Play(string g, Vector3 pos, float vol, float pitch = 1f, float pitchVar = 0.05f)
+        {
+            if (!SaveSystem.Data.sound) return;
+            var l = Group(g);
+            if (l.Count == 0) return;
+            int k = Random.Range(0, l.Count);
+            if (l.Count > 1 && lastPick.TryGetValue(g, out var lp) && lp == k) k = (k + 1) % l.Count;
+            lastPick[g] = k;
+            if (pool == null || pool[0] == null)
+            {
+                var host = new GameObject("ArenaSesHavuzu"); Object.DontDestroyOnLoad(host);
+                pool = new AudioSource[8];
+                for (int i = 0; i < pool.Length; i++) { pool[i] = host.AddComponent<AudioSource>(); pool[i].playOnAwake = false; pool[i].spatialBlend = 0f; }
+            }
+            var s = pool[next++ % pool.Length];
+            s.pitch = pitch * (1f + Random.Range(-pitchVar, pitchVar));
+            var cam = Camera.main;
+            float d = cam != null ? Vector3.Distance(cam.transform.position, pos) : 0f;
+            float att = Mathf.Lerp(1f, 0.3f, Mathf.InverseLerp(10f, 45f, d));
+            s.PlayOneShot(l[k], vol * att * SaveSystem.Data.sfxVol);
         }
     }
 
@@ -214,7 +278,7 @@ namespace KediSovalye.PvP
                 u.attackRange = 2.2f; u.attackCooldown = 1.7f; u.hpBarHeight = 2.9f;
                 u.maxHp = ChampInfo.MaxHp(c); u.armor = 4; u.critChance = 0.1f; baseDamage = WarlockBaseDamage;
                 rig = Models.TryCustomPublic(go.transform, "Warlock_RatKing", 2.7f);
-                if (rig != null && rig.weapon != null) Models.RatWeapon(rig.weapon, Models.RatKind.Kral);
+                if (rig != null && rig.weapon != null) { Models.RatWeapon(rig.weapon, Models.RatKind.Kral); var fgw = rig.GetComponent<WeaponFingerGrip>(); if (fgw != null) { fgw.alignRod = true; fgw.scepter = true; } }
                 resource = 100f;
                 abilities = new[]
                 {
@@ -306,6 +370,9 @@ namespace KediSovalye.PvP
                 if (t == null || t.Dead) return;
                 Strike(t, mult, true, false, tag);
                 Fx.Burst(t.Pos + Vector3.up * t.hpBarHeight * 0.55f, col, 16, 3f, 0.15f, 0.3f, 0f, true, 0.1f);
+                var hp = t.Pos + Vector3.up * t.hpBarHeight * 0.55f;
+                if (tag == "powder") Vfx("g_CFXR3HitFireBAir", hp, 0.6f, 1.2f);          // JMO ateşli isabet
+                else if (tag == "aimed") Vfx("g_CFXR4SwordHitFIRECross", hp, 0.55f, 1.2f);   // nişanlı atış: belirgin çarpı isabet
             }, true);
         }
 
@@ -435,6 +502,7 @@ namespace KediSovalye.PvP
                         Strike(t, 0.4f, false, false, "concussive");
                         if (tf != null && !tf.SlowImmune && tf.tempestT <= 0f) { tf.slowT = 4f; tf.slowPct = 0.5f; FloatingText.Show(t.Pos + Vector3.up * (t.hpBarHeight + 0.2f), "Dazed", KS.Hex("9fd6ff"), 0.9f); }
                         Fx.Shockwave(t.Pos, KS.Hex("9fd6ff"), 1.6f, 0.3f);
+                        Vfx("g_CFXRImpactGlowingHDRBlue", t.Pos + Vector3.up * 1.2f, 0.6f, 1.2f);
                     }, true);
                     return true;
                 }
@@ -449,6 +517,7 @@ namespace KediSovalye.PvP
                         if (tf == null || tf.unit.Dead) return;
                         if (tf.tempestT > 0f) { FloatingText.Show(t.Pos + Vector3.up * (t.hpBarHeight + 0.2f), "Immune", Color.white, 0.8f); return; }
                         tf.Root(3f);
+                        Vfx("a_snowhit", t.Pos + Vector3.up * 1f, 0.7f, 1.4f);   // Hovl buz isabeti
                     });
                     return true;
                 }
@@ -490,6 +559,7 @@ namespace KediSovalye.PvP
                             if (tf == null || tf.unit.Dead) return;
                             tf.ApplyRot(unit, unit.damage * 2.4f / 8f, 8f);
                             Fx.Burst(t.Pos + Vector3.up * 1f, g, 24, 1.6f, 0.3f, 0.8f, -0.2f);
+                            Vfx("a_greenhit", t.Pos + Vector3.up * 1f, 0.6f, 1.3f);   // Hovl zehir isabeti
                         });
                     }));
                     return true;
@@ -504,6 +574,7 @@ namespace KediSovalye.PvP
                         if (tf == null || tf.unit.Dead) return;
                         if (tf.tempestT > 0f) { FloatingText.Show(t.Pos + Vector3.up * (t.hpBarHeight + 0.2f), "Immune", Color.white, 0.8f); return; }
                         tf.Fear(unit.Pos, 4f);
+                        Vfx("g_Debuff", t.Pos, 0.6f, 1.8f);
                         AudioFX.Play("roar", 0.5f, 0.3f);
                     }));
                     return true;
@@ -542,6 +613,7 @@ namespace KediSovalye.PvP
                 Strike(t, mult, true, false, "bolt");
                 Fx.Burst(t.Pos + Vector3.up * t.hpBarHeight * 0.55f, purple, 40, 3f, 0.3f, 0.6f, 0f, true, 0.3f);
                 Fx.Shockwave(t.Pos, purple, 1.8f, 0.3f);
+                Vfx("a_electro", t.Pos + Vector3.up * t.hpBarHeight * 0.55f, 0.6f, 1.2f, null, purple);   // Hovl yıldırım isabeti, mor
                 CameraRig.I?.Shake(0.06f, 0.1f);
             });
             AudioFX.Play("magic", 0.7f, 0.1f);
@@ -554,6 +626,7 @@ namespace KediSovalye.PvP
             if (unit.rig == null || !unit.rig.PlayState("Channel", 0.15f)) unit.rig?.Play("cast", 3f);
             var red = KS.Hex("ff5a7a");
             var tf = t.GetComponent<ArenaFighter>();
+            Vfx("g_CFXR2SoulsEscape", t.Pos + Vector3.up * 1f, 0.6f, 2.5f);   // ruh çekme
             float time = 0f, tick = 0.5f;
             while (time < 3f)
             {
@@ -584,10 +657,11 @@ namespace KediSovalye.PvP
             var gold = KS.Hex("ffd36b");
             var go = new GameObject("isaretFisegi");
             go.transform.position = at + Vector3.up * 7f;
+            Vfx("g_Sparksflashingyellow", at + Vector3.up * 7f, 0.8f, 2.5f);
             var l = go.AddComponent<Light>(); l.type = LightType.Point; l.color = gold; l.range = 16f; l.intensity = 4f; l.shadows = LightShadows.None;
             KS.Part(go.transform, KS.Sphere, Mat.FxAdd(new Color(1f, 0.85f, 0.4f, 0.95f)), Vector3.zero, Vector3.one * 0.6f, shadows: false);
             Fx.Loop(go.transform, Vector3.zero, gold, 40, 0.8f, 0.2f, 1.2f, 0.6f, 0.3f, true);
-            KS.Part(go.transform, MeshGen.Ring(9.6f, 10f, 64), Mat.FxAdd(new Color(1f, 0.8f, 0.35f, 0.5f)), new Vector3(0, -6.9f, 0), Vector3.one, new Vector3(90, 0, 0), shadows: false);
+            KS.Part(go.transform, MeshGen.Ring(9.6f, 10f, 64), Mat.FxAdd(new Color(1f, 0.8f, 0.35f, 0.5f)), new Vector3(0, -6.9f, 0), Vector3.one, Vector3.zero, shadows: false);
             AudioFX.Play("magic", 0.6f, 0.2f);
             float time = 0f;
             while (time < 5f)
@@ -622,6 +696,7 @@ namespace KediSovalye.PvP
             if (burrow)
             {
                 Fx.Burst(from + Vector3.up * 0.3f, col, 40, 2.5f, 0.35f, 0.7f, -0.4f, false, 0.6f);
+                Vfx("poof", from, 0.7f, 1.5f);
                 PackFx.Spawn("smoke_bomb", from, 0.8f, 2f);
                 unit.invulnerable = 0.35f;
                 if (unit.rig != null && unit.rig.model != null) unit.rig.model.gameObject.SetActive(false);
@@ -665,10 +740,180 @@ namespace KediSovalye.PvP
                 float a = i / 7f * 360f;
                 KS.Part(t, MeshGen.Cone(5, 0.18f, 0.9f), ice, Quaternion.Euler(0, a, 0) * Vector3.forward * (unit.radius + 0.15f), Vector3.one, new Vector3(Random.Range(-18f, 18f), a, Random.Range(-18f, 18f)), shadows: false);
             }
-            KS.Part(t, MeshGen.Ring(0f, unit.radius + 0.6f, 32, true), Mat.FxAdd(new Color(0.6f, 0.95f, 1f, 0.35f)), Vector3.up * 0.05f, Vector3.one, new Vector3(90, 0, 0), shadows: false);
+            // Kullanıcı (5.12): ayak altındaki parlak buz diski kaldırıldı (karakter halkanın ortasında duruyor gibiydi);
+            // durum artık ayaktaki küçük WoW simgesiyle gösteriliyor (UpdateFeetIcon)
             while (rootT > 0f && !unit.Dead) yield return null;
             Fx.Burst(unit.Pos + Vector3.up * 0.4f, KS.Hex("8fe8ff"), 20, 2.5f, 0.25f, 0.5f, -0.3f, true, 0.6f);
             Destroy(t.gameObject);
+        }
+
+        /// <summary>
+        /// Kullanıcı (5.12): "yavaşlaması ayağında bir simgeyle olsun, WoW tarzı". Kontrol/yavaşlatma etkisi varken
+        /// ayakların önünde kameraya dönük küçük kare simge (altın kenarlı, kırmızı çerçeveli debuff): sersem › korku ›
+        /// donma › kör › yavaşlama sırasıyla en önemlisi. Simge dosyası buff satırıyla aynı (Resources/Arena/Icons/debuff_*).
+        /// </summary>
+        SpriteRenderer feetIcon, feetFrame; string feetKey;
+        void UpdateFeetIcon()
+        {
+            string file = null, fb = null; Color col = Color.white;
+            if (!unit.Dead)
+            {
+                if (unit.stunTime > 0f) { file = "debuff_stun"; fb = "light"; col = KS.Hex("fff07a"); }
+                else if (fearT > 0f) { file = "debuff_fear"; fb = "shadow"; col = KS.Hex("d070ff"); }
+                else if (rootT > 0f) { file = "debuff_frozen"; fb = "spin"; col = KS.Hex("8fe8ff"); }
+                else if (dustT > 0f) { file = "ab_dust"; fb = "shadow"; col = KS.Hex("cfe8ff"); }
+                else if (slowT > 0f && !SlowImmune) { file = "debuff_slow"; fb = "spin"; col = KS.Hex("9ad0ff"); }
+            }
+            if (file == null || (unit.stealthed && !isPlayer))
+            {
+                if (feetIcon != null && feetIcon.gameObject.activeSelf) feetIcon.transform.parent.gameObject.SetActive(false);
+                return;
+            }
+            if (feetIcon == null)
+            {
+                var root = new GameObject("ayakSimgesi").transform;
+                root.SetParent(transform, false);
+                feetFrame = new GameObject("cerceve").AddComponent<SpriteRenderer>();
+                feetFrame.transform.SetParent(root, false);
+                feetFrame.sprite = UISkin.Square; feetFrame.color = new Color(0.8f, 0.05f, 0.05f, 0.95f);
+                feetFrame.sortingOrder = 10;
+                feetIcon = new GameObject("simge").AddComponent<SpriteRenderer>();
+                feetIcon.transform.SetParent(root, false);
+                feetIcon.sortingOrder = 11;
+                feetIcon.transform.localPosition = new Vector3(0f, 0f, -0.01f);
+            }
+            var r = feetIcon.transform.parent;
+            if (!r.gameObject.activeSelf) r.gameObject.SetActive(true);
+            if (feetKey != file) { feetIcon.sprite = ArenaBuffRow.Icon(file, fb, col); feetKey = file; }
+            // Boyut: ~0.5 m kare (sprite piksel boyundan bağımsız), çerçeve biraz büyük
+            float size = 0.5f;
+            void Fit(SpriteRenderer sr, float s)
+            {
+                if (sr.sprite == null) return;
+                var b = sr.sprite.bounds.size;
+                sr.transform.localScale = new Vector3(s / Mathf.Max(0.0001f, b.x), s / Mathf.Max(0.0001f, b.y), 1f);
+            }
+            Fit(feetIcon, size); Fit(feetFrame, size * 1.12f);
+            // Ayakların önünde, kameraya dönük; son 1 sn yanıp söner
+            var cam = Camera.main;
+            var toCam = cam != null ? (cam.transform.position - unit.Pos).Flat().normalized : Vector3.back;
+            r.position = unit.Pos + toCam * (unit.radius + 0.35f) + Vector3.up * 0.32f;
+            if (cam != null) r.rotation = Quaternion.LookRotation(r.position - cam.transform.position, Vector3.up);
+            float left = unit.stunTime > 0f ? unit.stunTime : fearT > 0f ? fearT : rootT > 0f ? rootT : dustT > 0f ? dustT : slowT;
+            float a = left < 1f ? 0.45f + 0.55f * Mathf.Abs(Mathf.Cos(Time.time * 8f)) : 1f;
+            feetIcon.color = new Color(1f, 1f, 1f, a);
+        }
+
+        /// <summary>
+        /// Büyü efekti (kullanıcı 5.12): Hovl Magic Effects / JMO Cartoon FX paket efekti, küçük ve kısa — karmaşık görünmesin.
+        /// Paket yoksa sessizce atlanır (mevcut basit efekt zaten oynuyor). tint: parçacıklar o renge boyanır.
+        /// </summary>
+        public static void Vfx(string key, Vector3 pos, float scale, float life = 1.5f, Quaternion? rot = null, Color? tint = null)
+        {
+            GameObject g = tint.HasValue ? PackFx.SpawnTinted(key, pos, scale, life, tint.Value) : PackFx.SpawnRot(key, pos, rot ?? Quaternion.identity, scale, life);
+            if (g != null && tint.HasValue && rot.HasValue) g.transform.rotation = rot.Value;
+        }
+
+        // ================================================================== Savaş sesleri (kullanıcı 3.12: WoW tarzı, abartısız)
+        /// <summary>Sınıfa göre ses perdesi: Aldric derin, kedi tiz, fareler daha tiz.</summary>
+        float VoicePitch => IsWarrior ? 0.84f : IsRogue ? 1.22f : IsHunter ? 1.32f : 1.12f;
+        float voiceNext;
+        /// <summary>Ses (inilti/efor/bağırış/ölüm): sınıf perdesiyle, sık tekrar etmez (WoW: her darbede bağırmaz).</summary>
+        public void Voice(string kind, float vol, float minGap = 1.6f)
+        {
+            if (Time.time < voiceNext && kind != "death") return;
+            voiceNext = Time.time + minGap;
+            ArenaSfx.Play("v_" + kind, unit.Pos, vol, VoicePitch, 0.04f);
+        }
+        void OnHurtSound(float dmg)
+        {
+            if (unit.Dead || dmg <= 0f) return;
+            bool big = dmg > unit.maxHp * 0.06f;
+            if (Random.value < (big ? 0.7f : 0.22f)) Voice("hurt", big ? 0.55f : 0.4f, 1.8f);
+        }
+        void OnDodgeSound()
+        {
+            // Savuşturma/kaçınma: yakın dövüşçüye karşı metal çarpışması, değilse kısa savrulma
+            ArenaSfx.Play(foe != null && !foe.IsRanged ? "clash" : "swing_light", unit.Pos, 0.42f, 1f, 0.08f);
+        }
+
+        // ================================================================== Sakin mod: silahla oyalanma
+        /// <summary>
+        /// Kullanıcı (5.12): "Mixamo'dan silahı elinde çevirme, omzuna takma gibi hareketler — savaşta değil, sakin moddayken".
+        /// Savaş dışı, silah kınında, kıpırdamadan ~9-15 sn durunca: Aldric kılıcı çeker, Mixamo "Great Sword Admiring Idle"
+        /// ya da "Strike A Pose" oynar, geri takar. Kedi (Mixamo'da çevirme klibi yok): hançerleri çeker, iki elde ters yönde
+        /// takla attırır (kodla, kabzanın etrafında), geri takar. Hareket/savaş/hedef yaklaşınca anında kesilir.
+        /// </summary>
+        float fidgetIdleT, fidgetNext = 8f;
+        bool fidgeting; Coroutine fidgetCo;
+        Transform twirlW, twirlO; Quaternion twirlW0, twirlO0;
+        void UpdateFidget(float dt)
+        {
+            var rig = unit.rig;
+            if (rig == null || rig.weapon == null || rig.backSocket == null || !(IsWarrior || IsRogue)) return;
+            bool foeNear = match != null && match.FightOn && foe != null && !foe.unit.Dead && CanSee(foe.unit) && KS.FlatDist(unit.Pos, foe.unit.Pos) < 14f;
+            bool calm = !unit.Dead && !InCombat && !unit.stealthed && !inspecting && lockT <= 0f && unit.stunTime <= 0f && fearT <= 0f
+                && rig.animSpeed01 < 0.2f && !rig.Busy && !castingSpell && !foeNear && !Airborne
+                && match != null && (match.phase == ArenaMatch.Phase.Prep || match.phase == ArenaMatch.Phase.Fight);
+            if (fidgeting) { if (!calm) StopFidget(); return; }
+            if (!calm || !rig.sheathed) { fidgetIdleT = 0f; return; }
+            fidgetIdleT += dt;
+            if (fidgetIdleT >= fidgetNext) { fidgetIdleT = 0f; fidgetNext = Random.Range(9f, 15f); fidgetCo = StartCoroutine(Fidget()); }
+        }
+        /// <summary>Bot/test: oyalanmayı hemen başlat.</summary>
+        public void ForceFidget() { if (!fidgeting && unit.rig != null && unit.rig.weapon != null && unit.rig.backSocket != null) { if (!unit.rig.sheathed) unit.rig.SetSheathed(true, true); fidgetCo = StartCoroutine(Fidget()); } }
+        void StopFidget()
+        {
+            if (fidgetCo != null) { StopCoroutine(fidgetCo); fidgetCo = null; }
+            RestoreTwirl();
+            fidgeting = false;
+            var rig = unit.rig;
+            if (rig != null && !unit.Dead && rig.animSpeed01 < 0.3f && rig.action == "") rig.PlayState("Idle", 0.2f);
+        }
+        void RestoreTwirl()
+        {
+            var fgT = unit.rig != null ? unit.rig.GetComponent<WeaponFingerGrip>() : null; if (fgT != null) fgT.suspendAlign = false;
+            if (twirlW != null) twirlW.localRotation = twirlW0;
+            if (twirlO != null) twirlO.localRotation = twirlO0;
+            twirlW = twirlO = null;
+        }
+        IEnumerator Fidget()
+        {
+            fidgeting = true;
+            var rig = unit.rig;
+            rig.SetSheathed(false);
+            yield return new WaitForSeconds(0.9f);
+            if (IsWarrior)
+            {
+                string st = Random.value < 0.55f ? "FidgetAdmire" : "FidgetPose";
+                if (rig.PlayState(st, 0.3f)) yield return new WaitForSeconds(Mathf.Max(1f, rig.StateClipLength(st) * 0.94f));
+                else yield return new WaitForSeconds(1.2f);
+            }
+            else
+            {
+                for (int k = 0; k < 2; k++) { yield return Twirl(rig); yield return new WaitForSeconds(0.45f); }
+            }
+            yield return new WaitForSeconds(0.3f);
+            fidgetCo = null;
+            fidgeting = false;
+            rig.SetSheathed(true);
+        }
+        IEnumerator Twirl(Rig rig)
+        {
+            var fgT = rig.GetComponent<WeaponFingerGrip>(); if (fgT != null) fgT.suspendAlign = true;
+            twirlW = rig.weapon; twirlO = rig.offhand;
+            twirlW0 = twirlW.localRotation; twirlO0 = twirlO != null ? twirlO.localRotation : Quaternion.identity;
+            const float D = 0.7f, Lag = 0.12f;
+            for (float t = 0f; t < D + Lag + 0.02f; t += Time.deltaTime)
+            {
+                // Kabzanın etrafında 2 tam takla (bıçak ekseni up; dönüş ekseni yana); sol el biraz geriden, ters yöne
+                float a = KS.EaseInOut(Mathf.Clamp01(t / D)) * 720f;
+                float b = KS.EaseInOut(Mathf.Clamp01((t - Lag) / D)) * -720f;
+                if (twirlW != null) twirlW.localRotation = twirlW0 * Quaternion.AngleAxis(a, Vector3.right);
+                if (twirlO != null) twirlO.localRotation = twirlO0 * Quaternion.AngleAxis(b, Vector3.right);
+                yield return null;
+            }
+            RestoreTwirl();
         }
 
         public void Fear(Vector3 from, float dur)
@@ -702,13 +947,11 @@ namespace KediSovalye.PvP
                 wardMat = Mat.FxAdd(new Color(0.75f, 0.6f, 1f, 0.22f));
                 KS.Part(wardBubble, KS.Sphere, wardMat, Vector3.zero, Vector3.one * r * 2f, shadows: false);
                 wardRingMat = Mat.FxAdd(new Color(0.95f, 0.88f, 1f, 0.8f));
-                KS.Part(wardBubble, MeshGen.Ring(r * 0.98f, r * 1.04f, 64), wardRingMat, Vector3.zero, Vector3.one, new Vector3(90, 0, 0), shadows: false);
-                KS.Part(wardBubble, MeshGen.Ring(r * 0.98f, r * 1.04f, 64), wardRingMat, Vector3.zero, Vector3.one, new Vector3(0, 0, 0), shadows: false);
-                KS.Part(wardBubble, MeshGen.Ring(r * 0.98f, r * 1.04f, 64), wardRingMat, Vector3.zero, Vector3.one, new Vector3(0, 90, 0), shadows: false);
+                // Arena42 bot: üç halka + paket "shield" efekti ikinci, iç içe bir küre gibi görünüyordu → tek küre
             }
             wardBubble.gameObject.SetActive(true);
             wardShown = 1f;
-            PackFx.SpawnTinted("shield", unit.Pos + Vector3.up * 1.2f, 1.2f, 1.4f, KS.Hex("cdb8ff"), transform);
+            Fx.Burst(unit.Pos + Vector3.up * 1.2f, KS.Hex("cdb8ff"), 24, 2f, 0.25f, 0.5f, -0.2f, true, 0.4f);
         }
         void UpdateWardBubble(float dt)
         {
@@ -775,9 +1018,9 @@ namespace KediSovalye.PvP
             {
                 // WoW seçim dairesi: kalın kırmızı dış halka + yumuşak iç dolgu + ince dönen iç çizgi
                 selRing = KS.Node("SecimHalkasi", null, Vector3.zero);
-                KS.Part(selRing, MeshGen.Ring(0.86f, 1f, 64), Mat.FxAdd(new Color(1f, 0.2f, 0.15f, 1f)), Vector3.zero, Vector3.one, new Vector3(90, 0, 0), shadows: false);
-                KS.Part(selRing, MeshGen.Ring(0.0f, 0.86f, 64), Mat.FxAdd(new Color(0.9f, 0.1f, 0.05f, 0.18f)), Vector3.zero, Vector3.one, new Vector3(90, 0, 0), shadows: false);
-                KS.Part(selRing, MeshGen.Ring(0.7f, 0.75f, 64), Mat.FxAdd(new Color(1f, 0.5f, 0.35f, 0.6f)), Vector3.zero, Vector3.one, new Vector3(90, 0, 0), shadows: false);
+                KS.Part(selRing, MeshGen.Ring(0.86f, 1f, 64), Mat.FxAdd(new Color(1f, 0.2f, 0.15f, 1f)), Vector3.zero, Vector3.one, Vector3.zero, shadows: false);
+                KS.Part(selRing, MeshGen.Ring(0.0f, 0.86f, 64), Mat.FxAdd(new Color(0.9f, 0.1f, 0.05f, 0.18f)), Vector3.zero, Vector3.one, Vector3.zero, shadows: false);
+                KS.Part(selRing, MeshGen.Ring(0.7f, 0.75f, 64), Mat.FxAdd(new Color(1f, 0.5f, 0.35f, 0.6f)), Vector3.zero, Vector3.one, Vector3.zero, shadows: false);
             }
             if (selFor != t) { selFor = t; selPulse = 1f; }
             selPulse = Mathf.MoveTowards(selPulse, 0f, Time.deltaTime * 3f);

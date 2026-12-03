@@ -77,7 +77,10 @@ namespace KediSovalye
         string baseTheme = "", playing = "";
         AudioSource musicB;           // Geçiş için ikinci kaynak
         float fade = 1f, combatHold, checkT;
-        static readonly HashSet<string> NoCombat = new HashSet<string> { "boss", "final", "title", "ending", "gameover", "farewell" };
+        static readonly HashSet<string> NoCombat = new HashSet<string> { "boss", "final", "title", "ending", "gameover", "farewell", "arena_trial", "arena_battle", "arena_war" };
+        /// <summary>Arena dövüş müzikleri (kullanıcı 3.12: "gerilimli ve davullu"): OpenGameArt CC0 — Epic Trial (Eldritch Grim),
+        /// Massive Battle (Eldritch Grim), War Theme (Spring Spring). Atıf gerekmez.</summary>
+        public static readonly string[] ArenaThemes = { "arena_trial", "arena_battle", "arena_war" };
 
         AudioClip Resolve(string theme)
         {

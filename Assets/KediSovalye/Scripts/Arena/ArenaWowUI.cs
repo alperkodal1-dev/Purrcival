@@ -334,7 +334,7 @@ namespace KediSovalye.PvP
         {
             bool rogue = c == Champion.Rogue;
             string nm = w != null ? w.name : ChampInfo.DefaultWeapon(c);
-            var it = new WowItem(nm, w != null ? WowKit.Legendary : WowKit.Epic);
+            var it = new WowItem(nm, w == null ? WowKit.Epic : w.Legendary ? WowKit.Legendary : WowKit.Epic);
             it.L("Item Level " + (w != null ? 245 + w.rankIndex * 6 : 232), null, WowKit.Yellow);
             it.L("Binds when picked up");
             if (rogue) it.L(offHand ? "Off Hand" : "Main Hand", "Dagger");
@@ -348,7 +348,8 @@ namespace KediSovalye.PvP
             it.L("+" + (rogue ? 62 : 88) + (c == Champion.Warrior ? " Strength" : c == Champion.Warlock ? " Intellect" : " Agility"));
             if (w != null) it.G("Equip: Increases all damage you deal by " + Mathf.RoundToInt(w.dmgPct * 100) + "%.");
             it.G("Equip: " + ArenaFighter.ClassBuffDesc(c));
-            if (w != null && ArenaShop.RankGated(w)) it.L("Requires " + ArenaRanks.All[w.rankIndex].name + " rank", null, ArenaRanks.BestIndex >= w.rankIndex ? Color.white : KS.Hex("ff2020"));
+            if (w != null && ArenaShop.RankGated(w)) it.L("Requires " + ArenaRanks.All[w.rankIndex].name, null, ArenaShop.RankOk(w) ? Color.white : KS.Hex("ff2020"));
+            if (w != null && w.minRating > 0) it.L("Requires " + w.minRating.ToString("N0") + " personal rating", null, ArenaShop.RatingOk(w) ? Color.white : KS.Hex("ff2020"));
             if (w != null) it.L("Price: " + w.price + " Moon Coins", null, KS.Hex("c8b88a"));
             it.flavor = w != null ? w.lore : c switch
             {
@@ -391,7 +392,7 @@ namespace KediSovalye.PvP
             const int Cols = 4, Rows = 4; const float Sz = 96f, Gap = 108f;
             var w = WowKit.Window(transform, "pencere", new Vector2(1, 0), new Vector2(-330, 420), new Vector2(560, 700), "Backpack", Close);
             // çanta ikonu (WoW çanta penceresinin sol üstündeki portre)
-            var sack = WowKit.UI("sack");
+            var sack = ArenaBuffRow.Art("ui_bag") ?? WowKit.UI("sack");   // 3.12: ChatGPT ile çizilen sırt çantası
             if (sack != null) { var si = UISkin.Img(UISkin.Rect("cantaIkon", w, new Vector2(0, 1), new Vector2(0.5f, 0.5f), new Vector2(64, -64), new Vector2(84, 96)), sack, Color.white); si.preserveAspect = true; si.raycastTarget = false; }
 
             var items = new List<(Sprite icon, Color q, WowItem tip, System.Action use)>();
@@ -539,6 +540,119 @@ namespace KediSovalye.PvP
                 playerArrow.SetAsLastSibling();
                 playerArrow.anchoredPosition = Map(p.unit.Pos);
                 playerArrow.localRotation = Quaternion.Euler(0, 0, -p.transform.eulerAngles.y);
+            }
+        }
+    }
+}
+
+namespace KediSovalye.PvP
+{
+    /// <summary>Tek buff/debuff: simge dosyası (Resources/Arena/Icons/{file}.png), yoksa koddan üretilen simge (fallback).</summary>
+    public struct ArenaBuff
+    {
+        public string file, fallback, name, desc;
+        public Color color;
+        public float time;      // kalan süre (sn); < 0 → süresiz
+        public int stacks;      // > 1 ise köşede yığın sayısı
+        public bool debuff;
+        public ArenaBuff(string file, string fallback, Color color, string name, string desc, float time = -1f, int stacks = 0, bool debuff = false)
+        { this.file = file; this.fallback = fallback; this.color = color; this.name = name; this.desc = desc; this.time = time; this.stacks = stacks; this.debuff = debuff; }
+    }
+
+    /// <summary>
+    /// WoW birim çerçevesi altındaki buff/debuff satırı (kullanıcı 5.12: "bufflar yazı, WoW gibi simge olsun"):
+    /// küçük kare simgeler, altında kalan süre, köşede yığın, fareyle açıklama. Bufflar önce, debufflar kırmızı kenarla sonra.
+    /// Rakip çerçevesinde sağdan sola dizilir. Simgeler her kare listeye göre yeniden kullanılır (havuz).
+    /// </summary>
+    public class ArenaBuffRow : MonoBehaviour
+    {
+        public float size = 40f, gap = 5f;
+        public bool rightToLeft;
+        class Slot { public RectTransform rt; public Image icon, border; public Text time, stacks; public WowTipTrigger tip; public string key; }
+        readonly List<Slot> slots = new List<Slot>();
+        static readonly Dictionary<string, Sprite> cache = new Dictionary<string, Sprite>();
+
+        /// <summary>Yalnız el çizimi simge (Resources/Arena/Icons/{file}.png); yoksa null.</summary>
+        public static Sprite Art(string file)
+        {
+            if (string.IsNullOrEmpty(file)) return null;
+            if (cache.TryGetValue(file, out var s)) return s;
+            var tex = Resources.Load<Texture2D>("Arena/Icons/" + file);
+            return cache[file] = tex != null ? Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f)) : null;
+        }
+
+        /// <summary>Rank amblemi (3.12, ChatGPT ile çizildi): Arena/Icons/rank_{0..6}; yoksa null.</summary>
+        public static Sprite RankEmblem(int i) => Art("rank_" + Mathf.Clamp(i, 0, ArenaRanks.All.Length - 1));
+        public static Sprite RankRing => Art("rank_ring");
+        public static Sprite RankCard => Art("rank_card");
+
+        /// <summary>Amblem + altın halka; amblem yoksa false (çağıran eski çizimi kullanır).</summary>
+        public static bool PlaceEmblem(RectTransform parent, int rankIndex, bool ring = true)
+        {
+            var e = RankEmblem(rankIndex); if (e == null) return false;
+            if (ring && RankRing != null) { var ri = UISkin.Img(UISkin.Stretch("rutbeHalka", parent, -6), RankRing, Color.white); ri.raycastTarget = false; ri.preserveAspect = true; }
+            var ei = UISkin.Img(UISkin.Stretch("rutbeAmblem", parent, ring ? 10 : 0), e, Color.white); ei.raycastTarget = false; ei.preserveAspect = true;
+            return true;
+        }
+
+        /// <summary>Simge: önce Resources/Arena/Icons/{file}.png (kullanıcının çizimleri), yoksa eski yetenek simgesi.</summary>
+        public static Sprite Icon(string file, string fallback, Color c)
+        {
+            if (!string.IsNullOrEmpty(file))
+            {
+                if (cache.TryGetValue(file, out var s)) { if (s != null) return s; }
+                else
+                {
+                    var tex = Resources.Load<Texture2D>("Arena/Icons/" + file);
+                    s = tex != null ? Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f)) : null;
+                    cache[file] = s;
+                    if (s != null) return s;
+                }
+            }
+            return UISkin.AbilityIcon(fallback, c);
+        }
+
+        Slot Make(int i)
+        {
+            var s = new Slot();
+            s.rt = UISkin.Rect("buff" + i, transform, new Vector2(rightToLeft ? 1 : 0, 1), new Vector2(rightToLeft ? 1 : 0, 1), Vector2.zero, new Vector2(size, size));
+            s.border = UISkin.Img(s.rt, UISkin.Square, Color.black, "kenar");
+            s.icon = UISkin.Img(UISkin.Stretch("ikon", s.rt, 2), UISkin.Square, Color.white, "img");
+            s.icon.raycastTarget = true;
+            s.tip = s.icon.gameObject.AddComponent<WowTipTrigger>();
+            var tr = UISkin.Rect("sure", s.rt, new Vector2(0.5f, 0), new Vector2(0.5f, 1), new Vector2(0, -1), new Vector2(size + 16, 20));
+            s.time = UISkin.Label(tr, "", 16, new Color(1f, 0.9f, 0.45f), TextAnchor.UpperCenter);
+            s.time.raycastTarget = false;
+            s.time.gameObject.AddComponent<Outline>().effectColor = Color.black;
+            var sr = UISkin.Rect("yigin", s.rt, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-2, 1), new Vector2(size, 20));
+            s.stacks = UISkin.Label(sr, "", 17, Color.white, TextAnchor.LowerRight);
+            s.stacks.raycastTarget = false;
+            s.stacks.gameObject.AddComponent<Outline>().effectColor = Color.black;
+            return s;
+        }
+
+        public void Set(List<ArenaBuff> list)
+        {
+            while (slots.Count < list.Count) slots.Add(Make(slots.Count));
+            for (int i = 0; i < slots.Count; i++)
+            {
+                var s = slots[i];
+                bool on = i < list.Count;
+                if (s.rt.gameObject.activeSelf != on) s.rt.gameObject.SetActive(on);
+                if (!on) continue;
+                var b = list[i];
+                s.rt.anchoredPosition = new Vector2((rightToLeft ? -1 : 1) * i * (size + gap), 0);
+                string key = b.file + "|" + b.fallback;
+                if (s.key != key) { s.icon.sprite = Icon(b.file, b.fallback, b.color); s.key = key; }
+                s.border.color = b.debuff ? new Color(0.8f, 0.05f, 0.05f) : new Color(0.02f, 0.02f, 0.02f, 0.95f);
+                // Son 5 sn: WoW gibi yanıp söner
+                float a = b.time >= 0f && b.time < 5f ? 0.55f + 0.45f * Mathf.Abs(Mathf.Cos(Time.unscaledTime * 3.5f)) : 1f;
+                s.icon.color = new Color(1f, 1f, 1f, a);
+                s.time.text = b.time < 0f ? "" : b.time >= 60f ? Mathf.CeilToInt(b.time / 60f) + "m" : b.time >= 10f ? Mathf.CeilToInt(b.time) + "s" : b.time.ToString("0.0");
+                s.time.color = b.time >= 0f && b.time < 3f ? new Color(1f, 0.35f, 0.25f) : new Color(1f, 0.9f, 0.45f);
+                s.stacks.text = b.stacks > 1 ? b.stacks.ToString() : "";
+                if (s.tip.item == null || s.tip.item.name != b.name)
+                    s.tip.item = new WowItem(b.name, b.debuff ? new Color(1f, 0.3f, 0.25f) : WowKit.Uncommon).L(b.desc, null, WowKit.Yellow);
             }
         }
     }
