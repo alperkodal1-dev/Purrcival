@@ -309,7 +309,8 @@ namespace KediSovalye
         }
 
         /// <summary>Aldric'in normal vuruşları (kullanıcının Mixamo klipleri): sırayla Standing Melee Attack Horizontal / Downward.</summary>
-        public const float SwingAnimSpeed = 1.6f, SwingDur = 1.8f, SwingImpact = 0.8f;
+        // Saldırı klipleri kırpıldı (Attack 14-66, Attack2 12-60; 3.12): doğal hızda (HeavyKnight 0.85 × 1.176 = 1.0) oynar, kılıç ~0.57 sn'de iner
+        public const float SwingAnimSpeed = 1f / 0.85f, SwingDur = 1.8f, SwingImpact = 0.72f, Swing2Dur = 1.27f, Swing2Impact = 0.57f;   // 4.12: Mixamo Great Sword Power/Downward Slash (iki elli)
 
         /// <summary>Kombo: Aldric hedefin yanına ışınlanır ve kılıcını yere vurur.</summary>
         public void JoinCombo(Vector3 center)
@@ -467,6 +468,8 @@ namespace KediSovalye
         void LateUpdate()
         {
             if (rig == null || rig.animator == null || GetComponent<TitleKnight>() != null) return;
+            // Adım eşitlemeli karakterde yürürken/koşarken animasyon hızına dokunma (Rig ayak kaymasın diye ayarlıyor)
+            if (rig.runRef > 0f && rig.action == "") return;
             // Mixamo saldırı klipleri (Horizontal/Downward ~2.4 sn) oyunda 1.6 kat hızlı: vuruş ~1.8 sn, kılıç inerken hasar
             if (Time.timeScale > 0.5f) rig.animator.speed = rig.action == "roll" ? Rig.RollAnimSpeed : tempo * (rig.action == "attack" || rig.action == "attack2" || rig.action == "slam" ? ArslanAI.SwingAnimSpeed : 1f);
         }

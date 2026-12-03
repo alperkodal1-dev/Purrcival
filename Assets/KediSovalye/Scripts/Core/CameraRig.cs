@@ -106,8 +106,11 @@ namespace KediSovalye
             return d;
         }
 
+        /// <summary>Başka bir mod kamerayı kendisi sürüyorsa (Arena) sarsıntılar ona da iletilir.</summary>
+        public static System.Action<float, float> ShakeHook;
         public void Shake(float amount, float dur)
         {
+            ShakeHook?.Invoke(amount, dur);
             if (amount > shakeAmt) shakeAmt = amount;
             shakeT = Mathf.Max(shakeT, dur);
         }

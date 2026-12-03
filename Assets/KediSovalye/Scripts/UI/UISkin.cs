@@ -9,7 +9,8 @@ namespace KediSovalye
     /// </summary>
     public static class UISkin
     {
-        public static Font Title, Body, Story, StoryItalic;   // Story: diyalog metni (Alegreya)
+        public static Font Title, Body, Story, StoryItalic;
+        public static Font BodyOverride;   // Arena: gövde yazısı klasik serif (Alegreya) — WoW'un Friz Quadrata havası; hikâyede null   // Story: diyalog metni (Alegreya)
         public static Sprite Panel, PanelLight, Round, Ring, Bar, Soft, Square;
         public static Sprite Slot;   // Çanta yuvası (paket varsa), yoksa Panel
         public static readonly Color Gold = KS.Hex("e2bd6a");
@@ -221,7 +222,7 @@ namespace KediSovalye
         {
             var rt = Stretch(name, parent);
             var t = rt.gameObject.AddComponent<Text>();
-            t.font = title ? Title : Body;
+            t.font = title ? Title : (BodyOverride != null ? BodyOverride : Body);
             // Daha büyük ve dikkat çekici yazılar; kutuya sığmazsa kendiliğinden küçülür (taşmaz)
             int big = Mathf.RoundToInt(size * (title ? 1.08f : 1.05f));
             t.fontSize = big;

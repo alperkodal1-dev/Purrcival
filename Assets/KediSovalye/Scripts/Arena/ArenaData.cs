@@ -22,7 +22,7 @@ namespace KediSovalye.PvP
 
     public static class ArenaSave
     {
-        const string Key = "purrcival_arena_v1";
+        static string Key => ArenaBot.Enabled ? "purrcival_arena_bot" : "purrcival_arena_v1";   // bot kendi kaydını kullanır (oyuncunun puanı bozulmasın)
         static ArenaData data;
         public static ArenaData Data { get { if (data == null) Load(); return data; } }
 
@@ -54,12 +54,15 @@ namespace KediSovalye.PvP
     {
         public static readonly ArenaRank[] All =
         {
-            new ArenaRank { name = "Novice",     min = 0,    color = KS.Hex("b9b3a6") },
-            new ArenaRank { name = "Combatant",  min = 1200, color = KS.Hex("8fd16a") },
-            new ArenaRank { name = "Challenger", min = 1400, color = KS.Hex("5aa8ff") },
-            new ArenaRank { name = "Rival",      min = 1600, color = KS.Hex("b77bff") },
-            new ArenaRank { name = "Duelist",    min = 1800, color = KS.Hex("ff9a3c") },
-            new ArenaRank { name = "Gladiator",  min = 2100, color = KS.Hex("ffd36b") },
+            // WoW arena sezonları gibi (kullanıcı 4.12): ilk iki basamak, sonra Gladiator unvanları; en üstte Wrathful.
+            // Elo K=32, maç başına ~±16: Wrathful'a çıkmak uzun, istikrarlı galibiyet ister.
+            new ArenaRank { name = "Novice",                 min = 0,    color = KS.Hex("b9b3a6") },
+            new ArenaRank { name = "Combatant",              min = 1200, color = KS.Hex("8fd16a") },
+            new ArenaRank { name = "Gladiator",              min = 1450, color = KS.Hex("5aa8ff") },
+            new ArenaRank { name = "Merciless Gladiator",    min = 1700, color = KS.Hex("4fd6c8") },
+            new ArenaRank { name = "Vengeful Gladiator",     min = 1950, color = KS.Hex("b77bff") },
+            new ArenaRank { name = "Relentless Gladiator",   min = 2200, color = KS.Hex("ff7a3c") },
+            new ArenaRank { name = "Wrathful Gladiator",     min = 2450, color = KS.Hex("ff3a3a") },
         };
 
         public static int IndexOf(int rating)
@@ -89,15 +92,19 @@ namespace KediSovalye.PvP
         {
             new ArenaWeapon { id = "crescent_fangs", champion = "rogue", name = "Crescent Fangs", rankIndex = 2, price = 350, dmgPct = 0.04f, color = KS.Hex("8fd0ff"),
                 lore = "Twin daggers forged under a waxing moon. Their edges glow when blood is near." },
-            new ArenaWeapon { id = "eclipse_fangs", champion = "rogue", name = "Eclipse Fangs", rankIndex = 3, price = 700, dmgPct = 0.07f, color = KS.Hex("b77bff"),
+            new ArenaWeapon { id = "venomstrike_fangs", champion = "rogue", name = "Venomstrike Fangs", rankIndex = 2, price = 500, dmgPct = 0.05f, color = KS.Hex("5dff3a"),
+                lore = "Grown, not forged: the blades drip a green ichor that never dries." },
+            new ArenaWeapon { id = "eclipse_fangs", champion = "rogue", name = "Eclipse Fangs", rankIndex = 3, price = 700, dmgPct = 0.07f, color = KS.Hex("ff4d7a"),
                 lore = "When the moon swallowed the sun, a rogue stole its shadow and bound it in steel." },
-            new ArenaWeapon { id = "gladiator_moonfangs", champion = "rogue", name = "Gladiator's Moonfangs", rankIndex = 5, price = 1500, dmgPct = 0.10f, color = KS.Hex("ffd36b"),
+            new ArenaWeapon { id = "emberclaw_fangs", champion = "rogue", name = "Emberclaw Fangs", rankIndex = 3, price = 1000, dmgPct = 0.08f, color = KS.Hex("ff6a1a"),
+                lore = "Quenched in the forge-heart of the badger kings. They still smoulder after every kill." },
+            new ArenaWeapon { id = "gladiator_moonfangs", champion = "rogue", name = "Wrathful Gladiator's Moonfangs", rankIndex = 6, price = 1500, dmgPct = 0.10f, color = KS.Hex("ffd36b"),
                 lore = "Awarded only to those whose name is carved on the Moonfall wall." },
             new ArenaWeapon { id = "lunar_greatblade", champion = "warrior", name = "Lunar Greatblade", rankIndex = 2, price = 350, dmgPct = 0.04f, color = KS.Hex("8fd0ff"),
                 lore = "A great sword quenched in the moon well of the old temple." },
             new ArenaWeapon { id = "eclipse_reaver", champion = "warrior", name = "Eclipse Reaver", rankIndex = 3, price = 700, dmgPct = 0.07f, color = KS.Hex("b77bff"),
                 lore = "Its swing leaves a ring of darkness, like the moon crossing the sun." },
-            new ArenaWeapon { id = "gladiator_moonbrand", champion = "warrior", name = "Gladiator's Moonbrand", rankIndex = 5, price = 1500, dmgPct = 0.10f, color = KS.Hex("ffd36b"),
+            new ArenaWeapon { id = "gladiator_moonbrand", champion = "warrior", name = "Wrathful Gladiator's Moonbrand", rankIndex = 6, price = 1500, dmgPct = 0.10f, color = KS.Hex("ffd36b"),
                 lore = "The brand of the arena's champion. Lions bow to whoever lifts it." },
         };
 
@@ -115,7 +122,11 @@ namespace KediSovalye.PvP
         }
 
         public static bool Owns(string id) => ArenaSave.Data.owned.Contains(id);
-        public static bool Unlocked(ArenaWeapon w) => ArenaRanks.BestIndex >= w.rankIndex;
+        /// <summary>Kullanıcı 4.12: şimdilik silahlar yalnız Ay Sikkesiyle alınır (unvan kilidi kapalı; rankIndex ileride).</summary>
+        public static bool RankLocks = false;
+        /// <summary>Wrathful silahları (efsanevi, en üst unvan) daima unvan ister; diğerleri yalnız sikke.</summary>
+        public static bool RankGated(ArenaWeapon w) => RankLocks || w.rankIndex >= ArenaRanks.All.Length - 1;
+        public static bool Unlocked(ArenaWeapon w) => !RankGated(w) || ArenaRanks.BestIndex >= w.rankIndex;
 
         /// <summary>Satın al (unvan ve sikke yetmeli). Başarılıysa kuşanır.</summary>
         public static bool Buy(ArenaWeapon w, out string reason)
@@ -129,6 +140,14 @@ namespace KediSovalye.PvP
             d.owned.Add(w.id);
             Equip(w);
             return true;
+        }
+
+        /// <summary>Standart arena silahına dön (efsanevi silahı çıkar).</summary>
+        public static void EquipDefault(string champion)
+        {
+            var d = ArenaSave.Data;
+            if (champion == "rogue") d.rogueWeapon = ""; else d.warriorWeapon = "";
+            ArenaSave.Save();
         }
 
         public static void Equip(ArenaWeapon w)

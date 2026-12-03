@@ -54,7 +54,7 @@ namespace KediSovalye
         }
 
         /// <summary>Test: "-arena" ile açılırsa menüye uğramadan Arena sırasına girer (eşleşme → yükleme ekranı → bekleme odası).</summary>
-        public static readonly bool ArenaLaunch = Array.IndexOf(Environment.GetCommandLineArgs(), "-arena") >= 0;
+        public static readonly bool ArenaLaunch = Array.IndexOf(Environment.GetCommandLineArgs(), "-arena") >= 0 || Array.IndexOf(Environment.GetCommandLineArgs(), "-arenabot") >= 0;
 
         void Start()
         {
@@ -94,6 +94,7 @@ namespace KediSovalye
         /// <summary>Ana menü: arkada iki kahramanın yakın çekimi, solda seçenekler.</summary>
         public void ShowTitle()
         {
+            Loc.EnglishOnly = false; UISkin.BodyOverride = null;
             StopAllCoroutines();
             Paused = false; Time.timeScale = GameManager.Speed;
             ClearLevel();
@@ -295,6 +296,8 @@ namespace KediSovalye
         public void StartArena()
         {
             if (storyStarting) return;
+            Loc.EnglishOnly = true;   // arena WoW gibi İngilizce (hikâye kendi dilinde kalır)
+            UISkin.BodyOverride = UISkin.Story;   // arena gövde fontu: klasik serif
             StopAllCoroutines();
             Paused = false; Time.timeScale = GameManager.Speed;
             if (titleStage != null) Destroy(titleStage);

@@ -134,6 +134,12 @@ namespace KediSovalye.EditorTools
 
         static AnimationClip Find(List<AnimationClip> clips, params string[] keys)
         {
+            // Önce tam ad ("Attack" ya da "Armature|Attack"): "Attack2" gibi benzer adlar ana klibin yerine geçmesin
+            foreach (var k in keys)
+            {
+                var c = clips.FirstOrDefault(x => { var n = x.name.ToLowerInvariant(); return n == k || n.EndsWith("|" + k); });
+                if (c != null) return c;
+            }
             foreach (var k in keys)
             {
                 var c = clips.FirstOrDefault(x => x.name.ToLowerInvariant().Contains(k));
@@ -147,7 +153,7 @@ namespace KediSovalye.EditorTools
         /// sürer. Koşarken saldırı/büyü bu katmanda oynar; bacaklar alt katmanda koşmaya devam eder. Boşken "Empty" durumunda
         /// hiçbir şey yazmaz (alt katman görünür).
         /// </summary>
-        static void BuildUpperLayer(AnimatorController ctrl, string fbxPath, AnimationClip atk, AnimationClip cast, AnimationClip interact)
+        static void BuildUpperLayer(AnimatorController ctrl, string fbxPath, AnimationClip atk, AnimationClip cast, AnimationClip interact, AnimationClip draw = null, AnimationClip sheathe = null)
         {
             if (atk == null) return;
             var model = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
@@ -190,6 +196,9 @@ namespace KediSovalye.EditorTools
             Upper("AttackU", "AttackU", atk);
             Upper("CastU", "CastU", cast ?? atk);
             Upper("InteractU", "InteractU", interact);
+            // WoW: silah çekme/takma üst gövdede (koşarken de); Mixamo "Draw Sword", "Sheath Sword" vb.
+            if (draw != null) { ctrl.AddParameter("DrawU", AnimatorControllerParameterType.Trigger); Upper("DrawU", "DrawU", draw); }
+            if (sheathe != null) { ctrl.AddParameter("SheatheU", AnimatorControllerParameterType.Trigger); Upper("SheatheU", "SheatheU", sheathe); }
         }
 
         static void BuildController(string fbxPath)
@@ -241,11 +250,65 @@ namespace KediSovalye.EditorTools
             if (runClip != null)
             {
                 var run = sm.AddState("Run"); run.motion = runCalm != null ? CalmBlend("RunBlend", runClip, runCalm) : runClip;
-                run.speedParameter = "Dir"; run.speedParameterActive = true;
+                // Gerçek geri yürüme klibi (Mixamo "RunBack") varsa ayrı durum; yoksa koşu klibi tersine oynar (Dir < 0)
+                var backClip = Exact("runback");
+                run.speedParameter = "Dir"; run.speedParameterActive = backClip == null;
                 var toRun = idle.AddTransition(run); toRun.hasExitTime = false; toRun.duration = 0.22f;   // yumuşak geçiş (oturaklı)
                 toRun.AddCondition(AnimatorConditionMode.Greater, 0.3f, "Speed");
+                if (backClip != null) toRun.AddCondition(AnimatorConditionMode.Greater, 0f, "Dir");
                 var toIdle = run.AddTransition(idle); toIdle.hasExitTime = false; toIdle.duration = 0.28f;
                 toIdle.AddCondition(AnimatorConditionMode.Less, 0.25f, "Speed");
+                if (backClip != null)
+                {
+                    var rb = sm.AddState("RunBack"); rb.motion = backClip;
+                    var i2b = idle.AddTransition(rb); i2b.hasExitTime = false; i2b.duration = 0.2f;
+                    i2b.AddCondition(AnimatorConditionMode.Greater, 0.3f, "Speed"); i2b.AddCondition(AnimatorConditionMode.Less, 0f, "Dir");
+                    var r2b = run.AddTransition(rb); r2b.hasExitTime = false; r2b.duration = 0.18f;
+                    r2b.AddCondition(AnimatorConditionMode.Less, 0f, "Dir");
+                    var b2r = rb.AddTransition(run); b2r.hasExitTime = false; b2r.duration = 0.18f;
+                    b2r.AddCondition(AnimatorConditionMode.Greater, 0f, "Dir"); b2r.AddCondition(AnimatorConditionMode.Greater, 0.3f, "Speed");
+                    var b2i = rb.AddTransition(idle); b2i.hasExitTime = false; b2i.duration = 0.25f;
+                    b2i.AddCondition(AnimatorConditionMode.Less, 0.25f, "Speed");
+                }
+                // Yana koşu (WoW strafe, Mixamo StrafeL/StrafeR): Rig "Side" parametresini karakterin baktığı yöne göre
+                // hareket yönünden hesaplar (-1 sol, +1 sağ). Yoksa yan yürürken ileri koşu klibi oynuyordu (kayma).
+                var sl = Exact("strafel"); var sr = Exact("strafer");
+                if (sl != null && sr != null)
+                {
+                    ctrl.AddParameter("Side", AnimatorControllerParameterType.Float);
+                    foreach (var (nm, clip, left) in new[] { ("StrafeL", sl, true), ("StrafeR", sr, false) })
+                    {
+                        var st = sm.AddState(nm); st.motion = clip;
+                        foreach (var from in new[] { idle, run })
+                        {
+                            var t = from.AddTransition(st); t.hasExitTime = false; t.duration = 0.18f;
+                            t.AddCondition(AnimatorConditionMode.Greater, 0.3f, "Speed");
+                            t.AddCondition(left ? AnimatorConditionMode.Less : AnimatorConditionMode.Greater, left ? -0.5f : 0.5f, "Side");
+                        }
+                        var back = st.AddTransition(run); back.hasExitTime = false; back.duration = 0.18f;
+                        back.AddCondition(AnimatorConditionMode.Greater, 0.3f, "Speed");
+                        back.AddCondition(left ? AnimatorConditionMode.Greater : AnimatorConditionMode.Less, left ? -0.5f : 0.5f, "Side");
+                        var toI = st.AddTransition(idle); toI.hasExitTime = false; toI.duration = 0.22f;
+                        toI.AddCondition(AnimatorConditionMode.Less, 0.25f, "Speed");
+                    }
+                }
+                // Yerinde dönüş (A/D ile dururken dönme): ayaklar adım atar, dönüşü kod yapar (klipte gövde yaw'ı sabitlendi)
+                var tl = Exact("turnl"); var tr = Exact("turnr");
+                if (tl != null && tr != null)
+                {
+                    ctrl.AddParameter("Turn", AnimatorControllerParameterType.Float);
+                    foreach (var (nm, clip, left) in new[] { ("TurnL", tl, true), ("TurnR", tr, false) })
+                    {
+                        var st = sm.AddState(nm); st.motion = clip;
+                        var t = idle.AddTransition(st); t.hasExitTime = false; t.duration = 0.15f;
+                        t.AddCondition(AnimatorConditionMode.Less, 0.25f, "Speed");
+                        t.AddCondition(left ? AnimatorConditionMode.Less : AnimatorConditionMode.Greater, left ? -0.5f : 0.5f, "Turn");
+                        var back = st.AddTransition(idle); back.hasExitTime = false; back.duration = 0.2f;
+                        back.AddCondition(left ? AnimatorConditionMode.Greater : AnimatorConditionMode.Less, left ? -0.5f : 0.5f, "Turn");
+                        var toR = st.AddTransition(run); toR.hasExitTime = false; toR.duration = 0.18f;
+                        toR.AddCondition(AnimatorConditionMode.Greater, 0.3f, "Speed");
+                    }
+                }
             }
             void OneShot(string state, string trigger, AnimationClip clip, bool returns = true)
             {
@@ -279,6 +342,9 @@ namespace KediSovalye.EditorTools
             OneShot("Dash", "Dash", Find(clips, "dash", "roll"));
             OneShot("Victory", "Victory", Find(clips, "victory", "dance"), false);
             OneShot("Interact", "Interact", Find(clips, "interact", "pickup"));
+            // Warlock kanal büyüsü (Drain/Siphon): sürekli büyü klibi; Rig.PlayState("Channel") ile oynar, dönüşü kod yapar
+            var chClip = Exact("channel");
+            if (chClip != null) { var chs = sm.AddState("Channel"); chs.motion = chClip; }
             // Uçuş döngüsü (Mixamo "Flying Idle", ejderler): "Fly" bool açıkken her durumdan girer, kapanınca beklemeye döner
             var flyClip = clips.FirstOrDefault(c => c.name.ToLowerInvariant().EndsWith("fly"));
             if (flyClip != null)
@@ -295,8 +361,11 @@ namespace KediSovalye.EditorTools
             var used = new HashSet<Motion>(sm.states.Select(s => s.state.motion).Where(m => m != null));
             foreach (var c in clips)
             {
-                if (used.Contains(c) || sm.states.Any(s => s.state.name == c.name)) continue;
-                var st = sm.AddState(c.name); st.motion = c;
+                // Blender çıkışında klip adları "Armature|Jump" gibi gelir: durum adı sade olsun (Rig "Jump", "Attack2", "Combo" arıyor;
+                // eskiden bulamayıp hep "Attack"a düşüyordu → Aldric'in ikinci vuruşu/kombo/zıplaması hiç oynamıyordu)
+                string sn = c.name.Contains("|") ? c.name.Substring(c.name.LastIndexOf('|') + 1) : c.name;
+                if (used.Contains(c) || sm.states.Any(s => s.state.name == sn)) continue;
+                var st = sm.AddState(sn); st.motion = c;
                 if (!c.isLooping)
                 {
                     var back = st.AddTransition(idle); back.hasExitTime = true; back.exitTime = 0.95f; back.duration = 0.25f;
@@ -311,7 +380,7 @@ namespace KediSovalye.EditorTools
                         var tr = st.state.AddTransition(r); tr.hasExitTime = false; tr.duration = 0.18f;
                         tr.AddCondition(AnimatorConditionMode.Greater, 0.5f, "Speed");
                     }
-            BuildUpperLayer(ctrl, fbxPath, atkClip, castClip, Find(clips, "interact", "pickup"));
+            BuildUpperLayer(ctrl, fbxPath, atkClip, castClip, Find(clips, "interact", "pickup"), Exact("draw"), Exact("sheathe"));
             EditorUtility.SetDirty(ctrl);
             AssetDatabase.SaveAssets();
             Debug.Log($"[Kedi Şövalye] {name}: {clips.Count} animasyon bağlandı → {ctrlPath}");

@@ -56,9 +56,12 @@ namespace KediSovalye
         static string Unescape(string s) => s.Replace("\\n", "\n").Replace("\\\"", "\"");
 
         /// <summary>Metni seçili dile çevirir. "Metin (3/10)" ve "Önek: değer" biçimlerini de tanır.</summary>
+        /// <summary>Arena (PvP) modu WoW gibi tamamen İngilizce: karışık TR/EN etiket olmasın. GameManager açar/kapatır.</summary>
+        public static bool EnglishOnly;
+
         public static string T(string en)
         {
-            if (string.IsNullOrEmpty(en)) return en;
+            if (string.IsNullOrEmpty(en) || EnglishOnly) return en;
             Load();
             if (table.Count == 0) return en;
             if (table.TryGetValue(en, out var tr)) return tr;

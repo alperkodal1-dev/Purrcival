@@ -54,10 +54,11 @@ namespace KediSovalye
         public const float DaggerScale = 0.62f;   // detay görünsün
         public static void CatDaggers(Rig rig, Transform parent, SwordDef equipped, bool hipSheaths = false)
         {
-            // Görünüm her zaman yeşil parlayan kavisli hançer (Models/Sword_dagger); hasar/özellik kuşanılan kılıçtan gelir
+            // Görünüm her zaman mor parlayan kavisli hançer (Models/Sword_dagger; kullanıcı 3.12: yeşil yerine mor, doku tonu da mor);
+            // hasar/özellik kuşanılan kılıçtan gelir
             var d = Resources.Load<GameObject>("Models/Sword_dagger") != null
-                ? new SwordDef { id = "dagger", name = equipped.name, rarity = equipped.rarity, bladeColor = KS.Hex("b8ff7a"), glow = KS.Hex("5cff2a") * 1.25f,
-                                 guardColor = KS.Hex("2a2a22"), bladeLength = 1.05f, bladeWidth = 0.09f, flame = new Color(0.43f, 1f, 0.23f, 0.18f) }   // alev hafif: bıçak işlemesi ve kabza görünsün
+                ? new SwordDef { id = "dagger", name = equipped.name, rarity = equipped.rarity, bladeColor = KS.Hex("d6a8ff"), glow = KS.Hex("a15cff") * 1.25f,
+                                 guardColor = KS.Hex("2a2a22"), bladeLength = 1.05f, bladeWidth = 0.09f, flame = new Color(0.66f, 0.38f, 1f, 0.18f) }   // alev hafif: bıçak işlemesi ve kabza görünsün
                 : equipped;
             // Rogue tutuşu: hançerin ucu ileri bakar (kılıç modelinin +Y'si = bıçak yönü). Bağlama pozunda bir kez.
             if (rig.offhand == null && rig.weapon != null && rig.weapon.parent != null)
@@ -490,6 +491,13 @@ namespace KediSovalye
             {
                 if (custom.weapon != null)
                 {
+                    // Kabza ekseni (Blender'da ölçüldü, 3.12): Mixamo büyük kılıç kliplerinde iki el arasındaki kabza, dinlenme pozunda
+                    // sağ elde tam yukarı değil, yukarı-geri-sağa eğik. Bu eksenle Idle %98, saldırı %95 uyum (dik yuva %78'de kalıyordu,
+                    // kılıç elde yamuk ve kola/gövdeye giriyordu). Bıçak yüzü yine karakterin önüne bakar.
+                    var blade = parent.TransformDirection(new Vector3(0.17f, 0.833f, -0.527f)).normalized;
+                    var edge = Vector3.ProjectOnPlane(parent.forward, blade).normalized;
+                    custom.weapon.rotation = Quaternion.LookRotation(edge, blade);
+                    custom.SetWeaponHome(custom.weapon.parent);
                     BuildSword(custom.weapon, AldricWeapon, AldricSwordScale);
                     // Sırttaki kılıç pelerinin içinde kalıyordu: soket pelerinin dışına (arkaya) alınır, kılıç pelerinin üstünde görünür
                     if (custom.backSocket != null) custom.backSocket.position -= parent.forward * AldricCapeGap;
@@ -796,7 +804,7 @@ namespace KediSovalye
         }
 
         /// <summary>Tripo fare modellerinin eline silah: paslı kılıç, dikenli sopa, satır, asa.</summary>
-        static void RatWeapon(Transform socket, RatKind kind)
+        public static void RatWeapon(Transform socket, RatKind kind)
         {
             var rust = Mat.Lit(KS.Hex("8c5a3b"), 0.7f, 0.35f);
             var wood = Mat.Lit(KS.Hex("5a3a22"), 0, 0.3f);

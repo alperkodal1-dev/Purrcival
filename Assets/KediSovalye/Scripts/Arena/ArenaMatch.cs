@@ -15,7 +15,9 @@ namespace KediSovalye.PvP
         public enum Phase { Lobby, Queue, Loading, Prep, Fight, RoundOver, MatchOver }
         public Phase phase = Phase.Lobby;
 
-        public const float PrepFirst = 35f, PrepNext = 20f;   // ilk tur 35 sn, sonraki turlar 20 sn
+        public static float PrepFirst = 35f, PrepNext = 20f;   // ilk tur 35 sn, sonraki turlar 20 sn (bot kısaltır)
+        public static bool AutoAccept;
+        public const float MoonSightDelay = 45f;                         // bot: "maç hazır" penceresini kendiliğinden kabul et
         public const float RoundLimit = 240f;                 // 4 dk sonunda canı (yüzde) fazla olan kazanır
         public const float BarrierFallback = 30f, BarrierMax = 90f;   // bir yarı temizlenince en çok 30 sn, toplamda en çok 90 sn sonra bariyer açılır
         public const int RoundsToWin = 2;                     // 3 tur (en iyi 3)
@@ -37,6 +39,8 @@ namespace KediSovalye.PvP
         public float FightTime { get; private set; }
         public int Round { get; private set; }
         public int PlayerWins { get; private set; }
+        public float MatchDealtP, MatchTakenP, MatchDealtE, MatchTakenE;
+        public int MatchDodgeP, MatchDodgeE, MatchKillsP, MatchKillsE;
         public int EnemyWins { get; private set; }
 
         // Eşleşilen rakip
@@ -52,6 +56,7 @@ namespace KediSovalye.PvP
         void Start()
         {
             ui = ArenaUI.Create(transform, this);
+            if (ArenaBot.Enabled) gameObject.AddComponent<ArenaBot>();
             ShowLobby();
             if (GameManager.ArenaLaunch && !autoQueued) { autoQueued = true; JoinQueue(); }   // test başlatması: doğrudan sıraya
         }
@@ -59,6 +64,7 @@ namespace KediSovalye.PvP
         void OnDestroy()
         {
             if (I == this) I = null;
+            ArenaCamera.Detach();   // hikâye kamerası geri gelir
             World.Clear();
         }
 
@@ -79,7 +85,8 @@ namespace KediSovalye.PvP
         public void JoinQueue()
         {
             var d = ArenaSave.Data;
-            playerChamp = d.champion == "warrior" ? Champion.Warrior : Champion.Rogue;
+            playerChamp = ChampInfo.FromKey(d.champion);
+            ChampInfo.LoadTune();
             StartCoroutine(QueueCo());
         }
 
@@ -97,12 +104,26 @@ namespace KediSovalye.PvP
                 yield return null;
             }
             // Eşleşme: diğer şampiyon, puana yakın rakip
-            enemyChamp = playerChamp == Champion.Rogue ? Champion.Warrior : Champion.Rogue;
+            // Rakip: diğer üç sınıftan biri (bot dengeleme koşusunda sırayla bütün eşleşmeler)
+            var others = new System.Collections.Generic.List<Champion>(); foreach (var cc in ChampInfo.All) if (cc != playerChamp) others.Add(cc);
+            enemyChamp = ArenaBot.Enabled ? others[ArenaBot.PairIndex++ % others.Count] : others[Random.Range(0, others.Count)];
             enemyName = Names[Random.Range(0, Names.Length)];
             enemyRating = Mathf.Max(800, ArenaSave.Data.rating + Random.Range(-70, 71));
-            AudioFX.Play("gate", 0.6f, 0);
-            ui.ShowFound();
-            yield return new WaitForSecondsRealtime(2.6f);
+            // WoW "Arena maçın hazır" penceresi: Enter Arena / Leave Queue; 10 sn sonra kendiliğinden girer
+            int choice = 0;
+            ui.ShowFound(() => choice = 1, () => choice = -1);
+            const float AcceptTime = 10f;
+            float at = 0f;
+            while (choice == 0 && at < (AutoAccept ? 1f : AcceptTime))
+            {
+                at += Time.unscaledDeltaTime;
+                ui.SetFoundTimer(1f - at / AcceptTime, AcceptTime - at);
+                yield return null;
+            }
+            if (choice < 0) { ShowLobby(); yield break; }
+            AudioFX.Play("click", 0.7f, 0);
+            yield return UI.I.FadeTo(1f, 0.3f);
+            StartCoroutine(UI.I.FadeTo(0f, 0.4f));
             yield return LoadingCo();
         }
 
@@ -137,6 +158,7 @@ namespace KediSovalye.PvP
             }
             yield return UI.I.FadeTo(1f, 0.35f);
             PlayerWins = 0; EnemyWins = 0; Round = 0;
+            MatchDealtP = MatchTakenP = MatchDealtE = MatchTakenE = 0f; MatchDodgeP = MatchDodgeE = MatchKillsP = MatchKillsE = 0;
             StartCoroutine(RoundCo());
         }
 
@@ -151,7 +173,7 @@ namespace KediSovalye.PvP
             actors = new GameObject("Actors").transform;
             actors.SetParent(transform, false);
 
-            string myName = playerChamp == Champion.Rogue ? "Sir Purrcival" : "Aldric";
+            string myName = ChampInfo.Name(playerChamp);
             player = ArenaFighter.Spawn(playerChamp, true, layout.spawnSouth, 0f, actors, myName);
             enemy = ArenaFighter.Spawn(enemyChamp, false, layout.spawnNorth, 180f, actors, enemyName);
             player.match = enemy.match = this;
@@ -160,11 +182,10 @@ namespace KediSovalye.PvP
             float skill = Mathf.Clamp((enemyRating - 900f) / 1300f, 0.15f, 0.95f);
             enemy.brain = new ArenaBrain(enemy, skill);
 
-            var cam = CameraRig.I;
-            cam.EndOrbit();
-            cam.distance = CameraRig.DefaultDistance;
-            cam.target = player.transform;
-            cam.SnapTo(player.transform.position);
+            // WoW kamerası: karakterin arkasında, kapıya (arenaya) bakar
+            var acam = ArenaCamera.Attach();
+            ArenaCamera.ArenaCenter = layout.center; ArenaCamera.ArenaLimit = layout.ringR + 2.0f;
+            acam.Follow(player.transform, true);
             GameManager.I?.SetState(GameManager.State.Playing);
             ui.ShowHUD();
 
@@ -174,7 +195,7 @@ namespace KediSovalye.PvP
             AudioFX.PlayMusic("title");
             yield return UI.I.FadeTo(0f, 0.6f);
             ui.Banner(Round == 1 ? "Round 1" : "Round " + Round + "   " + PlayerWins + " : " + EnemyWins, 2.2f);
-            if (Round == 1) ui.Toast("Prepare in your room. The gates open when the countdown reaches 1.", UISkin.Parchment);
+            ui.ShowBriefing(true);   // WoW hedef takipçisi gibi kısa arena kuralları (yalnız hazırlıkta)
 
             int lastShown = -1;
             while (true)
@@ -187,13 +208,16 @@ namespace KediSovalye.PvP
                     lastShown = shown;
                     ui.SetCountdown(shown);
                     if (shown <= 5) AudioFX.Play("click", 0.8f, 0);
-                    if (shown == 15 && !player.classBuff) ui.Toast("Don't forget your " + ArenaFighter.ClassBuffName(playerChamp) + " (B)!", new Color(1f, 0.85f, 0.4f));
+                    if (shown == 60) ui.RaidWarning("One minute until the Arena battle begins!");
+                    if (shown == 30) ui.RaidWarning("Thirty seconds until the Arena battle begins!");
+                    if (shown == 15) ui.RaidWarning("Fifteen seconds until the Arena battle begins!");
                 }
                 if (left <= 1f) break;   // geri sayım 1'e ulaştı: kapılar açılır
                 yield return null;
             }
             yield return new WaitForSeconds(0.6f);   // "1" ekranda bir an kalsın
             ui.SetCountdown(0);
+            ui.CloseInspect();
             if (!player.classBuff) player.ApplyClassBuff();
             if (!enemy.classBuff) enemy.ApplyClassBuff();
             layout.gateSouth.Open(); layout.gateNorth.Open();
@@ -201,22 +225,33 @@ namespace KediSovalye.PvP
             FightTime = 0f;
             AudioFX.PlayMusic("boss");
             ui.Banner("FIGHT!", 1.4f);
+            ui.RaidWarning("The Arena battle has begun!");
             AudioFX.Play("roar", 0.6f, 0);
 
             // İki yarıya toplu minyon grubu: Brute + 3 fare, iki yan kapıdan birlikte girer
             SpawnPack(-1); SpawnPack(1);
-            ui.Toast("Minions storm both halves! Clear yours to bring down the barrier. First Brute slain grants Brute's Might.", new Color(0.8f, 0.65f, 1f));
-            float firstClear = -1f;
+            ui.ShowBriefing(false);
+            float firstClear = -1f, barrierAt = -1f; bool sightSpawned = false;
             while (!player.unit.Dead && !enemy.unit.Dead && FightTime < RoundLimit)
             {
                 FightTime += Time.deltaTime;
+                // Moon Sight: bariyer düştükten 45 sn sonra iki yanda birer küre (gizlilik oyununu bitirir)
+                if (BarrierOpen && barrierAt < 0f) barrierAt = FightTime;
+                if (!sightSpawned && barrierAt >= 0f && FightTime - barrierAt >= MoonSightDelay)
+                {
+                    sightSpawned = true;
+                    float R = layout.ringR;
+                    ArenaMoonSight.Spawn(layout.center + new Vector3(R * 0.45f, 0, 0), actors, this);   // yan siperin önünde (arkasında ulaşılamıyordu)
+                    ArenaMoonSight.Spawn(layout.center - new Vector3(R * 0.45f, 0, 0), actors, this);
+                    ui.RaidWarning("Moon Sight orbs have appeared on the flanks!", KS.Hex("9fc2ff"));
+                }
                 if (!BarrierOpen)
                 {
                     bool s = PackCleared(-1), n = PackCleared(1);
                     if ((s || n) && firstClear < 0f)
                     {
                         firstClear = FightTime;
-                        if (!(s && n)) ui.Toast((s ? "You" : enemyName) + " cleared their minions! The barrier falls in " + BarrierFallback.ToString("0") + " s.", UISkin.Parchment);
+                        if (!(s && n)) ui.RaidWarning("The barrier falls in " + BarrierFallback.ToString("0") + " seconds.");
                     }
                     if ((s && n) || (firstClear >= 0f && FightTime - firstClear >= BarrierFallback) || FightTime >= BarrierMax) OpenBarrier();
                 }
@@ -234,6 +269,11 @@ namespace KediSovalye.PvP
             foreach (var mi in minions) if (mi != null && !mi.unit.Dead) mi.unit.invulnerable = 99f;
             AudioFX.Play(playerWon ? "levelup" : "die", 0.9f, 0);
             bool timeout = !player.unit.Dead && !enemy.unit.Dead;
+            // Maç skor tablosu (WoW arena sonu tablosu): tur tur topla
+            MatchDealtP += player.DealtTotal; MatchTakenP += player.taken; MatchDodgeP += player.dodges;
+            MatchDealtE += enemy.DealtTotal; MatchTakenE += enemy.taken; MatchDodgeE += enemy.dodges;
+            if (enemy.unit.Dead) MatchKillsP++;
+            if (player.unit.Dead) MatchKillsE++;
             ui.Banner((playerWon ? "Round won" : "Round lost") + (timeout ? " (time)" : "") + "   " + PlayerWins + " : " + EnemyWins, 3f);
             yield return new WaitForSeconds(3.6f);
             if (PlayerWins >= RoundsToWin || EnemyWins >= RoundsToWin) { FinishMatch(PlayerWins > EnemyWins); yield break; }
@@ -304,25 +344,31 @@ namespace KediSovalye.PvP
             {
                 if (mightTaken) return;   // sadece ilk öldürülen Brute güç verir
                 mightTaken = true;
+                // Kural (kullanıcı): Brute'unu ilk kesen buff'ı alır, bariyer hemen kalkar, rakibin Brute'u yok olur
+                foreach (var other in minions.ToArray())
+                    if (other != null && other != mi && other.brute && !other.unit.Dead) other.Vanish();
+                OpenBarrier();
                 if (layout.HalfOf(f.unit.Pos) != f.homeHalf)
                 {
                     // Karşı yarıda öldürdü: buff hemen düşer (kural)
                     FloatingText.Show(f.unit.Pos + Vector3.up * 3f, "Might lost (enemy half)", new Color(1f, 0.5f, 0.4f), 1f);
-                    if (f.isPlayer) ui.Toast("You slew the Brute in enemy territory: its might fades.", new Color(1f, 0.5f, 0.4f));
+                    ui.RaidWarning((f.isPlayer ? "You" : f.displayName) + " slew the Brute in enemy territory: no Brute's Might.", new Color(1f, 0.55f, 0.45f));
                     return;
                 }
-                f.bruteMight = true;
+                f.bruteMight = true; f.mightT = ArenaFighter.MightDur;
                 var gold = new Color(1f, 0.8f, 0.35f);
                 Fx.Pillar(f.unit.Pos, gold, 8f, 1f, 1.6f);
                 Fx.Burst(f.unit.Pos + Vector3.up, gold, 40, 3f, 0.3f, 1f, -0.4f, true, 0.6f);
                 FloatingText.Show(f.unit.Pos + Vector3.up * (f.unit.hpBarHeight + 0.6f), "BRUTE'S MIGHT +20%", gold, 1.2f);
                 AudioFX.Play("levelup", 0.7f, 0);
-                ui.Toast(f.isPlayer ? "Brute's Might: +20% damage while you stay in your own half!" : f.displayName + " slew the Brute: +20% damage in their half.", gold);
+                // Tek, net duyuru: kim aldı + neye dikkat etmeli (aura ve buff simgesi de gösterir)
+                if (f.isPlayer) ui.RaidWarning("You slew the Brute! Brute's Might: +20% damage while you stay in your half.", gold);
+                else ui.RaidWarning(f.displayName + " slew the Brute! They deal +20% damage in their half — lure them out.", KS.Hex("ff7a5a"));
             }
             else
             {
                 f.unit.Heal(f.unit.maxHp * 0.06f);
-                if (f.IsRogue) f.resource = Mathf.Min(f.maxResource, f.resource + 15f); else f.Gain(15f);
+                if (f.IsWarrior) f.Gain(15f); else f.resource = Mathf.Min(f.maxResource, f.resource + 15f);
             }
         }
 

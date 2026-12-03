@@ -25,21 +25,64 @@ if os.path.exists(skin):
 else:
     for x in base_acts: x.name = "Idle"; x.use_fake_user = True
     made = ["Idle"]
+import re
+def fcurves(act):
+    return [fc for L in act.layers for st in L.strips for cb in st.channelbags for fc in cb.fcurves] if hasattr(act, "layers") else list(act.fcurves)
+
 for f in sorted(glob.glob(os.path.join(folder, "*.fbx"))):
     clip = os.path.splitext(os.path.basename(f))[0]
+    # "Ad@a-b.fbx": uzun bir klipten (ör. Dual Weapon Combo) sadece a..b kareleri alınır, klip 1. kareden başlar
+    rng = None
+    m = re.match(r"(.+)@(\d+)-(\d+)$", clip)
+    if m: clip, rng = m.group(1), (int(m.group(2)), int(m.group(3)))
     if clip == "Skin" or (clip == "Idle" and not os.path.exists(skin)): continue
     objs, acts = imp(f)
     if not acts: print("KLIPSIZ", clip); continue
     act = acts[0]; act.name = clip; act.use_fake_user = True
+    if rng:
+        a0, b0 = rng
+        for fc in fcurves(act):
+            pts = fc.keyframe_points
+            for i in range(len(pts) - 1, -1, -1):
+                if pts[i].co[0] < a0 - 0.01 or pts[i].co[0] > b0 + 0.01: pts.remove(pts[i])
+            for k in pts:
+                k.co[0] -= a0 - 1; k.handle_left[0] -= a0 - 1; k.handle_right[0] -= a0 - 1
+            fc.update()
+        print("KESIT", clip, rng)
     # Hareket klipleri "In Place" indirilmemişse kalça yatayda ilerler (model karakterin önüne kaçar, sonra geri sıçrar):
     # Hips konumunun yatay eksenleri (0 ve 2) ilk değerine sabitlenir, dikey zıplama (1) kalır.
-    if clip in ("Run", "Walk", "Strafe", "Sneak", "RunCalm", "Dash", "Roll", "Jump", "Tempest"):
+    if clip in ("Run", "Walk", "Strafe", "Sneak", "RunCalm", "Dash", "Roll", "Jump", "Tempest", "RunBack", "StrafeL", "StrafeR", "TurnL", "TurnR",
+                "Attack", "Attack2", "Combo", "Hit", "Cast", "Channel", "Interact"):   # vuruşlar da yerinde: konumu oyun kodu sürer (klip sonunda geri sıçrama olmasın)
         fcs = [fc for L in act.layers for st in L.strips for cb in st.channelbags for fc in cb.fcurves] if hasattr(act, "layers") else list(act.fcurves)
         for fc in fcs:
             if "Hips" in fc.data_path and fc.data_path.endswith("location") and fc.array_index in (0, 2) and len(fc.keyframe_points):
                 v0 = fc.keyframe_points[0].co[1]
                 for k in fc.keyframe_points: k.co[1] = v0; k.handle_left[1] = v0; k.handle_right[1] = v0
         print("INPLACE", clip)
+    # Yerinde dönüş klipleri: dönüşü oyun kodu yapar → klibin kalça yaw dönüşü ilk kareye sabitlenir (ayaklar adım atar, gövde dönmez)
+    if clip in ("TurnL", "TurnR"):
+        tarm = [o for o in objs if o.type == 'ARMATURE'][0]
+        tarm.animation_data.action = act
+        hb = next(b for b in tarm.pose.bones if b.name.endswith("Hips"))
+        s0, e0 = [int(x) for x in act.frame_range]
+        import mathutils, math
+        def yaw_of(mw):
+            f = mw.to_3x3() @ mathutils.Vector((0, 0, 1))   # kalça kemiğinin ileri ekseni (dünya)
+            return math.atan2(f.y, f.x)
+        bpy.context.scene.frame_set(s0)
+        y0 = yaw_of(tarm.matrix_world @ hb.matrix)
+        mats = []
+        for fr in range(s0, e0 + 1):
+            bpy.context.scene.frame_set(fr)
+            mw = tarm.matrix_world @ hb.matrix
+            dy = yaw_of(mw) - y0
+            R = mathutils.Matrix.Translation(mw.translation) @ mathutils.Matrix.Rotation(-dy, 4, 'Z') @ mathutils.Matrix.Translation(-mw.translation)
+            mats.append((fr, R @ mw))
+        for fr, nm in mats:
+            bpy.context.scene.frame_set(fr)
+            hb.matrix = tarm.matrix_world.inverted() @ nm
+            hb.keyframe_insert("rotation_quaternion" if hb.rotation_mode == 'QUATERNION' else "rotation_euler", frame=fr)
+        print("YAWLOCK", clip, round(math.degrees(dy), 1))
     for extra in acts[1:]: bpy.data.actions.remove(extra)
     for o in objs: bpy.data.objects.remove(o, do_unlink=True)
     made.append(clip)

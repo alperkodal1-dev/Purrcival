@@ -416,6 +416,15 @@ namespace KediSovalye.EditorTools
             links.uiSlot = ks;
             links.uiNamePlate = AssetDatabase.LoadAssetAtPath<Texture2D>(GK + "slot-long.png");
             links.uiDivider = AssetDatabase.LoadAssetAtPath<Texture2D>(GK + "devider.png");
+            links.uiBarFrame = AssetDatabase.LoadAssetAtPath<Texture2D>(GK + "hp-bar.png");
+            links.uiBarFill = AssetDatabase.LoadAssetAtPath<Texture2D>(GK + "hp-bar-fill.png");
+            links.uiVineFrame = AssetDatabase.LoadAssetAtPath<Texture2D>(GK + "pop-up-window-02-frame.png");
+            links.uiHpFill = AssetDatabase.LoadAssetAtPath<Texture2D>(GK + "hp-bar-fill.png");
+            links.uiEnergyFill = AssetDatabase.LoadAssetAtPath<Texture2D>(GK + "stamina-bar-fill.png");
+            links.uiManaFill = AssetDatabase.LoadAssetAtPath<Texture2D>(GK + "mana-bar-fill.png");
+            links.uiBarFrame2 = AssetDatabase.LoadAssetAtPath<Texture2D>(GK + "hp-bar-2.png");
+            links.uiSlotFrame = AssetDatabase.LoadAssetAtPath<Texture2D>(GK + "inventory-slot-big-frame.png");
+            links.uiSlotBg = AssetDatabase.LoadAssetAtPath<Texture2D>(GK + "inventory-slot-small.png");
             links.iconHpPotion = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/RPG_inventory_icons/hp.png");
             links.iconMpPotion = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/RPG_inventory_icons/mp.png");
             links.uiPanel = bestPanel; links.uiButton = bestButton;

@@ -49,20 +49,25 @@ namespace KediSovalye
             lF = Models.FindDeep(transform, "mixamorig:LeftForeArm");
             lH = Models.FindDeep(transform, "mixamorig:LeftHand");
             if (lU == null || lF == null || lH == null) yield break;
-            // Nöbet duruşu: kılıç önde, yukarı doğru eğik (ilk kare göre el kemiğine bağlanır, animasyonla birlikte hareket eder)
-            if (!rig.sheathed)
+            // Kabza ekseni (4.12, Mixamo Great Sword seti): klipte iki el kabzada → sol elden sağ ele giden yön kılıcın ağız yönüdür.
+            // Bekleme klibinin ilk karelerinde ölçülür, el soketine göre sabitlenir (her klipte el ile birlikte döner).
+            var rHand = Models.FindDeep(transform, "mixamorig:RightHand");
+            var home = rig.WeaponHomeT;
+            if (rHand != null && home != null)
             {
-                // Mixamo Great Sword klipleri (2.12 gece): kılıç yumruğun kavrama ekseninde (serçe parmak → işaret parmağı yönü);
-                // eskiden zorla öne çevriliyordu ve sol el kabzaya çekiliyordu → Aldric kolları açık, "yayılmış" duruyordu.
-                var rHand = Models.FindDeep(transform, "mixamorig:RightHand");
-                var idx = Models.FindDeep(transform, "mixamorig:RightHandIndex1");
-                var pnk = Models.FindDeep(transform, "mixamorig:RightHandPinky1");
-                var up = transform.TransformDirection(new Vector3(0.05f, 0.22f, 0.97f)).normalized;   // yedek: ucu ileri
-                if (rHand != null && idx != null && pnk != null && (idx.position - pnk.position).sqrMagnitude > 1e-6f)
-                    up = (idx.position - pnk.position).normalized;
-                if (rHand != null) rig.weapon.position = rHand.position + (((idx != null ? idx.position : rHand.position) + (pnk != null ? pnk.position : rHand.position)) * 0.5f - rHand.position) * 0.6f;
-                rig.weapon.rotation = Quaternion.LookRotation(Vector3.Cross(transform.right, up), up);   // kılıcın +Y ekseni = ağız yönü
-                rig.SetWeaponHome(rig.weapon.parent);   // kınından çekince bu açıya dönsün
+                var g = lH.position - rHand.position;
+                float span = g.magnitude, body = Mathf.Max(0.5f, GetComponentInParent<Unit>() != null ? GetComponentInParent<Unit>().hpBarHeight : 3f);
+                if (span > 0.02f && span < body * 0.32f)   // eller gerçekten kabzada
+                {
+                    var blade = (-g).normalized;   // sol el (alt) → sağ el (üst, korumaya yakın) → ağız
+                    var edge = Vector3.ProjectOnPlane(transform.forward, blade);
+                    if (edge.sqrMagnitude < 1e-4f) edge = Vector3.ProjectOnPlane(transform.up, blade);
+                    var worldRot = Quaternion.LookRotation(edge.normalized, blade);
+                    // Kabza iki elin arasına ortalanır (silahın çıkış noktası kabza ortası): sol yumruk kabzanın ucunda boşta kalmasın
+                    var worldPos = rHand.position - blade * (span * 0.5f);
+                    rig.SetWeaponHomeLocal(home.InverseTransformPoint(worldPos), Quaternion.Inverse(home.rotation) * worldRot);
+                    gripGap = span * 0.5f;
+                }
             }
             ready = true;
         }

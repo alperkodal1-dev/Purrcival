@@ -96,7 +96,7 @@ namespace KediSovalye
         }
 
         // Basit PNG yazıcı (ImageConversion modülü glTFast ile çakıştığı için kapalı): RGB, filtre yok, Deflate
-        static byte[] Png(Color32[] px, int w, int h)
+        public static byte[] Png(Color32[] px, int w, int h)
         {
             var raw = new MemoryStream();
             for (int y = h - 1; y >= 0; y--)

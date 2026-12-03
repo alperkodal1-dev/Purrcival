@@ -33,6 +33,7 @@ namespace KediSovalye
         public float stunTime;         // Sersemlemiş: hareket/saldırı yok
         public float invulnerable;     // Ay Adımı sırasında hasar alınmaz
         public float shieldTime;      // Kutsal Işık: alınan hasar yarıya iner
+        public float absorb;          // Arena (Warlock Bone Ward): hasarı önce bu kalkan emer
         public float burnTime, burnDps;
         Unit burnSource;
         float burnTick;
@@ -60,6 +61,7 @@ namespace KediSovalye
 
         public event Action<Unit, Unit> Died;           // (ölen, öldüren)
         public event Action<float, Unit> Damaged;
+        public event Action Dodged;
 
         GameObject marker;
 
@@ -212,7 +214,7 @@ namespace KediSovalye
             if (invulnerable > 0) return;   // dokunulmazken (Ay Adımı, ara sahne) yazı yok
             if (src != null && src.isBoss && team == Team.Player) amount *= BossAI.DamageScaleNow;   // denge
             // Gerçek kaçınma: kahraman yakın dövüş vuruşlarının bir kısmından yana kayarak kaçar (görünür kaçış hareketi)
-            if (team == Team.Player && src != null && !isBurn && dodgeChance > 0 && UnityEngine.Random.value < dodgeChance) { StartCoroutine(DodgeStep(src)); return; }
+            if (src != null && !isBurn && dodgeChance > 0 && UnityEngine.Random.value < dodgeChance) { Dodged?.Invoke(); StartCoroutine(DodgeStep(src)); return; }   // dodgeChance sadece kahraman ve arena dövüşçülerinde > 0
             // Düşman kritiği (WoW): kahramana gelen vuruşların %10'u 1.5 kat; tepki animasyonu sadece bunlarda oynar
             if (team == Team.Player && src != null && src.team == Team.Enemy && !crit && !isBurn && UnityEngine.Random.value < EnemyCritChance) { crit = true; amount *= 1.5f; }
             float reduced = amount * 100f / (100f + armor * 6f);
@@ -225,6 +227,11 @@ namespace KediSovalye
                 AudioFX.Play("hit", 0.3f, 0.2f);
             }
             reduced = Mathf.Max(1f, Mathf.Round(reduced));
+            if (absorb > 0f)
+            {
+                float take = Mathf.Min(absorb, reduced); absorb -= take; reduced -= take;
+                if (reduced <= 0f) { if (showNumber) FloatingText.Show(Pos + Vector3.up * hpBarHeight, "Absorbed", new Color(0.75f, 0.6f, 1f), 0.75f); Damaged?.Invoke(0f, src); return; }
+            }
             hp -= reduced;
             if (Casting && castInterruptible && src != null && Hero.I != null && src == Hero.I.unit && Time.time < Hero.AbilityHitUntil) Interrupt(src);
             // Uzaktan isabet (ok, sapan, büyü küresi): kaynak 3.5 m'den uzaktaysa ayrı tepki klibi (kullanıcı, 2.12 gece)

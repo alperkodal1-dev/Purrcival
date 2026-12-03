@@ -16,6 +16,8 @@ namespace KediSovalye
         public List<FxLink> props = new List<FxLink>();
         public Texture2D uiPanel, uiButton, uiSlot;   // Arayüz paketi: pencere ve düğme görselleri (9 dilim)
         public Texture2D uiNamePlate, uiDivider;     // Diyalog: taş isim plakası, sarmaşıklı taş ayraç (GUI Fantasy Kit)
+        public Texture2D uiBarFrame, uiBarFill, uiVineFrame;   // Arena: yükleme çubuğu çerçevesi/dolgusu, "maç hazır" penceresi çerçevesi (GUI Fantasy Kit)
+        public Texture2D uiHpFill, uiEnergyFill, uiManaFill, uiBarFrame2, uiSlotFrame, uiSlotBg;   // Arena birim çerçeveleri ve yetenek yuvaları
         public Texture2D iconHpPotion, iconMpPotion; // Can / mana iksiri simgeleri (RPG inventory icons)
         [System.Serializable] public class SkyLink { public string key; public Material mat; }
         public List<SkyLink> skies = new List<SkyLink>();

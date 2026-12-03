@@ -72,7 +72,9 @@ namespace KediSovalye
                 if (act == "standup" && animator.HasState(0, Animator.StringToHash("StandUp"))) { animator.CrossFadeInFixedTime("StandUp", 0.15f); return; }   // diz çöküşten kalkış   // Mixamo Stand To Roll (kedi + Aldric)
                 if (act == "combo" && animator.HasState(0, Animator.StringToHash("Combo"))) { animator.CrossFadeInFixedTime("Combo", 0.12f); return; }   // Aldric: Two Hand Sword Combo
                 // İkinci vuruş klibi (Aldric: Standing Melee Attack Downward): sırayla değişen saldırı
-                if (act == "attack2" && !dualWield && animator.HasState(0, Animator.StringToHash("Attack2"))) { animator.CrossFadeInFixedTime("Attack2", 0.1f); return; }
+                // Kedi (dual wield) artık kendi sol el klibine sahip (Mixamo Dual Weapon Combo'dan): aynalama yerine onu oynar.
+                // Koşarken tüm gövde klibi bacakları kilitlemesin: o zaman üst gövde vuruşuna (AttackU) düşer.
+                if (act == "attack2" && animator.HasState(0, Animator.StringToHash("Attack2")) && !(dualWield && speed01 > 0.3f && HasParam("AttackU"))) { animator.CrossFadeInFixedTime("Attack2", 0.1f); return; }
                 // Aldric büyü yaparken üstüne gökten kutsal ışık iner
                 if (act == "cast" && GetComponent<TwoHandedGrip>() != null) ArslanAI.HolyLight(transform, dur);
                 string trig = act == "cast" ? "Cast" : act == "spin" ? "Spin" : act == "dash" ? "Dash" : act == "victory" ? "Victory" : act == "interact" ? "Interact" : "Attack";
@@ -144,11 +146,12 @@ namespace KediSovalye
             mirrorPairs = pairs.ToArray(); mirrorCenter = center.ToArray();
         }
 
+        static readonly int Attack2Hash = Animator.StringToHash("Attack2");
         static Quaternion Mirror(Quaternion q) => new Quaternion(q.x, -q.y, -q.z, q.w);   // karakterin X (sağ-sol) düzlemine göre yansıma
 
         void ApplyMirror(float dt)
         {
-            bool want = dualWield && action == "attack2" && !dead;
+            bool want = dualWield && action == "attack2" && !dead && !(animator && animator.HasState(0, Attack2Hash) && speed01 <= 0.3f);   // kendi sol el klibi oynuyorsa aynalama yok
             mirrorW = Mathf.MoveTowards(mirrorW, want ? 1f : 0f, dt / (want ? 0.06f : 0.14f));
             if (mirrorW <= 0.001f) return;
             if (!mirrorInit) InitMirror();
@@ -175,6 +178,8 @@ namespace KediSovalye
         public Transform lookTarget;
         /// <summary>-1: geri geri yürüme (koşu klibi tersine), 1: ileri.</summary>
         public float moveDir = 1f;
+        public float strafeRef;            // yana koşu klibinin doğal yer hızı (m/sn) — adım eşitleme
+        Vector3 lastPos; float sideW, turnYaw, turnVel; bool strafing;
         Transform[] spineChain; Transform neckB, headB; bool muscleInit;
         float twistCur, lagYaw, headStab, roguePose;
         Transform armLB, armRB; bool armTried;
@@ -240,6 +245,9 @@ namespace KediSovalye
         public const float RogueStride = 1.18f;   // çömelik adım kısa: koşu klibi bu kadar hızlı oynar
         /// <summary>Rogue duruşunun şiddeti: chibi kedi 1; gerçekçi oranlı yeni Purrcival'da abartılı çömelme/eğilme garip durur → küçük.</summary>
         public float gaitScale = 1f;
+        /// <summary>Koşu / geri yürüme / gizli yürüyüş kliplerinin doğal yer hızı (m/sn, Blender'da ölçülür). 0: eski davranış.</summary>
+        public float runRef, backRef, sneakRef;
+        Unit unitRef;
         /// <summary>Koşu klibi hız çarpanı (dualWield). Chibi: RogueStride; yeni Purrcival daha uzun, akıcı adım.</summary>
         public float strideMul = RogueStride;
         // WoW tarzı hançer çekme/takma: kollar kalçaya iner, kavrar, çeker (drawT 0→drawDur)
@@ -323,7 +331,10 @@ namespace KediSovalye
             sheathed = s;
             if (dualWield) { SheathLook(weapon, s); SheathLook(offhand, s); }   // kınında: alev/ışık kapalı, bıçak detayı görünür
             float grab = 0f;
-            if (dualWield && !instant) { drawT = 0f; grab = DrawDur * 0.42f; }   // WoW: el kına iner, kavrar, sonra hançer ele/kına kayar
+            // Mixamo çekme/takma klibi varsa (üst gövde katmanı, koşarken de): silah, elin kına/sırta değdiği anda yer değiştirir
+            bool clipAnim = !instant && animator != null && HasParam(s ? "SheatheU" : "DrawU");
+            if (clipAnim) { Trigger(s ? "SheatheU" : "DrawU"); drawT = DrawDur; grab = s ? ClipLength("Sheathe") * 0.72f : 0.1f; }
+            else if (dualWield && !instant) { drawT = 0f; grab = DrawDur * 0.42f; }   // WoW: el kına iner, kavrar, sonra hançer ele/kına kayar
             // İkinci el silahı (kedinin sol hançeri): sol kalçaya / sol ele
             if (offhand != null && offhandBack != null)
             {
@@ -343,8 +354,18 @@ namespace KediSovalye
             else { weapon.localPosition = weaponIdlePos; weapon.localRotation = Quaternion.Euler(weaponIdleEuler); }
             KeepWorldScale(weapon, weaponWorldScale);
             if (!instant && gameObject.activeInHierarchy)
-                sheathCo = StartCoroutine(offhand != null ? SlideTo(weapon, startW, startR, s ? 0.4f : 0.28f, grab)   // hançer: kalçaya kısa hareket
+                sheathCo = StartCoroutine(clipAnim ? SlideTo(weapon, startW, startR, 0.14f, grab)   // klip eli taşır: silah kavrama anında kısa kayar
+                                        : offhand != null ? SlideTo(weapon, startW, startR, s ? 0.4f : 0.28f, grab)   // hançer: kalçaya kısa hareket
                                                           : SheathMove(localStart, localStartR, s ? 0.5f : 0.32f));   // kılıç: omuz üstünden sırta
+        }
+
+        /// <summary>Kontrolcüdeki klibin süresi (adı ...|Ad ya da Ad); yoksa 0.8 sn.</summary>
+        float ClipLength(string name)
+        {
+            if (animator == null || animator.runtimeAnimatorController == null) return 0.8f;
+            foreach (var c in animator.runtimeAnimatorController.animationClips)
+                if (c != null && (c.name == name || c.name.EndsWith("|" + name))) return c.length;
+            return 0.8f;
         }
 
         Coroutine sheathCo;
@@ -437,6 +458,14 @@ namespace KediSovalye
         Quaternion weaponHomeRot;
 
         /// <summary>Gerçek modellerde kılıcın ana yuvası (el kemiği) — sırttan çekince oraya döner.</summary>
+        public Transform WeaponHomeT => weaponHome;
+        /// <summary>Elde tutuş pozunu doğrudan ayarla (yerel konum/dönüş, el soketine göre); silah eldeyse hemen uygulanır.</summary>
+        public void SetWeaponHomeLocal(Vector3 pos, Quaternion rot)
+        {
+            weaponHomePos = pos; weaponHomeRot = rot;
+            if (weapon != null && !sheathed && weapon.parent == weaponHome) { weapon.localPosition = pos; weapon.localRotation = rot; }
+        }
+
         public void SetWeaponHome(Transform home)
         {
             weaponHome = home;
@@ -477,6 +506,26 @@ namespace KediSovalye
                 // Savaş dışı (hançerler kınında) sakin duruş/koşu, savaşta tetikte (kullanıcı, 2.12 gece)
                 if (animParams.Contains("Calm")) { calmW = Mathf.MoveTowards(calmW, sheathed ? 1f : 0f, dt * 2.5f); animator.SetFloat("Calm", calmW); }
                 if (animParams.Contains("Dir")) animator.SetFloat("Dir", moveDir < 0f ? -0.8f : 1f);   // geri yürüme biraz daha yavaş adım
+                // Yana koşu / yerinde dönüş (Mixamo StrafeL/R, TurnL/R): hareket yönü karakterin baktığı yöne göre ölçülür,
+                // oyuncu da yapay zekâ da aynı klibi oynar; ileri koşu klibiyle yana kayma olmaz
+                {
+                    var pos = transform.position;
+                    var vel = (pos - lastPos) / dt; vel.y = 0; lastPos = pos;
+                    var local = transform.InverseTransformDirection(vel);
+                    float spd = vel.magnitude;
+                    float wantSide = 0f;
+                    if (spd > 0.8f && local.z > -0.35f * spd) { float k = local.x / spd; if (Mathf.Abs(k) > 0.78f) wantSide = Mathf.Sign(k); }
+                    sideW = Mathf.MoveTowards(sideW, wantSide, dt * 6f);
+                    strafing = Mathf.Abs(sideW) > 0.5f;
+                    if (animParams.Contains("Side")) animator.SetFloat("Side", sideW);
+                    if (animParams.Contains("Turn"))
+                    {
+                        float yvNow = Mathf.DeltaAngle(turnYaw, transform.eulerAngles.y) / dt; turnYaw = transform.eulerAngles.y;
+                        turnVel = Mathf.Lerp(turnVel, yvNow, dt * 10f);
+                        float wantTurn = speed01 < 0.25f && action == "" && Mathf.Abs(turnVel) > 45f && Mathf.Abs(turnVel) < 900f ? Mathf.Sign(turnVel) : 0f;
+                        animator.SetFloat("Turn", wantTurn);
+                    }
+                }
                 if (action != "") { actionT += dt; if (actionT >= actionDur) { if (action == "roll" && HasRoll) animator.CrossFadeInFixedTime("Idle", 0.15f); action = ""; } }
                 float sp = action == "spin" ? KS.EaseInOut(Mathf.Clamp01(actionT / actionDur)) * 720f : 0f;
 
@@ -484,6 +533,14 @@ namespace KediSovalye
                 // vuruş/büyü gibi eylemlerde normal hız
                 if (!dead)
                     animator.speed = action == "roll" ? RollAnimSpeed : action == "standup" ? 2f : action == "" && speed01 > 0.3f ? Mathf.Clamp(speed01 / strideRef, 0.7f, 1.25f) * (dualWield ? (sneak && !HasSneakClip ? 0.78f : strideMul) : 1f) : 1f;   // sinsice: ağır, uzun adımlar
+                    // Adım eşitleme (ayak kaymasın): klibin ölçülen doğal yer hızı biliniyorsa animasyon hızı = gerçek hız / doğal hız
+                    if (runRef > 0f && action == "" && speed01 > 0.3f)
+                    {
+                        if (unitRef == null) unitRef = GetComponent<Unit>();
+                        float v = unitRef != null ? unitRef.CurrentSpeed : 0f;
+                        float rf = sneak && HasSneakClip && sneakRef > 0f ? sneakRef : strafing && strafeRef > 0f ? strafeRef : moveDir < 0f && backRef > 0f ? backRef : runRef;
+                        if (v > 0.2f) animator.speed = Mathf.Clamp(v / rf, 0.55f, 1.75f);
+                    }
 
                 // Gövde dinamiği: dönüş hızına göre viraja eğilme, ivmeye göre öne/arkaya yaslanma (yaylı, yumuşak)
                 float yaw = transform.eulerAngles.y;
