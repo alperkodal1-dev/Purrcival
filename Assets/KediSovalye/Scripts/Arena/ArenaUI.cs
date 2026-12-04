@@ -30,6 +30,7 @@ namespace KediSovalye.PvP
             go.AddComponent<GraphicRaycaster>();
             var ui = go.AddComponent<ArenaUI>();
             ui.m = m;
+            Inst = ui;
             var root = UISkin.Stretch("SafeArea", go.transform);
             root.gameObject.AddComponent<SafeArea>();
             ui.bars = UISkin.Stretch("Barlar", root);
@@ -38,6 +39,21 @@ namespace KediSovalye.PvP
             ui.overlay = UISkin.Stretch("Ust", root);
             ui.hud.gameObject.SetActive(false);
             return ui;
+        }
+
+        public static ArenaUI Inst;
+        ArenaErrorFrame errFrame;
+        /// <summary>Kullanıcı (Arena, "kedinin skillerine tıklanmıyor"): yetenek reddedilince WoW gibi ekranın üst ortasında kırmızı hata yazısı
+        /// ("Out of range", "Not enough energy"...). Eskiden yalnız karakterin başında küçük soluk yazı çıkıyordu, fark edilmiyordu.</summary>
+        public static void Error(string msg)
+        {
+            var ui = Inst; if (ui == null || ui.hud == null || !ui.hud.gameObject.activeInHierarchy) return;
+            if (ui.errFrame == null)
+            {
+                var r = R(ui.hud, "hataYazisi", new Vector2(0.5f, 1), new Vector2(0, -250), new Vector2(1100, 150));
+                ui.errFrame = r.gameObject.AddComponent<ArenaErrorFrame>();
+            }
+            ui.errFrame.Add(msg);
         }
 
         // ------------------------------------------------------------------ Yardımcılar
@@ -89,6 +105,10 @@ namespace KediSovalye.PvP
                 var r = t.rectTransform; r.offsetMin = new Vector2(Mathf.Max(r.offsetMin.x, 10f), r.offsetMin.y); r.offsetMax = new Vector2(Mathf.Min(r.offsetMax.x, -10f), r.offsetMax.y);
             }
         }
+        // Arena172: ChatGPT ile çizilmiş lobi yazıları (Resources/UI/Lobby/txt_*). Yazı alanına oranı korunarak oturur;
+        // görsel yoksa düz yazı (font) kalır. pad: yazı alanından taşma (+) / içeri çekme (−), piksel
+        static bool ArtText(Text t, string key, Vector2 pad = default) => UISkin.ArtText(t, key, pad);
+        static void ArtLabel(Button b, string key, Vector2 pad) => UISkin.ArtLabel(b, key, pad);
         static string ChampName(Champion c) => ChampInfo.Name(c) + " · " + ChampInfo.Class(c);
         static readonly Vector2 Mid = new Vector2(0.5f, 0.5f);
 
@@ -166,11 +186,12 @@ namespace KediSovalye.PvP
             // Başlık
             var title = TR(s, "baslik", new Vector2(0.5f, 1), new Vector2(0, -80), new Vector2(1400, 110), "MOONFALL ARENA", 86, UISkin.Gold, TextAnchor.MiddleCenter, true);
             Fancy(title, true);
+            ArtText(title, "moonfall_arena", new Vector2(0, 6));
             DividerLine(s, new Vector2(0.5f, 1), new Vector2(0, -140), 640f);
-            TR(s, "alt", new Vector2(0.5f, 1), new Vector2(0, -180), new Vector2(1400, 44), (ArenaMatch.Skirmish ? "SEASON 1   ·   SKIRMISH 1v1   ·   BEST OF 3" : "SEASON 1   ·   RATED 1v1   ·   BEST OF 3"), 26, new Color(0.92f, 0.86f, 0.72f, 0.85f), TextAnchor.MiddleCenter, true);
+            // Arena176 (kullanıcı: "çok fazla gereksiz yazıya gerek yok"): sezon/mod satırı, döndür ipucu, açıklama, rol, yetenek listesi ve tuş ipuçları kaldırıldı
 
             // ---- Sol: şampiyon listesi (canlı portreler)
-            TR(s, "secBaslik", new Vector2(0, 1), new Vector2(300, -300), new Vector2(460, 44), "CHOOSE YOUR CHAMPION", 26, UISkin.Gold, TextAnchor.MiddleCenter, true);
+            ArtText(TR(s, "secBaslik", new Vector2(0, 1), new Vector2(300, -300), new Vector2(460, 44), "CHOOSE YOUR CHAMPION", 26, UISkin.Gold, TextAnchor.MiddleCenter, true), "choose_champion", new Vector2(0, 2));
             for (int ci = 0; ci < ChampInfo.All.Length; ci++) ChampRow(s, ChampInfo.All[ci], new Vector2(300, -400 - ci * 168), ci);
 
             // ---- Orta: büyük 3D model
@@ -179,32 +200,51 @@ namespace KediSovalye.PvP
             UISkin.Img(R(stage, "zeminIsik", new Vector2(0.5f, 0), new Vector2(0, 140), new Vector2(760, 220)), UISkin.Soft, new Color(cc.r, cc.g, cc.b, 0.55f)).raycastTarget = false;
             UISkin.Img(R(stage, "arkaIsik", Mid, new Vector2(0, 60), new Vector2(900, 1000)), UISkin.Soft, new Color(cc.r, cc.g, cc.b, 0.18f)).raycastTarget = false;
             var prev = ArenaModelPreview.Create(sel, w, 1f, 820, 1000);
+            // Kullanıcı (Arena178): lobide Aldric kılıcı öne doğru kaldırmış duruyordu → "burada da stand konumunda olsun":
+            // giriş ekranındaki gibi ayakta, kılıç önünde yere saplı, kollar iki yanda, nefes alır
+            if (sel == Champion.Warrior && prev.holder != null)
+            {
+                var tk = prev.holder.gameObject.AddComponent<TitleKnight>();
+                tk.oath = true; tk.startStanding = true; tk.eyes = false; tk.height = ArenaModelPreview.Height(sel);
+            }
             var raw = UISkin.Stretch("rt", stage).gameObject.AddComponent<RawImage>();
             raw.texture = prev.rt; raw.raycastTarget = true;
             var po = stage.gameObject.AddComponent<PreviewOwner>(); po.preview = prev; po.area = stage;
             // Arena170: yazı sınıf satırının üstüne biniyordu → ismin hemen üstüne
-            TR(s, "dondur", new Vector2(0.5f, 0), new Vector2(-20, 362), new Vector2(400, 26), "◄  drag to rotate  ►", 18, new Color(1, 1, 1, 0.45f));
             // İsim plakası (modelin altında)
             var nm = TR(s, "ad", new Vector2(0.5f, 0), new Vector2(-20, 300), new Vector2(900, 80), ChampInfo.Name(sel), 64, UISkin.Gold, TextAnchor.MiddleCenter, true);
             Fancy(nm, true);
-            TR(s, "sinif", new Vector2(0.5f, 0), new Vector2(-20, 248), new Vector2(900, 40),
-                "<color=#" + ChampInfo.ClassHex(sel) + ">" + ChampInfo.Class(sel).ToUpper() + "</color>   ·   " + Role(sel), 26, UISkin.Parchment, TextAnchor.MiddleCenter, true);
-            TR(s, "lore", new Vector2(0.5f, 0), new Vector2(-20, 208), new Vector2(900, 34), Lore(sel), 22, new Color(1f, 0.95f, 0.85f, 0.75f));
+            UISkin.ArtAuto(nm, new Vector2(0, -10));   // Arena176: kahraman adı altın yazı görseli
+            UISkin.ArtAuto(TR(s, "sinif", new Vector2(0.5f, 0), new Vector2(-20, 232), new Vector2(900, 40), ChampInfo.Class(sel), 30, cc, TextAnchor.MiddleCenter, true), new Vector2(0, -4));
             // Yetenek şeridi + sınıf buff'ı
-            var kb = R(s, "tuslar", new Vector2(0.5f, 0), new Vector2(-20, 118), new Vector2(1040, 110));
-            UISkin.Img(kb, UISkin.Square, new Color(0.03f, 0.025f, 0.05f, 0.75f));
-            UISkin.Img(UISkin.Stretch("k", kb, -2), UISkin.GoldSlot, new Color(1, 1, 1, 0.55f)).type = Image.Type.Sliced;
-            TR(kb, "buff", new Vector2(0, 0.5f), new Vector2(150, 0), new Vector2(260, 90),
-                "<size=15><color=#bfb7a6>CLASS BUFF</color></size>\n" + ArenaFighter.ClassBuffName(sel), 22, cc, TextAnchor.MiddleCenter, true);
-            TR(kb, "y", new Vector2(0, 0.5f), new Vector2(660, 0), new Vector2(740, 96), ChampInfo.Keys(sel), 16, UISkin.Parchment, TextAnchor.MiddleLeft);
-            var buffTip = new WowItem(ArenaFighter.ClassBuffName(sel), cc).L(ArenaFighter.ClassBuffDesc(sel), null, WowKit.Yellow).L("Apply it in the waiting room (B).");
-            R(kb, "tip", new Vector2(0, 0.5f), new Vector2(150, 0), new Vector2(260, 90)).gameObject.AddComponent<Image>().color = new Color(0, 0, 0, 0);
-            kb.Find("tip").gameObject.AddComponent<WowTipTrigger>().item = buffTip;
+            // Arena176 (kullanıcı: "legendary sekmesini Moonshade Venom yazısının yerine koy, turuncu olsun parlasın"):
+            // modelin altında turuncu yazılı, arkasında nabız gibi parlayan turuncu ışıkla Legendary düğmesi (efsanevi vitrin)
+            var lgGlow = UISkin.Img(R(s, "efsIsik", new Vector2(0.5f, 0), new Vector2(-20, 150), new Vector2(640, 250)), UISkin.Soft, new Color(1f, 0.48f, 0.05f, 0.8f)); lgGlow.raycastTarget = false;
+            lgGlow.gameObject.AddComponent<PulseAlpha>().Set(lgGlow, 0.45f, 1f, 2.4f);
+            var lgBtn = Btn(s, "Legendary", new Vector2(0.5f, 0), new Vector2(-20, 150), new Vector2(380, 86), ShowShop, 30);
+            FitLabel(lgBtn);
+            foreach (var lt in lgBtn.GetComponentsInChildren<Text>(true)) lt.color = WowKit.Legendary;
+            ArtLabel(lgBtn, "legendary", new Vector2(-10, -20));
+            foreach (var im in lgBtn.GetComponentsInChildren<Image>(true)) if (im.name == "yaziGorsel") im.color = new Color(1f, 0.62f, 0.26f);
+            lgBtn.gameObject.AddComponent<GlowPulse>();
+            // Arena176 (kullanıcı: "legendary simgesini koy"): düğmenin solunda seçili şampiyonun efsanevi silah simgesi, parlayan halkayla
+            {
+                var lw = ArenaMarket.Legendary(sel);
+                var ls = lw != null ? WeaponIcon(ChampInfo.Key(sel), lw) : null;
+                if (ls != null)
+                {
+                    var li = R(lgBtn.transform, "efsSimge", new Vector2(0, 0.5f), new Vector2(-14, 2), new Vector2(104, 104));
+                    var lgl = UISkin.Img(UISkin.Stretch("isik", li, -22), UISkin.Soft, new Color(1f, 0.5f, 0.05f, 0.9f)); lgl.raycastTarget = false;
+                    lgl.gameObject.AddComponent<PulseAlpha>().Set(lgl, 0.5f, 1f, 2.4f);
+                    var lim = UISkin.Img(UISkin.Stretch("ikon", li, 6), ls, Color.white); lim.raycastTarget = false;
+                    UISkin.Img(UISkin.Stretch("halka", li, -3), UISkin.Ring, WowKit.Legendary).raycastTarget = false;
+                }
+            }
 
             // ---- Sağ: WoW PvP penceresi
             var pv = R(s, "pvp", new Vector2(1, 0.5f), new Vector2(-340, 10), new Vector2(560, 900));
             WowFrame(pv, true);
-            TR(pv, "pb", new Vector2(0.5f, 1), new Vector2(0, -52), new Vector2(500, 50), "Player vs. Player", 34, UISkin.Gold, TextAnchor.MiddleCenter, true);
+            ArtText(TR(pv, "pb", new Vector2(0.5f, 1), new Vector2(0, -52), new Vector2(500, 50), "Player vs. Player", 34, UISkin.Gold, TextAnchor.MiddleCenter, true), "pvp", new Vector2(-40, 0));
             // Sekmeler
             // 3.12: Skirmish (WoW: puansız arena) çalışır; 2v2 henüz yok
             void Tab(float x, string label, bool on, bool usable, System.Action click)
@@ -212,7 +252,8 @@ namespace KediSovalye.PvP
                 var tb = R(pv, "sekme" + label, new Vector2(0.5f, 1), new Vector2(x, -112), new Vector2(160, 46));
                 var bg = UISkin.Img(tb, UISkin.Square, on ? new Color(0.22f, 0.16f, 0.06f, 0.95f) : new Color(0.06f, 0.05f, 0.08f, 0.9f));
                 UISkin.Img(UISkin.Stretch("k", tb, -2), UISkin.GoldSlot, new Color(1, 1, 1, on ? 0.95f : usable ? 0.6f : 0.3f)).type = Image.Type.Sliced;
-                T(tb, label, 20, on ? UISkin.Gold : new Color(1, 1, 1, usable ? 0.75f : 0.35f), TextAnchor.MiddleCenter, true);
+                var tl = T(tb, label, 20, on ? UISkin.Gold : new Color(1, 1, 1, usable ? 0.75f : 0.35f), TextAnchor.MiddleCenter, true);
+                if (label == "Arena 1v1") ArtText(tl, "arena1v1", new Vector2(-14, -9));
                 if (usable && !on && click != null) { var b = tb.gameObject.AddComponent<Button>(); b.targetGraphic = bg; b.onClick.AddListener(() => { AudioFX.Play("click", 0.5f); click(); }); }
             }
             // Kullanıcı (Arena170): "sadece arena 1v1 seçeneği olsun" → 2v2 ve Skirmish sekmeleri kalktı
@@ -230,33 +271,33 @@ namespace KediSovalye.PvP
                 UISkin.Img(UISkin.Stretch("h2", em, 2), UISkin.Ring, rank.color);
             }
             em.gameObject.AddComponent<SlowSpinRing>();
-            TR(pv, "rk", new Vector2(0.5f, 1), new Vector2(0, -378), new Vector2(520, 50), rank.name, 38, rank.color, TextAnchor.MiddleCenter, true);
-            TR(pv, "pu", new Vector2(0.5f, 1), new Vector2(0, -424), new Vector2(520, 40), "Rating  <color=#ffffff>" + d.rating + "</color>    ·    Best  " + d.bestRating, 24, UISkin.Parchment, TextAnchor.MiddleCenter);
-            var pb = R(pv, "ilerleme", new Vector2(0.5f, 1), new Vector2(0, -466), new Vector2(440, 24));
+            // Arena176 (kullanıcı: "rank kısmında o kadar yazıya gerek yok, sembolün altında bizim fontlarla rank + puan"):
+            if (UISkin.ArtLine(pv, "rk", rank.name.ToLowerInvariant().Split(' '), new Vector2(0, -376), 40f, 460f, 14f) == null)
+                TR(pv, "rk", new Vector2(0.5f, 1), new Vector2(0, -378), new Vector2(520, 50), rank.name, 38, rank.color, TextAnchor.MiddleCenter, true);
+            if (UISkin.ArtNumber(pv, "pu", d.rating, new Vector2(0, -428), 46f, 300f) == null)
+                TR(pv, "pu", new Vector2(0.5f, 1), new Vector2(0, -424), new Vector2(520, 40), d.rating.ToString(), 32, UISkin.Gold, TextAnchor.MiddleCenter, true);
+            var pb = R(pv, "ilerleme", new Vector2(0.5f, 1), new Vector2(0, -478), new Vector2(400, 18));
             var pf = Fill(pb, next != null ? next.color : rank.color); pf.sprite = GoldGradient;
             pf.color = next != null ? next.color : rank.color;
             pf.fillAmount = next == null ? 1f : Mathf.InverseLerp(rank.min, next.min, d.rating);
-            TR(pv, "son", new Vector2(0.5f, 1), new Vector2(0, -500), new Vector2(520, 30), next != null ? "Next: <color=#" + ColorUtility.ToHtmlStringRGB(next.color) + ">" + next.name + "</color> at " + next.min : "The highest title is yours.", 19, Dim);
             DividerLine(pv, new Vector2(0.5f, 1), new Vector2(0, -545), 400f);
             int games = d.wins + d.losses;
             TR(pv, "rekor", new Vector2(0.5f, 1), new Vector2(0, -585), new Vector2(520, 36),
-                "Season  <color=#8fe07a>" + d.wins + " W</color>  ·  <color=#ff8a7a>" + d.losses + " L</color>" + (games > 0 ? "  ·  " + Mathf.RoundToInt(100f * d.wins / games) + "%" : ""), 24, UISkin.Parchment, TextAnchor.MiddleCenter);
+                "Season  <color=#8fe07a>" + d.wins + " W</color>  ·  <color=#ff8a7a>" + d.losses + " L</color>" + (games > 0 ? "  ·  " + Mathf.RoundToInt(100f * d.wins / games) + "%" : ""), 24, UISkin.Parchment, TextAnchor.MiddleCenter, true);
             var coin = R(pv, "sikke", new Vector2(0.5f, 1), new Vector2(-120, -632), new Vector2(46, 46));
-            UISkin.Img(coin, UISkin.Coin, MoonCoin);
+            { var mc = UISkin.MoonCoin; var mci = UISkin.Img(coin, mc ?? UISkin.Coin, mc != null ? Color.white : MoonCoin); mci.preserveAspect = true; }
             TR(pv, "sk", new Vector2(0.5f, 1), new Vector2(42, -632), new Vector2(260, 46), d.moonCoins + " Moon Coins", 28, MoonCoin, TextAnchor.MiddleLeft, true);
             joinBtn = (RectTransform)UISkin.WowButton(pv, "Join Battle", new Vector2(0.5f, 0), new Vector2(0, 178), new Vector2(440, 104), () => m.JoinQueue(), 42).transform;
             joinBtn.gameObject.AddComponent<GlowPulse>();
+            ArtLabel(joinBtn.GetComponent<Button>(), "join_battle", new Vector2(-10, -18));
             // Arena170 (kullanıcı ekranı): "Ranked Market" düğmeye sığmıyor, düğmeler üst üste biniyordu → eşit, aralıklı 3 düğme + sığdır
             // Kullanıcı: "Ranked Market mantıksız" → efsanevi vitrine giden sade turuncu "Legendary" düğmesi
-            var legBtn = Btn(pv, "Legendary", new Vector2(0.5f, 0), new Vector2(-172, 74), new Vector2(166, 68), ShowShop, 20);
-            FitLabel(legBtn);
-            foreach (var lt in legBtn.GetComponentsInChildren<Text>(true)) lt.color = WowKit.Legendary;
-            FitLabel(Btn(pv, "Character", new Vector2(0.5f, 0), new Vector2(0, 74), new Vector2(166, 68), () => ArenaCharacterSheet.Toggle(screen, sel), 20));
-            FitLabel(Btn(pv, "Bags", new Vector2(0.5f, 0), new Vector2(172, 74), new Vector2(166, 68), ToggleBag, 20));
+            var chBtn = Btn(pv, "Character", new Vector2(0.5f, 0), new Vector2(-112, 74), new Vector2(212, 68), () => ArenaCharacterSheet.Toggle(screen, sel), 20);
+            FitLabel(chBtn); ArtLabel(chBtn, "character", new Vector2(8, -13));
+            var bagBtn = Btn(pv, "Bags", new Vector2(0.5f, 0), new Vector2(112, 74), new Vector2(212, 68), ToggleBag, 20);
+            FitLabel(bagBtn); ArtLabel(bagBtn, "bags", new Vector2(0, -15));
 
-            Btn(s, "◄  Main Menu", new Vector2(0, 0), new Vector2(170, 60), new Vector2(260, 64), () => GameManager.I.ShowTitle(), 22);
-            TR(s, "kisayol", new Vector2(0.5f, 0), new Vector2(0, 30), new Vector2(1700, 32),
-                "WASD move  ·  Space jump  ·  click to target  ·  1-8 abilities  ·  B class buff  ·  Tab target  ·  C character  ·  Shift+B bags  ·  I inspect", 18, new Color(1, 1, 1, 0.45f));
+            ArtLabel(Btn(s, "◄  Main Menu", new Vector2(0, 0), new Vector2(170, 60), new Vector2(260, 64), () => GameManager.I.ShowTitle(), 22), "main_menu", new Vector2(-20, -10));
             StartCoroutine(FadeIn(s));
         }
 
@@ -267,12 +308,15 @@ namespace KediSovalye.PvP
             bool sel = ChampInfo.FromKey(d.champion) == c;
             Color cc = ChampInfo.ClassColor(c);
             var row = R(s, "satir" + c, new Vector2(0, 1), pos, new Vector2(470, 150));
-            var bg = UISkin.Img(row, UISkin.Square, sel ? new Color(cc.r * 0.25f, cc.g * 0.25f, cc.b * 0.25f, 0.92f) : new Color(0.04f, 0.035f, 0.06f, 0.82f));
-            UISkin.Img(UISkin.Stretch("k", row, -2), UISkin.GoldSlot, new Color(1, 1, 1, sel ? 1f : 0.35f)).type = Image.Type.Sliced;
+            var bg = UISkin.Img(row, UISkin.Square, sel ? new Color(0.06f, 0.08f, 0.16f, 0.95f) : new Color(0.04f, 0.035f, 0.06f, 0.82f));   // Arena174: seçili satır lacivert (Rogue sarısı satırı soluk sarıya boyuyor, yazı okunmuyordu)
+            // Arena176 (kullanıcı: "mavi arka temalı"): satır da pencerelerle aynı lacivert-altın panel; seçili olmayan hafif koyu
+            if (UISkin.ApplyWowPanel(bg, 30f)) bg.color = sel ? Color.white : new Color(0.62f, 0.64f, 0.72f, 0.95f);
+            else UISkin.Img(UISkin.Stretch("k", row, -2), UISkin.GoldSlot, new Color(1, 1, 1, sel ? 1f : 0.35f)).type = Image.Type.Sliced;
             if (sel)
             {
-                var gl = UISkin.Img(R(row, "isik", Mid, Vector2.zero, new Vector2(600, 260)), UISkin.Soft, new Color(cc.r, cc.g, cc.b, 0.35f));
-                gl.raycastTarget = false; gl.transform.SetAsFirstSibling();
+                // Arena176: parıltı satırın ÜSTÜNDE kalıp lacivert zemini zeytin-griye boyuyordu → satırın arkasına, altın
+                var gl = UISkin.Img(R(row, "isik", Mid, Vector2.zero, new Vector2(560, 240)), UISkin.Soft, new Color(1f, 0.78f, 0.3f, 0.35f));
+                gl.raycastTarget = false; gl.transform.SetParent(s, true); gl.transform.SetSiblingIndex(row.GetSiblingIndex());
                 UISkin.Img(R(row, "serit", new Vector2(0, 0.5f), new Vector2(4, 0), new Vector2(8, 140)), UISkin.Square, cc);
             }
             var b = row.gameObject.AddComponent<Button>(); b.targetGraphic = bg;
@@ -286,9 +330,11 @@ namespace KediSovalye.PvP
             if (!sel) pr.color = new Color(0.7f, 0.7f, 0.74f);
             row.gameObject.AddComponent<PreviewOwner>().preview = pvw;
             UISkin.Img(UISkin.Stretch("h", por, -5), UISkin.Ring, sel ? UISkin.Gold : new Color(0.55f, 0.45f, 0.25f));
-            TR(row, "ad", new Vector2(0, 1), new Vector2(300, -40), new Vector2(300, 40), ChampInfo.Name(c), 28, sel ? UISkin.Gold : UISkin.Parchment, TextAnchor.MiddleLeft, true);
-            TR(row, "sinif", new Vector2(0, 1), new Vector2(300, -78), new Vector2(300, 30), ChampInfo.Class(c), 22, cc, TextAnchor.MiddleLeft, true);
-            TR(row, "rol", new Vector2(0, 1), new Vector2(300, -112), new Vector2(300, 26), Role(c), 16, Dim, TextAnchor.MiddleLeft);
+            // Arena176 (kullanıcı: "kahraman adları bizim fontlarla"): ad + sınıf altın yazı görseli, seçili olmayanlar hafif sönük
+            var adI = TR(row, "ad", new Vector2(0, 1), new Vector2(300, -52), new Vector2(300, 40), ChampInfo.Name(c), 28, sel ? UISkin.Gold : UISkin.Parchment, TextAnchor.MiddleLeft, true);
+            var snI = TR(row, "sinif", new Vector2(0, 1), new Vector2(300, -96), new Vector2(300, 30), ChampInfo.Class(c), 22, cc, TextAnchor.MiddleLeft, true);
+            UISkin.ArtAuto(adI, new Vector2(0, -3)); UISkin.ArtAuto(snI, new Vector2(0, -4));
+            if (!sel) foreach (var gi in row.GetComponentsInChildren<Image>(true)) if (gi.name == "yaziGorsel") gi.color = new Color(0.78f, 0.76f, 0.74f);
         }
 
         IEnumerator FadeIn(Transform t)
@@ -336,7 +382,7 @@ namespace KediSovalye.PvP
             UISkin.Img(ic, UISkin.AbilityIcon(ChampInfo.IconId(c), ChampInfo.IconColor(c)), Color.white);
             UISkin.Img(UISkin.Stretch("halka", ic, -3), UISkin.Ring, classCol);
 
-            TR(card, "ad", new Vector2(0.5f, 1), new Vector2(0, -378), new Vector2(240, 40), ChampInfo.Name(c), 30, sel ? UISkin.Gold : UISkin.Parchment, TextAnchor.MiddleCenter, true);
+            UISkin.ArtAuto(TR(card, "ad", new Vector2(0.5f, 1), new Vector2(0, -378), new Vector2(240, 40), ChampInfo.Name(c), 30, sel ? UISkin.Gold : UISkin.Parchment, TextAnchor.MiddleCenter, true), new Vector2(0, -6));
             TR(card, "rol", new Vector2(0.5f, 1), new Vector2(0, -414), new Vector2(240, 28),
                 "<color=#" + ChampInfo.ClassHex(c) + ">" + ChampInfo.Class(c) + "</color>  ·  " + ChampInfo.Resource(c) + "  ·  " + ChampInfo.MaxHp(c).ToString("N0") + " HP", 18, Dim);
             TR(card, "buff", new Vector2(0.5f, 1), new Vector2(0, -448), new Vector2(240, 30), ArenaFighter.ClassBuffName(c), 21, classCol, TextAnchor.MiddleCenter, true);
@@ -430,7 +476,7 @@ namespace KediSovalye.PvP
             if (queueFrame) Destroy(queueFrame.gameObject);
             if (joinBtn) joinBtn.gameObject.SetActive(false);
             var d = ArenaSave.Data;
-            var f = R(lobbyRoot, "kuyruk", new Vector2(1, 0.5f), new Vector2(-340, -232), new Vector2(560, 128));
+            var f = R(lobbyRoot, "kuyruk", new Vector2(1, 0.5f), new Vector2(-340, -262), new Vector2(560, 128));   // Arena174: Join Battle'ın yerinde (Moon Coins satırını örtüyordu)
             queueFrame = f;
             WowFrame(f, false);
             // WoW kuyruk gözü: dönen ay halkası
@@ -439,9 +485,11 @@ namespace KediSovalye.PvP
             UISkin.Img(R(spin, "nokta", new Vector2(0.5f, 1), new Vector2(0, -7), new Vector2(18, 18)), UISkin.Round, Color.white);
             spin.gameObject.AddComponent<SpinFast>();
             UISkin.Img(R(f, "ay", new Vector2(0, 0.5f), new Vector2(72, 0), new Vector2(40, 40)), UISkin.AbilityIcon("shadow", KS.Hex("6fb0ff")), Color.white);
-            TR(f, "b", new Vector2(0, 1), new Vector2(300, -34), new Vector2(330, 40), "Searching for an opponent…", 24, UISkin.Gold, TextAnchor.MiddleLeft, true);
-            queueTime = TR(f, "t", new Vector2(0, 1), new Vector2(300, -72), new Vector2(330, 32), "Time in queue: 0:00", 21, UISkin.Parchment, TextAnchor.MiddleLeft);
-            TR(f, "c", new Vector2(0, 1), new Vector2(300, -102), new Vector2(330, 28), (ArenaMatch.Skirmish ? "Skirmish 1v1  ·  average wait 0:04" : "Rated 1v1  ·  average wait 0:06"), 17, Dim, TextAnchor.MiddleLeft);
+            // Arena174: yazılar iki satıra taşıp Leave düğmesinin altına giriyordu → dar sütun, tek satır, sığdır
+            var sb = TR(f, "b", new Vector2(0, 1), new Vector2(252, -34), new Vector2(236, 36), "Searching for opponent…", 22, UISkin.Gold, TextAnchor.MiddleLeft, true);
+            sb.resizeTextForBestFit = true; sb.resizeTextMinSize = 12; sb.resizeTextMaxSize = 22;
+            queueTime = TR(f, "t", new Vector2(0, 1), new Vector2(252, -70), new Vector2(236, 30), "Time in queue: 0:00", 20, UISkin.Parchment, TextAnchor.MiddleLeft);
+            TR(f, "c", new Vector2(0, 1), new Vector2(252, -100), new Vector2(236, 26), (ArenaMatch.Skirmish ? "Skirmish  ·  avg. wait 0:04" : "Rated 1v1  ·  avg. wait 0:06"), 17, Dim, TextAnchor.MiddleLeft);
             Btn(f, "Leave", new Vector2(1, 0.5f), new Vector2(-70, 0), new Vector2(112, 58), () => m.LeaveQueue(), 20);
             AudioFX.Play("click", 0.6f, 0);
         }
@@ -780,7 +828,9 @@ namespace KediSovalye.PvP
                 key.gameObject.AddComponent<Outline>().effectColor = Color.black;
                 var cost = TR(slot, "m", new Vector2(1, 0), new Vector2(-24, 16), new Vector2(60, 26), a.cost > 0 ? a.cost.ToString("0") : "", 18, Color.Lerp(ChampInfo.ResourceColor(p.champ), Color.white, 0.35f), TextAnchor.MiddleRight, true);
                 cost.gameObject.AddComponent<Outline>().effectColor = Color.black;
-                TR(slot, "ad", new Vector2(0.5f, 1), new Vector2(0, 18), new Vector2(150, 26), a.name, 16, new Color(1f, 0.95f, 0.85f, 0.85f));
+                // Arena174: adlar yan yana yuvalara taşıp üst üste biniyordu (yuva aralığı 126) → yuva genişliğinde, sığdır
+                var adT = TR(slot, "ad", new Vector2(0.5f, 1), new Vector2(0, 18), new Vector2(122, 26), a.name, 16, new Color(1f, 0.95f, 0.85f, 0.85f));
+                adT.resizeTextForBestFit = true; adT.resizeTextMinSize = 10; adT.resizeTextMaxSize = 16; adT.verticalOverflow = VerticalWrapMode.Truncate;
                 // WoW yetenek ipucu
                 var tipA = new WowItem(a.name, Color.white);
                 tipA.L(a.cost > 0 ? a.cost.ToString("0") + " " + p.ResourceName : "No cost", a.cooldown > 0 ? (a.cooldown >= 60 ? (a.cooldown / 60f).ToString("0.#") + " min" : a.cooldown.ToString("0.#") + " sec") + " cooldown" : null);
@@ -862,8 +912,8 @@ namespace KediSovalye.PvP
             MicroButton(new Vector2(-306, 70), ArenaBuffRow.Art("ui_settings") ?? WowKit.UI("gear"), new WowItem("Game Menu", Color.white).L("Settings, leave the arena or return to the main menu.", null, WowKit.Yellow).L("Key: Esc"),
                 () => ArenaGameMenu.Toggle(screen, m));
             ArenaMobile.Build(hud, m);   // 3.12: telefonda joystick + Zıpla/Hedef düğmeleri
-            // Bekleme odasında inceleme düğmesi (I)
-            inspectBtn = (RectTransform)UISkin.WowButton(hud, "Inspect (I)", new Vector2(0.5f, 0), new Vector2(n * 64 + 150, 95), new Vector2(230, 84), () => ToggleInspect(m.player), 28).transform;
+            // Bekleme odasında inceleme düğmesi (I) — Arena174: çubuk levhasının sağ ucunun dışında (ucu ve "Stealth / Vanish" adını örtüyordu)
+            inspectBtn = (RectTransform)UISkin.WowButton(hud, "Inspect (I)", new Vector2(0.5f, 0), new Vector2((n * 126 + 50) * 0.61f + 128f, 95), new Vector2(230, 84), () => ToggleInspect(m.player), 28).transform;
             // Bekleme odasında sınıf buff'ı düğmesi
             // Kullanıcı (6.12): "Apply venom'a sadece simge ekle, buff tıklama tuşu çıksın ortada" → geniş yazılı düğme yerine
             // ortada tek buff simgesi (sınıfın buff resmi), B tuş etiketi, altın ışıkla yanıp söner; açıklama ipucunda
@@ -1146,7 +1196,7 @@ namespace KediSovalye.PvP
             o.effectColor = new Color(0.05f, 0.03f, 0.02f, 0.95f); o.effectDistance = title ? new Vector2(2.2f, -2.2f) : new Vector2(1.4f, -1.4f);
             var sh = t.gameObject.AddComponent<Shadow>();
             sh.effectColor = new Color(0, 0, 0, 0.6f); sh.effectDistance = title ? new Vector2(3f, -4f) : new Vector2(2f, -2.5f);
-            if (title) t.gameObject.AddComponent<UIGoldGradient>();
+            if (title && t.GetComponent<UIGoldGradient>() == null) t.gameObject.AddComponent<UIGoldGradient>();
         }
 
         // ---- 3.12: ChatGPT yazı görselleri
@@ -1275,6 +1325,7 @@ namespace KediSovalye.PvP
         {
             if (ArenaGameMenu.Open != null) { ArenaGameMenu.Open.Back(); return; }
             if (ArenaCharacterSheet.Open != null) { ArenaCharacterSheet.Open.Close(); return; }
+            if (ArenaMarket.TryClose()) return;
             if (ArenaBag.Open != null) { ArenaBag.Open.Close(); return; }
             if (inspected != null) { CloseInspect(); return; }
             var ph = m.phase;
@@ -1741,7 +1792,7 @@ namespace KediSovalye.PvP
             }
             // Arena158: sikke yazının soluna, aralarında boşluk (simge "+18"in üstüne biniyordu)
             var coin = R(p, "sikke", new Vector2(0.5f, 1), new Vector2(-185, -668), new Vector2(58, 58));
-            UISkin.Img(coin, UISkin.Coin, MoonCoin);
+            { var mc = UISkin.MoonCoin; var mci = UISkin.Img(coin, mc ?? UISkin.Coin, mc != null ? Color.white : MoonCoin); mci.preserveAspect = true; }
             TR(p, "c", new Vector2(0.5f, 1), new Vector2(57, -668), new Vector2(380, 56), "+" + coins + " Moon Coins", 36, MoonCoin, TextAnchor.MiddleLeft, true);
             if (rankUp) TR(p, "u", new Vector2(0.5f, 1), new Vector2(0, -718), new Vector2(1200, 36), "New weapons may be unlocked in the Ranked Market.", 22, Dim);
             Btn(p, "Queue Again", new Vector2(0.5f, 0), new Vector2(-320, 70), new Vector2(280, 80), () => m.QueueAgain(), 28);
@@ -1807,7 +1858,7 @@ namespace KediSovalye.PvP
                 var bgRaw = UISkin.Stretch("arkaPlan", modelArea).gameObject.AddComponent<RawImage>();
                 bgRaw.texture = csBg; bgRaw.raycastTarget = false;
             }
-            UISkin.Img(UISkin.Stretch("isik", modelArea, 10), UISkin.Soft, new Color(ChampInfo.ClassColor(c).r, ChampInfo.ClassColor(c).g, ChampInfo.ClassColor(c).b, csBg != null ? 0.22f : 0.4f)).raycastTarget = false;
+            UISkin.Img(UISkin.Stretch("isik", modelArea, 10), UISkin.Soft, new Color(ChampInfo.ClassColor(c).r, ChampInfo.ClassColor(c).g, ChampInfo.ClassColor(c).b, csBg != null ? 0.08f : 0.18f)).raycastTarget = false;
             UISkin.Img(UISkin.Stretch("kenar", modelArea, -3), UISkin.GoldSlot, new Color(0.7f, 0.7f, 0.75f, 0.6f)).type = Image.Type.Sliced;
             preview = ArenaModelPreview.Create(c, w);
             var raw = UISkin.Stretch("rt", modelArea).gameObject.AddComponent<RawImage>();
@@ -1845,7 +1896,8 @@ namespace KediSovalye.PvP
             WowKit.Section(p, Mid, new Vector2(cx, -110), colW, "Arena");
             string[] ar = { "Rank", rk.name, "Personal Rating", d.rating + "  (best " + d.bestRating + ")", "Wins / Losses", d.wins + " / " + d.losses, "Moon Coins", d.moonCoins.ToString("N0") };
             Rows(p, ar, cx, -150, colW, 1, rk.color);
-            WowKit.Label(p, "kisayol", new Vector2(0.5f, 0), new Vector2(0, 26), new Vector2(900, 26), "Hover your weapon for details   ·   C close   ·   B bags", 17, new Color(1, 1, 1, 0.45f), TextAnchor.MiddleCenter);
+            // Arena174: alt çerçevenin altında kalıyordu → sağ alt boşluğa, çerçevenin içine
+            WowKit.Label(p, "kisayol", new Vector2(1, 0), new Vector2(-300, 70), new Vector2(460, 26), "Hover your weapon for details   ·   C close   ·   B bags", 17, new Color(1, 1, 1, 0.5f), TextAnchor.MiddleRight);
         }
 
         static void Rows(Transform p, string[] kv, float cx, float y0, float w, int colorIdx = -1, Color? special = null)
@@ -1888,7 +1940,15 @@ namespace KediSovalye.PvP
             if (Input.GetMouseButtonDown(0) && RectTransformUtility.RectangleContainsScreenPoint(area, Input.mousePosition, null)) dragging = true;
             if (!Input.GetMouseButton(0)) dragging = false;
             if (dragging) preview.Rotate(-Input.GetAxis("Mouse X") * 9f);
+            // Arena178: incelenebilir önizlemede tekerlek silaha yaklaşır/uzaklaşır, çift tık aç/kapa
+            if (preview.inspectable && RectTransformUtility.RectangleContainsScreenPoint(area, Input.mousePosition, null))
+            {
+                float w = Input.mouseScrollDelta.y;
+                if (Mathf.Abs(w) > 0.01f) preview.Zoom(w * 0.25f);
+                if (Input.GetMouseButtonDown(0)) { if (Time.unscaledTime - lastClick < 0.3f) preview.ToggleInspect(); lastClick = Time.unscaledTime; }
+            }
         }
+        float lastClick = -1f;
         void OnDestroy() { if (preview != null) Destroy(preview.gameObject); }
     }
 
@@ -1918,6 +1978,48 @@ namespace KediSovalye.PvP
         void Update() { float k = 1f + 0.025f * Mathf.Sin(Time.unscaledTime * 1.6f); transform.localScale = new Vector3(k, k, 1f); }
     }
     /// <summary>Ana düğme (Join Battle): hafif nabız (WoW'daki parlayan düğme gibi).</summary>
+    /// <summary>Arena176: görüntünün saydamlığı nabız gibi iner çıkar (Legendary düğmesinin turuncu ışığı).</summary>
+    /// <summary>WoW UIErrorsFrame: en fazla 3 satır kırmızı yazı, aynı mesaj tekrarlanınca yenilenir, 2.5 sn sonra söner.</summary>
+    public class ArenaErrorFrame : MonoBehaviour
+    {
+        readonly System.Collections.Generic.List<(Text t, float until)> lines = new System.Collections.Generic.List<(Text, float)>();
+        public void Add(string msg)
+        {
+            for (int i = 0; i < lines.Count; i++)
+                if (lines[i].t != null && lines[i].t.text == msg) { lines[i] = (lines[i].t, Time.unscaledTime + 2.5f); Layout(); return; }
+            if (lines.Count >= 3) { if (lines[0].t != null) Destroy(lines[0].t.gameObject); lines.RemoveAt(0); }
+            var go = new GameObject("hata", typeof(RectTransform));
+            var r = (RectTransform)go.transform; r.SetParent(transform, false);
+            r.anchorMin = new Vector2(0, 1); r.anchorMax = new Vector2(1, 1); r.pivot = new Vector2(0.5f, 1); r.sizeDelta = new Vector2(0, 46);
+            var t = go.AddComponent<Text>();
+            t.font = UISkin.BodyOverride ?? UISkin.Body ?? UISkin.Title; t.fontSize = 34; t.fontStyle = FontStyle.Bold;
+            t.alignment = TextAnchor.MiddleCenter; t.horizontalOverflow = HorizontalWrapMode.Overflow; t.raycastTarget = false;
+            t.color = new Color(1f, 0.12f, 0.1f); t.text = msg;
+            var o = go.AddComponent<Outline>(); o.effectColor = new Color(0, 0, 0, 0.9f); o.effectDistance = new Vector2(2f, -2f);
+            lines.Add((t, Time.unscaledTime + 2.5f));
+            Layout();
+        }
+        void Layout() { for (int i = 0; i < lines.Count; i++) if (lines[i].t != null) lines[i].t.rectTransform.anchoredPosition = new Vector2(0, -i * 46f); }
+        void Update()
+        {
+            for (int i = lines.Count - 1; i >= 0; i--)
+            {
+                var (t, until) = lines[i];
+                if (t == null) { lines.RemoveAt(i); continue; }
+                float left = until - Time.unscaledTime;
+                if (left <= 0f) { Destroy(t.gameObject); lines.RemoveAt(i); Layout(); continue; }
+                var c = t.color; c.a = Mathf.Clamp01(left / 0.6f); t.color = c;
+            }
+        }
+    }
+
+    public class PulseAlpha : MonoBehaviour
+    {
+        Image img; float a0, a1, speed;
+        public void Set(Image i, float min, float max, float spd) { img = i; a0 = min; a1 = max; speed = spd; }
+        void Update() { if (img == null) return; var c = img.color; c.a = Mathf.Lerp(a0, a1, 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * speed)); img.color = c; }
+    }
+
     public class GlowPulse : MonoBehaviour
     {
         void Update() { float k = 1f + 0.03f * Mathf.Sin(Time.unscaledTime * 3f); transform.localScale = new Vector3(k, k, 1f); }

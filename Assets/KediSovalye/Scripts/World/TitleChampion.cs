@@ -1,6 +1,7 @@
 using System.Collections;
 using UnityEngine;
 using UnityEngine.Playables;
+using UnityEngine.Animations;
 using KediSovalye.PvP;
 
 namespace KediSovalye
@@ -23,7 +24,9 @@ namespace KediSovalye
         {
             Champion.Rogue => ("CatRogue", new[] { "titleshow", "victory", "spin" }),
             Champion.Warrior => ("Aldric", new[] { "titleshow", "titleraise", "fidgetpose" }),
-            Champion.Hunter => ("Hunter_Gnasher", new[] { "titleshow", "attack2", "attack" }),
+            // Kullanıcı (Arena176): "farenin giriş animasyonunda silahını tutamıyor" — TitleShow (kükreme) kolları açıyor, arbalet kalçada kalıyordu
+            // → arbaleti iki elle tutan nişan alıp ateş etme klibi
+            Champion.Hunter => ("Hunter_Gnasher", new[] { "attack2", "attack", "titleshow" }),
             _ => ("Warlock_RatKing", new[] { "titleshow", "area", "channel" }),
         };
         /// <summary>Aldric (kullanıcı 3.12: "kahkaha atıyor, değiştir, kılıcını sırtından çeksin"): Mixamo "Draw A Great Sword 1"
@@ -59,6 +62,26 @@ namespace KediSovalye
             yield return null; yield return null;   // bekleme duruşu otursun
             var anim = rig != null ? rig.animator : GetComponentInChildren<Animator>();
             var (fbx, keys) = Signature(champ);
+            // Kullanıcı (Arena176): "Aldric'in kafası içeri gömülüyor" — kılıç çekme klibinde çene göğüs zırhına giriyordu:
+            // bekleme duruşundaki boyun/baş dönüşü saklanır, klip boyunca baş büyük ölçüde dik tutulur
+            if (champ == Champion.Warrior && rig != null)
+            {
+                neck = Models.FindDeep(rig.transform, "mixamorig:Neck"); head = Models.FindDeep(rig.transform, "mixamorig:Head");
+                if (neck != null) neckIdle = neck.localRotation;
+                if (head != null) headIdle = head.localRotation;
+            }
+            // Kullanıcı (Arena178): "kılıcıyla diz çökmüş vaziyette, görüntü bozukluğu olmadan; sonra ayağa kalkıp öylece stand olarak dursun"
+            // (Great Sword Admiring Idle'da sol el yüze geliyordu, beğenilmedi): diz çökmüş yemin duruşu (kılıç önünde saplı, eller topuzda)
+            // → kısa bekleme → ayağa kalkar, kılıç saplı kalır, öylece durur.
+            if (champ == Champion.Warrior && rig != null && TitleClip.Find(anim, "titlerise", "Assets/KediSovalye/Resources/Models/Aldric.fbx") != null)
+            {
+                var k = gameObject.AddComponent<TitleKnight>(); k.oath = true; k.height = height;
+                while (!k.ready) yield return null;
+                yield return new WaitForSeconds(0.55f);
+                yield return k.Rise(1.35f);
+                done = true;
+                yield break;
+            }
             float len = 0f;
             foreach (var k in keys)
                 if (TitleClip.Play(this, anim, k, "Assets/KediSovalye/Resources/Models/" + fbx + ".fbx", out graph, loop: false, speed: Speed(champ, k))) { len = TitleClip.LastLength; break; }
@@ -67,6 +90,15 @@ namespace KediSovalye
             else yield return new WaitForSeconds(1.2f);
             if (graph.IsValid()) graph.Destroy();   // animatör bekleme klibine döner (nefes)
             done = true;
+        }
+
+        float headFix = 1f;
+        Transform neck, head; Quaternion neckIdle, headIdle;
+        void LateUpdate()
+        {
+            if (!graph.IsValid() || headFix <= 0.001f) return;
+            if (neck != null) neck.localRotation = Quaternion.Slerp(neck.localRotation, neckIdle, 0.8f * headFix);
+            if (head != null) head.localRotation = Quaternion.Slerp(head.localRotation, headIdle, 0.8f * headFix);
         }
 
         void OnDestroy() { if (graph.IsValid()) graph.Destroy(); }

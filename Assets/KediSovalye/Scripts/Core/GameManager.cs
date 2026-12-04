@@ -40,9 +40,26 @@ namespace KediSovalye
             go.AddComponent<GameManager>();
         }
 
+        /// <summary>
+        /// Arena174: "ekranı kaplayan pencere" (MaximizedWindow) modunda Unity fareyi kaymış okuyordu (yatay ~%7, dikey ~%12):
+        /// sağdaki küçük düğmeler tıklanmıyor ya da yandaki düğme açılıyordu. Bu modda açılırsa / sonradan büyütülürse
+        /// kenarlıksız tam ekrana (yerel çözünürlük) geçer — WoW gibi.
+        /// </summary>
+        static void FixMaximizedWindow()
+        {
+            if (Application.isEditor || Screen.fullScreenMode != FullScreenMode.MaximizedWindow) return;
+            Screen.SetResolution(Display.main.systemWidth, Display.main.systemHeight, FullScreenMode.FullScreenWindow);
+        }
+        float screenCheckT;
+
         void Awake()
         {
             I = this;
+            // Arena174: sayılar her yerde İngilizce biçimde (1,071 · 0.70); Türkçe Windows'ta "1.071 / 0,70" çıkıyordu.
+            // Kayıtlar JsonUtility ile (kültürden bağımsız) — eski kayıtlar etkilenmez.
+            System.Globalization.CultureInfo.DefaultThreadCurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
+            System.Threading.Thread.CurrentThread.CurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
+            FixMaximizedWindow();
             Application.targetFrameRate = 60;
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
             QualitySettings.vSyncCount = 0;
@@ -67,6 +84,7 @@ namespace KediSovalye
 
         void Update()
         {
+            if ((screenCheckT -= Time.unscaledDeltaTime) <= 0f) { screenCheckT = 1f; FixMaximizedWindow(); }   // pencere sonradan büyütülürse
             if (state == State.Playing) chapterTime += Time.deltaTime;
             if (Input.GetKeyDown(KeyCode.Escape))
             {
@@ -124,6 +142,7 @@ namespace KediSovalye
         TitleKnight titleAldric;
         GameObject titleHeroGo;
         TitleChampion titleChamp;
+        readonly System.Collections.Generic.List<GameObject> titleRats = new System.Collections.Generic.List<GameObject>();
         Vector3 titleCamCenter; float titleCamDist, titleCamPitch;
 
         /// <summary>
@@ -135,6 +154,7 @@ namespace KediSovalye
             if (titleStage == null) yield break;
             if (titleHeroGo != null) titleHeroGo.SetActive(false);
             if (titleAldric != null) titleAldric.gameObject.SetActive(false);
+            foreach (var rg in titleRats) if (rg != null) rg.SetActive(false);
             if (titleChamp != null) Destroy(titleChamp.gameObject);
             var T = titleStage.transform;
             var pos = T.position + new Vector3(0.6f, 0.4f, 0.2f);
@@ -184,6 +204,7 @@ namespace KediSovalye
             titleHidden.Clear();
             if (titleHeroGo != null) titleHeroGo.SetActive(true);
             if (titleAldric != null) titleAldric.gameObject.SetActive(true);
+            foreach (var rg in titleRats) if (rg != null) rg.SetActive(true);
             if (titleStage != null) CameraRig.I.Showcase(titleCamCenter, titleCamDist, titleCamPitch);
         }
 
@@ -282,6 +303,20 @@ namespace KediSovalye
             aldGo.transform.rotation = Quaternion.Euler(0, YawTo(aldGo.transform.position), 0);
             Models.Arslan(aldGo.transform);
             titleAldric = aldGo.AddComponent<TitleKnight>();
+            titleAldric.oath = true;   // Arena178: kılıcıyla diz çökmüş (yemin duruşu); Story Mode / kart seçiminde ayağa kalkar
+            // Kullanıcı (Arena176): "giriş ekranına diğer 2 karakteri de koy" — iki fare şampiyon da sahnede:
+            // Captain Gnasher Purrcival'ın solunda biraz geride, King Gnawrath Aldric'in sağında daha geride (dört kahraman yelpaze gibi)
+            titleRats.Clear();
+            foreach (var (rc, lp, rh) in new[] { (KediSovalye.PvP.Champion.Hunter, new Vector3(-1.5f, 0.4f, 1.5f), 1.3f), (KediSovalye.PvP.Champion.Warlock, new Vector3(3.0f, 0.4f, 2.6f), 1.4f) })
+            {
+                var rg = new GameObject("Title_" + rc);
+                rg.transform.SetParent(T, false);
+                rg.transform.localPosition = lp;
+                rg.transform.rotation = Quaternion.Euler(0, YawTo(rg.transform.position) + (lp.x < 0 ? 8f : -8f), 0);
+                KediSovalye.PvP.ArenaModelPreview.BuildChampion(rg.transform, rc, KediSovalye.PvP.ArenaShop.Equipped(KediSovalye.PvP.ChampInfo.Key(rc)));
+                titleRats.Add(rg);
+                if (paint != null) TitleBlob(T, rg.transform, rh);
+            }
             // Kullanıcı (2.12 gece): giriş ekranında ilk hali daha iyiydi → ayakta nöbet duruşu, Story Mode'da doğrudan kılıcını çeker (diz çökme yok)
             TitleLive.Build(T, aldGo.transform, paint == null);   // dönen Ay Taşı, Aldric ruh parıltısı, sis, gökte Nyxmaw silueti
             if (paint != null) TitleStatues(T, camPos);
@@ -305,7 +340,9 @@ namespace KediSovalye
             CameraRig.I.Showcase(camCenter, camDist, camPitch);
             titleCamCenter = camCenter; titleCamDist = camDist; titleCamPitch = camPitch;
             // Ayakları zemine oturt (havada süzülmesinler): poz oturduktan sonra bir kare bekle
-            StartCoroutine(SnapFeetLater(new[] { heroGo.transform, aldGo.transform }, dio));
+            var snap = new System.Collections.Generic.List<Transform> { heroGo.transform, aldGo.transform };
+            foreach (var rg in titleRats) if (rg != null) snap.Add(rg.transform);
+            StartCoroutine(SnapFeetLater(snap.ToArray(), dio));
             if (paint != null) { TitleBlob(T, heroGo.transform, 1.1f); TitleBlob(T, aldGo.transform, 1.5f); }
         }
 

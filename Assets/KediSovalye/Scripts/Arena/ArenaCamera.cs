@@ -82,6 +82,7 @@ namespace KediSovalye.PvP
             float dt = Time.unscaledDeltaTime;
             if (inspect)
             {
+                if (locked) { LookLock(false); Dragging = false; lmb = rmb = false; }
                 insT += dt;
                 float k = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(insT / 1.2f));
                 var p = Vector3.Lerp(insFrom, insTo, k);
@@ -150,22 +151,26 @@ namespace KediSovalye.PvP
             if (Mathf.Abs(sc) > 0.01f && !overUI) zoom = Mathf.Clamp(zoom - sc * (zoom > 10f ? 1.8f : 1.1f), 2.5f, zoomMax);
 
             // Sürükleme: tıklama ile sürüklemeyi ayır (tıklama hedef seçer/yürür, sürükleme kamerayı döndürür)
-            if (Input.GetMouseButtonDown(0) && !overUI) { lmb = true; downPos = Input.mousePosition; dragDist = 0f; }
-            if (Input.GetMouseButtonDown(1) && !overUI) { rmb = true; downPos = Input.mousePosition; dragDist = 0f; }
+            if (Input.GetMouseButtonDown(0) && !overUI) { if (!lmb && !rmb) { downPos = Input.mousePosition; dragDist = 0f; } lmb = true; }
+            if (Input.GetMouseButtonDown(1) && !overUI) { if (!lmb && !rmb) { downPos = Input.mousePosition; dragDist = 0f; } rmb = true; }
             if (!Input.GetMouseButton(0)) lmb = false;
             if (!Input.GetMouseButton(1)) rmb = false;
+            if (!Application.isFocused) { lmb = rmb = false; }
             if (lmb || rmb)
             {
-                dragDist = Mathf.Max(dragDist, ((Vector2)(Input.mousePosition - downPos)).magnitude);
+                if (!Dragging) dragDist = Mathf.Max(dragDist, ((Vector2)(Input.mousePosition - downPos)).magnitude);
                 if (dragDist > 6f)
                 {
+                    // Kullanıcı (Arena, WoW kamerası): sürüklerken imleç gizlenir ve kilitlenir — pencere kenarına/dışına
+                    // takılmadan sınırsız döner; bırakınca imleç bastığın yerde yeniden belirir (WoW mouselook)
+                    if (!Dragging) LookLock(true);
                     Dragging = true;
                     yaw += Input.GetAxis("Mouse X") * 3.4f;
-                    pitch = Mathf.Clamp(pitch - Input.GetAxis("Mouse Y") * 2.2f, -5f, 55f);
+                    pitch = Mathf.Clamp(pitch - Input.GetAxis("Mouse Y") * 2.2f, PitchMin, PitchMax);
                     lastManual = Time.unscaledTime;
                 }
             }
-            else Dragging = false;
+            else if (Dragging) { Dragging = false; LookLock(false); }
 
             // Sağ tık: karakter kamerayla birlikte döner (WoW)
             if (rmb && target != null)
@@ -182,11 +187,41 @@ namespace KediSovalye.PvP
             }
         }
         float lastManual = -99f;
+        // WoW: kamera neredeyse dik aşağıdan yukarı bakabilir (kamera yere değince karaktere yaklaşır), üstten ~80°
+        const float PitchMin = -35f, PitchMax = 80f;
+        bool locked; Vector2Int savedCursor; bool hasSaved;
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)] struct WinPt { public int x, y; }
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool GetCursorPos(out WinPt p);
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
+#endif
+        void LookLock(bool on)
+        {
+            if (on == locked) return;
+            locked = on;
+            if (on)
+            {
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+                hasSaved = GetCursorPos(out var wp); savedCursor = new Vector2Int(wp.x, wp.y);
+#endif
+                Cursor.visible = false; Cursor.lockState = CursorLockMode.Locked;
+            }
+            else
+            {
+                Cursor.lockState = CursorLockMode.None; Cursor.visible = true;
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+                if (hasSaved) SetCursorPos(savedCursor.x, savedCursor.y);
+#endif
+                hasSaved = false;
+            }
+        }
+        void OnDisable() { if (locked) LookLock(false); Dragging = false; lmb = rmb = false; }
+        void OnApplicationFocus(bool f) { if (!f && locked) { LookLock(false); Dragging = false; lmb = rmb = false; } }
 
         /// <summary>Bot "fare" kamerası (-arenaPro): sağ tık sürükleyen oyuncu gibi yaw/pitch/zoom verir; otomatik arkaya dönme devre dışı kalır.</summary>
         public void BotLook(float newYaw, float newPitch, float newZoom)
         {
-            yaw = newYaw; pitch = Mathf.Clamp(newPitch, -5f, 55f); zoom = Mathf.Clamp(newZoom, 2.5f, zoomMax);
+            yaw = newYaw; pitch = Mathf.Clamp(newPitch, PitchMin, PitchMax); zoom = Mathf.Clamp(newZoom, 2.5f, zoomMax);
             lastManual = Time.unscaledTime;
         }
 
@@ -204,7 +239,7 @@ namespace KediSovalye.PvP
             // Uzaklaştıkça eğim artar: yakında 20° (WoW omuz arkası), en uzakta +24° (taktik görüş)
             zoomS = snap || zoomS <= 0f ? zoom : Mathf.Lerp(zoomS, zoom, 1f - Mathf.Exp(-dt * 8f));
             float zt = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(8f, zoomMax, zoomS));
-            float effPitch = Mathf.Clamp(pitch + 24f * zt, -5f, 68f);
+            float effPitch = Mathf.Clamp(pitch + 24f * zt, PitchMin, 84f);
             var rot = Quaternion.Euler(effPitch, yaw, 0);
             var back = -(rot * Vector3.forward);
             // Çarpışma: pivot → kamera doğrusunda duvar/kule/sütun varsa önüne gel

@@ -578,6 +578,19 @@ namespace KediSovalye.PvP
                 pendingHitT = 0.35f; pendingTarget = t; ArenaSfx.Play("swing_light", unit.Pos, 0.35f, 0.9f);
                 return;
             }
+            // Kullanıcı (Arena177): "crit damage'ler için ayrı hareket" — kritik vuruş salınım başlarken belirlenir; kritikse
+            // karakterin kendi Mixamo kritik klibi (Aldric: Great Sword Jump Attack, kedi: Thrust Slash) oynar, darbe o klibe göre iner
+            critRoll = Random.value < unit.critChance ? 1 : 0;
+            if (critRoll == 1 && unit.rig.HasSkill("Crit"))
+            {
+                unit.rig.Play("crit", IsRogue ? CritDurRogue : CritDurWarrior);
+                pendingHitT = IsRogue ? CritImpactRogue : CritImpactWarrior;
+                attackTimer = Mathf.Max(attackTimer, IsRogue ? CritDurRogue : CritDurWarrior);
+                pendingTarget = t;
+                ArenaSfx.Play(IsRogue ? "swing_light" : "swing_heavy", unit.Pos, IsRogue ? 0.5f : 0.65f, IsWarrior ? 0.75f : 1.0f, 0.04f);
+                Voice("effort", 0.45f, 1.5f);
+                return;
+            }
             unit.rig.Play(altSwing ? "attack2" : "attack", IsRogue ? 0.75f : altSwing ? ArslanAI.Swing2Dur : ArslanAI.SwingDur);
             // Kedi: sağ el (Attack, vuruş ~0.2 sn) ve sol el (Attack2, vuruş ~0.33 sn) sırayla — Mixamo Dual Weapon Combo kesitleri
             // Aldric: Great Sword Power Slash (kılıç 0.72 sn'de iner) / Downward Slash (0.57 sn)
@@ -590,10 +603,16 @@ namespace KediSovalye.PvP
             if (Random.value < (IsWarrior ? 0.2f : 0.12f)) Voice("effort", 0.35f, 2.6f);
         }
 
+        /// <summary>Kritik klip zamanlaması (Blender ölçümü, kesit sonrası): Aldric Jump Attack 1.4 sn / darbe 0.65; kedi Thrust Slash 1.07 / 0.5.</summary>
+        const float CritDurWarrior = 1.4f, CritImpactWarrior = 0.65f, CritDurRogue = 1.0f, CritImpactRogue = 0.48f;
+        /// <summary>Önceden atılmış kritik zarı (salınım başında): -1 = yok (Strike kendisi atar), 0 = kritik değil, 1 = kritik.</summary>
+        public int critRoll = -1;
+
         void ResolveAuto()
         {
             hitOffhand = IsRogue && !altSwing;   // altSwing vuruştan sonra çevrildi: false ise az önce sol el (Attack2) vurdu
             var t = pendingTarget; pendingTarget = null;
+            int cr = critRoll; critRoll = -1;   // kaçan vuruşun zarı başka bir yeteneğe kalmasın
             if (t == null || t.Dead || unit.Dead) return;
             // WoW "melee leeway": vuruş başladığında menzildeydiyse inişte +2 m pay (Aldric'in kılıcı 0.72 sn'de iniyor; kaçan Hunter
             // bu sürede 3 m uzaklaşıyordu → bot109/110'da Warrior bütün turu 0 hasarla bitirdi)
@@ -602,6 +621,7 @@ namespace KediSovalye.PvP
                 if (ArenaBot.Enabled && missLogT < Time.time) { missLogT = Time.time + 2f; ArenaBot.Ext($"NOHIT {champ} auto-miss d={KS.FlatDist(unit.Pos, t.Pos):0.0} reach={unit.attackRange + t.radius + 0.6f:0.0} dy={t.transform.position.y - transform.position.y:0.00}"); }
                 return;
             }
+            critRoll = cr;
             Strike(t, IsRanged ? 0.55f : 1f, true, false, IsRanged ? "melee" : "auto");
             if (IsWarrior) Gain(12f);
             Fx.Slash(unit.Pos, transform.eulerAngles.y + (altSwing ? 20 : -20), weapon != null ? weapon.color : new Color(1f, 0.95f, 0.8f), IsRogue ? 1.8f : 3f, 110f);
@@ -612,7 +632,8 @@ namespace KediSovalye.PvP
         public void Strike(Unit t, float mult, bool applyProcs, bool forceCrit = false, string tag = null)
         {
             if (t == null || t.Dead) return;
-            bool crit = forceCrit || Random.value < unit.critChance;
+            bool crit = forceCrit || (critRoll >= 0 ? critRoll == 1 : Random.value < unit.critChance);
+            critRoll = -1;
             string tg = tag ?? curTag;
             bool autoHit = tg == null || tg == "auto" || tg == "melee";
             float dmg = unit.damage * mult * Random.Range(0.93f, 1.07f) * (crit ? (IsRanged ? CritRanged : CritMelee) : 1f)
@@ -944,7 +965,7 @@ namespace KediSovalye.PvP
         {
             // Bot teşhisi: yetenek neden basılamadı (bot135: Warrior bütün raunt Charge kullanmadı)
             if (ArenaBot.Enabled && (msg != lastDeny || Time.time - lastDenyT > 3f)) { lastDeny = msg; lastDenyT = Time.time; ArenaBot.Ext($"DENY {champ} {msg}"); }
-            if (isPlayer) { FloatingText.Show(unit.Pos + Vector3.up * (unit.hpBarHeight + 0.3f), msg, new Color(0.85f, 0.75f, 1f), 0.85f); AudioFX.Play("wrong", 0.25f); }
+            if (isPlayer && !autopilot) { ArenaUI.Error(msg); AudioFX.Play("wrong", 0.25f); }   // WoW: ekranın üstünde kırmızı hata
         }
 
         public bool Cast(int i)

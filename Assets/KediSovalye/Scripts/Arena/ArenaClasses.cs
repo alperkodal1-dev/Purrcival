@@ -366,16 +366,19 @@ namespace KediSovalye.PvP
             if (Vector3.Angle(transform.forward.Flat(), (t.Pos - unit.Pos).Flat()) > 35f) return;
             attackTimer = unit.attackCooldown;
             MarkCombat();
-            if (IsHunter) FireShot(t, 1f, "auto", KS.Hex("ffd27a"));
-            else ShadowShard(t);
+            // Arena177: kritik zarı atışta atılır — kritikse kendi Mixamo klibi (Hunter: ağır tüfek atışı, Warlock: iki elli büyü savurma)
+            int cr = Random.value < unit.critChance ? 1 : 0;
+            if (IsHunter) FireShot(t, 1f, "auto", KS.Hex("ffd27a"), crit: cr);
+            else ShadowShard(t, cr);
         }
 
         Vector3 MuzzlePos => muzzle != null ? muzzle.position : unit.Pos + Vector3.up * unit.hpBarHeight * 0.6f + transform.forward * 0.8f;
         Vector3 HandPos => unit.rig != null && unit.rig.weapon != null ? unit.rig.weapon.position + Vector3.up * 0.4f : unit.Pos + Vector3.up * 1.6f;
 
-        void FireShot(Unit t, float mult, string tag, Color col, float speed = 70f)
+        void FireShot(Unit t, float mult, string tag, Color col, float speed = 70f, int crit = -1, string clip = null)
         {
-            unit.rig?.Play("attack", 0.55f);
+            // Kritik atış / Powder Shot kendi klipleriyle (Rig.Play: klip yoksa saldırı klibine düşer)
+            unit.rig?.Play(crit == 1 ? "crit" : clip ?? "attack", crit == 1 ? 0.9f : clip != null ? 0.8f : 0.55f);
             AudioFX.Play("crit", 0.55f, 0.15f);
             var mp = MuzzlePos;
             MuzzleFlash(mp, col);
@@ -388,6 +391,7 @@ namespace KediSovalye.PvP
             ArenaProjectile.Fire(mp, t, speed, col, 0.16f, () =>
             {
                 if (t == null || t.Dead) return;
+                critRoll = crit;
                 Strike(t, mult, true, false, tag);
                 Fx.Burst(t.Pos + Vector3.up * t.hpBarHeight * 0.55f, col, 16, 3f, 0.15f, 0.3f, 0f, true, 0.1f);
                 var hp = t.Pos + Vector3.up * t.hpBarHeight * 0.55f;
@@ -396,13 +400,14 @@ namespace KediSovalye.PvP
             }, true);
         }
 
-        void ShadowShard(Unit t)
+        void ShadowShard(Unit t, int crit = -1)
         {
-            unit.rig?.Play("attack2", 0.7f);
+            unit.rig?.Play(crit == 1 ? "crit" : "attack2", crit == 1 ? 1.1f : 0.7f);
             var purple = KS.Hex("b77bff");
             ArenaProjectile.Fire(HandPos, t, 26f, purple, 0.3f, () =>
             {
                 if (t == null || t.Dead) return;
+                critRoll = crit;
                 Strike(t, 0.8f, true, false, "auto");
                 Fx.Burst(t.Pos + Vector3.up * t.hpBarHeight * 0.55f, purple, 14, 2f, 0.2f, 0.4f, 0f, true, 0.15f);
             });
@@ -517,7 +522,7 @@ namespace KediSovalye.PvP
                         FireShot(t, 2.45f, "aimed", KS.Hex("fff0a0"), 95f); CameraRig.I?.Shake(0.08f, 0.1f);
                         return true;
                     }
-                    StartCoroutine(CastTime("Aimed Shot", 1.4f, t, "attack", () => { FireShot(t, 2.45f, "aimed", KS.Hex("fff0a0"), 95f); CameraRig.I?.Shake(0.08f, 0.1f); }));
+                    StartCoroutine(CastTime("Aimed Shot", 1.4f, t, "aimed", () => { FireShot(t, 2.45f, "aimed", KS.Hex("fff0a0"), 95f); CameraRig.I?.Shake(0.08f, 0.1f); }));
                     return true;
                 }
                 case "powder":
@@ -525,7 +530,7 @@ namespace KediSovalye.PvP
                     var t = SpellTarget(HunterRange); if (t == null) return false;
                     if (KS.FlatDist(unit.Pos, t.Pos) < HunterMinRange) { Deny("Too close"); return false; }
                     Pay(a); MarkCombat(); unit.FaceInstant(t.Pos - unit.Pos);
-                    FireShot(t, 1.3f, "powder", KS.Hex("ff9a3c"), 80f);
+                    FireShot(t, 1.3f, "powder", KS.Hex("ff9a3c"), 80f, clip: "powder");   // Arena177: Mixamo "Fire Rifle While Crouched"
                     // 4.12: Concussive Shot çubuktan kalktı → sersemletici yavaşlatma Powder Shot'ta (isabet anına yakın)
                     { var pf = t.GetComponent<ArenaFighter>(); var pt = t;
                       StartCoroutine(Delayed(0.25f, () => { if (pf != null && pt != null && !pt.Dead && !pf.SlowImmune && pf.tempestT <= 0f) { pf.slowPct = pf.slowT > 0f ? Mathf.Max(pf.slowPct, 0.4f) : 0.4f; pf.slowT = Mathf.Max(pf.slowT, 3f); } })); }   // bot132: Hunter tüm eşleşmelerde önde, Powder raunt başına ~800 → 1.4x/4 sn → 1.3x/5 sn

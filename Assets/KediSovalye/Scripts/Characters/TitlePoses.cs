@@ -13,19 +13,24 @@ namespace KediSovalye
     {
         /// <summary>Son oynatılan klibin (hızla ölçeklenmiş) süresi.</summary>
         public static float LastLength;
+        public static AnimationClip Find(Animator anim, string key, string fbxPath)
+        {
+            if (anim == null) return null;
+            if (anim.runtimeAnimatorController != null)
+                foreach (var c in anim.runtimeAnimatorController.animationClips)
+                    if (c.name.ToLowerInvariant().Contains(key)) return c;
+#if UNITY_EDITOR
+            // kontrolcü henüz yenilenmediyse FBX'in kendisinden
+            foreach (var a in UnityEditor.AssetDatabase.LoadAllAssetsAtPath(fbxPath))
+                if (a is AnimationClip ac && ac.name.ToLowerInvariant().Contains(key) && !ac.name.StartsWith("__preview__")) return ac;
+#endif
+            return null;
+        }
+
         public static bool Play(Component owner, Animator anim, string key, string fbxPath, out PlayableGraph graph, bool loop = true, float speed = 1f)
         {
             graph = default;
-            if (anim == null) return false;
-            AnimationClip clip = null;
-            if (anim.runtimeAnimatorController != null)
-                foreach (var c in anim.runtimeAnimatorController.animationClips)
-                    if (c.name.ToLowerInvariant().Contains(key)) { clip = c; break; }
-#if UNITY_EDITOR
-            if (clip == null)   // kontrolcü henüz yenilenmediyse FBX'in kendisinden
-                foreach (var a in UnityEditor.AssetDatabase.LoadAllAssetsAtPath(fbxPath))
-                    if (a is AnimationClip ac && ac.name.ToLowerInvariant().Contains(key) && !ac.name.StartsWith("__preview__")) { clip = ac; break; }
-#endif
+            var clip = Find(anim, key, fbxPath);
             if (clip == null) return false;
             var p = AnimationPlayableUtilities.PlayClip(anim, clip, out graph);
             p.SetDuration(double.MaxValue);
@@ -64,28 +69,163 @@ namespace KediSovalye
     {
         public float height = 3f;   // Models.Arslan ölçüsü (TryCustom yüksekliği)
         public bool kneel;          // true: diz çökmüş ("Kneel" klibi, kılıç elde ucu yerde)
+        /// <summary>Giriş ekranı / şampiyon vitrini (kullanıcı, Arena178: "kılıcıyla diz çökmüş, görüntü bozukluğu olmadan; sonra ayağa
+        /// kalkıp öylece dursun"): Mixamo "Praying" (TitlePray) — iki diz yerde, kılıç önünde ucu toprağa saplı, iki el kabzanın topuzunda.
+        /// Rise(): Mixamo "Kneeling In Prayer To Standing Up" (TitleRise) — eller topuzdan ayrılır, ayağa kalkar, kılıç saplı kalır;
+        /// son karede durur, gövde hafifçe nefes alır. Hikâye (Chapter1 köprü sahnesi) eski "kneel" yolunu kullanır, etkilenmez.</summary>
+        public bool oath;
+        public bool ready, standing;
+        /// <summary>Lobi: doğrudan ayakta başlar (kalkışın son karesi). eyes: giriş ekranındaki kızıl gözler.</summary>
+        public bool startStanding, eyes = true;
         PlayableGraph graph;
         Transform planted;
         Rig rig;
+        const string AldricFbx = "Assets/KediSovalye/Resources/Models/Aldric.fbx";
 
         IEnumerator Start()
         {
-            rig = GetComponent<Rig>();
+            rig = GetComponentInChildren<Rig>();
             var anim = rig != null ? rig.animator : GetComponentInChildren<Animator>();
             // Diz çökmüş: Kneel klibi. Ayakta (giriş ekranı, köprü): bekleme klibi + nöbet duruşu (kılıç önünde yere saplı, eller topuzda).
             // Kullanıcı (2.12 gece): kılıcı sırta takma klibinde el ters duruyordu → giriş ekranında da topuzdan tutan duruş.
-            if (kneel) TitleClip.Play(this, anim, "kneel", "Assets/KediSovalye/Resources/Models/Aldric.fbx", out graph, loop: true);
+            if (oath)
+            {
+                if (rig != null && rig.weapon != null) rig.weapon.gameObject.SetActive(false);   // kılıç yere saplanacak (ilk karede elde görünmesin)
+                if (startStanding && TitleClip.Play(this, anim, "titlerise", AldricFbx, out graph, loop: false))
+                {
+                    // Lobi (kullanıcı, Arena178: "burada da stand konumunda olsun"): kalkış klibinin son karesi — ayakta, kılıç önünde saplı
+                    var src = graph.GetOutput(0).GetSourcePlayable();
+                    var cl = TitleClip.Find(anim, "titlerise", AldricFbx);
+                    if (cl != null) src.SetTime(cl.length);
+                    standing = true; armsDown = true; armsW = 1f;
+                }
+                else if (!TitleClip.Play(this, anim, "titlepray", AldricFbx, out graph, loop: true)) TitleClip.Play(this, anim, "kneel", AldricFbx, out graph, loop: true);
+            }
+            else if (kneel) TitleClip.Play(this, anim, "kneel", AldricFbx, out graph, loop: true);
             // Kullanıcı (3.12, örnek görselle): nöbet duruşu — kılıç önünde ucu yerde, iki el sapta üst üste, eldiven sapı sarar.
             else sentinel = gameObject.AddComponent<SentinelPose>();
             yield return null; yield return null;   // poz otursun
 
             var head = Models.FindDeep(transform, "mixamorig:Head") ?? Models.FindDeep(transform, "Head");
-            if (head != null) AddEyes(head);
+            if (head != null && eyes) AddEyes(head);
             // Diz çökmüş (köprü sahnesi): kılıç iki elin ortasından yere saplı, ucu yere değer (kullanıcı, 2.12 gece:
             // "kılıcı karşıya bakıyor, yere saplansın"). Eldeki kılıç gizlenir; kalkınca (bileşen silinince) geri gelir.
-            if (kneel) PlantSword();
+            if (oath) PlantOath();
+            else if (kneel) PlantSword();
             // Kullanıcı (2.12 gece): yayılarak durmasın, ciddi dursun → Mixamo "Great Sword Idle" (dik duruş, kılıç sağ elde aşağıda).
             // Kılıç yere saplanmaz, elde kalır (PlantSword artık kullanılmıyor).
+            hips = Models.FindDeep(transform, "mixamorig:Hips");
+            spine = Models.FindDeep(transform, "mixamorig:Spine1"); chest = Models.FindDeep(transform, "mixamorig:Spine2");
+            ready = true;
+        }
+
+        /// <summary>Yemin duruşu kılıcı: kuşanılı silahın kopyası (efsanevi görünümü dahil) ağzı aşağı, topuzu iki avucun
+        /// arasında, ucu toprağa biraz gömülü olacak boyda. Boy, kopyanın kendi ölçüsünden (renderer sınırları) ölçülür.</summary>
+        void PlantOath()
+        {
+            var hp = Models.FindDeep(transform, "mixamorig:Hips");
+            var sp2 = Models.FindDeep(transform, "mixamorig:Spine2");
+            if (hp == null || sp2 == null) return;
+            float ground = float.MaxValue;
+            foreach (var t in GetComponentsInChildren<Transform>())
+                if (t.name.Contains("Toe") || t.name.Contains("Foot")) ground = Mathf.Min(ground, t.position.y);
+            if (ground == float.MaxValue) ground = transform.position.y;
+            ground -= 0.013f * height;
+            // Arena178 ilk deneme: dua klibinde Aldric'in iri miğferi yüzünden eller birleşemiyor, yüzün iki yanında açık kalıyordu
+            // (kılıç da iki elin ortasına, miğferin içine giriyordu). Artık topuz göğsün altı hizasında, dizlerin önünde;
+            // eller SentinelPose IK'sıyla kabzaya oturur (sağ el üstte, sol altında), klipten yalnız gövde/bacak gelir.
+            var flat = Vector3.ProjectOnPlane(hp.position - transform.position, Vector3.up);
+            var top = transform.position + flat + transform.forward * ((standing ? 0.21f : 0.17f) * height);
+            // ayakta başlarken: diz çökmüş göğüs hizası (≈ boyun %50'si) — kalkınca kılıç aynı boyda kalıyordu
+            top.y = standing ? ground + 0.013f * height + 0.50f * height : sp2.position.y - 0.05f * height;
+            planted = new GameObject("YeminKilici").transform;
+            planted.SetParent(transform, false);
+            planted.SetPositionAndRotation(top, Quaternion.LookRotation(transform.forward, Vector3.down));   // ağız aşağı (kılıç modelinde bıçak +Y)
+            var src = rig != null ? rig.weapon : null;
+            Transform blade;
+            if (src != null && src.childCount > 0)
+            {
+                blade = Instantiate(src.gameObject).transform;
+                blade.gameObject.SetActive(true);
+                blade.SetParent(planted, false);
+                blade.localPosition = Vector3.zero; blade.localRotation = Quaternion.identity;
+                blade.localScale = Vector3.one * (src.lossyScale.x / Mathf.Max(1e-4f, planted.lossyScale.x));
+            }
+            else
+            {
+                blade = new GameObject("kilic").transform; blade.SetParent(planted, false);
+                var sd = Models.AldricSword; sd.glow *= 0.18f;
+                Models.BuildSword(blade, sd, Models.AldricSwordScale);
+            }
+            // Boy: topuz avuçlarda, uç toprağın biraz içinde
+            Bounds B() { var rs = blade.GetComponentsInChildren<MeshRenderer>(); var b = new Bounds(top, Vector3.zero); bool any = false;
+                foreach (var r in rs) { if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds); } return b; }
+            var b0 = B();
+            float want = top.y - (ground - 0.02f * height);
+            if (b0.size.y > 0.05f) blade.localScale *= Mathf.Clamp(want / b0.size.y, 0.5f, 2.4f);
+            var b1 = B();
+            planted.position += Vector3.up * (top.y - b1.max.y);
+            if (standing) return;   // ayakta: eller yanda, kabzada değil
+            sentinel = gameObject.AddComponent<SentinelPose>();
+            sentinel.height = height; sentinel.useSword = planted; sentinel.usePommel = top;
+        }
+
+        Transform hips, spine, chest; float hipsZ0, breathT; bool rising;
+        bool armsDown; float armsW; Transform[] armB; Quaternion[] armQ;
+        /// <summary>Ayakta: kollar iki yanda aşağı, eller kalçanın biraz dışında ve önünde (IK, klibin pozundan yumuşak geçiş).</summary>
+        void ArmsAtSides()
+        {
+            if (armB == null)
+            {
+                Transform F(string n) => Models.FindDeep(transform, "mixamorig:" + n);
+                armB = new[] { F("LeftArm"), F("LeftForeArm"), F("LeftHand"), F("RightArm"), F("RightForeArm"), F("RightHand") };
+                foreach (var b in armB) if (b == null) { armsDown = false; return; }
+                armQ = new Quaternion[armB.Length];
+            }
+            armsW = Mathf.MoveTowards(armsW, 1f, Time.deltaTime / 0.6f);
+            float w = Mathf.SmoothStep(0f, 1f, armsW);
+            for (int i = 0; i < armB.Length; i++) armQ[i] = armB[i].localRotation;
+            var fw = transform.forward; var rt = transform.right;
+            for (int s = 0; s < 2; s++)
+            {
+                Transform u = armB[s * 3], f = armB[s * 3 + 1], h = armB[s * 3 + 2];
+                float side = s == 0 ? -1f : 1f;   // sol kol: -right
+                float len = Vector3.Distance(u.position, f.position) + Vector3.Distance(f.position, h.position);
+                var target = u.position + Vector3.down * (len * 0.9f) + rt * (side * 0.075f * height) + fw * (0.03f * height);
+                IK.TwoBone(u, f, h, target, rt * side - fw * 0.4f);
+                // Bilek düz: el önkolun devamı (birleşik/bükük durmasın)
+                var fd = (h.position - f.position).normalized;
+                h.rotation = Quaternion.FromToRotation(h.rotation * Vector3.up, fd) * h.rotation;   // Mixamo el kemiğinde +Y parmak yönü
+            }
+            if (w < 0.999f) for (int i = 0; i < armB.Length; i++) armB[i].localRotation = Quaternion.Slerp(armQ[i], armB[i].localRotation, w);
+        }
+        /// <summary>Diz çökmüş yemin duruşundan ayağa kalkış (giriş ekranı / şampiyon vitrini). Kılıç saplı kalır; kalça klipte
+        /// öne yürüdüğü kadar geri tutulur (gövde kılıcın içine girmesin), son karede öylece durur.</summary>
+        public IEnumerator Rise(float speed = 1.35f)
+        {
+            while (!ready) yield return null;
+            if (!oath || standing || rising) yield break;
+            var anim = rig != null ? rig.animator : GetComponentInChildren<Animator>();
+            if (graph.IsValid()) graph.Destroy();
+            float len = 2.5f;
+            if (TitleClip.Play(this, anim, "titlerise", AldricFbx, out graph, loop: false, speed: speed)) len = TitleClip.LastLength;
+            if (hips != null) hipsZ0 = Vector3.Dot(hips.position - transform.position, transform.forward);
+            rising = true;
+            AudioFX.Play("equip", 0.45f, 0);
+            // Klipte eller ~0.3-0.6 sn'de aşağı iner: IK aynı aralıkta bırakılır (eller kabzadan yumuşakça ayrılır)
+            float k135 = 1.35f / Mathf.Max(0.5f, speed), rel = 0.55f * k135, t0 = 0.35f * k135;
+            for (float t = 0f; t < t0 + rel; t += Time.deltaTime)
+            {
+                if (sentinel != null) sentinel.weight = 1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((t - t0) / rel));
+                yield return null;
+            }
+            if (sentinel != null) sentinel.weight = 0f;
+            // Klibin sonunda eller karnın önünde birleşiyordu (kullanıcı: "elleri birleşik, elleri yok gibi duruyor"):
+            // son yarım saniyede kollar yanlara, gövdeden biraz açık iner — iki el ayrı ayrı görünür
+            yield return new WaitForSeconds(Mathf.Max(0f, len - t0 - rel - 0.5f));
+            armsDown = true;
+            yield return new WaitForSeconds(Mathf.Min(0.5f, len));
+            standing = true; kneel = false;
         }
 
         void PlantSword()
@@ -149,8 +289,10 @@ namespace KediSovalye
         /// </summary>
         public IEnumerator Action()
         {
+            // Yemin duruşu (Arena178): ayağa kalkar, kılıç önünde saplı kalır (ele alma/çekme yok → görüntü bozulmaz)
+            if (oath) { if (!standing) yield return Rise(1.7f); }
             // Giriş ekranı (kullanıcı, 2.12 gece): diz çökmüşse önce ayağa kalkar, sonra kılıcını çeker
-            if (kneel)
+            else if (kneel)
             {
                 yield return StandUp(false);
                 var an = rig != null ? rig.animator : GetComponentInChildren<Animator>();
@@ -193,6 +335,25 @@ namespace KediSovalye
 
         void LateUpdate()
         {
+            if (oath)
+            {
+                // Kalkış klibinde kalça ~%9 boy öne yürür → kılıç gövdeye girerdi: öne gidilen yol (biraz fazlasıyla) geri alınır
+                if (rising && hips != null)
+                {
+                    float d = Vector3.Dot(hips.position - transform.position, transform.forward) - hipsZ0;
+                    if (d > 0f) hips.position -= transform.forward * (d * 1.45f);
+                }
+                // Ayakta öylece dururken: göğüs hafifçe nefes alır (klip son karede donuk kalmasın)
+                if (standing)
+                {
+                    breathT += Time.deltaTime;
+                    float br = Mathf.Sin(breathT * 1.7f);
+                    if (spine != null) spine.localRotation *= Quaternion.Euler(br * 0.9f, 0f, 0f);
+                    if (chest != null) chest.localRotation *= Quaternion.Euler(br * 0.7f, 0f, 0f);
+                }
+                if (armsDown) ArmsAtSides();
+                return;
+            }
             if (!raising || planted == null) return;
             // Kabza iki elin ortasında; bıçak önkollar boyunca yukarı (klibin yönüne göre)
             var grip = (hL.position + hR.position) * 0.5f;
@@ -294,11 +455,15 @@ namespace KediSovalye
         /// boğumlar öne bakar, avuçlar gövdeye dönük, parmaklar (eldiven) sapı sarar. El ekseni iskeletin T-pozundan (BindFrame).
         /// </summary>
         public float height = 3f;
+        /// <summary>Arena178 (diz çökmüş yemin duruşu): kılıcı TitleKnight kurar; eller bu kılıcın topuzuna IK ile oturur.
+        /// weight 1→0: eller kabzadan klibin pozuna yumuşakça bırakılır (ayağa kalkarken).</summary>
+        public Transform useSword; public Vector3 usePommel; public float weight = 1f;
         Rig rig; Transform planted, lU, lF, lH, rU, rF, rH; Vector3 pommel; float hl = 0.1f, gap;
         WeaponFingerGrip.Hand hr, hlft;
+        Transform[] armBones; Quaternion[] armAnim;
         IEnumerator Start()
         {
-            rig = GetComponent<Rig>();
+            rig = GetComponent<Rig>() ?? GetComponentInChildren<Rig>();
             if (rig != null && rig.weapon != null) rig.weapon.gameObject.SetActive(false);
             yield return null; yield return null;
             Transform F(string n) => Models.FindDeep(transform, "mixamorig:" + n);
@@ -309,6 +474,15 @@ namespace KediSovalye
             float sole = float.MaxValue;
             foreach (var t in GetComponentsInChildren<Transform>()) if (t.name.Contains("Foot") || t.name.Contains("Toe")) sole = Mathf.Min(sole, t.position.y);
             if (sole == float.MaxValue) sole = transform.position.y;
+            if (useSword != null)
+            {
+                planted = useSword; pommel = usePommel; gap = hl * 1.05f;
+                var list = new System.Collections.Generic.List<Transform>();
+                foreach (var b in new[] { lU, lF, rU, rF }) if (b != null) list.Add(b);
+                foreach (var hb in new[] { lH, rH }) if (hb != null) list.AddRange(hb.GetComponentsInChildren<Transform>());
+                armBones = list.ToArray(); armAnim = new Quaternion[armBones.Length];
+                yield break;
+            }
             // Topuz göbek hizasında, gövdenin biraz önünde; kılıç dik, ucu ayak tabanında
             pommel = transform.position + transform.forward * (0.2f * height) + Vector3.up * (0.47f * height);
             var sd = Models.AldricSword; sd.glow *= 0.3f;
@@ -325,12 +499,15 @@ namespace KediSovalye
 
         void LateUpdate()
         {
-            if (planted == null || lH == null || rH == null) return;
+            if (planted == null || lH == null || rH == null || weight <= 0.001f) return;
+            bool blend = armBones != null && weight < 0.999f;
+            if (blend) for (int i = 0; i < armBones.Length; i++) armAnim[i] = armBones[i].localRotation;
             var up = Vector3.up; var fw = transform.forward; var rt = transform.right;
             var topG = pommel - up * (hl * 0.5f);      // sağ el: topuzun hemen altı
             var lowG = topG - up * gap;                 // sol el: altında
             Place(rU, rF, rH, hr, topG, -rt, rt);
             Place(lU, lF, lH, hlft, lowG, rt, -rt);
+            if (blend) for (int i = 0; i < armBones.Length; i++) armBones[i].localRotation = Quaternion.Slerp(armAnim[i], armBones[i].localRotation, weight);
         }
 
         /// <summary>Eli sapa yerleştir: parmaklar karşı yana (sapı önden sarar), işaret parmağı yukarı, avuç gövdeye; bilek IK ile.</summary>
@@ -352,6 +529,7 @@ namespace KediSovalye
 
         void OnDestroy()
         {
+            if (useSword != null) return;   // kılıç ve silah TitleKnight'ın
             if (planted != null) Destroy(planted.gameObject);
             if (rig != null && rig.weapon != null) rig.weapon.gameObject.SetActive(true);
         }

@@ -46,37 +46,52 @@ namespace KediSovalye.PvP
         public static RectTransform Window(Transform parent, string name, Vector2 anchor, Vector2 pos, Vector2 size, string title, System.Action onClose)
         {
             var w = R(parent, name, anchor, pos, size);
-            var bgS = UI("window_bg", new Vector4(80, 80, 80, 80));
-            var bg = UISkin.Img(w, bgS != null ? bgS : UISkin.Square, bgS != null ? new Color(0.62f, 0.62f, 0.7f, 0.98f) : new Color(0.06f, 0.06f, 0.08f, 0.96f), "tas");
-            bg.raycastTarget = true;
-            if (bgS != null) { bg.type = Image.Type.Sliced; bg.pixelsPerUnitMultiplier = 1.4f; }
-            // İç gölge: kenarlara doğru koyulaşan yumuşak katman (derinlik)
-            UISkin.Img(UISkin.Stretch("icGolge", w, 18), UISkin.Soft, new Color(0, 0, 0, 0.35f)).raycastTarget = false;
-            var frS = UI("window_frame", new Vector4(125, 125, 125, 125));
-            if (frS != null)
+            // Arena174 (kullanıcı: "gri kalanlar"): gri taş pencere yerine lobideki PvP paneliyle aynı lacivert-altın kit,
+            // başlık kırmızı kurdele (Settings / Ranked League ile aynı), kapat düğmesi kırmızı yuvarlak. Kit yoksa eski taş.
+            var kit = UISkin.WowPart("kit_panel", new Vector4(72, 72, 72, 72));
+            if (kit != null)
             {
-                var fr = UISkin.Img(UISkin.Stretch("cerceve", w, -30), frS, Color.white);
-                fr.type = Image.Type.Sliced; fr.pixelsPerUnitMultiplier = 1.55f; fr.raycastTarget = false;
+                var kp = UISkin.Img(UISkin.Stretch("tas", w, -10), kit, Color.white); kp.type = Image.Type.Sliced; kp.pixelsPerUnitMultiplier = 1.3f; kp.raycastTarget = true;
+                UISkin.Img(UISkin.Stretch("icGolge", w, 30), UISkin.Soft, new Color(0, 0, 0.02f, 0.22f)).raycastTarget = false;
             }
-            else UISkin.Img(UISkin.Stretch("cerceve", w, -3), UISkin.GoldSlot, Color.white).type = Image.Type.Sliced;
+            else
+            {
+                var bgS = UI("window_bg", new Vector4(80, 80, 80, 80));
+                var bg = UISkin.Img(w, bgS != null ? bgS : UISkin.Square, bgS != null ? new Color(0.62f, 0.62f, 0.7f, 0.98f) : new Color(0.06f, 0.06f, 0.08f, 0.96f), "tas");
+                bg.raycastTarget = true;
+                if (bgS != null) { bg.type = Image.Type.Sliced; bg.pixelsPerUnitMultiplier = 1.4f; }
+                UISkin.Img(UISkin.Stretch("icGolge", w, 18), UISkin.Soft, new Color(0, 0, 0, 0.35f)).raycastTarget = false;
+                var frS = UI("window_frame", new Vector4(125, 125, 125, 125));
+                if (frS != null) { var fr = UISkin.Img(UISkin.Stretch("cerceve", w, -30), frS, Color.white); fr.type = Image.Type.Sliced; fr.pixelsPerUnitMultiplier = 1.55f; fr.raycastTarget = false; }
+                else UISkin.Img(UISkin.Stretch("cerceve", w, -3), UISkin.GoldSlot, Color.white).type = Image.Type.Sliced;
+            }
             if (!string.IsNullOrEmpty(title))
             {
                 float tw = Mathf.Min(size.x * 0.62f, 640f);
-                var plate = R(w, "baslik", new Vector2(0.5f, 1), new Vector2(0, 4), new Vector2(tw, 78));
-                var ps = UI("title", new Vector4(70, 40, 70, 40));
-                var pi = UISkin.Img(plate, ps != null ? ps : UISkin.Square, ps != null ? Color.white : new Color(0.1f, 0.1f, 0.12f, 1f));
-                if (ps != null) { pi.type = Image.Type.Sliced; pi.pixelsPerUnitMultiplier = 1.3f; }
-                Label(plate, "t", new Vector2(0.5f, 0.5f), new Vector2(0, 2), new Vector2(tw - 90, 54), title, 34, Title, TextAnchor.MiddleCenter, true);
+                var banner = UISkin.WowBanner;
+                var plate = R(w, "baslik", new Vector2(0.5f, 1), new Vector2(0, banner != null ? 10 : 4), new Vector2(tw, banner != null ? 92 : 78));
+                if (banner != null) { var bi = UISkin.Img(plate, banner, Color.white); bi.type = Image.Type.Sliced; bi.pixelsPerUnitMultiplier = 1.5f; bi.raycastTarget = false; }
+                else
+                {
+                    var ps = UI("title", new Vector4(70, 40, 70, 40));
+                    var pi = UISkin.Img(plate, ps != null ? ps : UISkin.Square, ps != null ? Color.white : new Color(0.1f, 0.1f, 0.12f, 1f));
+                    if (ps != null) { pi.type = Image.Type.Sliced; pi.pixelsPerUnitMultiplier = 1.3f; }
+                }
+                var tt = Label(plate, "t", new Vector2(0.5f, 0.5f), new Vector2(0, banner != null ? 6 : 2), new Vector2(tw - (banner != null ? 170 : 90), 54), title, 34, banner != null ? new Color(1f, 0.9f, 0.6f) : Title, TextAnchor.MiddleCenter, true);
+                tt.resizeTextForBestFit = true; tt.resizeTextMinSize = 16; tt.resizeTextMaxSize = 34;
+                UISkin.AutoArt(tt, title, 54f, 40f);   // Arena176: Game Menu / Backpack başlığı altın yazı görseli
             }
             if (onClose != null)
             {
                 var cb = R(w, "kapat", new Vector2(1, 1), new Vector2(-14, -14), new Vector2(62, 62));
-                var cs = UI("close");
+                var cs = UISkin.WowClose ?? UI("close");
                 var ci = UISkin.Img(cb, cs != null ? cs : UISkin.Square, cs != null ? Color.white : new Color(0.5f, 0.1f, 0.1f));
-                ci.raycastTarget = true;
+                ci.raycastTarget = true; ci.preserveAspect = true;
                 var b = cb.gameObject.AddComponent<Button>(); b.targetGraphic = ci;
                 var cols = b.colors; cols.highlightedColor = new Color(1f, 0.85f, 0.7f); cols.pressedColor = new Color(0.7f, 0.6f, 0.5f); b.colors = cols;
                 b.onClick.AddListener(() => { AudioFX.Play("click", 0.5f, 0); onClose(); });
+                if (cs == UISkin.WowClose && cs != null)   // kırmızı yuvarlağın üstüne X
+                    Label(cb, "x", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(40, 40), "X", 28, new Color(1f, 0.92f, 0.75f), TextAnchor.MiddleCenter, true).raycastTarget = false;
             }
             return w;
         }
@@ -106,8 +121,10 @@ namespace KediSovalye.PvP
             WowItem tip = null, Sprite emptyIcon = null, string emptyLabel = null, System.Action onUse = null)
         {
             var s = R(p, "yuva_" + name, anchor, pos, new Vector2(size, size));
-            var bgS = UI("slot");
-            var bg = UISkin.Img(s, bgS != null ? bgS : UISkin.Square, bgS != null ? new Color(0.75f, 0.75f, 0.8f) : new Color(0.1f, 0.09f, 0.12f, 0.95f));
+            // Arena174: gri taş yuva yerine ChatGPT lacivert-altın yuva (Resources/UI/Wow/kit_slot_navy)
+            var navy = UISkin.WowPart("kit_slot_navy", Vector4.zero);
+            var bgS = navy ?? UI("slot");
+            var bg = UISkin.Img(s, bgS != null ? bgS : UISkin.Square, navy != null ? Color.white : bgS != null ? new Color(0.75f, 0.75f, 0.8f) : new Color(0.1f, 0.09f, 0.12f, 0.95f));
             bg.raycastTarget = true;
             if (icon != null)
             {
@@ -121,7 +138,11 @@ namespace KediSovalye.PvP
             }
             var frS = UI("slot_frame", new Vector4(30, 30, 30, 30));
             Color edge = icon != null ? rarity : new Color(0.55f, 0.55f, 0.6f, 0.9f);
-            if (frS != null)
+            if (navy != null)
+            {   // lacivert yuvanın kendi altın kenarı var; doluysa nadirlik rengi ince bir halka olarak
+                if (icon != null) { var f = UISkin.Img(UISkin.Stretch("kenar", s, -2), UISkin.GoldSlot, new Color(edge.r, edge.g, edge.b, 0.9f)); f.type = Image.Type.Sliced; f.raycastTarget = false; }
+            }
+            else if (frS != null)
             {
                 var f = UISkin.Img(UISkin.Stretch("kenar", s, -size * 0.06f), frS, icon != null ? Color.Lerp(Color.white, edge, 0.75f) : edge);
                 f.type = Image.Type.Sliced; f.pixelsPerUnitMultiplier = 2.2f * 84f / Mathf.Max(40f, size); f.raycastTarget = false;
@@ -141,7 +162,7 @@ namespace KediSovalye.PvP
         public static void Money(Transform p, Vector2 anchor, Vector2 pos, int amount, string unit = "Moon Coins")
         {
             var r = R(p, "para", anchor, pos, new Vector2(420, 50));
-            var cs = UI("coins");
+            var cs = UISkin.MoonCoin ?? UI("coins");
             var ic = R(r, "ikon", new Vector2(1, 0.5f), new Vector2(-24, 0), new Vector2(44, 46));
             if (cs != null) { var i = UISkin.Img(ic, cs, Color.white); i.preserveAspect = true; i.raycastTarget = false; }
             Label(r, "n", new Vector2(1, 0.5f), new Vector2(-200, 0), new Vector2(300, 44), amount.ToString("N0") + "  <size=20><color=#c8b88a>" + unit + "</color></size>", 30, Color.white, TextAnchor.MiddleRight, true);
@@ -503,6 +524,11 @@ namespace KediSovalye.PvP
             {
                 var ir = R(b.transform, "simge", new Vector2(0, 0.5f), new Vector2(46, 0), new Vector2(50, 50));
                 var ii = UISkin.Img(ir, sp, Color.white); ii.raycastTarget = false; ii.preserveAspect = true;
+                // Arena176: altın yazı görseli simgenin altında kalıyordu ("XIT TO MAIN MENU") → yazı simgenin sağından başlar
+                var tx = b.GetComponentInChildren<Text>(true);
+                var g = tx != null ? tx.transform.Find("yaziGorsel") as RectTransform : null;
+                if (g != null) { g.offsetMin += new Vector2(40, 0); g.offsetMax += new Vector2(6, 0); }
+                else if (tx != null) { var tr = tx.rectTransform; tr.offsetMin += new Vector2(40, 0); }
             }
         }
 
@@ -510,7 +536,7 @@ namespace KediSovalye.PvP
         {
             page = Page.Main;
             bool im = InMatch;
-            var w = NewWindow("Game Menu", im ? 760 : 560);
+            var w = NewWindow("Game Menu", im ? 700 : 440);   // Arena174: alttaki boşluk kısaltıldı
             float y = -118;
             if (im && m.map != null)
             {

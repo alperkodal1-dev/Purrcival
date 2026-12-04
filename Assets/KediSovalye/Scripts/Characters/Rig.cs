@@ -72,6 +72,10 @@ namespace KediSovalye
                 if (act == "roll" && HasRoll) { animator.CrossFadeInFixedTime("Roll", 0.08f); return; }
                 if (act == "standup" && animator.HasState(0, Animator.StringToHash("StandUp"))) { animator.CrossFadeInFixedTime("StandUp", 0.15f); return; }   // diz çöküşten kalkış   // Mixamo Stand To Roll (kedi + Aldric)
                 if (act == "combo" && animator.HasState(0, Animator.StringToHash("Combo"))) { animator.CrossFadeInFixedTime("Combo", 0.12f); return; }
+                // Kullanıcı (Arena177): "crit damage'ler için ayrı hareket, her skill için ayrı hareket" — kritik vuruş (Crit),
+                // Aimed Shot nişanı (Aimed), Powder Shot (Powder) kendi Mixamo klipleriyle; klip yoksa eski saldırıya düşer.
+                // Anlık büyüler (instant → Spell Cast) bu listede değil: o kural aynen kalır.
+                if ((act == "crit" || act == "aimed" || act == "powder") && PlaySkill(char.ToUpperInvariant(act[0]) + act.Substring(1))) return;
                 // Kullanıcı (4.12): "instant attıklarında spell cast kullan, cast ederken farklı" — anlık büyüler Mixamo "Spell Cast"
                 // (Instant durumu); süreli büyüler karakterin kendi Cast klibiyle. Instant klibi olmayan modelde Cast'e düşer.
                 if (act == "instant" && (speed01 > 0.3f || airY > 0.05f || airborne) && HasParam("InstantU")) { Trigger("InstantU"); return; }   // koşarken/zıplarken üst gövde
@@ -142,6 +146,9 @@ namespace KediSovalye
             animator.CrossFadeInFixedTime(h, fade, 0);
             return true;
         }
+
+        /// <summary>Kontrolcüde bu adlı yetenek durumu var mı (Crit, Aimed...).</summary>
+        public bool HasSkill(string state) => animator && animator.HasState(0, Animator.StringToHash(state));
 
         public bool PlayState(string state, float fade = 0.25f)
         {

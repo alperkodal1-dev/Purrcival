@@ -10,7 +10,7 @@ namespace KediSovalye.PvP
     public class ArenaModelPreview : MonoBehaviour
     {
         public RenderTexture rt;
-        Transform holder;
+        public Transform holder;
         Camera cam;
         public float yaw = -20f;
 
@@ -52,6 +52,7 @@ namespace KediSovalye.PvP
             p.holder.SetParent(go.transform, false);
             bool rogue = c == Champion.Rogue;
             var rig = BuildChampion(p.holder, c, weapon);
+            p.modelHeightGuess = Height(c);
             float h = rogue ? 1.8f : c == Champion.Warrior ? 3.0f : c == Champion.Hunter ? 2.5f : 2.7f;
             // Zemin: yumuşak koyu disk (model havada durmasın)
             KS.Part(go.transform, MeshGen.Ring(0f, h * 0.45f, 48, true), Mat.FxAlpha(new Color(0.05f, 0.04f, 0.08f, 0.55f)), Vector3.up * 0.01f, Vector3.one, Vector3.zero, shadows: false, name: "golge");
@@ -222,7 +223,41 @@ namespace KediSovalye.PvP
             cam.transform.position = camCenter + new Vector3(0f, h * 0.025f, h * 0.55f);
             cam.transform.LookAt(camCenter);
         }
-        void LateUpdate() { if (portrait) AimPortrait(1f - Mathf.Exp(-Time.unscaledDeltaTime * 6f)); }
+        void LateUpdate()
+        {
+            if (portrait) AimPortrait(1f - Mathf.Exp(-Time.unscaledDeltaTime * 6f));
+            else if (inspectable) AimInspect();
+        }
+
+        // ---- Silah inceleme (kullanıcı, Arena178: "legendary kısmında oyuncu silahı karakterin elinde 3D görünümle inceleyebilsin"):
+        // tekerlek / çift tık / büyüteç düğmesiyle kamera gövdeden eldeki silaha yaklaşır; sürükleyince karakter döner (silah da).
+        public bool inspectable;
+        public float zoomTarget;
+        float zoom; bool homeInit; Vector3 camHome, lookHome; Transform inspectWeapon;
+        public void Zoom(float d) { zoomTarget = Mathf.Clamp01(zoomTarget + d); }
+        public void ToggleInspect() { zoomTarget = zoomTarget > 0.5f ? 0f : 1f; }
+        public bool Inspecting => zoomTarget > 0.5f;
+        void AimInspect()
+        {
+            if (cam == null || holder == null) return;
+            if (!homeInit)
+            {
+                homeInit = true; camHome = cam.transform.position; lookHome = camHome + cam.transform.forward * Vector3.Distance(camHome, transform.position + Vector3.up * modelHeightGuess * 0.5f);
+                var rg = holder.GetComponentInChildren<Rig>(true); inspectWeapon = rg != null ? rg.weapon : null;
+            }
+            zoom = Mathf.Lerp(zoom, zoomTarget, 1f - Mathf.Exp(-Time.unscaledDeltaTime * 7f));
+            if (zoom < 0.002f && zoomTarget <= 0f) { cam.transform.position = camHome; cam.transform.LookAt(lookHome); return; }
+            Vector3 wc = lookHome; float wl = modelHeightGuess * 0.4f;
+            if (inspectWeapon != null) { var b = VisualBounds(inspectWeapon); if (b.size.sqrMagnitude > 1e-4f) { wc = b.center; wl = b.size.magnitude; } }
+            float e = Mathf.SmoothStep(0f, 1f, zoom);
+            var look = Vector3.Lerp(lookHome, wc, e);
+            var dir = (camHome - lookHome).normalized;
+            float d0 = Vector3.Distance(camHome, lookHome);
+            float d1 = Mathf.Clamp(wl * 0.62f / Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad), modelHeightGuess * 0.35f, d0 * 0.8f);   // silahın tamamı kadrajda
+            cam.transform.position = look + dir * Mathf.Lerp(d0, d1, e);
+            cam.transform.LookAt(look);
+        }
+        float modelHeightGuess = 2.5f;
 
         public string DebugInfo => $"head={(portraitHead != null ? portraitHead.name + portraitHead.position : "yok")} top={(portraitTop != null ? portraitTop.name + portraitTop.position : "yok")} center={camCenter} body={(TryBodyBounds(out var bb) ? bb.ToString() : "yok")}";
         SkinnedMeshRenderer[] bodies;

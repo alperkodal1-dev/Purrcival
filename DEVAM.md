@@ -782,3 +782,27 @@ Dal `arena-pvp`, son commit `56b66f1` (push'lu); bu bölümdeki her şey çalı�
   indirme Chrome'dan da İndirilenler'e düşüyor, grab_latest.sh aynı. Chrome yüklemesi yalnız çalışma klasöründen: `upload_tmp/`.
   Eski Run/Cast yedeği `Builds/mixamo/CatRogue_src/old_4_12/`. Kedinin runRef'i (5.75) yeni koşu için ölçülmedi — ayak kayarsa LocoProbe.
   Son build: D:/PurrcivalBuilds/Arena165.
+
+## Arena176 (4.12.2026) — WoW arayüz yazıları, kamera, Legendary
+- Gri pencereler → lacivert-altın panel (UI/Wow/panel, kit_panel). Tüm menü/lobi yazıları ChatGPT altın yazı görselleri (Resources/UI/Lobby/txt_*; UISkin.ArtText/ArtAuto/AutoArt/ArtLine/ArtNumber).
+- Altın harf seti: UI/Font/gold_atlas (+txt) → GoldText (kısa İngilizce etiketler otomatik). Moon Coin simgesi (UI/Wow/moon_coin, patisiz).
+- Rank paneli sadeleşti: lig amblemi altında rütbe + puan görsel rakamlarla.
+- Legendary düğmesi lobide modelin altında (Moonshade Venom rozeti yerine), turuncu yazı + nabız gibi turuncu ışık (PulseAlpha).
+- Kamera (ArenaCamera): sürüklerken imleç gizlenir/kilitlenir, bırakınca yerine döner (Win32 GetCursorPos/SetCursorPos); eğim -35..80.
+- Yetenek tıklaması aslında çalışıyordu (tanı log'uyla doğrulandı); ret mesajları artık WoW gibi üst ortada kırmızı (ArenaUI.Error / ArenaErrorFrame).
+- Açık: bekleme odasında ışık çok parlak; beyaz/soluk rogue modeli.
+
+## Arena177 (4.12 akşam)
+- **Aldric ana ekran duruşu (Arena178'de değişti, aşağıya bak):** Great Sword Idle'da sol el kabzadan ayrı, göbek önünde boştu (Mixamo'daki bütün büyük kılıç bekleme kliplerinde eller ayrık). `TitleChampion.WarriorStance`: kılıç çekme (TitleShow, 0.45x) → 0.35 sn duraklama → 0.7 sn karışımla Mixamo "Great Sword Admiring Idle" (FidgetAdmire, iki el kabzada, kılıcı önünde kaldırıp süzer) döngüsü. `TitleClip.Find` eklendi.
+- **Kritik vuruşa ayrı hareket (4 karakter):** kritik zarı salınım/atış başında atılır (`ArenaFighter.critRoll`, Strike bunu kullanır). Klipler (`Crit` durumu, `Rig.Play("crit")`): Aldric = Great Sword Jump Attack (kesit 14-56, darbe 0.65 sn), kedi = Thrust Slash (8-40, darbe 0.48), Hunter = Firing Rifle (ayakta, 1-30), Warlock = Standing 2H Magic Attack 01 (22-58).
+- **Hunter yetenekleri:** Aimed Shot nişanı = Rifle Aiming Idle (`Aimed`), Powder Shot = Fire Rifle While Crouched (`Powder`).
+- **Instant kuralı korunur (kullanıcı):** anlık büyüler (Rot, Bone Ward, Shadowfury, Net, Flare, Vanish, Blind) yine Spell Cast. İndirilen Rot/Ward/Shadowfury klipleri kullanılmıyor: `Builds/mixamo/Warlock_unused`.
+- Mixamo'da şu an yüklü karakter: Aldric.
+
+## Arena178 (4.12 gece)
+- **Aldric yemin duruşu (kullanıcı: FidgetAdmire beğenilmedi, sol el yüze geliyordu):** "kılıcıyla diz çökmüş, görüntü bozukluğu olmadan; tıklayınca ayağa kalkıp öylece dursun".
+  `TitleKnight.oath`: Mixamo "Praying" (`TitlePray`, iki diz yerde, eller yüz önünde birleşik) + kuşanılı silahın kopyası ağzı aşağı yere saplı, topuzu avuçların arasında (`PlantOath`, boy renderer sınırlarından; ucu toprağa hafif gömülü).
+  `Rise(speed)`: Mixamo "Kneeling In Prayer To Standing Up" (`TitleRise`, kesit 60-207); kılıç saplı kalır, klipte kalça öne yürüdüğü kadar (×1.45) geri tutulur (gövde kılıcın içine girmesin); son karede durur + göğüs nefesi.
+  Giriş ekranı Aldric'i (`GameManager`, oath=true) diz çökmüş durur; Story Mode'da 1.7x kalkar. Şampiyon kartına tıklayınca vitrindeki Aldric (`TitleChampion`) diz çökmüş başlar, 0.55 sn sonra 1.35x kalkar. Hikâye (Chapter1, eski `kneel`/`StandUp`) değişmedi.
+  `WarriorStance`/FidgetAdmire kodu silindi (klip FBX'te duruyor). Kalmadı ama denenmedi: "kılıcı sırtından alıp ekrana uzatsın" seçeneği.
+- **Legendary'de silahı incele:** sahnedeki şampiyon önizlemesi `ArenaModelPreview.inspectable` — "Inspect Weapon" düğmesi / tekerlek / çift tık ile kamera eldeki silaha yaklaşır (`AimInspect`), sürükleyince döner.

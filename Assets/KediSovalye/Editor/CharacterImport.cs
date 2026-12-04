@@ -63,13 +63,22 @@ namespace KediSovalye.EditorTools
                 if (Path.GetFileName(assetPath).StartsWith("Grass")) { gi.wrapMode = TextureWrapMode.Clamp; gi.alphaIsTransparency = true; gi.maxTextureSize = 256; gi.isReadable = true; }   // Terrain çim detayı build'de dokuyu okur (yoksa cihazda çim çıkmaz)
                 return;
             }
+            if (assetPath.StartsWith("Assets/KediSovalye/Resources/UI/Font/"))
+            {
+                // Arena176: altın harf atlası küçük boyda da net olsun — sıkıştırmasız, mipmap'li, üç-doğrusal süzme
+                var fi = (TextureImporter)assetImporter;
+                fi.textureType = TextureImporterType.Default; fi.alphaIsTransparency = true; fi.mipmapEnabled = true;
+                fi.filterMode = FilterMode.Trilinear; fi.wrapMode = TextureWrapMode.Clamp; fi.maxTextureSize = 2048;
+                fi.textureCompression = TextureImporterCompression.Uncompressed; fi.npotScale = TextureImporterNPOTScale.None;
+                return;
+            }
             if (assetPath.StartsWith("Assets/KediSovalye/Resources/UI/"))
             {
                 var ui = (TextureImporter)assetImporter;
                 ui.textureType = TextureImporterType.Sprite;
                 ui.alphaIsTransparency = true;
                 ui.mipmapEnabled = false;
-                ui.maxTextureSize = 512;
+                ui.maxTextureSize = assetPath.StartsWith("Assets/KediSovalye/Resources/UI/Lobby/") ? 2048 : assetPath.StartsWith("Assets/KediSovalye/Resources/UI/Wow/") ? 1024 : 512;   // lobi yazı görselleri geniş (1356px), küçülürse bulanıklaşır
                 return;
             }
             if (!assetPath.StartsWith(Folder + "Tex/")) return;
@@ -157,7 +166,7 @@ namespace KediSovalye.EditorTools
         /// hiçbir şey yazmaz (alt katman görünür).
         /// </summary>
         /// <summary>Kendi adıyla durum olan yetenek klipleri; koşarken üst gövde sürümü de (Ad + "U") kurulur. Rig.PlaySkill çağırır.</summary>
-        static readonly string[] SkillClips = { "Kick", "Pounce", "Garrote", "Sinister", "Ambush", "LionStrike", "Pummel", "Shout" };
+        static readonly string[] SkillClips = { "Kick", "Pounce", "Garrote", "Sinister", "Ambush", "LionStrike", "Pummel", "Shout", "Crit", "Aimed", "Powder" };   // Arena177: kritik vuruş + Hunter Aimed/Powder
         static void BuildUpperLayer(AnimatorController ctrl, string fbxPath, AnimationClip atk, AnimationClip cast, AnimationClip interact, AnimationClip draw = null, AnimationClip sheathe = null, AnimationClip atk2 = null, AnimationClip instant = null, System.Collections.Generic.List<AnimationClip> skills = null)
         {
             if (atk == null) return;

@@ -237,13 +237,18 @@ namespace KediSovalye
             // Sade okunurluk: başlıklarda ince koyu kontur, hepsinde hafif yumuşak gölge (göz yormaz)
             if (title)
             {
+                // Arena176 (kullanıcı: "kalan yazıların da fontunu bizimkine çevir"): ChatGPT altın yazılarına yakın —
+                // kalın Cinzel, koyu kontur, üstten alta açık→koyu altın degrade
+                t.fontStyle = FontStyle.Bold;
                 var ol = rt.gameObject.AddComponent<Outline>();
-                ol.effectColor = new Color(0.12f, 0.07f, 0.03f, 0.6f);
-                ol.effectDistance = new Vector2(1f, -1f);
+                ol.effectColor = new Color(0.08f, 0.04f, 0.02f, 0.85f);
+                ol.effectDistance = new Vector2(1.3f, -1.3f);
+                rt.gameObject.AddComponent<PvP.UIGoldGradient>();
             }
             var sh = rt.gameObject.AddComponent<Shadow>();
             sh.effectColor = new Color(0, 0, 0, 0.45f);
             sh.effectDistance = new Vector2(1.5f, -2f);
+            if (Application.isPlaying && (title || size >= 15)) GoldText.Attach(t);   // Arena176: altın harf atlasıyla çiz (kısa yazılar)
             return t;
         }
 
@@ -259,13 +264,23 @@ namespace KediSovalye
             cols.disabledColor = new Color(0.5f, 0.5f, 0.5f, 0.6f);
             b.colors = cols;
             b.onClick.AddListener(() => { AudioFX.Play("click", 0.5f, 0); onClick?.Invoke(); });
+            // Arena174 (kullanıcı: gri kalanlar): gri taş düğme yerine ChatGPT lacivert-altın ikincil düğme (Resources/UI/Wow/btn_navy)
+            var navy = WowPart("btn_navy", new Vector4(80, 24, 80, 24));
+            if (navy != null) { img.sprite = navy; img.pixelsPerUnitMultiplier = navy.rect.height / Mathf.Max(30f, size.y); }
             var bt = Label(Stretch("yazi", rt, 8), label, fontSize, new Color(0.97f, 0.9f, 0.74f), TextAnchor.MiddleCenter, true);
             bt.resizeTextForBestFit = true; bt.verticalOverflow = VerticalWrapMode.Truncate;
+            // Arena174: yazı düğmeden taşıyordu ("Music volume 100%", "Change Champion"): en fazla verilen boyut, kenar süslerinden içeride
+            bt.resizeTextMaxSize = fontSize; bt.resizeTextMinSize = Mathf.Min(12, fontSize); bt.horizontalOverflow = HorizontalWrapMode.Wrap;
+            float side = Mathf.Max(8f, size.y * (navy != null ? 0.46f : 0.28f));
+            var btr = bt.rectTransform; btr.offsetMin = new Vector2(side, btr.offsetMin.y); btr.offsetMax = new Vector2(-side, btr.offsetMax.y);
+            AutoArt(bt, label, size.y - 16f, size.y * 0.46f);
             rt.gameObject.AddComponent<ButtonPop>();
             return b;
         }
 
         static Sprite coin, potion;
+        /// <summary>Arena176 (kullanıcı: "coin için de bişey üret"): ChatGPT Moon Coin simgesi (hilal ay, pati yok) — Resources/UI/Wow/moon_coin.</summary>
+        public static Sprite MoonCoin => WowPart("moon_coin", Vector4.zero);
         /// <summary>Altın para simgesi (koddan): parlak altın disk, koyu kenar, iç halka ve parıltı.</summary>
         public static Sprite Coin
         {
@@ -406,6 +421,86 @@ namespace KediSovalye
         public static Sprite WowDivider => WowPart("divider", new Vector4(70, 0, 70, 0));
         public static Sprite WowClose => WowPart("close", Vector4.zero);
 
+        /// <summary>Arena172: düz yazıyı ChatGPT altın yazı görseliyle değiştirir (Resources/UI/Lobby/txt_KEY). Görsel yoksa yazı kalır.</summary>
+        public static bool ArtText(Text t, string key, Vector2 pad = default)
+        {
+            if (t == null || string.IsNullOrEmpty(key)) return false;
+            var ex = t.transform.Find("yaziGorsel") as RectTransform;
+            if (ex != null) { ex.offsetMin = -pad; ex.offsetMax = pad; return true; }   // aynı yazıya ikinci kez: sadece boşluğu güncelle
+            var tex = Resources.Load<Texture2D>("UI/Lobby/txt_" + key);
+            if (tex == null) return false;
+            var go = new GameObject("yaziGorsel", typeof(RectTransform));
+            var r = (RectTransform)go.transform; r.SetParent(t.transform, false);
+            r.anchorMin = Vector2.zero; r.anchorMax = Vector2.one; r.offsetMin = -pad; r.offsetMax = pad;
+            var img = go.AddComponent<Image>();
+            img.sprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
+            img.preserveAspect = true; img.raycastTarget = false;
+            // Arena176: sola hizalı yazılarda görsel de sola yaslanır (lobi satırları, ana menü kahraman adı)
+            var al = t.alignment;
+            if (al == TextAnchor.MiddleLeft || al == TextAnchor.UpperLeft || al == TextAnchor.LowerLeft)
+            {
+                var tr = t.rectTransform.rect;
+                float h = Mathf.Max(4f, tr.height + 2f * pad.y), w = Mathf.Min(tr.width + 2f * pad.x, h * tex.width / (float)tex.height);
+                if (w < h * tex.width / (float)tex.height) h = w * tex.height / (float)tex.width;
+                r.anchorMin = new Vector2(0, 0.5f); r.anchorMax = new Vector2(0, 0.5f); r.pivot = new Vector2(0, 0.5f);
+                r.sizeDelta = new Vector2(w, h); r.anchoredPosition = new Vector2(-pad.x, 0);
+            }
+            t.enabled = false;
+            return true;
+        }
+        /// <summary>Arena176: yazıdan görsel anahtarı: "Sir Purrcival" → sir_purrcival, "Player vs. Player" → player_vs_player.</summary>
+        public static string ArtKey(string s) => string.IsNullOrEmpty(s) ? "" : s.Trim().ToLowerInvariant().Replace(".", "").Replace(" ", "_");
+        /// <summary>Görseli varsa yazıyı altın yazı görseline çevirir (yalnız İngilizce). pad negatif = içeri.</summary>
+        public static bool ArtAuto(Text t, Vector2 pad = default) => t != null && Loc.Code == "en" && ArtText(t, ArtKey(t.text), pad);
+        /// <summary>Arena176 (kullanıcı: "eksik her şeyi üret, tarzı bozmadan"): düğme/başlık yazısı için ChatGPT altın yazı görseli varsa
+        /// (txt_ + küçük harf, boşluk → _) onu koyar; yükseklik düğmenin ~%46'sı. Yalnız İngilizce'de (görseller İngilizce).</summary>
+        public static bool AutoArt(Text t, string label, float areaH, float textH)
+        {
+            if (t == null || string.IsNullOrEmpty(label) || Loc.Code != "en") return false;
+            string key = label.Trim().ToLowerInvariant().Replace(' ', '_');
+            float py = Mathf.Min(0f, -(areaH - textH) * 0.5f);
+            return ArtText(t, key, new Vector2(-4f, py));
+        }
+        /// <summary>Arena176 (kullanıcı: "rank puanı ürettiğimiz fontlarla yazsın"): txt_ görsellerini yan yana dizer
+        /// (kelimeler veya rakamlar: "d0".."d9"). Yükseklik h, en fazla maxW genişlik (sığmazsa küçülür). Biri eksikse null.</summary>
+        public static RectTransform ArtLine(Transform parent, string name, string[] keys, Vector2 pos, float h, float maxW, float gap)
+        {
+            var texs = new Texture2D[keys.Length];
+            float w = 0;
+            for (int i = 0; i < keys.Length; i++)
+            {
+                texs[i] = Resources.Load<Texture2D>("UI/Lobby/txt_" + keys[i]);
+                if (texs[i] == null) return null;
+                w += h * texs[i].width / (float)texs[i].height + (i > 0 ? gap : 0);
+            }
+            float k = w > maxW ? maxW / w : 1f;
+            var r = Rect(name, parent, new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), pos, new Vector2(w * k, h * k));
+            float x = -w * k * 0.5f;
+            for (int i = 0; i < keys.Length; i++)
+            {
+                float iw = h * k * texs[i].width / (float)texs[i].height;
+                var c = Rect("p" + i, r, new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f), new Vector2(x, 0), new Vector2(iw, h * k));
+                var img = c.gameObject.AddComponent<Image>(); img.raycastTarget = false;
+                img.sprite = Sprite.Create(texs[i], new Rect(0, 0, texs[i].width, texs[i].height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
+                x += iw + gap * k;
+            }
+            return r;
+        }
+        /// <summary>Sayıyı altın rakam görselleriyle yazar (txt_d0..d9). Rakamlar sıkı dizilir.</summary>
+        public static RectTransform ArtNumber(Transform parent, string name, int value, Vector2 pos, float h, float maxW)
+        {
+            var s = Mathf.Max(0, value).ToString();
+            var keys = new string[s.Length];
+            for (int i = 0; i < s.Length; i++) keys[i] = "d" + s[i];
+            return ArtLine(parent, name, keys, pos, h, maxW, -h * 0.06f);
+        }
+
+        public static void ArtLabel(Button b, string key, Vector2 pad)
+        {
+            if (b == null) return;
+            ArtText(b.GetComponentInChildren<Text>(true), key, pad);
+        }
+
         /// <summary>Paneli el çizimi altın çerçeveli koyu taş yapar (varsa). borderPx: ekranda kenar kalınlığı.</summary>
         public static bool ApplyWowPanel(Image img, float borderPx = 56f)
         {
@@ -434,6 +529,8 @@ namespace KediSovalye
             }
             var txt = b.GetComponentInChildren<Text>();
             txt.color = new Color(1f, 0.84f, 0.32f);
+            { float side = size.y * 0.42f; var tr = txt.rectTransform; tr.offsetMin = new Vector2(side, tr.offsetMin.y); tr.offsetMax = new Vector2(-side, tr.offsetMax.y); }
+            AutoArt(txt, label, size.y - 16f, size.y * 0.46f);   // Arena174: yan süslerin üstüne taşmasın
             var o = txt.gameObject.AddComponent<Outline>(); o.effectColor = new Color(0.15f, 0.02f, 0, 0.95f); o.effectDistance = new Vector2(2, -2);
             txt.gameObject.AddComponent<Shadow>().effectColor = new Color(0, 0, 0, 0.7f);
             // Dış parıltı: düğmenin arkasında yumuşak kırmızı hale

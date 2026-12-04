@@ -53,7 +53,7 @@ for f in sorted(glob.glob(os.path.join(folder, "*.fbx"))):
     # Hips konumunun yatay eksenleri (0 ve 2) ilk değerine sabitlenir, dikey zıplama (1) kalır.
     if clip in ("Run", "Walk", "Strafe", "Sneak", "RunCalm", "Dash", "Roll", "Jump", "Tempest", "RunBack", "StrafeL", "StrafeR", "TurnL", "TurnR",
                 "Attack", "Attack2", "Combo", "Hit", "Cast", "Channel", "Interact", "Throw", "Area", "FidgetAdmire", "FidgetPose", "TitleShow",
-                "AttackMove", "Attack2Move", "Kick", "Pounce", "Garrote", "LionStrike", "Pummel", "Slam", "Instant", "Sinister", "Ambush"):   # 4.12: yetenek klipleri de yerinde   # vuruşlar da yerinde: konumu oyun kodu sürer (klip sonunda geri sıçrama olmasın)
+                "AttackMove", "Attack2Move", "Kick", "Pounce", "Garrote", "LionStrike", "Pummel", "Slam", "Instant", "Sinister", "Ambush", "Crit", "Aimed", "Powder"):   # 4.12: yetenek klipleri de yerinde   # vuruşlar da yerinde: konumu oyun kodu sürer (klip sonunda geri sıçrama olmasın)
         fcs = [fc for L in act.layers for st in L.strips for cb in st.channelbags for fc in cb.fcurves] if hasattr(act, "layers") else list(act.fcurves)
         for fc in fcs:
             if "Hips" in fc.data_path and fc.data_path.endswith("location") and fc.array_index in (0, 2) and len(fc.keyframe_points):
