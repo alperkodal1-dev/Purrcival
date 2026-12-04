@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 using UnityEngine;
 
 namespace KediSovalye
@@ -43,6 +43,7 @@ namespace KediSovalye
         public float poseDrop;
         /// <summary>Uçan yaratıklar: modelin yerden yüksekliği (birim yerde kalır) + kanat çırpışı iniş-çıkışı.
         /// Model konumu her kare burada yazıldığı için dışarıdan model.localPosition değiştirmek işe yaramıyordu (ejder hiç havalanmıyordu).</summary>
+        public bool airborne;   // Arena163: zıplama klibi kalçayı kendisi kaldırıyor (airY 0) → anlık büyü yine üst gövdede
         public float airY, airBob, airPitch;   // airPitch: uçarken gövde öne yatar (derece)
         float idleSeed;
 
@@ -70,7 +71,11 @@ namespace KediSovalye
                 if (act == "slam" && animator.HasState(0, Animator.StringToHash("Slam"))) { animator.CrossFadeInFixedTime("Slam", 0.1f); return; }
                 if (act == "roll" && HasRoll) { animator.CrossFadeInFixedTime("Roll", 0.08f); return; }
                 if (act == "standup" && animator.HasState(0, Animator.StringToHash("StandUp"))) { animator.CrossFadeInFixedTime("StandUp", 0.15f); return; }   // diz çöküşten kalkış   // Mixamo Stand To Roll (kedi + Aldric)
-                if (act == "combo" && animator.HasState(0, Animator.StringToHash("Combo"))) { animator.CrossFadeInFixedTime("Combo", 0.12f); return; }   // Aldric: Two Hand Sword Combo
+                if (act == "combo" && animator.HasState(0, Animator.StringToHash("Combo"))) { animator.CrossFadeInFixedTime("Combo", 0.12f); return; }
+                // Kullanıcı (4.12): "instant attıklarında spell cast kullan, cast ederken farklı" — anlık büyüler Mixamo "Spell Cast"
+                // (Instant durumu); süreli büyüler karakterin kendi Cast klibiyle. Instant klibi olmayan modelde Cast'e düşer.
+                if (act == "instant" && (speed01 > 0.3f || airY > 0.05f || airborne) && HasParam("InstantU")) { Trigger("InstantU"); return; }   // koşarken/zıplarken üst gövde
+                if (act == "instant" && animator.HasState(0, InstantHash)) { animator.CrossFadeInFixedTime(InstantHash, 0.08f, 0); return; }   // Aldric: Two Hand Sword Combo
                 // İkinci vuruş klibi (Aldric: Standing Melee Attack Downward): sırayla değişen saldırı
                 // Kedi (dual wield) artık kendi sol el klibine sahip (Mixamo Dual Weapon Combo'dan): aynalama yerine onu oynar.
                 // Koşarken tüm gövde klibi bacakları kilitlemesin: o zaman üst gövde vuruşuna (AttackU) düşer.
@@ -79,13 +84,16 @@ namespace KediSovalye
                 if (act == "attack2" && animator.HasState(0, Animator.StringToHash("Attack2")) && !(dualWield && speed01 > 0.3f && HasParam("AttackU"))) { animator.CrossFadeInFixedTime("Attack2", 0.1f); return; }
                 // Aldric büyü yaparken üstüne gökten kutsal ışık iner
                 if (act == "cast" && GetComponent<TwoHandedGrip>() != null) ArslanAI.HolyLight(transform, dur);
-                string trig = act == "cast" ? "Cast" : act == "spin" ? "Spin" : act == "dash" ? "Dash" : act == "victory" ? "Victory" : act == "interact" ? "Interact" : "Attack";
+                string trig = act == "cast" || act == "instant" ? "Cast" : act == "spin" ? "Spin" : act == "dash" ? "Dash" : act == "victory" ? "Victory" : act == "interact" ? "Interact" : "Attack";
                 // WoW: hareket ederken saldırı/büyü sadece üst gövdede (bacaklar koşmaya devam eder)
                 if (speed01 > 0.3f && (trig == "Attack" || trig == "Cast" || trig == "Interact") && HasParam(trig + "U")) trig += "U";
                 Trigger(trig);
             }
         }
 
+        static readonly int InstantHash = Animator.StringToHash("Instant");
+        /// <summary>Kombo klibinin oynama hızı (kedinin Shadow Flurry'si 3.7 sn'lik Dual Weapon Combo'yu hızlı oynatır).</summary>
+        public float comboSpeed = 1f;
         static readonly int RunHash = Animator.StringToHash("Run"),
             AttackUHash = Animator.StringToHash("AttackU"), Attack2UHash = Animator.StringToHash("Attack2U");
         /// <summary>Kullanıcı (6.12): "Aldric kılıcı savurmuyor". Dururken başlayan vuruş (tam gövde Attack/Attack2) karakter
@@ -121,6 +129,20 @@ namespace KediSovalye
         bool HasParam(string n) { if (animParams == null) Trigger("_"); return animParams != null && animParams.Contains(n); }
 
         /// <summary>Ara sahne: kontrolcüdeki adlı duruma yumuşak geçiş (Sit, StandUp, Walk, Idle...). Durum yoksa false.</summary>
+        /// <summary>
+        /// Yeteneğin kendi Mixamo klibi (4.12, kullanıcı: "her skill için farklı hareket"): koşarken/havadayken üst gövde sürümü
+        /// (Ad + "U", bacaklar koşmaya devam eder), dururken tam gövde. Klip yoksa false (çağıran eski harekete düşer).
+        /// </summary>
+        public bool PlaySkill(string state, float fade = 0.08f)
+        {
+            if (dead || !animator) return false;
+            if ((speed01 > 0.3f || airY > 0.05f || airborne) && HasParam(state + "U")) { Trigger(state + "U"); return true; }
+            int h = Animator.StringToHash(state);
+            if (!animator.HasState(0, h)) return false;
+            animator.CrossFadeInFixedTime(h, fade, 0);
+            return true;
+        }
+
         public bool PlayState(string state, float fade = 0.25f)
         {
             if (!animator) return false;
@@ -613,7 +635,7 @@ namespace KediSovalye
                 // Ayak kaymasın: koşarken animasyon hızı gerçek hıza bağlı (yavaş yürürken adım da yavaş);
                 // vuruş/büyü gibi eylemlerde normal hız
                 if (!dead)
-                    animator.speed = action == "roll" ? RollAnimSpeed : action == "standup" ? 2f : action == "" && animSpeed01 > 0.3f ? Mathf.Clamp(animSpeed01 / strideRef, 0.7f, 1.25f) * (dualWield ? (sneak && !HasSneakClip ? 0.78f : strideMul) : 1f) : 1f;   // sinsice: ağır, uzun adımlar
+                    animator.speed = action == "roll" ? RollAnimSpeed : action == "standup" ? 2f : action == "combo" ? comboSpeed : action == "" && animSpeed01 > 0.3f ? Mathf.Clamp(animSpeed01 / strideRef, 0.7f, 1.25f) * (dualWield ? (sneak && !HasSneakClip ? 0.78f : strideMul) : 1f) : 1f;   // sinsice: ağır, uzun adımlar
                     // Adım eşitleme (ayak kaymasın): klibin ölçülen doğal yer hızı biliniyorsa animasyon hızı = gerçek hız / doğal hız
                     if (runRef > 0f && action == "" && animSpeed01 > 0.3f)
                     {

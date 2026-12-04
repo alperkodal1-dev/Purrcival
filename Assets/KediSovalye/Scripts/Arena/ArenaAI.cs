@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 using UnityEngine;
 
 namespace KediSovalye.PvP
@@ -299,6 +299,10 @@ namespace KediSovalye.PvP
                     me.wantDir = holdDir; me.wantKeepFacing = true; me.wantMul = 0.85f;
                 }
             }
+            // Kullanıcı (4.12): Shadow Flurry — kaçan rakibe gölge adımı ya da sersem/düşük canlı rakibe patlama
+            if (!u.stealthed && me.Ready("flurry") && f.tempestT <= 0f && d < 15f &&
+                ((d > 4.5f && Roll(0.3f + 0.5f * skill)) || (d <= 3f && (f.unit.stunTime > 1.4f || f.unit.hp < f.unit.maxHp * 0.35f) && Roll(0.5f + 0.4f * skill))))
+            { me.CastId("flurry"); return; }
             if (d <= 2.8f)
             {
                 if (me.Ready("ambush") && Roll(0.5f + 0.4f * skill)) { me.CastId("ambush"); return; }
@@ -370,6 +374,8 @@ namespace KediSovalye.PvP
             me.target = f.unit; me.chase = true; me.moveTarget = null;
             bool foeMelee = f.IsRogue || f.IsWarrior;
             bool foeLocked = f.rootT > 0.5f || f.fearT > 0.5f || f.unit.stunTime > 0.4f;
+            // 4.12: Lock and Load — anlık Aimed Shot'u bekletmeden kullan (koşarken de)
+            if (me.lockLoad && me.Ready("aimed") && d > ArenaFighter.HunterMinRange + 0.3f && Roll(0.6f + 0.4f * skill)) { me.CastId("aimed"); return; }
             // Yakın: kaç (Rat Leap), donmuşsa uzaklaş
             if (foeMelee && d < 4.5f)
             {
@@ -430,12 +436,17 @@ namespace KediSovalye.PvP
             me.target = f.unit; me.chase = true; me.moveTarget = null;
             bool foeMelee = f.IsRogue || f.IsWarrior;
             bool foeLocked = f.rootT > 0.5f || f.fearT > 1.2f || f.unit.stunTime > 0.8f;
+            // 4.12: Nightfall — anlık Shadow Bolt (korkudaki rakibi bozmamak için korku bitmeye yakın)
+            if (me.nightfall && me.Ready("bolt") && (f.fearT <= 0f || f.fearT < 1f) && Roll(0.6f + 0.4f * skill)) { me.CastId("bolt"); return; }
             // bot124b: Warrior her Fear/Bolt başlangıcını Pummel ile kesiyordu (4 sn tüm büyüler kilitli), Warlock 25 sn'de ölüyordu (0:2, Warrior %52/%58).
             // WoW: warlock rakibin kesmesini izler — Pummel hazır ve menzildeyken büyü başlatmaz, önce mesafe açar; Pummel beklemedeyken Fear.
             bool kickThreat = f.IsWarrior && f.Ready("pummel") && d < f.unit.attackRange + 1.6f && Roll(0.4f + 0.55f * skill);
             // Yakın melee: korku → uzaklaş; korku yoksa yeraltına kaç
             if (foeMelee && d < 5.5f)
             {
+                // Kullanıcı (4.12): Shadowfury kaçış için — anlık sersemlet, sonra mesafe aç (kesilemez, Pummel tehdidinde de güvenli)
+                if (me.Ready("shadowfury") && f.tempestT <= 0f && !foeLocked && (kickThreat || !me.Ready("fear") || hp < 0.7f || Roll(0.45f + 0.3f * skill)))
+                { me.CastId("shadowfury"); kiteUntil = Time.time + 1.2f; return; }
                 if (!kickThreat && me.Ready("fear") && f.tempestT <= 0f && Roll(0.55f + 0.4f * skill)) { me.CastId("fear"); return; }
                 if (me.Ready("burrow")) { me.CastId("burrow"); kiteUntil = Time.time + 1f; return; }
                 if (me.Ready("siphon") && hp < 0.6f) { me.CastId("siphon"); return; }

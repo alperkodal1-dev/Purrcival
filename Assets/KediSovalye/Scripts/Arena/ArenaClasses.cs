@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -258,19 +258,18 @@ namespace KediSovalye.PvP
                 resource = 100f;
                 abilities = new[]
                 {
+                    // Kullanıcı (4.12): mobilde rekabetçi ideal sayı → 6 yetenek (Concussive Shot'un yavaşlatması Powder Shot'a geçti)
                     new ArenaAbility { id = "aimed", icon = "attack", key = "1", k1 = KeyCode.Alpha1, k2 = KeyCode.Q, name = "Aimed Shot", cost = 35, cooldown = 7f, color = KS.Hex("ffe08a"),
-                        desc = "1.4 s aim (stand still): 2.45x damage. Interrupted by stuns, fear and moving." },
+                        desc = "Your signature shot. 1.4 s aim (stand still): 2.45x damage. Interrupted by stuns, fear and moving. Lock and Load: when Frost Net or Freezing Trap catches the enemy, your next Aimed Shot is instant and can be fired on the move." },
                     new ArenaAbility { id = "powder", icon = "fire_nova", key = "2", k1 = KeyCode.Alpha2, k2 = KeyCode.E, name = "Powder Shot", cost = 25, cooldown = 5f, color = KS.Hex("ff9a3c"),
-                        desc = "Instant black-powder blast: 1.3x damage. Usable while moving." },
-                    new ArenaAbility { id = "concussive", icon = "light", key = "3", k1 = KeyCode.Alpha3, k2 = KeyCode.R, name = "Concussive Shot", cost = 15, cooldown = 11f, color = KS.Hex("9fd6ff"),
-                        desc = "Dazes the target: 50% slow for 4 s." },
-                    new ArenaAbility { id = "net", icon = "spin", key = "4", k1 = KeyCode.Alpha4, k2 = KeyCode.F, name = "Frost Net", cost = 20, cooldown = 22f, color = KS.Hex("8fe8ff"),
-                        desc = "Throw a freezing net at a target within 18 m: frozen in place for 2.5 s (it can still attack). Moon Step, Rat Burrow and Tempest break it." },
-                    new ArenaAbility { id = "disengage", icon = "dash", key = "5", k1 = KeyCode.Alpha5, k2 = KeyCode.LeftShift, name = "Rat Leap", cost = 0, cooldown = 12f, color = KS.Hex("c9e86b"),
+                        desc = "Instant black-powder blast: 1.3x damage and the target is dazed (40% slow for 3 s). Usable while moving." },
+                    new ArenaAbility { id = "net", icon = "spin", key = "3", k1 = KeyCode.Alpha3, k2 = KeyCode.F, name = "Frost Net", cost = 20, cooldown = 22f, color = KS.Hex("8fe8ff"),
+                        desc = "Throw a freezing net at a target within 18 m: frozen in place for 2.5 s (it can still attack). Vanish, Rat Burrow and Tempest break it." },
+                    new ArenaAbility { id = "disengage", icon = "dash", key = "4", k1 = KeyCode.Alpha4, k2 = KeyCode.LeftShift, name = "Rat Leap", cost = 0, cooldown = 12f, color = KS.Hex("c9e86b"),
                         desc = "Leap 10 m backwards out of melee and shake off slows." },
-                    new ArenaAbility { id = "flare", icon = "ulti", key = "6", k1 = KeyCode.Alpha6, k2 = KeyCode.T, name = "Flare", cost = 10, cooldown = 20f, color = KS.Hex("ffd36b"),
+                    new ArenaAbility { id = "flare", icon = "ulti", key = "5", k1 = KeyCode.Alpha5, k2 = KeyCode.T, name = "Flare", cost = 10, cooldown = 20f, color = KS.Hex("ffd36b"),
                         desc = "Fire a flare over your target (or yourself): reveals hidden enemies within 10 m for 5 s." },
-                    new ArenaAbility { id = "trap", icon = "light", key = "7", k1 = KeyCode.Alpha7, k2 = KeyCode.G, name = "Freezing Trap", cost = 20, cooldown = 24f, color = KS.Hex("8fe8ff"),
+                    new ArenaAbility { id = "trap", icon = "light", key = "6", k1 = KeyCode.Alpha6, k2 = KeyCode.G, name = "Freezing Trap", cost = 20, cooldown = 24f, color = KS.Hex("8fe8ff"),
                         desc = "Drop a trap at your feet. It arms after 1 s; the first enemy to step on it is frozen solid for 4 s (stunned). Lasts 30 s. Trap, then Rat Leap away!" },
                 };
             }
@@ -285,18 +284,19 @@ namespace KediSovalye.PvP
                 resource = 100f;
                 abilities = new[]
                 {
+                    // Kullanıcı (4.12): mobilde rekabetçi ideal sayı → 6 yetenek (Siphon Life çıktı; Pact zaten iyileştiriyor)
                     new ArenaAbility { id = "bolt", icon = "fire_nova", key = "1", k1 = KeyCode.Alpha1, k2 = KeyCode.Q, name = "Shadow Bolt", cost = 12, cooldown = 0.5f, color = KS.Hex("b77bff"),
-                        desc = "1.7 s cast (stand still): a bolt of shadow for 2.6x damage." },
+                        desc = "Your signature spell. 1.7 s cast (stand still): a bolt of shadow for 2.6x damage. Nightfall: each Plague Rot tick has a 15% chance to make your next Shadow Bolt instant." },
                     new ArenaAbility { id = "rot", icon = "spin", key = "2", k1 = KeyCode.Alpha2, k2 = KeyCode.E, name = "Plague Rot", cost = 15, cooldown = 3f, color = KS.Hex("8ee06a"),
                         desc = "Instant: the target rots for 2.9x damage over 8 s. Usable while moving." },
                     new ArenaAbility { id = "fear", icon = "shadow", key = "3", k1 = KeyCode.Alpha3, k2 = KeyCode.R, name = "Dread Squeak", cost = 20, cooldown = 22f, color = KS.Hex("d070ff"),
                         desc = "1.0 s cast: the target flees in terror for 4 s. Direct damage breaks it (Plague Rot does not). Tempest is immune." },
-                    new ArenaAbility { id = "siphon", icon = "light", key = "4", k1 = KeyCode.Alpha4, k2 = KeyCode.F, name = "Siphon Life", cost = 20, cooldown = 12f, color = KS.Hex("ff5a7a"),
-                        desc = "Channel 3 s: drains 3x0.9x damage, heals you for all of it and slows the target by 40%." },
-                    new ArenaAbility { id = "ward", icon = "ulti", key = "5", k1 = KeyCode.Alpha5, k2 = KeyCode.C, name = "Bone Ward", cost = 25, cooldown = 30f, color = KS.Hex("e8e0ff"),
+                    new ArenaAbility { id = "ward", icon = "ulti", key = "4", k1 = KeyCode.Alpha4, k2 = KeyCode.C, name = "Bone Ward", cost = 25, cooldown = 30f, color = KS.Hex("e8e0ff"),
                         desc = "A shield of bones absorbs 440 damage for 10 s." },
-                    new ArenaAbility { id = "burrow", icon = "dash", key = "6", k1 = KeyCode.Alpha6, k2 = KeyCode.LeftShift, name = "Rat Burrow", cost = 10, cooldown = 18f, color = KS.Hex("9c7bff"),
+                    new ArenaAbility { id = "burrow", icon = "dash", key = "5", k1 = KeyCode.Alpha5, k2 = KeyCode.LeftShift, name = "Rat Burrow", cost = 10, cooldown = 18f, color = KS.Hex("9c7bff"),
                         desc = "Vanish into the ground and resurface 10 m behind you. Breaks roots and slows." },
+                    new ArenaAbility { id = "shadowfury", icon = "shadow", key = "6", k1 = KeyCode.Alpha6, k2 = KeyCode.G, name = "Shadowfury", cost = 25, cooldown = 30f, color = KS.Hex("a46bff"),
+                        desc = "Instant, usable while moving: shadow erupts under a visible enemy within 20 m, dealing 0.8x damage and stunning everyone within 3.5 m for 4 s. Tempest is immune." },
                 };
             }
             return rig;
@@ -454,7 +454,7 @@ namespace KediSovalye.PvP
             while (time < dur)
             {
                 time += Time.deltaTime;
-                if (unit.Dead || unit.stunTime > 0f || fearT > 0f || unit.castInterrupted || wantDir.sqrMagnitude > 0.01f || moveTarget.HasValue || t == null || t.Dead)
+                if (unit.Dead || unit.stunTime > 0f || fearT > 0f || unit.castInterrupted || wantDir.sqrMagnitude > 0.01f || moveTarget.HasValue || jumpT >= 0f || t == null || t.Dead)
                 { ok = false; break; }
                 if (t != null) unit.Face(t.Pos - unit.Pos, Time.deltaTime, 10f);
                 yield return null;
@@ -510,6 +510,13 @@ namespace KediSovalye.PvP
                     var t = SpellTarget(HunterRange); if (t == null) return false;
                     if (KS.FlatDist(unit.Pos, t.Pos) < HunterMinRange) { Deny("Too close"); return false; }
                     Pay(a); MarkCombat();
+                    if (lockLoad)   // 4.12: Lock and Load — anlık atış
+                    {
+                        lockLoad = false; unit.FaceInstant(t.Pos - unit.Pos);
+                        unit.rig?.Play("attack", 0.45f);
+                        FireShot(t, 2.45f, "aimed", KS.Hex("fff0a0"), 95f); CameraRig.I?.Shake(0.08f, 0.1f);
+                        return true;
+                    }
                     StartCoroutine(CastTime("Aimed Shot", 1.4f, t, "attack", () => { FireShot(t, 2.45f, "aimed", KS.Hex("fff0a0"), 95f); CameraRig.I?.Shake(0.08f, 0.1f); }));
                     return true;
                 }
@@ -518,7 +525,10 @@ namespace KediSovalye.PvP
                     var t = SpellTarget(HunterRange); if (t == null) return false;
                     if (KS.FlatDist(unit.Pos, t.Pos) < HunterMinRange) { Deny("Too close"); return false; }
                     Pay(a); MarkCombat(); unit.FaceInstant(t.Pos - unit.Pos);
-                    FireShot(t, 1.3f, "powder", KS.Hex("ff9a3c"), 80f);   // bot132: Hunter tüm eşleşmelerde önde, Powder raunt başına ~800 → 1.4x/4 sn → 1.3x/5 sn
+                    FireShot(t, 1.3f, "powder", KS.Hex("ff9a3c"), 80f);
+                    // 4.12: Concussive Shot çubuktan kalktı → sersemletici yavaşlatma Powder Shot'ta (isabet anına yakın)
+                    { var pf = t.GetComponent<ArenaFighter>(); var pt = t;
+                      StartCoroutine(Delayed(0.25f, () => { if (pf != null && pt != null && !pt.Dead && !pf.SlowImmune && pf.tempestT <= 0f) { pf.slowPct = pf.slowT > 0f ? Mathf.Max(pf.slowPct, 0.4f) : 0.4f; pf.slowT = Mathf.Max(pf.slowT, 3f); } })); }   // bot132: Hunter tüm eşleşmelerde önde, Powder raunt başına ~800 → 1.4x/4 sn → 1.3x/5 sn
                     Fx.Burst(MuzzlePos, new Color(1f, 0.5f, 0.15f), 30, 5f, 0.25f, 0.25f, 0f, true, 0.1f);
                     return true;
                 }
@@ -542,13 +552,14 @@ namespace KediSovalye.PvP
                 {
                     var t = SpellTarget(18f); if (t == null) return false;
                     Pay(a); MarkCombat(); unit.FaceInstant(t.Pos - unit.Pos);
-                    unit.rig?.Play("cast", 0.7f);
+                    unit.rig?.Play("instant", 0.7f);   // anlık büyü: Spell Cast
                     var tf = t.GetComponent<ArenaFighter>();
                     ArenaProjectile.Fire(HandPos, t, 30f, KS.Hex("8fe8ff"), 0.35f, () =>
                     {
                         if (tf == null || tf.unit.Dead) return;
                         if (tf.tempestT > 0f) { FloatingText.Show(t.Pos + Vector3.up * (t.hpBarHeight + 0.2f), "Immune", Color.white, 0.8f); return; }
-                        tf.MarkCC("net"); tf.Root(2.5f);   // bot131: Warrior–Hunter 1:4 → kök 3→2.5 sn, bekleme 18→22 sn
+                        tf.MarkCC("net"); tf.Root(2.5f);
+                        if (tf.rootT > 0.05f) GrantLockLoad();   // 4.12: Lock and Load   // bot131: Warrior–Hunter 1:4 → kök 3→2.5 sn, bekleme 18→22 sn
                         Vfx("a_snowhit", t.Pos + Vector3.up * 1f, 0.7f, 1.4f);   // Hovl buz isabeti
                     });
                     return true;
@@ -564,7 +575,7 @@ namespace KediSovalye.PvP
                 case "flare":
                 {
                     var c = target != null && !target.Dead && KS.FlatDist(unit.Pos, target.Pos) < 30f ? target.Pos : unit.Pos;
-                    Pay(a); unit.rig?.Play("cast", 0.6f);
+                    Pay(a); unit.rig?.Play("instant", 0.6f);
                     StartCoroutine(DoFlare(c));
                     return true;
                 }
@@ -573,6 +584,14 @@ namespace KediSovalye.PvP
                 {
                     var t = SpellTarget(WarlockRange); if (t == null) return false;
                     Pay(a); MarkCombat();
+                    if (nightfall)   // 4.12: Nightfall — anlık Shadow Bolt
+                    {
+                        nightfall = false; unit.FaceInstant(t.Pos - unit.Pos);
+                        unit.rig?.Play("instant", 0.6f);
+                        var tt = t;
+                        StartCoroutine(Delayed(0.3f, () => { if (tt != null && !tt.Dead && !unit.Dead) ShadowBolt(tt, 2.6f); }));
+                        return true;
+                    }
                     StartCoroutine(CastTime("Shadow Bolt", 1.7f, t, "Cast", () => ShadowBolt(t, 2.6f)));
                     return true;
                 }
@@ -580,7 +599,7 @@ namespace KediSovalye.PvP
                 {
                     var t = SpellTarget(WarlockRange); if (t == null) return false;
                     Pay(a); MarkCombat(); unit.FaceInstant(t.Pos - unit.Pos);
-                    unit.rig?.Play("attack2", 0.7f);
+                    unit.rig?.Play("instant", 0.7f);   // anlık büyü: Spell Cast (klip yoksa Cast)
                     var tf = t.GetComponent<ArenaFighter>();
                     var g = KS.Hex("8ee06a");
                     StartCoroutine(Delayed(0.4f, () =>   // el öne savrulunca (Mixamo 1H Magic Attack)
@@ -622,7 +641,7 @@ namespace KediSovalye.PvP
                 {
                     Pay(a);
                     unit.absorb = 440f; wardT = 10f;
-                    unit.rig?.Play("interact", 0.9f);
+                    unit.rig?.Play("instant", 0.9f);
                     ShowWardBubble();
                     var w = KS.Hex("e8e0ff");
                     Fx.Shockwave(unit.Pos, w, 2.2f, 0.4f);
@@ -632,9 +651,56 @@ namespace KediSovalye.PvP
                     return true;
                 }
                 case "burrow": Pay(a); StartCoroutine(DoLeapBack(10f, KS.Hex("9c7bff"), true)); return true;
+                case "shadowfury":
+                {
+                    var t = SpellTarget(20f); if (t == null) return false;
+                    if (t.GetComponent<ArenaFighter>() is ArenaFighter tf0 && tf0.tempestT > 0f) { Deny("Immune (Tempest)"); return false; }
+                    Pay(a); MarkCombat(); unit.FaceInstant(t.Pos - unit.Pos);
+                    unit.rig?.Play("instant", 0.7f);
+                    StartCoroutine(DoShadowfury(t.Pos));
+                    return true;
+                }
             }
             return false;
         }
+
+        /// <summary>Shadowfury (WoW): hedefin ayağının altında gölge patlaması; 3.5 m içindeki herkes 4 sn sersemler (DR'lı).</summary>
+        IEnumerator DoShadowfury(Vector3 at)
+        {
+            var pu = KS.Hex("a46bff");
+            const float R = 3.5f;
+            // Kısa uyarı halkası (kaçılamayacak kadar kısa ama görünsün)
+            Fx.Shockwave(at, new Color(0.35f, 0.15f, 0.6f), R, 0.25f);
+            yield return new WaitForSeconds(0.25f);
+            if (unit.Dead) yield break;
+            Fx.Shockwave(at, pu, R * 1.1f, 0.4f);
+            Fx.Pillar(at, pu, 3.5f, 0.6f, 0.9f);
+            Fx.Burst(at + Vector3.up * 0.6f, pu, 60, 3.2f, 0.35f, 0.9f, 0.4f, true, 0.7f);
+            Fx.Burst(at + Vector3.up * 0.3f, new Color(0.08f, 0.02f, 0.15f, 0.9f), 30, 2.4f, 0.5f, 1f, 0.2f, false, 0.6f);
+            Vfx("g_Debuff", at, 0.9f, 1.6f);
+            AudioFX.Play("magic", 0.8f, 0.05f);
+            AudioFX.Play("roar", 0.35f, 0.4f);
+            foreach (var f in All.ToArray())
+            {
+                if (f == null || f == this || f.unit.Dead || f.unit.team == unit.team) continue;
+                if (KS.FlatDist(f.unit.Pos, at) > R + f.unit.radius) continue;
+                if (f.tempestT > 0f) { FloatingText.Show(f.unit.Pos + Vector3.up * (f.unit.hpBarHeight + 0.2f), "Immune", Color.white, 0.8f); continue; }
+                f.unit.TakeDamage(unit.damage * 0.8f, unit);
+                if (f.unit.Dead) continue;
+                f.MarkCC("shadowfury");
+                f.unit.Stun(StunDur);
+                if (f.unit.stealthed) f.BreakStealth(true);
+            }
+            // Arena ortağı / Brute gibi başka düşman birimleri de sersemler
+            foreach (var u in Unit.All.ToArray())
+            {
+                if (u == null || u.Dead || u.team == unit.team || u.GetComponent<ArenaFighter>() != null) continue;
+                if (KS.FlatDist(u.Pos, at) > R + u.radius) continue;
+                u.TakeDamage(unit.damage * 0.8f, unit); if (!u.Dead) u.Stun(StunDur);
+            }
+            if (ArenaBot.Enabled && botFuryShots++ < 2) ArenaBot.RequestShot("shadowfury_" + champ, 0.15f);
+        }
+        static int botFuryShots;
 
         void ShadowBolt(Unit t, float mult)
         {
@@ -663,7 +729,7 @@ namespace KediSovalye.PvP
             while (time < 3f)
             {
                 time += Time.deltaTime; tick -= Time.deltaTime;
-                if (unit.Dead || unit.stunTime > 0f || fearT > 0f || unit.castInterrupted || wantDir.sqrMagnitude > 0.01f || t == null || t.Dead
+                if (unit.Dead || unit.stunTime > 0f || fearT > 0f || unit.castInterrupted || wantDir.sqrMagnitude > 0.01f || jumpT >= 0f || t == null || t.Dead
                     || KS.FlatDist(unit.Pos, t.Pos) > 24f || (match != null && match.layout != null && match.layout.LineBlocked(unit.Pos, t.Pos))) break;
                 unit.Face(t.Pos - unit.Pos, Time.deltaTime, 10f);
                 // Kan ipliği: hedeften büyücüye akan kırmızı parçacıklar
@@ -699,7 +765,7 @@ namespace KediSovalye.PvP
             while (time < 5f)
             {
                 time += Time.deltaTime;
-                foreach (var f in All)
+                foreach (var f in All.ToArray())
                 {
                     if (f == this || f.unit.Dead || f.unit.team == unit.team || KS.FlatDist(f.unit.Pos, at) > 10f) continue;
                     if (f.unit.stealthed)
@@ -754,9 +820,10 @@ namespace KediSovalye.PvP
         }
 
         // ---- Etkiler
-        public void Root(float dur)
+        public void Root(float dur, bool dr = true)
         {
             if (tempestT > 0f || unit.Dead) return;
+            if (dr) { dur = Diminish(DrRoot, dur); if (dur <= 0f) return; }   // Arena163: kök DR'ı
             rootT = dur;
             if (!isPlayer) FloatingText.Show(unit.Pos + Vector3.up * (unit.hpBarHeight + 0.3f), "Frozen", KS.Hex("8fe8ff"), 1f);
             var ice = KS.Hex("8fe8ff");
@@ -951,6 +1018,7 @@ namespace KediSovalye.PvP
         public void Fear(Vector3 from, float dur)
         {
             if (tempestT > 0f || unit.Dead) return;
+            dur = Diminish(DrFear, dur); if (dur <= 0f) return;   // Arena163: korku DR'ı
             fearT = dur; fearFrom = from; fearSafeT = 0.4f;
             if (unit.stealthed) BreakStealth(false);
             target = null; moveTarget = null;
@@ -1075,6 +1143,7 @@ namespace KediSovalye.PvP
                     rotTick = 1f; DotTick = true;
                     unit.TakeDamage(rotDps, rotSrc, false, true, true);
                     DotTick = false;
+                    if (rotSrc != null) { var rf = rotSrc.GetComponent<ArenaFighter>(); if (rf != null) rf.RotTicked(); }   // 4.12: Nightfall
                     Fx.Burst(unit.Pos + Vector3.up * 1.2f, KS.Hex("8ee06a"), 6, 1f, 0.25f, 0.6f, -0.3f);
                 }
             }

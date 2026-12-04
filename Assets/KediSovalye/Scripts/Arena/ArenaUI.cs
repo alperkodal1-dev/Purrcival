@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -78,6 +78,17 @@ namespace KediSovalye.PvP
             return f;
         }
         static Button Btn(Transform p, string label, Vector2 anchor, Vector2 pos, Vector2 size, System.Action a, int fs = 32) => UISkin.Button(p, label, anchor, pos, size, a, fs);
+        /// <summary>Düğme yazısı sığmazsa küçülsün (taşıp komşu düğmeye binmesin).</summary>
+        static void FitLabel(Button b)
+        {
+            if (b == null) return;
+            foreach (var t in b.GetComponentsInChildren<Text>(true))
+            {
+                t.resizeTextForBestFit = true; t.resizeTextMinSize = 11; t.resizeTextMaxSize = t.fontSize;
+                t.horizontalOverflow = HorizontalWrapMode.Wrap; t.verticalOverflow = VerticalWrapMode.Truncate;
+                var r = t.rectTransform; r.offsetMin = new Vector2(Mathf.Max(r.offsetMin.x, 10f), r.offsetMin.y); r.offsetMax = new Vector2(Mathf.Min(r.offsetMax.x, -10f), r.offsetMax.y);
+            }
+        }
         static string ChampName(Champion c) => ChampInfo.Name(c) + " · " + ChampInfo.Class(c);
         static readonly Vector2 Mid = new Vector2(0.5f, 0.5f);
 
@@ -92,11 +103,13 @@ namespace KediSovalye.PvP
             barPool.Clear();
         }
 
-        RawImage Backdrop(Transform p, ArenaMapDef map, float darken)
+        RawImage Backdrop(Transform p, ArenaMapDef map, float darken, bool lobby = false)
         {
             var bg = UISkin.Img(p, UISkin.Square, KS.Hex("070912"), "zemin");
             bg.raycastTarget = true;
-            var art = map != null ? ArenaMaps.LoadingArt(map) : null;
+            // Arena170: yükleme görsellerinde artık dövüşen karakterler var; lobide 3D modelin arkasında kalabalık duruyordu →
+            // lobi karaktersiz arena görselini (Arena/Lobby_{id}) kullanır
+            var art = map == null ? null : (lobby ? Resources.Load<Texture2D>("Arena/Lobby_" + map.id) : null) ?? ArenaMaps.LoadingArt(map);
             if (art == null)
             {
                 // Görsel yoksa: harita renginde yumuşak ışıma
@@ -142,7 +155,8 @@ namespace KediSovalye.PvP
             Color cc = ChampInfo.ClassColor(sel);
             var s = UISkin.Stretch("Lobi", screen);
             lobbyRoot = s;
-            Backdrop(s, ArenaMaps.All[Mathf.Abs(d.lastMap) % ArenaMaps.All.Length], 0.5f);
+            ArenaMatch.Skirmish = false;   // yalnız Arena 1v1 (puanlı)
+            Backdrop(s, ArenaMaps.All[Mathf.Abs(d.lastMap) % ArenaMaps.All.Length], 0.5f, true);
             // Sinematik kararma: üst/alt yumuşak koyu şeritler, kenar gölgesi
             UISkin.Img(R(s, "ustSerit", new Vector2(0.5f, 1), new Vector2(0, -40), new Vector2(3400, 520)), UISkin.Soft, new Color(0, 0, 0, 0.75f)).raycastTarget = false;
             UISkin.Img(R(s, "altSerit", new Vector2(0.5f, 0), new Vector2(0, 30), new Vector2(3400, 560)), UISkin.Soft, new Color(0, 0, 0, 0.8f)).raycastTarget = false;
@@ -168,7 +182,8 @@ namespace KediSovalye.PvP
             var raw = UISkin.Stretch("rt", stage).gameObject.AddComponent<RawImage>();
             raw.texture = prev.rt; raw.raycastTarget = true;
             var po = stage.gameObject.AddComponent<PreviewOwner>(); po.preview = prev; po.area = stage;
-            TR(stage, "dondur", new Vector2(0.5f, 0), new Vector2(0, 92), new Vector2(400, 26), "◄  drag to rotate  ►", 18, new Color(1, 1, 1, 0.45f));
+            // Arena170: yazı sınıf satırının üstüne biniyordu → ismin hemen üstüne
+            TR(s, "dondur", new Vector2(0.5f, 0), new Vector2(-20, 362), new Vector2(400, 26), "◄  drag to rotate  ►", 18, new Color(1, 1, 1, 0.45f));
             // İsim plakası (modelin altında)
             var nm = TR(s, "ad", new Vector2(0.5f, 0), new Vector2(-20, 300), new Vector2(900, 80), ChampInfo.Name(sel), 64, UISkin.Gold, TextAnchor.MiddleCenter, true);
             Fancy(nm, true);
@@ -200,10 +215,8 @@ namespace KediSovalye.PvP
                 T(tb, label, 20, on ? UISkin.Gold : new Color(1, 1, 1, usable ? 0.75f : 0.35f), TextAnchor.MiddleCenter, true);
                 if (usable && !on && click != null) { var b = tb.gameObject.AddComponent<Button>(); b.targetGraphic = bg; b.onClick.AddListener(() => { AudioFX.Play("click", 0.5f); click(); }); }
             }
-            Tab(-170, "Arena 1v1", !ArenaMatch.Skirmish, true, () => { ArenaMatch.Skirmish = false; m.ShowLobby(); });
-            Tab(0, "2v2", false, false, null);
-            Tab(170, "Skirmish", ArenaMatch.Skirmish, true, () => { ArenaMatch.Skirmish = true; m.ShowLobby(); });
-            TR(pv, "yakinda", new Vector2(0.5f, 1), new Vector2(0, -146), new Vector2(500, 24), ArenaMatch.Skirmish ? "Skirmish: unrated practice — no rating change, half rewards" : "2v2 — coming soon", 15, new Color(1, 1, 1, ArenaMatch.Skirmish ? 0.7f : 0.35f));
+            // Kullanıcı (Arena170): "sadece arena 1v1 seçeneği olsun" → 2v2 ve Skirmish sekmeleri kalktı
+            Tab(0, "Arena 1v1", true, true, null);
             // Rank amblemi
             var rank = ArenaRanks.Of(d.rating); var next = ArenaRanks.Next(d.rating);
             var em = R(pv, "amblem", new Vector2(0.5f, 1), new Vector2(0, -262), new Vector2(170, 170));
@@ -233,9 +246,13 @@ namespace KediSovalye.PvP
             TR(pv, "sk", new Vector2(0.5f, 1), new Vector2(42, -632), new Vector2(260, 46), d.moonCoins + " Moon Coins", 28, MoonCoin, TextAnchor.MiddleLeft, true);
             joinBtn = (RectTransform)UISkin.WowButton(pv, "Join Battle", new Vector2(0.5f, 0), new Vector2(0, 178), new Vector2(440, 104), () => m.JoinQueue(), 42).transform;
             joinBtn.gameObject.AddComponent<GlowPulse>();
-            Btn(pv, "Ranked Market", new Vector2(0.5f, 0), new Vector2(-150, 74), new Vector2(190, 68), ShowShop, 20);
-            Btn(pv, "Character", new Vector2(0.5f, 0), new Vector2(0, 74), new Vector2(150, 68), () => ArenaCharacterSheet.Toggle(screen, sel), 22);
-            Btn(pv, "Bags", new Vector2(0.5f, 0), new Vector2(150, 74), new Vector2(150, 68), ToggleBag, 22);
+            // Arena170 (kullanıcı ekranı): "Ranked Market" düğmeye sığmıyor, düğmeler üst üste biniyordu → eşit, aralıklı 3 düğme + sığdır
+            // Kullanıcı: "Ranked Market mantıksız" → efsanevi vitrine giden sade turuncu "Legendary" düğmesi
+            var legBtn = Btn(pv, "Legendary", new Vector2(0.5f, 0), new Vector2(-172, 74), new Vector2(166, 68), ShowShop, 20);
+            FitLabel(legBtn);
+            foreach (var lt in legBtn.GetComponentsInChildren<Text>(true)) lt.color = WowKit.Legendary;
+            FitLabel(Btn(pv, "Character", new Vector2(0.5f, 0), new Vector2(0, 74), new Vector2(166, 68), () => ArenaCharacterSheet.Toggle(screen, sel), 20));
+            FitLabel(Btn(pv, "Bags", new Vector2(0.5f, 0), new Vector2(172, 74), new Vector2(166, 68), ToggleBag, 20));
 
             Btn(s, "◄  Main Menu", new Vector2(0, 0), new Vector2(170, 60), new Vector2(260, 64), () => GameManager.I.ShowTitle(), 22);
             TR(s, "kisayol", new Vector2(0.5f, 0), new Vector2(0, 30), new Vector2(1700, 32),
@@ -650,6 +667,8 @@ namespace KediSovalye.PvP
         Image pHpF, eHpF, pResF, eResF;
         RectTransform buffBtn; Image buffGlow;
         Image autoGlow, autoIcon; Text autoLbl;
+        // Arena163: PvP madalyonu (oyuncu: çubuğun solunda, 9 tuşu; rakip: çerçevesinin solunda bekleme süreli simge — WoW arena çerçeveleri gibi)
+        Image trinketCd, trinketIcon, trinketGlow, eTrinketCd, eTrinketIcon; Text trinketCdt, eTrinketCdt;
         readonly List<(Image cd, Text cdText, Image frame, Text cost)> slots = new List<(Image, Text, Image, Text)>();
 
         public void ShowHUD()
@@ -738,7 +757,7 @@ namespace KediSovalye.PvP
             // 3.12: ChatGPT kit yuvası (oyulmuş taş zemin + altın-demir çerçeve); yoksa paket görselleri
             var slotBg = Kit("slot_bg", Vector4.zero) ?? PackSprite(PackLinks.I != null ? PackLinks.I.uiSlotBg : null, Vector4.zero);
             var slotFr = Kit("slot_frame", Vector4.zero) ?? PackSprite(PackLinks.I != null ? PackLinks.I.uiSlotFrame : null, Vector4.zero);
-            for (int i = 0; i < n; i++)
+            for (int i = 0; i < p.abilities.Length; i++)   // 4.12: tüm yetenekler (gizlilik yuvaları 6-7. sırada olduğu için Vanish/Kick düşüyordu)
             {
                 var a = p.abilities[i]; int idx = i;
                 var slot = R(bar, "y" + i, new Vector2(0, 0.5f), new Vector2(88 + posOf[i] * 126, 4), new Vector2(112, 112));
@@ -789,6 +808,50 @@ namespace KediSovalye.PvP
                 tip.L("Toggle", null);
                 tip.L("Attack your target with your weapon whenever it is in range. Off at the start of every round: turn it on to fight.", null, WowKit.Yellow);
                 tip.footer = "Key: Z";
+                slot.gameObject.AddComponent<WowTipTrigger>().item = tip;
+            }
+            // Arena163 (kullanıcı: "PvP trinket ekle"): PvP madalyonu yuvası — otomatik saldırının solunda (sağda mikro menü var), tuş 9
+            {
+                var tArt = ArenaBuffRow.Art("trinket_medallion");
+                var tSpr = tArt ?? UISkin.AbilityIcon("light", ArenaFighter.TrinketColor);
+                var slot = R(bar, "madalyon", new Vector2(0, 0.5f), new Vector2(-301, 4), new Vector2(112, 112));
+                trinketGlow = UISkin.Img(UISkin.Stretch("madalyonIsik", slot, -18), UISkin.Round, new Color(1f, 0.85f, 0.4f, 0f)); trinketGlow.raycastTarget = false;
+                if (slotBg != null) UISkin.Img(slot, slotBg, Color.white, "zemin");
+                var iconRt = UISkin.Stretch("ikon", slot, slotFr != null ? 13 : 4);
+                trinketIcon = UISkin.Img(iconRt, tSpr, Color.white); trinketIcon.raycastTarget = true;
+                var b = slot.gameObject.AddComponent<Button>(); b.targetGraphic = trinketIcon;
+                b.onClick.AddListener(() => m.player?.UseTrinket());
+                trinketCd = UISkin.Img(iconRt, tArt != null ? UISkin.Square : UISkin.Round, new Color(0, 0, 0, 0.7f), "cd");
+                trinketCd.type = Image.Type.Filled; trinketCd.fillMethod = Image.FillMethod.Radial360; trinketCd.fillOrigin = (int)Image.Origin360.Top; trinketCd.fillClockwise = false; trinketCd.fillAmount = 0;
+                if (slotFr != null) UISkin.Img(UISkin.Stretch("cerceve", slot, -8), slotFr, Color.white);
+                else UISkin.Img(UISkin.Stretch("cerceve", slot, -3), UISkin.Ring, UISkin.Gold);
+                trinketCdt = TR(slot, "cdt", Mid, Vector2.zero, new Vector2(100, 60), "", 34, Color.white, TextAnchor.MiddleCenter, true);
+                var key = TR(slot, "k", new Vector2(0, 1), new Vector2(20, -16), new Vector2(40, 30), "9", 22, UISkin.Parchment, TextAnchor.MiddleLeft, true);
+                key.gameObject.AddComponent<Outline>().effectColor = Color.black;
+                TR(slot, "ad", new Vector2(0.5f, 1), new Vector2(0, 18), new Vector2(150, 26), "PvP Trinket", 16, new Color(1f, 0.95f, 0.85f, 0.85f));
+                var tip = new WowItem(ArenaFighter.TrinketName, KS.Hex("a335ee"));
+                tip.L("Trinket", (ArenaFighter.TrinketCooldown / 60f).ToString("0.#") + " min cooldown");
+                tip.L("Use: Removes all stun, fear, freeze, root and blind effects from your character. Does not remove a spell lockout or slows.", null, WowKit.Uncommon);
+                tip.L("Resets at the start of every round.", null, WowKit.Yellow);
+                tip.footer = "Key: 9";
+                slot.gameObject.AddComponent<WowTipTrigger>().item = tip;
+            }
+            // Rakibin madalyonu: çerçevesinin solunda; hazırken renkli, kullanınca bekleme süresi döner
+            {
+                var tArt = ArenaBuffRow.Art("trinket_medallion");
+                var slot = R(hud, "rakipMadalyon", new Vector2(1, 1), new Vector2(-722, -112), new Vector2(68, 68));
+                if (slotBg != null) UISkin.Img(slot, slotBg, Color.white, "zemin");
+                var iconRt = UISkin.Stretch("ikon", slot, slotFr != null ? 8 : 3);
+                eTrinketIcon = UISkin.Img(iconRt, tArt ?? UISkin.AbilityIcon("light", ArenaFighter.TrinketColor), Color.white);
+                eTrinketCd = UISkin.Img(iconRt, tArt != null ? UISkin.Square : UISkin.Round, new Color(0, 0, 0, 0.72f), "cd");
+                eTrinketCd.type = Image.Type.Filled; eTrinketCd.fillMethod = Image.FillMethod.Radial360; eTrinketCd.fillOrigin = (int)Image.Origin360.Top; eTrinketCd.fillClockwise = false; eTrinketCd.fillAmount = 0;
+                if (slotFr != null) UISkin.Img(UISkin.Stretch("cerceve", slot, -5), slotFr, Color.white);
+                else UISkin.Img(UISkin.Stretch("cerceve", slot, -2), UISkin.Ring, UISkin.Gold);
+                eTrinketCdt = TR(slot, "cdt", Mid, Vector2.zero, new Vector2(80, 40), "", 24, Color.white, TextAnchor.MiddleCenter, true);
+                eTrinketIcon.raycastTarget = true;
+                var tip = new WowItem("Enemy PvP Trinket", KS.Hex("a335ee"));
+                tip.L("Shows whether your opponent can still break free of crowd control.", null, WowKit.Yellow);
+                tip.L("Bait it out before you commit your best stun.", null, WowKit.Uncommon);
                 slot.gameObject.AddComponent<WowTipTrigger>().item = tip;
             }
             // WoW mikro menü (sağ alt): karakter (C) ve çanta (Shift+B)
@@ -1181,6 +1244,9 @@ namespace KediSovalye.PvP
                 else l.Add(new ArenaBuff("buff_pact", "shadow", KS.Hex("b8a6ff"), ArenaFighter.ClassBuffName(f.champ), ArenaFighter.ClassBuffDesc(f.champ)));
             }
             if (f.bruteMight) l.Add(new ArenaBuff("buff_might", "ulti", KS.Hex("ffd36b"), "Brute's Might", "Damage increased by 10%.", f.mightT));
+            if (f.enrageT > 0f) l.Add(new ArenaBuff("buff_enrage", "ulti", ArenaFighter.EnrageColor, "Enrage", "Damage increased by 15%.", f.enrageT));
+            if (f.lockLoad) l.Add(new ArenaBuff("buff_lockload", "light", ArenaFighter.ProcColor, "Lock and Load", "Your next Aimed Shot is instant."));
+            if (f.nightfall) l.Add(new ArenaBuff("buff_nightfall", "shadow", KS.Hex("b77bff"), "Nightfall", "Your next Shadow Bolt is instant."));
             if (f.shoutT > 0) l.Add(new ArenaBuff("ab_shout", "ulti", KS.Hex("ff6a4a"), "Battle Shout", "Damage increased by 10%.", f.shoutT));
             if (f.unit.absorb > 0f) l.Add(new ArenaBuff("ab_ward", "ulti", KS.Hex("e8e0ff"), "Bone Ward", "Absorbs " + Mathf.CeilToInt(f.unit.absorb) + " damage."));
             if (f.sightT > 0) l.Add(new ArenaBuff("buff_moonsight", "light", KS.Hex("a6c0ff"), "Moon Sight", "Stealthed enemies are revealed to you.", f.sightT));
@@ -1287,6 +1353,17 @@ namespace KediSovalye.PvP
                 autoIcon.color = !on ? new Color(0.62f, 0.62f, 0.62f) : swinging ? Color.Lerp(new Color(1f, 0.9f, 0.7f), Color.white, blink) : Color.white;
                 autoLbl.text = on ? "Auto Attack: ON" : "Auto Attack";
             }
+            if (trinketCd != null)
+            {
+                trinketCd.fillAmount = p.trinketCd > 0f ? p.trinketCd / ArenaFighter.TrinketCooldown : 0f;
+                trinketCdt.text = CdText(p.trinketCd);
+                bool can = m.FightOn && p.TrinketReady && p.TrinketUseful;   // kontrol kaybındayken hazır madalyon parlar (WoW'daki "kullan" ışığı)
+                trinketIcon.color = p.TrinketReady ? Color.white : new Color(0.55f, 0.55f, 0.6f);
+                trinketGlow.color = new Color(1f, 0.85f, 0.4f, can ? 0.35f + 0.35f * Mathf.Sin(Time.unscaledTime * 9f) : 0f);
+                eTrinketCd.fillAmount = e.trinketCd > 0f ? e.trinketCd / ArenaFighter.TrinketCooldown : 0f;
+                eTrinketCdt.text = CdText(e.trinketCd);
+                eTrinketIcon.color = e.TrinketReady ? Color.white : new Color(0.55f, 0.55f, 0.6f);
+            }
             bool sbar = p.StealthBarActive;
             for (int i = 0; i < slots.Count && i < p.abilities.Length; i++)
             {
@@ -1301,6 +1378,7 @@ namespace KediSovalye.PvP
                 bool usable = (m.FightOn || a.prepOk) && p.resource >= a.cost;
                 s.frame.color = usable ? Color.white : new Color(0.45f, 0.45f, 0.5f);
                 if (a.id == "stealth" && p.unit.stealthed) s.frame.color = new Color(0.6f, 0.8f, 1f);
+                if (p.ProcReady(a.id)) s.frame.color = Color.Lerp(Color.white, ArenaFighter.ProcColor, 0.45f + 0.45f * Mathf.Sin(Time.unscaledTime * 8f));   // 4.12: WoW tetik parıltısı
             }
             if (buffBtn) buffBtn.gameObject.SetActive(m.phase == ArenaMatch.Phase.Prep && !p.classBuff && inspected == null);
             if (buffGlow != null && buffBtn != null && buffBtn.gameObject.activeSelf) { var gc = buffGlow.color; gc.a = 0.4f + 0.35f * Mathf.Sin(Time.unscaledTime * 5f); buffGlow.color = gc; }
@@ -1310,6 +1388,7 @@ namespace KediSovalye.PvP
         }
 
         readonly List<RectTransform> slotRts = new List<RectTransform>();
+        static string CdText(float cd) => cd > 0.05f ? (cd >= 100f ? Mathf.CeilToInt(cd / 60f) + "m" : cd >= 1f ? Mathf.CeilToInt(cd).ToString() : cd.ToString("0.0")) : "";
         static bool StealthCovers(ArenaFighter p, ArenaAbility a)
         {
             foreach (var o in p.abilities) if (o.stealthOnly && o.k1 == a.k1) return true;
@@ -1721,7 +1800,14 @@ namespace KediSovalye.PvP
             float mx = -330f, sz = 96f;
             modelArea = R(p, "model", Mid, new Vector2(mx, 20), new Vector2(560, 640));
             UISkin.Img(modelArea, UISkin.Square, new Color(0.03f, 0.03f, 0.05f, 0.85f)).raycastTarget = true;
-            UISkin.Img(UISkin.Stretch("isik", modelArea, 10), UISkin.Soft, new Color(ChampInfo.ClassColor(c).r, ChampInfo.ClassColor(c).g, ChampInfo.ClassColor(c).b, 0.4f)).raycastTarget = false;
+            // Arena163 (ChatGPT): ay ışıklı taş niş arka planı (Arena/CharSheetBG, 896x1024 = alanın 560x640 oranı); karakter zemindeki runik halkada durur
+            var csBg = Resources.Load<Texture2D>("Arena/CharSheetBG");
+            if (csBg != null)
+            {
+                var bgRaw = UISkin.Stretch("arkaPlan", modelArea).gameObject.AddComponent<RawImage>();
+                bgRaw.texture = csBg; bgRaw.raycastTarget = false;
+            }
+            UISkin.Img(UISkin.Stretch("isik", modelArea, 10), UISkin.Soft, new Color(ChampInfo.ClassColor(c).r, ChampInfo.ClassColor(c).g, ChampInfo.ClassColor(c).b, csBg != null ? 0.22f : 0.4f)).raycastTarget = false;
             UISkin.Img(UISkin.Stretch("kenar", modelArea, -3), UISkin.GoldSlot, new Color(0.7f, 0.7f, 0.75f, 0.6f)).type = Image.Type.Sliced;
             preview = ArenaModelPreview.Create(c, w);
             var raw = UISkin.Stretch("rt", modelArea).gameObject.AddComponent<RawImage>();

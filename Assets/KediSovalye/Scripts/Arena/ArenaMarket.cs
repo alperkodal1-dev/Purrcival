@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.UI;
 
 namespace KediSovalye.PvP
@@ -28,7 +28,7 @@ namespace KediSovalye.PvP
             // Her açılışta lobide seçili şampiyonun sekmesi (bot 67: Hunter/Warlock seçiliyken market hep Warrior sekmesinde açılıyordu)
             tab = ChampInfo.FromKey(ArenaSave.Data.champion);
             var eq = ArenaShop.Equipped(ChampInfo.Key(tab));
-            if (selected == null || ArenaShop.Get(selected) == null || ArenaShop.Get(selected).champion != ChampInfo.Key(tab))
+            if (selected == null || ArenaShop.Get(selected) == null || ArenaShop.Get(selected).champion != ChampInfo.Key(tab) || !ArenaShop.Get(selected).Legendary)
                 selected = Legendary(tab)?.id ?? eq?.id;
             Build(screen);
         }
@@ -63,7 +63,9 @@ namespace KediSovalye.PvP
             var d = ArenaSave.Data;
             root = UISkin.Stretch("RankedMarket", screen);
             UISkin.Img(root, UISkin.Square, new Color(0, 0, 0, 0.66f)).raycastTarget = true;
-            var p = WowKit.Window(root, "p", Mid, new Vector2(30, -10), new Vector2(1600, 980), "Ranked Market", Close);
+            // Kullanıcı (Arena170): "Ranked Market sekmesi çok mantıksız, legendary için güzel bir şey tasarla" → pazar yalnız efsanevi
+            // silah satıyor; pencere doğrudan "Legendary" vitrini (Weapons/Legendary sekmeleri kalktı).
+            var p = WowKit.Window(root, "p", Mid, new Vector2(30, -10), new Vector2(1600, 980), "Legendary Weapons", Close);
 
             // Üst satır: unvan, puan, seri (WoW PvP penceresi başlığı gibi)
             var rank = ArenaRanks.Of(d.rating);
@@ -90,30 +92,65 @@ namespace KediSovalye.PvP
                 trg.onUse = () => { AudioFX.Play("click", 0.5f, 0); tab = cc; selected = Legendary(cc)?.id; Rebuild(); };
             }
 
+            // Kullanıcı (4.12): "her karakterin legendary sekmesi ayrı olsun" — pencerenin üstünde Weapons / Legendary sekmeleri
+            if (legendView) { LegendaryView(p, d); return; }
+
             // ---- Orta: silahlar
             string champ = ChampInfo.Key(tab);
             WowKit.Section(p, TopLeft, new Vector2(520, -150), 900, ChampInfo.Name(tab) + " — " + ChampInfo.Class(tab) + " weapons");
             var leg = Legendary(tab);
             if (leg != null) LegendaryRow(p, leg, d);
-            WowKit.Section(p, TopLeft, new Vector2(520, -470), 900, "Arena weapons");
-            int k = 0;
-            foreach (var w in ArenaShop.Weapons)
-            {
-                if (w.champion != champ || w.Legendary) continue;
-                ItemRow(p, w, d, new Vector2(290 + (k % 2) * 460, -560 - (k / 2) * 128));
-                k++;
-            }
-            if (k == 0) L(p, "bos", TopLeft, new Vector2(520, -560), new Vector2(900, 40), "No other weapons for this class yet.", 20, new Color(1, 1, 1, 0.45f), TextAnchor.MiddleCenter);
+            // Kullanıcı (4.12): "her classın satılacak 1 efsanevi silahı olsun şimdilik" → pazarda yalnız efsanevi satılır.
+            // Eski arena silahları (ArenaShop.Weapons'ta duruyor) satıştan kalktı; daha önce alınanlar çantadan kuşanılmaya devam eder.
 
             DressingRoom(p, d);
             L(p, "not", new Vector2(0.5f, 0), new Vector2(-290, 46), new Vector2(980, 30),
                 "Win rated matches: 13–19 rating each, more for every win in a row (40 from the 5th straight win).", 18, new Color(0.8f, 0.75f, 0.6f, 0.85f), TextAnchor.MiddleCenter);
         }
 
-        /// <summary>Efsanevi satır: geniş, turuncu parıltılı çerçeve, şartlar (unvan + puan) ve puan ilerleme çubuğu.</summary>
-        static void LegendaryRow(Transform p, ArenaWeapon w, ArenaData d)
+        static bool legendView = true;
+
+        /// <summary>Pencere üstü görünüm sekmesi (WoW pencere sekmesi gibi): seçili olan parlak altın, diğeri soluk.</summary>
+        static void ViewTab(Transform p, string label, Vector2 pos, bool on, System.Action pick)
         {
-            var cell = R(p, "efsanevi", TopLeft, new Vector2(520, -300), new Vector2(900, 230));
+            var t = R(p, "gorunum" + label, TopLeft, pos, new Vector2(200, 44));
+            var bg = UISkin.Img(t, UISkin.Square, on ? new Color(0.22f, 0.12f, 0.02f, 0.92f) : new Color(0.05f, 0.05f, 0.07f, 0.8f));
+            bg.raycastTarget = true;
+            Color c = label == "Legendary" ? WowKit.Legendary : WowKit.Title;
+            UISkin.Img(UISkin.Stretch("kenar", t, -2), UISkin.GoldSlot, on ? c : new Color(0.5f, 0.45f, 0.35f, 0.8f)).type = Image.Type.Sliced;
+            L(t, "t", Mid, Vector2.zero, new Vector2(190, 42), label, 22, on ? c : new Color(0.75f, 0.7f, 0.6f), TextAnchor.MiddleCenter, true);
+            var b = t.gameObject.AddComponent<Button>(); b.transition = Selectable.Transition.None;
+            b.onClick.AddListener(() => { if (on) return; AudioFX.Play("click", 0.5f, 0); pick(); Rebuild(); });
+        }
+
+        /// <summary>Efsanevi sekme: pencerenin tamamında sınıfın efsanevi savaş sahnesi (ChatGPT, Resources/Arena/Legendary/Legendary_{sınıf}),
+        /// solda altta efsanevi satırı (şartlar, puan, fiyat), sağda silahın 3D modeli kendi etrafında döner + satın al / kuşan.</summary>
+        static void LegendaryView(Transform p, ArenaData d)
+        {
+            var leg = Legendary(tab);
+            selected = leg?.id;
+            var art = Resources.Load<Texture2D>("Arena/Legendary/Legendary_" + ChampInfo.Key(tab));
+            if (art != null)
+            {
+                var bgr = UISkin.Stretch("efsaneviSahne", p, 26);
+                bgr.SetSiblingIndex(2);   // pencere taşının ve iç gölgenin üstünde, çerçeve/başlık/sekmelerin altında
+                var raw = bgr.gameObject.AddComponent<RawImage>(); raw.texture = art; raw.raycastTarget = false;
+                // Kırpıp doldur (pencere içi ≈ 1.67; görsel 1672x941 ≈ 1.78)
+                float A = (1600f - 52f) / (980f - 52f), I = art.width / (float)art.height;
+                raw.uvRect = I > A ? new Rect((1f - A / I) * 0.5f, 0, A / I, 1) : new Rect(0, (1f - I / A) * 0.5f, 1, I / A);
+                // Yazıların okunması için altta koyulaşma
+                var dim = R(bgr, "altGolge", new Vector2(0.5f, 0), new Vector2(0, 120), new Vector2(1700, 520));
+                UISkin.Img(dim, UISkin.Soft, new Color(0, 0, 0, 0.75f)).raycastTarget = false;
+            }
+            if (leg == null) return;
+            LegendaryRow(p, leg, d, new Vector2(520, -756));
+            DressingRoom(p, d, true);
+        }
+
+        /// <summary>Efsanevi satır: geniş, turuncu parıltılı çerçeve, şartlar (unvan + puan) ve puan ilerleme çubuğu.</summary>
+        static void LegendaryRow(Transform p, ArenaWeapon w, ArenaData d, Vector2? at = null)
+        {
+            var cell = R(p, "efsanevi", TopLeft, at ?? new Vector2(520, -300), new Vector2(900, 230));
             var glow = UISkin.Img(UISkin.Stretch("parilti", cell, -10), UISkin.Soft, new Color(1f, 0.5f, 0f, 0.28f)); glow.raycastTarget = false;
             var bg = UISkin.Img(cell, UISkin.Square, new Color(0.08f, 0.04f, 0.01f, 0.72f)); bg.raycastTarget = true;
             UISkin.Img(UISkin.Stretch("kenar", cell, -2), UISkin.GoldSlot, WowKit.Legendary).type = Image.Type.Sliced;
@@ -173,17 +210,18 @@ namespace KediSovalye.PvP
         }
 
         /// <summary>Sağ panel: seçili silah karakterin elinde (3D, sürükleyince döner) + eylem düğmesi.</summary>
-        static void DressingRoom(Transform p, ArenaData d)
+        static void DressingRoom(Transform p, ArenaData d, bool weaponOnly = false)
         {
             var w = ArenaShop.Get(selected);
             var box = R(p, "kabin", TopRight, new Vector2(-300, -478), new Vector2(500, 760));
-            UISkin.Img(box, UISkin.Square, new Color(0.02f, 0.02f, 0.04f, 0.82f)).raycastTarget = true;
-            UISkin.Img(UISkin.Stretch("kenar", box, -3), UISkin.GoldSlot, new Color(1, 1, 1, 0.7f)).type = Image.Type.Sliced;
-            L(box, "b", new Vector2(0.5f, 1), new Vector2(0, -28), new Vector2(460, 36), "Dressing Room", 26, WowKit.Title, TextAnchor.MiddleCenter, true);
+            // Efsanevi sekmede kutu yarı saydam: arkadaki savaş sahnesi görünsün
+            UISkin.Img(box, UISkin.Square, new Color(0.02f, 0.02f, 0.04f, weaponOnly ? 0.35f : 0.82f)).raycastTarget = true;
+            UISkin.Img(UISkin.Stretch("kenar", box, -3), UISkin.GoldSlot, weaponOnly ? new Color(1f, 0.6f, 0.2f, 0.85f) : new Color(1, 1, 1, 0.7f)).type = Image.Type.Sliced;
+            L(box, "b", new Vector2(0.5f, 1), new Vector2(0, -28), new Vector2(460, 36), weaponOnly ? "Legendary Weapon" : "Dressing Room", 26, weaponOnly ? WowKit.Legendary : WowKit.Title, TextAnchor.MiddleCenter, true);
             var area = R(box, "model", new Vector2(0.5f, 1), new Vector2(0, -300), new Vector2(470, 480));
             var col = w != null ? w.color : ChampInfo.ClassColor(tab);
-            UISkin.Img(UISkin.Stretch("isik", area, 30), UISkin.Soft, new Color(col.r, col.g, col.b, 0.35f)).raycastTarget = false;
-            var prev = ArenaModelPreview.Create(tab, w, 60f, 470, 480);
+            UISkin.Img(UISkin.Stretch("isik", area, 30), UISkin.Soft, new Color(col.r, col.g, col.b, weaponOnly ? 0.5f : 0.35f)).raycastTarget = false;
+            var prev = weaponOnly ? ArenaModelPreview.CreateWeapon(tab, w, 61f, 470, 480) : ArenaModelPreview.Create(tab, w, 60f, 470, 480);
             var raw = UISkin.Stretch("rt", area).gameObject.AddComponent<RawImage>(); raw.texture = prev.rt; raw.raycastTarget = true;
             var po = area.gameObject.AddComponent<PreviewOwner>(); po.preview = prev; po.area = area;
             L(area, "dondur", new Vector2(0.5f, 0), new Vector2(0, 12), new Vector2(300, 22), "Drag to rotate", 15, new Color(1, 1, 1, 0.4f), TextAnchor.MiddleCenter);

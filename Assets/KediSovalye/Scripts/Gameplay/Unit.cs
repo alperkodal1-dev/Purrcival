@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -261,7 +261,7 @@ namespace KediSovalye
         public void Stun(float dur)
         {
             if (Dead) return;
-            if (GetComponent<KediSovalye.PvP.ArenaFighter>() != null && dur > 0.3f)
+            if (GetComponent<KediSovalye.PvP.ArenaFighter>() != null && dur > 0.7f)   // Arena163: Guardian'ın 0.6 sn mini sersemletmesi DR saymaz
             {
                 if (Time.time - stunDrEnd > 15f) stunDrN = 0;
                 float k = stunDrN == 0 ? 1f : stunDrN == 1 ? 0.5f : stunDrN == 2 ? 0.25f : 0f;

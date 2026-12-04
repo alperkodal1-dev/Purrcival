@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using UnityEditor;
@@ -156,7 +156,9 @@ namespace KediSovalye.EditorTools
         /// sürer. Koşarken saldırı/büyü bu katmanda oynar; bacaklar alt katmanda koşmaya devam eder. Boşken "Empty" durumunda
         /// hiçbir şey yazmaz (alt katman görünür).
         /// </summary>
-        static void BuildUpperLayer(AnimatorController ctrl, string fbxPath, AnimationClip atk, AnimationClip cast, AnimationClip interact, AnimationClip draw = null, AnimationClip sheathe = null, AnimationClip atk2 = null)
+        /// <summary>Kendi adıyla durum olan yetenek klipleri; koşarken üst gövde sürümü de (Ad + "U") kurulur. Rig.PlaySkill çağırır.</summary>
+        static readonly string[] SkillClips = { "Kick", "Pounce", "Garrote", "Sinister", "Ambush", "LionStrike", "Pummel", "Shout" };
+        static void BuildUpperLayer(AnimatorController ctrl, string fbxPath, AnimationClip atk, AnimationClip cast, AnimationClip interact, AnimationClip draw = null, AnimationClip sheathe = null, AnimationClip atk2 = null, AnimationClip instant = null, System.Collections.Generic.List<AnimationClip> skills = null)
         {
             if (atk == null) return;
             var model = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
@@ -198,12 +200,21 @@ namespace KediSovalye.EditorTools
             }
             Upper("AttackU", "AttackU", atk);
             Upper("CastU", "CastU", cast ?? atk);
+            // Anlık büyü (Mixamo "Spell Cast"): koşarken/zıplarken üst gövdede (kullanıcı 4.12: "sıçrarken spell cast hareketi")
+            if (instant != null) { ctrl.AddParameter("InstantU", AnimatorControllerParameterType.Trigger); Upper("InstantU", "InstantU", instant); }
             Upper("InteractU", "InteractU", interact);
             // WoW: silah çekme/takma üst gövdede (koşarken de); Mixamo "Draw Sword", "Sheath Sword" vb.
             // Aldric ikinci vuruşu (Attack2) koşarken de üst gövdede oynar; dururken başlayıp koşuya geçince kaldığı yerden devam eder
             if (atk2 != null) { ctrl.AddParameter("Attack2U", AnimatorControllerParameterType.Trigger); Upper("Attack2U", "Attack2U", atk2); }
             if (draw != null) { ctrl.AddParameter("DrawU", AnimatorControllerParameterType.Trigger); Upper("DrawU", "DrawU", draw); }
             if (sheathe != null) { ctrl.AddParameter("SheatheU", AnimatorControllerParameterType.Trigger); Upper("SheatheU", "SheatheU", sheathe); }
+            // Kullanıcı (4.12): "her skill için farklı hareket" — yetenek klipleri (Kick, Pounce, LionStrike...) koşarken üst gövdede (<Ad>U)
+            if (skills != null)
+                foreach (var sc in skills)
+                {
+                    string nm = sc.name.Contains("|") ? sc.name.Substring(sc.name.LastIndexOf('|') + 1) : sc.name;
+                    ctrl.AddParameter(nm + "U", AnimatorControllerParameterType.Trigger); Upper(nm + "U", nm + "U", sc);
+                }
         }
 
         static void BuildController(string fbxPath)
@@ -227,7 +238,7 @@ namespace KediSovalye.EditorTools
             var runClip = Exact("run") ?? Find(clips, "run", "walk");
             var idleCalm = Exact("idlecalm"); var runCalm = Exact("runcalm");
             var atkClip = Find(clips, "attack", "slash");
-            var castClip = Find(clips, "cast", "spell") ?? atkClip;
+            var castClip = Exact("cast") ?? Find(clips, "cast", "spell") ?? atkClip;   // tam adı Cast olan önce (Instant/Spell* klipleriyle karışmasın)
             var spinClip = Find(clips, "spin", "360") ?? atkClip;
             // Tam adı "Hit" olan klip yakın dövüş tepkisi; "HitRanged" uzaktan isabet (Find "hit" ile karışmasın)
             var hitClip = clips.FirstOrDefault(x => x.name.ToLowerInvariant().EndsWith("hit") && !x.name.ToLowerInvariant().Contains("ranged")) ?? Find(clips, "hit", "react");
@@ -387,13 +398,15 @@ namespace KediSovalye.EditorTools
             // Dururken başlayan saldırı/büyü koşmaya başlayınca bacakları kilitlemesin: kısa geçişle koşuya döner
             if (runClip != null)
                 foreach (var st in sm.states)
-                    if (st.state.name == "Attack" || st.state.name == "Attack2" || st.state.name == "Cast" || st.state.name == "Interact")
+                    if (st.state.name == "Attack" || st.state.name == "Attack2" || st.state.name == "Cast" || st.state.name == "Interact" || st.state.name == "Instant" || SkillClips.Contains(st.state.name))
                     {
                         var r = sm.states.First(x => x.state.name == "Run").state;
                         var tr = st.state.AddTransition(r); tr.hasExitTime = false; tr.duration = 0.18f;
                         tr.AddCondition(AnimatorConditionMode.Greater, 0.5f, "Speed");
                     }
-            BuildUpperLayer(ctrl, fbxPath, atkClip, castClip, Find(clips, "interact", "pickup"), Exact("draw"), Exact("sheathe"), Exact("attack2"));
+            // 4.12: yürürken vuruş (kullanıcı: "yürürken bıçak saplama / kılıç sallama"): AttackMove klibi varsa üst gövde vuruşu o
+            var skillClips = SkillClips.Select(n => Exact(n.ToLowerInvariant())).Where(x => x != null).ToList();
+            BuildUpperLayer(ctrl, fbxPath, Exact("attackmove") ?? atkClip, castClip, Find(clips, "interact", "pickup"), Exact("draw"), Exact("sheathe"), Exact("attack2"), Exact("instant"), skillClips);
             EditorUtility.SetDirty(ctrl);
             AssetDatabase.SaveAssets();
             Debug.Log($"[Kedi Şövalye] {name}: {clips.Count} animasyon bağlandı → {ctrlPath}");

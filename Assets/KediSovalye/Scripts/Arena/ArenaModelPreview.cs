@@ -84,6 +84,88 @@ namespace KediSovalye.PvP
 
         public void Rotate(float deg) { yaw += deg; }
 
+        // ---- Efsanevi vitrin (kullanıcı 4.12: "sağ tarafta 3D silahın modeli dönsün etrafında"): yalnız silah, kendi ekseninde döner.
+        // Silah oyundaki kurulumla (ApplyWeaponVisual) şampiyonun elinde kurulur, sonra kopyalanıp karakter silinir — böylece
+        // efsanevi görünüm (Aethercoil, StormSpear, altın Moonfangs, Dawnbound) birebir aynı kalır.
+        public float spinSpeed;
+        public static ArenaModelPreview CreateWeapon(Champion c, ArenaWeapon weapon, float slot, int rtW = 500, int rtH = 640)
+        {
+            var p = Create(c, weapon, slot, rtW, rtH);
+            p.spinSpeed = 38f; p.yaw = 0f;
+            var g = p.transform.Find("golge"); if (g != null) Destroy(g.gameObject);
+            p.StartCoroutine(p.IsolateWeapon(c));
+            return p;
+        }
+
+        System.Collections.IEnumerator IsolateWeapon(Champion c)
+        {
+            yield return null;   // silah parçaları (Meshy modelleri, parıltılar) otursun
+            var rig = holder != null ? holder.GetComponentInChildren<Rig>(true) : null;
+            if (rig == null) yield break;
+            var nodes = new System.Collections.Generic.List<Transform>();
+            if (rig.weapon != null) nodes.Add(rig.weapon);
+            if (c == Champion.Rogue && rig.offhand != null) nodes.Add(rig.offhand);
+            var pivot = new GameObject("silahVitrini").transform;
+            pivot.SetParent(holder, false);
+            float h = Height(c);
+            pivot.localPosition = Vector3.up * h * 0.5f;
+            var copies = new System.Collections.Generic.List<Transform>();
+            foreach (var n in nodes)
+            {
+                var cp = Instantiate(n.gameObject, pivot).transform;
+                cp.name = "silah";
+                foreach (var mb in cp.GetComponentsInChildren<MonoBehaviour>(true)) Destroy(mb);
+                foreach (var tr in cp.GetComponentsInChildren<TrailRenderer>(true)) Destroy(tr);
+                cp.localPosition = Vector3.zero; cp.localRotation = Quaternion.identity; cp.localScale = n.lossyScale;
+                copies.Add(cp);
+            }
+            // Arena170: Rig bazı modellerde doğrudan "model" düğümünün üstünde; Destroy(rig.gameObject) kopyaları da siliyordu
+            // (NullReference, boş vitrin). Karakteri silmek yerine yalnız görünmez yap.
+            foreach (var r in holder.GetComponentsInChildren<Renderer>(true)) if (!r.transform.IsChildOf(pivot)) r.enabled = false;
+            foreach (var ps in holder.GetComponentsInChildren<ParticleSystem>(true)) if (!ps.transform.IsChildOf(pivot) && !pivot.IsChildOf(ps.transform)) ps.gameObject.SetActive(false);
+            bodies = new SkinnedMeshRenderer[0]; portrait = false;
+            yield return null;
+            copies.RemoveAll(x => x == null);
+            if (copies.Count == 0) yield break;
+            // Her silahı dik çevir (en uzun ekseni yukarı) ve ortala; hançer çiftini yan yana koy
+            float maxLen = 0.1f;
+            for (int i = 0; i < copies.Count; i++)
+            {
+                var cp = copies[i];
+                var b = VisualBounds(cp);
+                var e = b.size;
+                if (e.x >= e.y && e.x >= e.z) cp.rotation = Quaternion.Euler(0, 0, 90f) * cp.rotation;
+                else if (e.z >= e.y && e.z >= e.x) cp.rotation = Quaternion.Euler(90f, 0, 0) * cp.rotation;
+                b = VisualBounds(cp);
+                cp.position += pivot.position - b.center;
+                maxLen = Mathf.Max(maxLen, b.size.y);
+            }
+            if (copies.Count == 2)
+            {
+                float gap = maxLen * 0.16f;
+                copies[0].position += pivot.right * -gap; copies[1].position += pivot.right * gap;
+                copies[0].RotateAround(copies[0].position, pivot.forward, 12f); copies[1].RotateAround(copies[1].position, pivot.forward, -12f);
+            }
+            // Kamera: silah boyunun ~%80'i kadrajı doldursun
+            float dist = maxLen * 0.5f / Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad) * 1.25f;
+            cam.transform.position = pivot.position + transform.forward * dist;
+            cam.transform.LookAt(pivot.position);
+            cam.farClipPlane = dist * 4f + 10f;
+            foreach (var l in GetComponentsInChildren<Light>(true)) { l.range = Mathf.Max(l.range, dist * 3f); }
+            KS.SetLayerRecursive(gameObject, KS.LayerPortrait);
+        }
+
+        static Bounds VisualBounds(Transform t)
+        {
+            bool any = false; var b = new Bounds(t.position, Vector3.zero);
+            foreach (var r in t.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r is ParticleSystemRenderer || r is TrailRenderer || r is LineRenderer) continue;
+                if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
+            }
+            return b;
+        }
+
         // ---- Canlı portre (hikâyedeki PortraitStudio gibi): kamera kafaya yakın, karakter Idle'da nefes alır, göz kırpar
         float modelH;
         public static ArenaModelPreview CreatePortrait(Champion c, ArenaWeapon weapon, float slot, int size = 256, bool mirror = false)
@@ -175,6 +257,7 @@ namespace KediSovalye.PvP
         void Update()
         {
             if (cam != null) cam.enabled = RtVisibility.Shown(rt);   // 3.12 performans: ekranda değilse çizme
+            if (spinSpeed != 0f) yaw += spinSpeed * Time.unscaledDeltaTime;
             if (holder != null) holder.localRotation = Quaternion.Slerp(holder.localRotation, Quaternion.Euler(0f, yaw, 0f), 1f - Mathf.Exp(-Time.unscaledDeltaTime * 14f));
             // Sonradan eklenen parçacıklar (silah parıltısı) da önizleme katmanında kalsın
             if (Time.frameCount % 30 == 0)

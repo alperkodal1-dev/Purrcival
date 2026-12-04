@@ -737,3 +737,48 @@ Dal `arena-pvp`, son commit `56b66f1` (push'lu); bu bölümdeki her şey çalı�
 - Kullanıcı: "karakterin altında rank yazıyla değil, her lige özel çerçeve". ChatGPT (alperkodal2) iki 2x2 sayfa, şeffaf PNG → `Resources/Arena/RankFrames/rank_frame_{novice,combatant,gladiator,merciless,vengeful,relentless,wrathful}.png` (512², iç boşluk/yarıçap = 0.5276, hepsi aynı ölçek). Kaynak sayfalar `D:/PurrcivalBuilds/ChatGPT/lig_cerceve_{1,2}.png`.
 - `UI/HeroFrame3.png` = HeroFrame2'nin sabit altın portre halkası silinmiş hâli. ArenaUI.Frame: lig halkası portreye oturur (rakipte aynalı), fareyle lig adı + puan ipucu; portre altındaki rütbe yazısı kaldırıldı (halka yoksa eski yazı).
 - Arena162: oyun menüsü kendi tuvalinde (sortingOrder 900), duyuru yazıları menünün üstüne binmez. Son build: D:/PurrcivalBuilds/Arena162.
+
+## Arena163 — PvP madalyonu, azalan CC etkisi, Vefects gizlilik pelerini (4.12)
+- Kullanıcı: "eksikleri ChatGPT ile oluştur" + "Evet, ekle" (trinket + DR). ChatGPT: `Icons/ab_autoattack.png` (boyalı otomatik saldırı),
+  `Resources/Arena/CharSheetBG.jpg` (karakter penceresi model alanı zemini), `Icons/trinket_medallion.png` (Medallion of the Moon Gladiator).
+  Kaynaklar `D:/PurrcivalBuilds/ChatGPT/`.
+- **PvP madalyonu** (`Arena/ArenaTrinket.cs`, ArenaFighter partial): 9 tuşu / çubuktaki yuva; sersem, korku, kök, körlüğü kaldırır
+  (Kick kilidi ve yavaşlatma kalmaz), 90 sn, her tur sıfır (dövüşçüler yeniden doğuyor). Yapay zekâ: ≥1.4 sn sert CC + (can <%60 ya da
+  rakip yakın & can <%80, ya da öldürme fırsatı) → 0.25–0.6 sn tepkiyle; kök için yalnız yakın dövüşçü, rakip >7 m. Bot log: `TRINKET`.
+  HUD: yuva otomatik saldırının solunda (sağda mikro menü olduğu için), kontrol kaybında hazırsa parlar; rakibin madalyonu çerçevesinin solunda.
+- **DR:** korku ve kök kategorileri ArenaFighter.Diminish (1 → ½ → ¼ → IMMUNE, 15 sn sıfırlama). Sersemletme DR'ı Unit.Stun'da kaldı,
+  eşik 0.3 → 0.7 sn (Guardian'ın 0.6 sn mini sersemletmesi DR saymıyor). Tuzak: sersem DR'ından sonra kalan süre kadar görsel kök (DR'sız).
+- **Invisible VFX - URP** (Vefects, Asset Store, kullanıcı Accept etti): yalnız VFX klasörü `Assets/Vefects/Invisible VFX URP/VFX` (git dışı,
+  /Assets/* yok sayılıyor) + `Resources/Arena/Stealth/StealthCloak_{Self,Foe}.mat` + `Resources/Audio/stealth_{on,off}.wav`.
+  Oyuncu gizliyken dokulu yarı saydam görünüşün üstüne pelerin katmanı; rakip rogue yakındayken yalnız hava kırılması (önceden soluk mavi).
+  Paket yoksa (temiz klon) eski KS_Stealth görünüşüne düşer. Demo sahnesi/ekstralar (30+ MB) alınmadı.
+- **Pazar (4.12, kullanıcı: "her classın satılacak 1 efsanevi silahı olsun şimdilik"):** ArenaMarket yalnız efsanevi satırı gösteriyor
+  (Rogue: Moonfangs çift hançer seti, Warrior: Dawnbound, Hunter: Aethercoil, Warlock: Stormspear). Eski arena silahları ArenaShop.Weapons'ta
+  duruyor (kayıtlarda sahip olunanlar çantadan kuşanılabilir), yalnız satıştan kalktı. Yeni Meshy/Tripo silah üretimi şimdilik yok.
+- Arena163 botunda görülen: madalyon bekleme yazısı "2M" → Arena164'te 100 sn altı saniye; rakip madalyonu yalnız duyuru, oyuncununki yalnız "Broke free!".
+
+## Arena164 — anlık/süreli büyü ayrımı, Shadow Flurry, Shadowfury, sınıf tetikleyicileri (4.12)
+- **Anlık vs süreli büyü** (kullanıcı: "instant attıklarında spell cast kullan, cast ederken farklı; hareket halindeyken sadece instant;
+  sıçrarken de spell cast"): `ArenaFighter.IsCastTime` = bolt, fear, siphon, aimed. Bunlar yürürken/zıplarken başlamaz (oyuncuya
+  "Can't do that while moving/jumping", yapay zekâ durup okur); tetikleyiciyle anlık olanlar (ProcReady) hariç. Anlık büyüler
+  `rig.Play("instant")`: Mixamo **Spell Cast** klibi (Instant durumu; koşarken/havadayken InstantU üst gövde katmanı), klip yoksa Cast.
+  Stealth, Vanish, Moon Dust, Keen Eye, Pact, Net, Flare, Rot, Ward, Shadowfury bu yolla. CharacterImport: castClip artık önce tam "Cast".
+- **Shadow Flurry** (Rogue, 0 / T, 35 enerji, 20 sn): 15 m içindeki görünür rakibin sırtına gölge adımı (BlinkBehind; sırt kapalıysa yan),
+  Mixamo Dual Weapon Combo'nun tamamı (`CatRogue/Combo.fbx` = Sinister kaynağı kırpılmadan) 1.75x hızla; 4x0.45x + 0.8x, hedef 3 m'den
+  uzaklaşırsa yeniden adım; sersem/korku/ölüm keser. Klip yoksa attack/attack2 sırayla. Yapay zekâ: 4.5–15 m'de kaçana ya da sersem/düşük canlıya.
+  Çubuk sırası Kick (7) → Vanish (8) → Flurry (0). Çubuk döngüsü artık tüm yetenekleri dolaşıyor (Vanish/Kick görünmüyordu).
+- **Shadowfury** (Warlock, 7 / G, 25 mana, 30 sn; kullanıcı: "kaçmasına yardımcı stun, WoW Shadowfury gibi"): anlık, koşarken atılır,
+  20 m içindeki rakibin altında 0.25 sn sonra patlar: 3.5 m içindekilere 0.8x hasar + 4 sn sersem (DR'lı), Tempest bağışık.
+  Yapay zekâ: melee 5.5 m içindeyken (Pummel tehdidinde de) atar, sonra mesafe açar.
+- **Sınıf tetikleyicileri** (`Arena/ArenaProcs.cs`; kullanıcı: "her karakterin favori hasar skili; warrior kritikte enrage, bladestorm çok vursun,
+  charge sersemletsin; karakterler eşit, oyuncu becerisiyle öne çıksın"):
+  Warrior Enrage (kritik → 6 sn +%15), Lion's Tempest tik 0.3 → 0.45x (imza); Rogue Seal Fate (kritik → +10 enerji, 0.4 sn'de bir),
+  Moon Execution canı %35 altındakine +%25 (imza); Hunter Lock and Load (Net/Trap yakalarsa sıradaki Aimed Shot anlık, imza);
+  Warlock Nightfall (Rot tiki %15 → sıradaki Shadow Bolt anlık, imza). Çubukta tetiklenen yetenek altın parlar, buff simgesi
+  (buff_enrage / buff_lockload / buff_nightfall — simge dosyası yoksa ortak simge). Bot log: `PROC`.
+  **Denge doğrulanmadı** — bot koşusu kullanıcı onayıyla.
+- Mixamo (Arena165): CatRogue Run = "Run With Sword" (In Place), CatRogue/Hunter/Warlock Instant = "Spell Cast" (Instant + InstantU
+  üst gövde durumu denetleyicilerde). Mixamo girişi kullanıcının gerçek Chrome'unda (hesap "Fet"); uygulama içi tarayıcı oturumsuz —
+  indirme Chrome'dan da İndirilenler'e düşüyor, grab_latest.sh aynı. Chrome yüklemesi yalnız çalışma klasöründen: `upload_tmp/`.
+  Eski Run/Cast yedeği `Builds/mixamo/CatRogue_src/old_4_12/`. Kedinin runRef'i (5.75) yeni koşu için ölçülmedi — ayak kayarsa LocoProbe.
+  Son build: D:/PurrcivalBuilds/Arena165.
