@@ -61,6 +61,8 @@ namespace KediSovalye
             Time.timeScale = Speed; ShowTitle();
             if (ArenaLaunch) StartArena();
             else if (TitleProbe.Enabled) gameObject.AddComponent<TitleProbe>();
+            else if (GripProbe.Enabled) gameObject.AddComponent<GripProbe>();
+            else if (LocoProbe.Enabled) gameObject.AddComponent<LocoProbe>();
         }
 
         void Update()
@@ -138,6 +140,7 @@ namespace KediSovalye
             var pos = T.position + new Vector3(0.6f, 0.4f, 0.2f);
             titleChamp = TitleChampion.Spawn(T, pos, 180f + 10f, c);   // kameraya (−z) dönük, hafif yan
             float h = titleChamp.height;
+            if (Resources.Load<Texture2D>("Backdrops/TitleBG") != null) TitleBlob(T, titleChamp.transform, Mathf.Max(1.1f, h * 0.7f));
             CameraRig.I.Showcase(pos + Vector3.up * (h * 0.52f), 2.0f + h * 1.15f, 4f);
             float t = 0f; bool cleared = false;
             while (titleChamp != null && !titleChamp.done && t < 5f)
@@ -234,22 +237,29 @@ namespace KediSovalye
             // Ay ışıklı gece: soğuk mavi ortam, arkadan kenar ışığı, önde sıcak fener ışığı
             LevelBuilder.ApplyTheme(LevelBuilder.TitleNight);
             RenderSettings.fogStartDistance = 45; RenderSettings.fogEndDistance = 320;   // dağlar puslu ama silinmez
-            TitleScenery.Build(T);   // gece: katmanlı karlı dağlar, ay, yıldızlar
-
-            // Zemin: orman çimi dokusu (yoksa düz renk)
-            var grassTex = Resources.Load<Texture2D>("Ground/Forest_Grass");
-            var groundMat = grassTex != null ? Mat.Lit(Color.white, 0, 0.08f, default, grassTex, new Vector2(40, 40)) : Mat.Lit(KS.Hex("2f4a2c"), 0, 0.1f);
-            KS.Part(T, MeshGen.Ground(200, 200, 6), groundMat, Vector3.zero, Vector3.one, shadows: false);
-            // Ay tapınağı dioraması (Tripo): kahramanlar ortadaki düz meydanda, ay taşı ikisinin arkasında
-            var dioCenter = c + new Vector3(1.4f, 0, 0);
-            var dio = Props.Decor("TitleDiorama", T, dioCenter, 0, 10f);
-            if (dio != null) FitDiorama(dio, dioCenter, 10f, 0.4f);
+            // 3.12 (kullanıcı: "giriş ekranını sıfırdan tasarla, arka plan ChatGPT'de ürettiğimiz gibi görünsün"): hazır tablo
+            // (ay, şato, karlı dağlar, çayır) tam ekran arka plan; eski ağaçlar, diorama, zemin ve kod dağları kurulmaz.
+            var paint = Resources.Load<Texture2D>("Backdrops/TitleBG");
+            GameObject dio = null;
+            if (paint != null)
+            {
+                TitlePaintFit.Create(T, paint);
+                RenderSettings.fog = false;   // tablo zaten puslu; karakterler griye boğulmasın
+                var fill = new GameObject("titleFill").AddComponent<Light>();   // önden yumuşak ay dolgusu (kara zırhlı Purrcival tabloda kayboluyordu)
+                fill.transform.SetParent(T, false);
+                fill.transform.localPosition = new Vector3(0.4f, 2.4f, -3.8f);
+                fill.type = LightType.Point; fill.range = 9f; fill.intensity = 1.6f; fill.color = KS.Hex("c8d6ff"); fill.shadows = LightShadows.None;
+            }
             else
             {
-                var stone = Mat.Lit(Color.white, 0, 0.25f, default, Tex.Stone(3, KS.Hex("4a4d54"), KS.Hex("7b7f88"), 4));
-                KS.Part(T, KS.Cylinder, stone, new Vector3(0, 0.2f, 0), new Vector3(4.6f, 0.2f, 3.2f));
+                TitleScenery.Build(T);   // gece: katmanlı karlı dağlar, ay, yıldızlar
+                var grassTex = Resources.Load<Texture2D>("Ground/Forest_Grass");
+                var groundMat = grassTex != null ? Mat.Lit(Color.white, 0, 0.08f, default, grassTex, new Vector2(40, 40)) : Mat.Lit(KS.Hex("2f4a2c"), 0, 0.1f);
+                KS.Part(T, MeshGen.Ground(200, 200, 6), groundMat, Vector3.zero, Vector3.one, shadows: false);
+                var dioCenter = c + new Vector3(1.4f, 0, 0);
+                dio = Props.Decor("TitleDiorama", T, dioCenter, 0, 10f);
+                if (dio != null) FitDiorama(dio, dioCenter, 10f, 0.4f);
             }
-
 
             // Yakın çekim: solda menü, sağda iki kahraman. Kamera hafifçe alttan, göğüs hizasından bakar.
             var camCenter = c + new Vector3(-0.1f, 1.75f, 0);
@@ -273,11 +283,12 @@ namespace KediSovalye
             Models.Arslan(aldGo.transform);
             titleAldric = aldGo.AddComponent<TitleKnight>();
             // Kullanıcı (2.12 gece): giriş ekranında ilk hali daha iyiydi → ayakta nöbet duruşu, Story Mode'da doğrudan kılıcını çeker (diz çökme yok)
-            TitleLive.Build(T, aldGo.transform);   // dönen Ay Taşı, Aldric ruh parıltısı, sis, gökte Nyxmaw silueti
+            TitleLive.Build(T, aldGo.transform, paint == null);   // dönen Ay Taşı, Aldric ruh parıltısı, sis, gökte Nyxmaw silueti
+            if (paint != null) TitleStatues(T, camPos);
 
             // Kenarlarda ağaçlar (merkezi açık bırak)
             var r = new KS.Rng(5);
-            for (int i = 0; i < 16; i++)
+            for (int i = 0; i < (paint != null ? 0 : 16); i++)
             {
                 float a = i / 16f * Mathf.PI * 2;
                 if (Mathf.Sin(a) > 0.55f) continue;   // yanardağ manzarası açık kalsın
@@ -295,6 +306,80 @@ namespace KediSovalye
             titleCamCenter = camCenter; titleCamDist = camDist; titleCamPitch = camPitch;
             // Ayakları zemine oturt (havada süzülmesinler): poz oturduktan sonra bir kare bekle
             StartCoroutine(SnapFeetLater(new[] { heroGo.transform, aldGo.transform }, dio));
+            if (paint != null) { TitleBlob(T, heroGo.transform, 1.1f); TitleBlob(T, aldGo.transform, 1.5f); }
+        }
+
+        /// <summary>
+        /// 3.12 (kullanıcı: "heykellerden iki tane sağa sola, hafif uzağa; gözlerine kırmızı efekt"): kapüşonlu taş heykeller
+        /// kahramanların arkasında iki yanda, kameraya hafif içe dönük; kapüşonun içinde kırmızı yanan gözler, dipte sis.
+        /// </summary>
+        void TitleStatues(Transform T, Vector3 camPos)
+        {
+            foreach (var sx in new[] { -1f, 1f })
+            {
+                const float H = 5.0f;
+                var sp = T.position + new Vector3(sx * 7.0f + 0.4f, -2.45f, 10f);   // kaide tablonun en karanlık yerinde (ön çayır)
+                var d = camPos - sp; d.y = 0;
+                float yaw = Quaternion.LookRotation(d).eulerAngles.y - sx * 10f;   // kameraya bakar, biraz da meydana
+                var statue = Props.Fit("HoodedStatue", T, sp, yaw, H);
+                if (statue == null) continue;
+                foreach (var r in statue.GetComponentsInChildren<Renderer>())
+                {
+                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    foreach (var m in r.materials) if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(0.5f, 0.52f, 0.62f));   // ay ışığında soğuk taş
+                }
+                var fwd = Quaternion.Euler(0, yaw, 0) * Vector3.forward;
+                var right = Vector3.Cross(Vector3.up, fwd);
+                var eye = sp + Vector3.up * (H * 0.873f) + fwd * (H * 0.073f);
+                var red = new Color(1f, 0.12f, 0.06f);
+                var eyeM = Mat.Lit(red, 0, 0.9f, red * 6f);
+                var glowM = Mat.FxAdd(new Color(1f, 0.15f, 0.05f, 0.55f), Tex.SoftDot());
+                foreach (var ex in new[] { -1f, 1f })
+                {
+                    var ep = eye + right * (ex * H * 0.0227f);
+                    KS.Part(T, KS.Sphere, eyeM, ep - T.position, new Vector3(H * 0.016f, H * 0.008f, H * 0.008f), shadows: false, name: "heykelGoz");
+                    var g = KS.Part(T, KS.Quad, glowM, ep + fwd * 0.05f - T.position, Vector3.one * H * 0.07f, shadows: false, name: "gozParilti");
+                    g.AddComponent<Billboard>();
+                }
+                var el = new GameObject("heykelGozIsik").AddComponent<Light>();
+                el.transform.SetParent(T, false); el.transform.position = eye + fwd * 0.5f;
+                el.type = LightType.Point; el.color = red; el.range = 1.6f; el.intensity = 1.1f; el.shadows = LightShadows.None;
+                el.gameObject.AddComponent<Flicker>();
+                Fx.Loop(T, sp - T.position + Vector3.up * 0.6f, new Color(0.6f, 0.68f, 0.95f, 0.26f), 12, 0.35f, 2.2f, 6f, -0.03f, 3f, false);   // dipte sis
+                KS.Part(T, KS.Quad, Mat.FxAlpha(new Color(0f, 0f, 0.02f, 0.7f), Tex.SoftDot()), sp - T.position + Vector3.up * 0.02f, new Vector3(3.2f, 2.4f, 1f), new Vector3(90, 0, 0), shadows: false, name: "heykelGolge");
+                // Kaide tablonun en karanlık yerinde; alttan koyu çayır rengine eriyen perde eteği örter, üstünden ince sis yükselir
+                // (kullanıcı Arena87 halini seçti: "bu versiyonu kullan, daha iyi").
+                var veil = KS.Part(T, KS.Quad, Mat.FxAlpha(new Color(0.02f, 0.025f, 0.05f, 1f), BaseFadeTex()), sp - T.position + fwd * 1.6f + Vector3.up * 1.0f, new Vector3(6.0f, 4.0f, 1f), shadows: false, name: "heykelEtekPerdesi");
+                veil.AddComponent<Billboard>();
+                Fx.Loop(T, sp - T.position + fwd * 1.4f + Vector3.up * 1.6f, new Color(0.55f, 0.62f, 0.9f, 0.22f), 10, 0.45f, 2.6f, 7f, -0.04f, 3.2f, false);
+            }
+        }
+
+        static Texture2D baseFade;
+        /// <summary>Alt yarısı opak, yukarı doğru yumuşakça saydamlaşan, yanları eriyen perde dokusu.</summary>
+        static Texture2D BaseFadeTex()
+        {
+            if (baseFade != null) return baseFade;
+            const int S = 64;
+            baseFade = Tex.New(S, S, true, TextureWrapMode.Clamp);
+            var px = new Color[S * S];
+            for (int y = 0; y < S; y++)
+                for (int x = 0; x < S; x++)
+                {
+                    float v = (y + 0.5f) / S, u = Mathf.Abs((x + 0.5f) / S * 2 - 1);
+                    float a = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.35f, 1f, v));
+                    a *= 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.45f, 1f, u));
+                    px[y * S + x] = new Color(1, 1, 1, a);
+                }
+            baseFade.SetPixels(px); baseFade.Apply();
+            return baseFade;
+        }
+
+        /// <summary>Tablolu girişte karakterin ayağının altında yumuşak koyu gölge lekesi (zemin yok, havada durmasın).</summary>
+        static void TitleBlob(Transform stage, Transform ch, float size)
+        {
+            var b = KS.Part(ch, KS.Quad, Mat.FxAlpha(new Color(0f, 0f, 0.02f, 0.75f), Tex.SoftDot()), new Vector3(0, 0.015f, 0), new Vector3(size, size * 0.75f, 1f), new Vector3(90, 0, 0), shadows: false);
+            b.name = "golgeLekesi";
         }
 
         /// <summary>

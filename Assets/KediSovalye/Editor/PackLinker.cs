@@ -142,6 +142,8 @@ namespace KediSovalye.EditorTools
             ("g_AoEslashblue", HV + "AoE effects/AoE slash blue.prefab"),   // galeri adayı
             ("g_Dustground", HV + "Smoke effects/Dust ground.prefab"),   // galeri adayı
             ("g_Smokeground", HV + "Smoke effects/Smoke ground.prefab"),   // galeri adayı
+            ("g_Smokepuff", HV + "Smoke effects/Smoke puff.prefab"),     // 4.12: gizlenme / Vanish duman kıvrımı (Hovl)
+            ("g_Smokevortex", HV + "Smoke effects/Smoke vortex.prefab"), // 4.12: Vanish girdabı (Hovl)
             ("g_Magicshieldblue", HV + "Magic shields/Magic shield blue.prefab"),   // galeri adayı
             ("g_Debuff", HV + "Character auras/Debuff.prefab"),   // galeri adayı
             ("g_Crystaleffectblue", HV + "Environment/Crystal effect blue.prefab"),   // galeri adayı

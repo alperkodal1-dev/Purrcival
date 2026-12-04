@@ -32,7 +32,7 @@ namespace KediSovalye.PvP
         public bool BarrierOpen => layout != null && layout.barrier != null && layout.barrier.IsOpen;
         Transform mapRoot, actors;
 
-        public bool ControlEnabled => phase == Phase.Prep || phase == Phase.Fight;
+        public bool ControlEnabled => (phase == Phase.Prep || phase == Phase.Fight) && !ArenaGameMenu.Paused;
         public bool FightOn => phase == Phase.Fight;
         /// <summary>Bot (silah incelemesi): tur saati durur.</summary>
         public static bool HoldClock;
@@ -73,6 +73,9 @@ namespace KediSovalye.PvP
         }
 
         // ------------------------------------------------------------------ Lobi / sıra
+        /// <summary>Puansız arena (lobi sekmesi): puan/seri değişmez, ödül yarım.</summary>
+        public static bool Skirmish;
+
         public void ShowLobby()
         {
             StopAllCoroutines();
@@ -89,6 +92,7 @@ namespace KediSovalye.PvP
         public void JoinQueue()
         {
             var d = ArenaSave.Data;
+            if (ArenaBot.ForcePair != null) d.champion = ArenaBot.ForcePair[0];   // bot hedefli deneme: 1. maç da zorlanır
             playerChamp = ChampInfo.FromKey(d.champion);
             ChampInfo.LoadTune();
             StartCoroutine(QueueCo());
@@ -111,6 +115,7 @@ namespace KediSovalye.PvP
             // Rakip: diğer üç sınıftan biri (bot dengeleme koşusunda sırayla bütün eşleşmeler)
             var others = new System.Collections.Generic.List<Champion>(); foreach (var cc in ChampInfo.All) if (cc != playerChamp) others.Add(cc);
             enemyChamp = ArenaBot.Enabled ? others[ArenaBot.PairIndex++ % others.Count] : others[Random.Range(0, others.Count)];
+            if (ArenaBot.ForcePair != null) foreach (var cc in ChampInfo.All) if (ChampInfo.Key(cc) == ArenaBot.ForcePair[1]) enemyChamp = cc;
             enemyName = Names[Random.Range(0, Names.Length)];
             enemyRating = Mathf.Max(800, ArenaSave.Data.rating + Random.Range(-70, 71));
             // WoW "Arena maçın hazır" penceresi: Enter Arena / Leave Queue; 10 sn sonra kendiliğinden girer
@@ -174,6 +179,13 @@ namespace KediSovalye.PvP
         }
 
         // ------------------------------------------------------------------ Tur
+        IEnumerator StealthOpenLater()
+        {
+            yield return null; yield return null;   // rig ve modeller kurulsun (gizlilik malzemesi modele uygulanır)
+            foreach (var f in new[] { player, enemy })
+                if (f != null && f.IsRogue && !f.unit.Dead) f.EnterStealth();
+        }
+
         IEnumerator RoundCo()
         {
             Round++;
@@ -192,6 +204,8 @@ namespace KediSovalye.PvP
             player.homeHalf = -1; enemy.homeHalf = 1;
             float skill = Mathf.Clamp((enemyRating - 900f) / 1300f, 0.15f, 0.95f);
             enemy.brain = new ArenaBrain(enemy, skill);
+            // Kullanıcı (3.12): Rogue her tura gizlilikte başlar (WoW arenası gibi) ve oyununu açılışa göre kurar
+            StartCoroutine(StealthOpenLater());
 
             // WoW kamerası: karakterin arkasında, kapıya (arenaya) bakar
             var acam = ArenaCamera.Attach();
@@ -301,18 +315,31 @@ namespace KediSovalye.PvP
             GameManager.I?.SetState(GameManager.State.Menu);
             var d = ArenaSave.Data;
             int oldRating = d.rating, oldRank = ArenaRanks.IndexOf(d.bestRating);
-            d.winStreak = won ? d.winStreak + 1 : 0;
-            d.bestStreak = Mathf.Max(d.bestStreak, d.winStreak);
-            int delta = ArenaRewards.RatingDelta(d.rating, enemyRating, won, d.winStreak);
+            // Skirmish (3.12): puan, seri ve galibiyet sayısı değişmez; sikke yarım
+            if (!Skirmish) { d.winStreak = won ? d.winStreak + 1 : 0; d.bestStreak = Mathf.Max(d.bestStreak, d.winStreak); }
+            int delta = Skirmish ? 0 : ArenaRewards.RatingDelta(d.rating, enemyRating, won, d.winStreak);
             int coins = ArenaRewards.Coins(won, PlayerWins);
+            if (Skirmish) coins = Mathf.Max(1, coins / 2);
             d.rating = Mathf.Max(0, d.rating + delta);
             d.bestRating = Mathf.Max(d.bestRating, d.rating);
             d.moonCoins += coins;
-            if (won) d.wins++; else d.losses++;
+            if (!Skirmish) { if (won) d.wins++; else d.losses++; }
             ArenaSave.Save();
             bool rankUp = ArenaRanks.IndexOf(d.bestRating) > oldRank;
             AudioFX.PlayMusic(won ? "ending" : "gameover");
             ui.ShowResults(won, oldRating, delta, coins, rankUp);
+        }
+
+        /// <summary>Arena158: oyun menüsünden "Arenadan Ayrıl" — maç olduğu yerde biter, yenilgi sayılır (WoW'da arenadan çıkmak gibi).</summary>
+        public void Forfeit()
+        {
+            if (phase != Phase.Prep && phase != Phase.Fight && phase != Phase.RoundOver) return;
+            StopAllCoroutines();   // tur döngüsü (yarım kalmış karartma dahil)
+            StartCoroutine(UI.I.FadeTo(0f, 0.3f));
+            if (player != null) { MatchDealtP += player.DealtTotal; MatchTakenP += player.taken; MatchDodgeP += player.dodges; }
+            if (enemy != null) { MatchDealtE += enemy.DealtTotal; MatchTakenE += enemy.taken; MatchDodgeE += enemy.dodges; enemy.Celebrate(); }
+            EnemyWins = RoundsToWin;
+            FinishMatch(false);
         }
 
         public void QueueAgain() { StartCoroutine(AgainCo()); }
@@ -337,7 +364,7 @@ namespace KediSovalye.PvP
             float gd = KS.FlatDist(gp, layout.center);
             var home = World.Resolve(gp + (layout.center - gp).Flat().normalized * Mathf.Min(14f, gd * 0.6f), 1.4f);
             // Köprülü harita: kapıdan ortaya giden eksende köprü rampası var → Guardian rampanın yanına (nokta simetrik)
-            if (layout.bridge) home = World.Resolve(home + Vector3.right * (side < 0 ? 8.5f : -8.5f), 1.4f);
+            if (layout.bridge) home = World.Resolve(home + Vector3.right * (side < 0 ? 11.5f : -11.5f), 1.4f);
             // Arena48 bot/kullanıcı: Guardian altındaki işaret halkası + dolgu yarım kubbe gibi görünüyordu ("karakterin ortasındaki halka") → kaldırıldı
             var entries = new[] { home };
             // Kullanıcı (5.12): fareler kaldırıldı — her tarafta yalnız Guardian (eski Brute'un mekanikleriyle). İlk kesen buff'ı alır.
@@ -392,11 +419,11 @@ namespace KediSovalye.PvP
                 var gold = new Color(1f, 0.8f, 0.35f);
                 Fx.Pillar(f.unit.Pos, gold, 8f, 1f, 1.6f);
                 Fx.Burst(f.unit.Pos + Vector3.up, gold, 40, 3f, 0.3f, 1f, -0.4f, true, 0.6f);
-                FloatingText.Show(f.unit.Pos + Vector3.up * (f.unit.hpBarHeight + 0.6f), "BRUTE'S MIGHT +15%", gold, 1.2f);
+                FloatingText.Show(f.unit.Pos + Vector3.up * (f.unit.hpBarHeight + 0.6f), "BRUTE'S MIGHT +10%", gold, 1.2f);
                 AudioFX.Play("levelup", 0.7f, 0);
                 // Tek, net duyuru: kim aldı + neye dikkat etmeli (aura ve buff simgesi de gösterir)
-                if (f.isPlayer) ui.RaidWarning("You slew your Guardian first! Brute's Might: +15% damage for 30 s — press the attack.", gold);
-                else ui.RaidWarning(f.displayName + " slew their Guardian first! +15% damage for 30 s — kite, hide or stall until it fades.", KS.Hex("ff7a5a"));
+                if (f.isPlayer) ui.RaidWarning("You slew your Guardian first! Brute's Might: +10% damage for 20 s", gold);
+                else ui.RaidWarning(f.displayName + " slew their Guardian first! +10% damage for 20 s — kite, hide or stall until it fades.", KS.Hex("ff7a5a"));
             }
             else
             {

@@ -14,6 +14,8 @@ namespace KediSovalye.EditorTools
     /// </summary>
     public class CharacterImport : AssetPostprocessor
     {
+        // 3.12: sürüm değişince Unity karakter modellerini yeniden içe aktarır (döngü ayarı düzeltmesi eski içe aktarmalara da uygulansın)
+        public override uint GetVersion() => 2;
         const string Folder = "Assets/KediSovalye/Resources/Models/";
 
         static bool IsCharacter(string path) =>
@@ -102,7 +104,8 @@ namespace KediSovalye.EditorTools
             foreach (var c in clips)
             {
                 string n = c.name.ToLowerInvariant();
-                bool loop = n.Contains("idle") || n.Contains("run") || n.Contains("walk") || n == "sit" || n.Contains("victory") || n.Contains("kneel") || n.Contains("titlestand") || n.EndsWith("fly") || n.Contains("sneak");
+                // 3.12 (LocoProbe): "strafe"/"turn" döngüde değildi → yana koşu ve yerinde dönme klibi bir kez oynayıp son karede donuyor, karakter buz üstünde kayar gibi gidiyordu
+                bool loop = n.Contains("idle") || n.Contains("run") || n.Contains("walk") || n.Contains("strafe") || n.StartsWith("turn") || n == "sit" || n.Contains("victory") || n.Contains("kneel") || n.Contains("titlestand") || n.EndsWith("fly") || n.Contains("sneak");
                 c.loopTime = loop;
                 c.loopPose = loop;
                 c.lockRootRotation = true;
@@ -153,7 +156,7 @@ namespace KediSovalye.EditorTools
         /// sürer. Koşarken saldırı/büyü bu katmanda oynar; bacaklar alt katmanda koşmaya devam eder. Boşken "Empty" durumunda
         /// hiçbir şey yazmaz (alt katman görünür).
         /// </summary>
-        static void BuildUpperLayer(AnimatorController ctrl, string fbxPath, AnimationClip atk, AnimationClip cast, AnimationClip interact, AnimationClip draw = null, AnimationClip sheathe = null)
+        static void BuildUpperLayer(AnimatorController ctrl, string fbxPath, AnimationClip atk, AnimationClip cast, AnimationClip interact, AnimationClip draw = null, AnimationClip sheathe = null, AnimationClip atk2 = null)
         {
             if (atk == null) return;
             var model = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
@@ -197,6 +200,8 @@ namespace KediSovalye.EditorTools
             Upper("CastU", "CastU", cast ?? atk);
             Upper("InteractU", "InteractU", interact);
             // WoW: silah çekme/takma üst gövdede (koşarken de); Mixamo "Draw Sword", "Sheath Sword" vb.
+            // Aldric ikinci vuruşu (Attack2) koşarken de üst gövdede oynar; dururken başlayıp koşuya geçince kaldığı yerden devam eder
+            if (atk2 != null) { ctrl.AddParameter("Attack2U", AnimatorControllerParameterType.Trigger); Upper("Attack2U", "Attack2U", atk2); }
             if (draw != null) { ctrl.AddParameter("DrawU", AnimatorControllerParameterType.Trigger); Upper("DrawU", "DrawU", draw); }
             if (sheathe != null) { ctrl.AddParameter("SheatheU", AnimatorControllerParameterType.Trigger); Upper("SheatheU", "SheatheU", sheathe); }
         }
@@ -382,13 +387,13 @@ namespace KediSovalye.EditorTools
             // Dururken başlayan saldırı/büyü koşmaya başlayınca bacakları kilitlemesin: kısa geçişle koşuya döner
             if (runClip != null)
                 foreach (var st in sm.states)
-                    if (st.state.name == "Attack" || st.state.name == "Cast" || st.state.name == "Interact")
+                    if (st.state.name == "Attack" || st.state.name == "Attack2" || st.state.name == "Cast" || st.state.name == "Interact")
                     {
                         var r = sm.states.First(x => x.state.name == "Run").state;
                         var tr = st.state.AddTransition(r); tr.hasExitTime = false; tr.duration = 0.18f;
                         tr.AddCondition(AnimatorConditionMode.Greater, 0.5f, "Speed");
                     }
-            BuildUpperLayer(ctrl, fbxPath, atkClip, castClip, Find(clips, "interact", "pickup"), Exact("draw"), Exact("sheathe"));
+            BuildUpperLayer(ctrl, fbxPath, atkClip, castClip, Find(clips, "interact", "pickup"), Exact("draw"), Exact("sheathe"), Exact("attack2"));
             EditorUtility.SetDirty(ctrl);
             AssetDatabase.SaveAssets();
             Debug.Log($"[Kedi Şövalye] {name}: {clips.Count} animasyon bağlandı → {ctrlPath}");

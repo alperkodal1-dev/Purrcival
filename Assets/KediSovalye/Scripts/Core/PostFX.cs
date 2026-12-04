@@ -77,10 +77,12 @@ namespace KediSovalye
             var urp = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
             if (urp != null)
             {
-                urp.shadowDistance = q == 0 ? 30f : q == 1 ? 55f : 90f;
+                // Arena90 bot (GTX 1050 Ti, 1600x900): 21-30 FPS. Yüksek ayar 4x MSAA + SMAA + 4 kademe/90 m gölge idi; SMAA zaten
+                // kenarları yumuşatıyor → 2x MSAA, 2 kademe/60 m gölge (arena yarıçapı ~34 m, kamera ~15 m: görünür fark yok)
+                urp.shadowDistance = q == 0 ? 30f : q == 1 ? 50f : 60f;
                 urp.renderScale = q == 0 ? 0.8f : 1f;                       // Bulanıklığın asıl sebebi 0.9 idi
-                urp.msaaSampleCount = q == 0 ? 1 : q == 1 ? 2 : 4;
-                urp.shadowCascadeCount = q == 0 ? 1 : q == 1 ? 2 : 4;
+                urp.msaaSampleCount = q == 0 ? 1 : 2;
+                urp.shadowCascadeCount = q == 0 ? 1 : 2;
             }
             if (cameraData != null)
             {

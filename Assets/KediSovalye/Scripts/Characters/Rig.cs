@@ -74,6 +74,8 @@ namespace KediSovalye
                 // İkinci vuruş klibi (Aldric: Standing Melee Attack Downward): sırayla değişen saldırı
                 // Kedi (dual wield) artık kendi sol el klibine sahip (Mixamo Dual Weapon Combo'dan): aynalama yerine onu oynar.
                 // Koşarken tüm gövde klibi bacakları kilitlemesin: o zaman üst gövde vuruşuna (AttackU) düşer.
+                // Aldric (6.12): koşarken ikinci vuruş da üst gövdede (bacaklar koşar, kılıç tam savrulur)
+                if (act == "attack2" && !dualWield && speed01 > 0.3f && HasParam("Attack2U")) { Trigger("Attack2U"); return; }
                 if (act == "attack2" && animator.HasState(0, Animator.StringToHash("Attack2")) && !(dualWield && speed01 > 0.3f && HasParam("AttackU"))) { animator.CrossFadeInFixedTime("Attack2", 0.1f); return; }
                 // Aldric büyü yaparken üstüne gökten kutsal ışık iner
                 if (act == "cast" && GetComponent<TwoHandedGrip>() != null) ArslanAI.HolyLight(transform, dur);
@@ -82,6 +84,27 @@ namespace KediSovalye
                 if (speed01 > 0.3f && (trig == "Attack" || trig == "Cast" || trig == "Interact") && HasParam(trig + "U")) trig += "U";
                 Trigger(trig);
             }
+        }
+
+        static readonly int RunHash = Animator.StringToHash("Run"),
+            AttackUHash = Animator.StringToHash("AttackU"), Attack2UHash = Animator.StringToHash("Attack2U");
+        /// <summary>Kullanıcı (6.12): "Aldric kılıcı savurmuyor". Dururken başlayan vuruş (tam gövde Attack/Attack2) karakter
+        /// koşmaya başlayınca 0.18 sn'de Run'a kesiliyordu: kılıç savrulmadan ileri uzanmış kalıyor, dürtme gibi görünüyordu.
+        /// Taban katman koşuya dönerken vuruş üst gövde katmanında kaldığı andan devam eder; bacaklar koşar, kollar savurur.</summary>
+        public int swingHandoffs;
+        void SwingHandoff()
+        {
+            if (dualWield || dead || (action != "attack" && action != "attack2") || animator.layerCount < 2) return;
+            if (actionT > actionDur * 0.8f) return;
+            var cur = animator.GetCurrentAnimatorStateInfo(0);
+            bool toRun = animator.IsInTransition(0) ? animator.GetNextAnimatorStateInfo(0).shortNameHash == RunHash : cur.shortNameHash == RunHash;
+            if (!toRun) return;
+            int up = action == "attack2" ? Attack2UHash : AttackUHash;
+            var u = animator.GetCurrentAnimatorStateInfo(1);
+            if (u.shortNameHash == up || (animator.IsInTransition(1) && animator.GetNextAnimatorStateInfo(1).shortNameHash == up)) return;
+            if (!animator.HasState(1, up)) return;
+            animator.CrossFadeInFixedTime(up, 0.1f, 1, actionT);
+            swingHandoffs++;
         }
 
         void Trigger(string name)
@@ -179,7 +202,7 @@ namespace KediSovalye
         /// <summary>-1: geri geri yürüme (koşu klibi tersine), 1: ileri.</summary>
         public float moveDir = 1f;
         public float strafeRef;            // yana koşu klibinin doğal yer hızı (m/sn) — adım eşitleme
-        Vector3 lastPos; float sideW, turnYaw, turnVel; bool strafing;
+        Vector3 lastPos; bool posInit; float sideW, turnYaw, turnVel; bool strafing;
         Transform[] spineChain; Transform neckB, headB; bool muscleInit;
         float twistCur, lagYaw, headStab, roguePose;
         Transform armLB, armRB; bool armTried;
@@ -550,6 +573,9 @@ namespace KediSovalye
                 // oyuncu da yapay zekâ da aynı klibi oynar; ileri koşu klibiyle yana kayma olmaz
                 {
                     var pos = transform.position;
+                    // Kullanıcı (3.12): "oyun açılır açılmaz Aldric saçma bir şekilde ekrana koşuyor" — lastPos ilk karede (0,0,0)'dı:
+                    // sahnedeki konuma "ışınlanma" yüzlerce m/sn hız sayılıp koşu klibi oynuyordu. İlk karede ve ani ışınlanmada ölçme.
+                    if (!posInit || (pos - lastPos).sqrMagnitude > 9f) { lastPos = pos; posInit = true; }
                     var vel = (pos - lastPos) / dt; vel.y = 0; lastPos = pos;
                     var local = transform.InverseTransformDirection(vel);
                     float spd = vel.magnitude;
@@ -563,7 +589,8 @@ namespace KediSovalye
                     {
                         float yvNow = Mathf.DeltaAngle(turnYaw, transform.eulerAngles.y) / dt; turnYaw = transform.eulerAngles.y;
                         turnVel = Mathf.Lerp(turnVel, yvNow, dt * 10f);
-                        float wantTurn = speed01 < 0.25f && action == "" && Mathf.Abs(turnVel) > 45f && Mathf.Abs(turnVel) < 900f ? Mathf.Sign(turnVel) : 0f;
+                        float wantTurn = speed01 < 0.25f && measuredSpeed < 0.8f && action == ""   // 3.12: kodla taşınırken (itilme, Charge sonu) yerinde dönme klibi oynamasın: ayak kayıyordu (bot75: TurnR mv=4,6)
+                             && Mathf.Abs(turnVel) > 45f && Mathf.Abs(turnVel) < 900f ? Mathf.Sign(turnVel) : 0f;
                         animator.SetFloat("Turn", wantTurn);
                     }
                 }
@@ -579,6 +606,7 @@ namespace KediSovalye
                     int sh = animator.GetCurrentAnimatorStateInfo(0).shortNameHash;
                     if (sh == Animator.StringToHash("Idle") || sh == Animator.StringToHash("TurnL") || sh == Animator.StringToHash("TurnR")) idleMoveSec += dt;
                 }
+                SwingHandoff();
                 if (action != "") { actionT += dt; if (actionT >= actionDur) { if (action == "roll" && HasRoll) animator.CrossFadeInFixedTime("Idle", 0.15f); action = ""; } }
                 float sp = action == "spin" ? KS.EaseInOut(Mathf.Clamp01(actionT / actionDur)) * 720f : 0f;
 

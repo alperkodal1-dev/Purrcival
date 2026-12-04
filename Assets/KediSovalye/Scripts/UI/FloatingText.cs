@@ -12,7 +12,7 @@ namespace KediSovalye
         Text text;
         Vector3 world;
         float t, life = 1.1f, scale;
-        Vector2 drift;
+        Vector2 drift, stack; bool isNumber;
         // WoW tarzı birleşen hasar: aynı hedefe kısa aralıkla gelen vuruşlar tek sayıda toplanır
         object mergeKey; float mergeTotal, mergeLast; bool critPunch;
         static readonly Dictionary<object, FloatingText> merging = new Dictionary<object, FloatingText>();
@@ -86,6 +86,15 @@ namespace KediSovalye
             ft.t = 0; ft.scale = size; ft.life = 1.1f;
             ft.mergeKey = null; ft.critPunch = false;
             ft.drift = new Vector2(Random.Range(-30f, 30f), 0);
+            // bot113: "BATTLE SHOUT!" ile "SLOWED!" aynı noktada üst üste biniyordu → yakındaki taze durum yazısının bir satır üstüne
+            ft.isNumber = number; ft.stack = Vector2.zero;
+            if (!number)
+            {
+                int n = 0;
+                foreach (var p in pool)
+                    if (p != ft && p.gameObject.activeSelf && !p.isNumber && p.t < 0.7f && Vector3.Distance(p.world, worldPos) < 2.5f) n++;
+                if (n > 0) { ft.stack = new Vector2(0f, 44f * n * Mathf.Max(0.8f, size)); ft.drift = Vector2.zero; }
+            }
             last = ft;
             ft.Update();
         }
@@ -97,9 +106,19 @@ namespace KediSovalye
             var cam = CameraRig.I.cam;
             var sp = cam.WorldToScreenPoint(world);
             if (sp.z < 0) { gameObject.SetActive(false); return; }
+            // bot137 (Gnawrath kapısı): ekran dışındaki rakibin "Keen Eye" yazısı üst kenara sabitlenip hedef yazısının üstüne biniyordu →
+            // kaynağı ekran dışında olan durum yazısı gösterilmez (yalnız ekrandaki yığılma kenara kenetlenir)
+            if (!isNumber && (sp.y > Screen.height || sp.x < 0f || sp.x > Screen.width)) { gameObject.SetActive(false); return; }
             RectTransformUtility.ScreenPointToLocalPointInRectangle(layer, sp, null, out var lp);
             var rt = (RectTransform)transform;
-            rt.anchoredPosition = lp + drift * t + Vector2.up * (60f * t + 40f * Mathf.Sin(Mathf.Min(1, t * 4) * Mathf.PI * 0.5f));
+            rt.anchoredPosition = lp + stack + drift * t + Vector2.up * (60f * t + 40f * Mathf.Sin(Mathf.Min(1, t * 4) * Mathf.PI * 0.5f));
+            if (!isNumber)
+            {
+                // Durum yazısı ekran kenarından taşmasın (yığılınca üst kenarda kesiliyordu)
+                var r = layer.rect; var ap = rt.anchoredPosition;
+                ap.y = Mathf.Min(ap.y, r.yMax - 46f); ap.x = Mathf.Clamp(ap.x, r.xMin + 160f, r.xMax - 160f);
+                rt.anchoredPosition = ap;
+            }
             float pop = t < 0.12f ? Mathf.Lerp(1.6f, 1f, t / 0.12f) : 1f;
             if (critPunch)
             {

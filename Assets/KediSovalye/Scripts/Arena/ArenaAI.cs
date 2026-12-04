@@ -27,7 +27,7 @@ namespace KediSovalye.PvP
         {
             me = f; this.skill = Mathf.Clamp01(skill);
             buffAt = Random.Range(4f, 12f);
-            prepStealthAt = Random.Range(6f, 14f);
+            prepStealthAt = Random.Range(0.5f, 2f);   // Rogue tura gizlilikte başlar; bozulduysa hazırlıkta hemen geri girer
         }
 
         float React => Mathf.Lerp(0.55f, 0.22f, skill);
@@ -51,6 +51,7 @@ namespace KediSovalye.PvP
             // E-sporcu: savaşta hareket ederken (yaklaşma, kaçış, etrafında dönme) bunny-hop / strafe-zıplama
             if (pro && m.FightOn && !me.castingSpell && !me.Airborne && (me.wantDir.sqrMagnitude > 0.25f || me.moveTarget.HasValue || me.chase) && Roll(0.16f)) me.Jump();
             holdDir = Vector3.zero; holdKeep = false;
+            me.wantDir = Vector3.zero;   // bot123: önceki adımın yönü aynı karede başlatılan Aimed Shot'ı bozuyordu (CASTFAIL wd=True t=0)
 
             if (!m.FightOn) { state = "prep"; Prep(m); return; }
             if (me.castingSpell) { state = "casting"; holdDir = Vector3.zero; me.wantDir = Vector3.zero; return; }   // büyü/nişan sürerken kıpırdama (yoksa bozulur)
@@ -64,15 +65,21 @@ namespace KediSovalye.PvP
             {
                 if (orb == null) continue;
                 float od = KS.FlatDist(me.unit.Pos, orb.transform.position);
-                if (me.sightT <= 0f && me.lockT <= 0f && ((!visible && f.unit.stealthed) || (od < 14f && d > 8f))) { state = "orb"; me.target = null; me.moveTarget = orb.transform.position; return; }
+                // Arena89 bot: gizlilikteki Rogue (kürenin işine yaramaz) bariyer açılınca rakibe gitmek yerine küreye koşuyor, 20 sn
+                // uzaklaşıyordu (KITE 13.9 → 27 m). Rogue küreyi yalnız rakip de gizliyse alır; diğerleri küre çok yakınsa uğrar.
+                bool wantOrb = me.IsRogue ? (!visible && f.unit.stealthed) : ((!visible && f.unit.stealthed) || (od < 9f && d > 10f));
+                if (me.sightT <= 0f && me.lockT <= 0f && wantOrb) { state = "orb"; me.target = null; me.moveTarget = orb.transform.position; return; }
             }
             // Herkes: rakip büyü yapıyorsa (uzun döküm) kes ya da görüşü kır — profesyonel oyuncu refleksi
             // Kapılar açıldıysa odada oyalanma (kamp yok): önce dışarı
             var exitP = m.layout.RoomExit(me.unit.Pos);
+            // bot104: Warrior odaya Charge ile dalınca Hunter hedefi bırakıp kapıya yürüyor, dayak yiyordu → rakip dibindeyse önce savaş
+            if (exitP.HasValue && visible && d < 10f) exitP = null;
             if (exitP.HasValue && m.FightOn) { state = "exitRoom"; me.target = null; me.moveTarget = exitP.Value; return; }
             // Menzilli (Hunter/Warlock): rakip gizli değil ama arada duvar/sütun/oda kapısı var → yerinde durup "Not in line of sight"
             // almak yerine rakibe doğru yürü (bot 64: Hunter–Warlock 240 sn kilitlendi, ikisi de kıpırdamadı)
-            if (visible && (me.champ == Champion.Hunter || me.champ == Champion.Warlock) && m.layout != null && m.layout.LineBlocked(me.unit.Pos, f.unit.Pos))
+            // Bot68: bariyer kapalıyken uygulanmaz (yoksa ikisi de Guardian yerine bariyere yürüyüp paralel geziniyordu)
+            if (visible && m.layout != null && (m.layout.barrier == null || m.layout.barrier.IsOpen) && (me.champ == Champion.Hunter || me.champ == Champion.Warlock) && m.layout != null && m.layout.LineBlocked(me.unit.Pos, f.unit.Pos))
             {
                 state = "los d=" + d.ToString("0"); me.target = null; me.moveTarget = f.unit.Pos;
                 return;
@@ -111,10 +118,19 @@ namespace KediSovalye.PvP
             {
                 me.target = f.unit; me.chase = true; me.moveTarget = null;
                 // WoW warrior: Charge yalnız rakip uzaklaşınca (yakındayken boşa harcanmaz) — kaçan rogue'u yakalar
-                if (d >= 8f && d <= 19f && me.Ready("charge") && Roll(0.6f + 0.35f * skill)) { me.CastId("charge"); return; }
+                // bot134: Hunter 5-7 m'de kite edince (8 m eşiğinin içinde) Charge 20 sn kullanılmadı, Warrior %35 can kaybetti → menzilliye karşı 6.2 m
+                float chargeMin = f.IsHunter ? 6.2f : 8f;
+                bool gateOpen = m.layout == null || m.layout.barrier == null || m.layout.barrier.IsOpen;
+                if (gateOpen && d >= chargeMin && d <= 19f && me.Ready("charge") && Roll(0.6f + 0.35f * skill)) { me.CastId("charge"); return; }
+                // bot128 (Moonfall): Hunter 4-6 m'de (Charge'ın içinde, kılıcın dışında) Net/Concussive ile kite etti, Warrior 80 hasarla öldü →
+                // WoW Piercing Howl: menzilli rakip yakın kite ediyorsa Battle Shout'un %50 yavaşlatmasıyla yakala
+                if (f.IsHunter && d > 3.8f && d < ArenaFighter.ShoutRadius - 1f && me.Ready("shout") && f.slowT <= 0f && Roll(0.5f + 0.4f * skill)) { me.CastId("shout"); return; }
                 // Kovalarken ara sıra zıplar (WoW oyuncu alışkanlığı)
                 if (d > 4f && d < 12f && Roll(0.03f * jumpMul)) me.Jump();
-                if (d <= 3.8f)
+                // bot130 (Ruins): Hunter 3.5-4 m'de dururken Onslaught/Tempest 3.8 m'den başlıyor, kılıç inene kadar Hunter uzaklaşıyordu
+                // (Warrior 225 hasar, Hunter %89) → hareketli rakibe yetenekler yalnız gerçek vuruş menzilinde; duran/sersem rakibe 3.8 m
+                bool held = f.unit.stunTime > 0.2f || f.rootT > 0.4f;
+                if (d <= (held ? 3.8f : 3.1f))
                 {
                     bool stunned = f.unit.stunTime > 0.2f;
                     // Sersemlemiş rakip: önce Lion Strike (büyük vuruş), sonra Onslaught serisi — hücum kombosu
@@ -125,16 +141,19 @@ namespace KediSovalye.PvP
                     // Savunma: rogue yapışık ve can yarının altında → Tempest (Ay Tozu'na bağışık, rogue'u uzaklaştırır)
                     if (me.Ready("tempest") && d <= 3f && (me.unit.hp < me.unit.maxHp * 0.6f || f.dustT > 0f) && Roll(0.3f + 0.4f * skill)) { me.CastId("tempest"); return; }
                     if (me.Ready("lionstrike") && Roll(0.6f + 0.3f * skill)) { me.CastId("lionstrike"); return; }
-                    if (me.Ready("onslaught") && Roll(0.12f + 0.2f * skill)) { me.CastId("onslaught"); return; }
+                    // TBC warrior: öfke biriktiğinde seri hücum (bot102: Onslaught neredeyse hiç kullanılmıyordu, Rogue 3/4 raunt aldı)
+                    if (me.Ready("onslaught") && Roll(0.3f + 0.45f * skill)) { me.CastId("onslaught"); return; }
                 }
-                if (d <= ArenaFighter.ShoutRadius && me.Ready("shout") && me.shoutT <= 0f && Roll(0.12f)) me.CastId("shout");
+                // Battle Shout: yakın dövüşe girerken açık tut (+%10 hasar)
+                if (d <= ArenaFighter.ShoutRadius && me.Ready("shout") && me.shoutT <= 0f && Roll(d <= 6f ? 0.35f + 0.5f * skill : 0.12f)) me.CastId("shout");
                 return;
             }
             // Rakip gizli: Nara ile ara. Gerçek konumu "sezgi" olarak kullanır (zorluk arttıkça daha isabetli)
             me.target = null;
             float real = KS.FlatDist(me.unit.Pos, f.unit.Pos);
-            if (me.Ready("shout") && real <= ArenaFighter.ShoutRadius - 1f && Roll(0.25f + 0.5f * skill)) { me.CastId("shout"); return; }
-            if (me.Ready("tempest") && real <= ArenaFighter.TempestRadius && Roll(0.3f * skill)) { me.CastId("tempest"); return; }
+            // bot124b: gerçek mesafeyle 9 m'de %72 Nara → Rogue 4 rauntta tek açılış yapamadı (0:4). Sezgi zayıf olsun: yakında ve düşük şansla.
+            if (me.Ready("shout") && real <= 6.5f && Roll(0.04f + 0.07f * skill)) { me.CastId("shout"); return; }
+            if (me.Ready("tempest") && real <= ArenaFighter.TempestRadius && Roll(0.08f * skill)) { me.CastId("tempest"); return; }
             // Son görülen yere git, sonra sütunlar arasında devriye
             if (Time.time - lastSeenT < 7f && KS.FlatDist(me.unit.Pos, lastKnown) > 2f) { me.moveTarget = lastKnown; return; }
             Patrol(m);
@@ -267,8 +286,18 @@ namespace KediSovalye.PvP
                 var backDir = -f.transform.forward.Flat().normalized;
                 float s1 = Vector3.Angle(rel + tan * 0.4f, backDir), s2 = Vector3.Angle(rel - tan * 0.4f, backDir);
                 holdDir = ((s1 < s2 ? tan : -tan) - rel * (d > 2.4f ? 0.35f : 0f)).normalized;
-                holdKeep = true;
-                me.wantDir = holdDir; me.wantKeepFacing = true; me.wantMul = 0.85f;
+                // bot116: duvar/sütun dibinde dönme yönü kapalıydı, Rogue yerinde sayıyordu (STALL) → öbür yön; o da kapalıysa dönme
+                bool Shut(Vector3 dir) { var pr = u.Pos + dir * 1.3f; return KS.FlatDist(World.Resolve(pr, u.radius + 0.05f), pr) > 0.4f; }
+                if (Shut(holdDir))
+                {
+                    var alt = ((s1 < s2 ? -tan : tan) - rel * (d > 2.4f ? 0.35f : 0f)).normalized;
+                    holdDir = Shut(alt) ? Vector3.zero : alt;
+                }
+                if (holdDir != Vector3.zero)
+                {
+                    holdKeep = true;
+                    me.wantDir = holdDir; me.wantKeepFacing = true; me.wantMul = 0.85f;
+                }
             }
             if (d <= 2.8f)
             {
@@ -289,13 +318,22 @@ namespace KediSovalye.PvP
         bool CounterCast(ArenaMatch m, ArenaFighter f, bool visible, float d)
         {
             if (!f.castingSpell || me.unit.stealthed && !me.IsRogue) return false;
+            // İnsan tepkisi: büyünün ilk anında kesilmez (bot124b/125: Pummel/Kick büyünün ilk karesinde geliyordu)
+            if (f.unit.castT < Mathf.Lerp(0.6f, 0.3f, skill)) return false;
             float react = Mathf.Lerp(0.25f, 0.85f, skill);
             if (!Roll(react)) return false;
             // Kesme: önce Kick/Pummel (yakındaysa, 4 sn kilit), sonra Rogue Ay Tozu, Warrior Charge
             if (d <= (me.IsRogue ? 3.0f : me.unit.attackRange + 0.4f) && (me.Ready("kick") || me.Ready("pummel")))
             { me.target = f.unit; me.CastId(me.IsRogue ? "kick" : "pummel"); return true; }
             if (me.IsRogue && d < 10f && me.Ready("dust") && f.tempestT <= 0f) { me.CastId("dust"); return true; }
-            if (me.IsWarrior && d >= 6f && d <= 19f && me.Ready("charge")) { me.CastId("charge"); return true; }
+            // bot132 (Gnawrath): hedef hâlâ Brute iken Charge Brute'a gidiyordu (18 sn boşa, Warrior %37'ye inmeden Hunter'a ulaşamadı) → hedef büyücü
+            if (me.IsWarrior && visible && d >= 6f && d <= 19f && me.Ready("charge")) { me.target = f.unit; me.CastId("charge"); return true; }
+            // bot110 (Ruins): Rogue, Warlock her büyüye başladığında 11 m'den sütun arkasına saklanıyor, hiç yaklaşamıyordu (NOREACH).
+            // Yakın dövüşçü yakındaysa saklanmaz, üstüne koşar (varınca Kick); can azsa yine saklanır.
+            // bot117: Fear/Burrow ile 17 m'ye atılan Rogue her Bolt'ta saklanıp dönemiyordu (Warlock %95) → Rogue 20 m'ye kadar üstüne koşar
+            // bot119: Warlock neredeyse hep büyü döktüğü için 27 m'deki Rogue bütün tur sütun arkasında kaldı (576 hasar) → yakın dövüşçü
+            // mesafe ne olursa olsun büyüden saklanmaz, yalnız canı azken
+            if ((me.IsRogue || me.IsWarrior) && me.unit.hp > me.unit.maxHp * 0.35f) return false;
             // Görüş kırma: yakında siper varsa arkasına geç (Shadow Bolt / Aimed Shot / Fear boşa gider)
             var pil = m.layout.pillars; Vector3 best = Vector3.zero; float bd = 9f;
             for (int i = 0; i < pil.Count; i++)
@@ -348,16 +386,27 @@ namespace KediSovalye.PvP
             {
                 var away = (u.Pos - f.unit.Pos).Flat().normalized;
                 var c = m.layout.center; if (KS.FlatDist(u.Pos, c) > m.layout.ringR - 5f) away = (away + (c - u.Pos).Flat().normalized * 0.9f).normalized;   // duvara sıkışma
-                holdDir = away; me.wantDir = away;
-                if (me.Ready("powder") && Roll(0.4f)) me.CastId("powder");   // kaçarken anlık atış
-                if (Roll(Mathf.Min(0.6f, 0.05f * jumpMul))) me.Jump();
-                return;
+                away = FreeAway(u.Pos, away, u.radius);   // bot109: Warlock kaçarken sütuna dayanıp kaldı
+                if (away != Vector3.zero)
+                {
+                    holdDir = away; me.wantDir = away;
+                    if (me.Ready("powder") && Roll(0.4f)) me.CastId("powder");   // kaçarken anlık atış
+                    if (Roll(Mathf.Min(0.6f, 0.05f * jumpMul))) me.Jump();
+                    return;
+                }
+            }
+            // bot121 (Pawhaven kuyusu): Warlock'u görüş için kovalarken dibine giriyor, ölü bölgede yalnız yumrukla vuruyordu (Hunter 1269 hasar) →
+            // büyücüye karşı da atış menziline geri çekil (WoW: hunter ölü bölgeden adım atıp çıkar)
+            if (!foeMelee && d < ArenaFighter.HunterMinRange + 1.5f)
+            {
+                var away = FreeAway(u.Pos, (u.Pos - f.unit.Pos).Flat().normalized, u.radius);
+                if (away != Vector3.zero) { holdDir = away; me.wantDir = away; return; }
             }
             // (Eskiden yavaşlatılmamış rakipten de kaçıyordu: atış yapamıyordu. Kite yalnız CC sonrası.)
             // Hasar: rakip kilitliyken ya da uzakken Aimed Shot, Powder Shot hazırsa
             if (d >= ArenaFighter.HunterMinRange)
             {
-                if (me.Ready("aimed") && (foeLocked || d > 14f || !foeMelee) && Roll(0.6f + 0.35f * skill)) { me.CastId("aimed"); return; }
+                if (me.Ready("aimed") && (foeLocked || d > 14f || !foeMelee || (f.slowT > 0.8f && d > 9f)) && Roll(0.6f + 0.35f * skill)) { me.CastId("aimed"); return; }
                 if (me.Ready("powder") && Roll(0.5f + 0.4f * skill)) { me.CastId("powder"); return; }
                 if (!foeMelee && me.Ready("concussive") && Roll(0.3f)) { me.CastId("concussive"); return; }
             }
@@ -381,25 +430,65 @@ namespace KediSovalye.PvP
             me.target = f.unit; me.chase = true; me.moveTarget = null;
             bool foeMelee = f.IsRogue || f.IsWarrior;
             bool foeLocked = f.rootT > 0.5f || f.fearT > 1.2f || f.unit.stunTime > 0.8f;
+            // bot124b: Warrior her Fear/Bolt başlangıcını Pummel ile kesiyordu (4 sn tüm büyüler kilitli), Warlock 25 sn'de ölüyordu (0:2, Warrior %52/%58).
+            // WoW: warlock rakibin kesmesini izler — Pummel hazır ve menzildeyken büyü başlatmaz, önce mesafe açar; Pummel beklemedeyken Fear.
+            bool kickThreat = f.IsWarrior && f.Ready("pummel") && d < f.unit.attackRange + 1.6f && Roll(0.4f + 0.55f * skill);
             // Yakın melee: korku → uzaklaş; korku yoksa yeraltına kaç
             if (foeMelee && d < 5.5f)
             {
-                if (me.Ready("fear") && f.tempestT <= 0f && Roll(0.55f + 0.4f * skill)) { me.CastId("fear"); return; }
+                if (!kickThreat && me.Ready("fear") && f.tempestT <= 0f && Roll(0.55f + 0.4f * skill)) { me.CastId("fear"); return; }
                 if (me.Ready("burrow")) { me.CastId("burrow"); kiteUntil = Time.time + 1f; return; }
                 if (me.Ready("siphon") && hp < 0.6f) { me.CastId("siphon"); return; }
             }
             // Korkmuş/donmuş rakip: güvenle Shadow Bolt
-            if (foeLocked && me.Ready("bolt") && d > 3f) { me.CastId("bolt"); return; }
+            // WoW: korkudaki rakibe hemen doğrudan hasar vurmak korkuyu bozar → önce Rot, Bolt korku bitmeye yakın insin
+            // bot142: korku bitmeden Bolt'un sonu gelmezse Warrior korkudan çıkar çıkmaz Charge ile büyüyü kesiyordu (Charge + melee 7 sn'de %54 can)
+            bool chargeReady = f.IsWarrior && f.Ready("charge") && skill > 0.4f;
+            if (f.fearT > 0f)
+            {
+                if (me.Ready("rot") && f.RotLeft < 1.5f) { me.CastId("rot"); return; }
+                if (f.fearT < 2.1f && (!chargeReady || f.fearT > 1.75f) && me.Ready("bolt") && d > 3f) { me.CastId("bolt"); return; }
+                if (d < 12f)
+                {
+                    var away = FreeAway(u.Pos, (u.Pos - f.unit.Pos).Flat().normalized, u.radius);
+                    if (away != Vector3.zero) { holdDir = away; me.wantDir = away; return; }
+                }
+            }
+            else if (foeLocked && me.Ready("bolt") && d > 3f && (!chargeReady || Mathf.Max(f.rootT, f.unit.stunTime) > 1.75f)) { me.CastId("bolt"); return; }
             // Çürüme hep açık (anlık, koşarken)
             if (me.Ready("rot") && f.RotLeft < 1.5f && Roll(0.7f + 0.3f * skill)) { me.CastId("rot"); return; }
             if (me.Ready("siphon") && (hp < 0.55f || f.unit.hp < f.unit.maxHp * 0.3f) && d < 18f && Roll(0.5f + 0.4f * skill)) { me.CastId("siphon"); return; }
             // Mesafe: melee yakınsa uzaklaş (anlık büyüyle kite)
-            if (foeMelee && d < 10f && !foeLocked)
+            // bot106: Warlock 10 m içinde hep kaçıyor, 110 sn'de yalnız 358 Shadow Bolt hasarı vurabildi → yalnız dibindeyken kaç, aradaki mesafede büyü dök
+            // bot115: zehirle yavaşlamış Warlock Rogue'dan kaçmaya çalışıp hiç büyü dökmüyordu (748 hasar, rakip %69) → yavaşken kaçmak
+            // boşuna: yerinde Siphon (can) / Shadow Bolt (WoW: "stand and cast", Fear dönene kadar)
+            // bot116: her seferinde durunca Warlock–Rogue 4:1 oldu → %65 durup döker, kalanında yine kaçar
+            if (foeMelee && d < 6.5f && !foeLocked && !kickThreat && me.slowT > 0.3f && Roll(0.65f))
+            {
+                if (me.Ready("siphon") && hp < 0.6f) { me.CastId("siphon"); return; }
+                if (me.Ready("bolt")) { me.CastId("bolt"); return; }
+            }
+            if (foeMelee && d < 6.5f && !foeLocked)
             {
                 var away = (u.Pos - f.unit.Pos).Flat().normalized;
                 var c = m.layout.center; if (KS.FlatDist(u.Pos, c) > m.layout.ringR - 5f) away = (away + (c - u.Pos).Flat().normalized * 0.9f).normalized;
-                holdDir = away; me.wantDir = away;
-                if (Roll(Mathf.Min(0.6f, 0.05f * jumpMul))) me.Jump();
+                away = FreeAway(u.Pos, away, u.radius);   // bot109: Warlock kaçarken sütuna dayanıp kaldı
+                if (away != Vector3.zero)
+                {
+                    holdDir = away; me.wantDir = away;
+                    if (Roll(Mathf.Min(0.6f, 0.05f * jumpMul))) me.Jump();
+                    return;
+                }
+            }
+            // bot141: Warrior–Warlock 4:0 — Warlock, Charge hazırken 10-18 m'den Shadow Bolt başlatıyordu; Charge (4 sn sersem) + Pummel her büyüyü kesti
+            // (raunt başına 0 Bolt hasarı). WoW: warlock Charge'ı harcatmadan uzun büyü dökmez — anlık büyü, Charge menzilinin dışına geri çekil.
+            bool chargeThreat = chargeReady && d >= 5.5f && d <= 21f;
+            if (chargeThreat)
+            {
+                if (me.Ready("rot") && f.RotLeft < 3f) { me.CastId("rot"); return; }
+                me.chase = false;
+                var back = FreeAway(u.Pos, (u.Pos - f.unit.Pos).Flat().normalized, u.radius);
+                if (back != Vector3.zero) { holdDir = back; me.wantDir = back; }
                 return;
             }
             if (me.Ready("bolt") && Roll(0.55f + 0.4f * skill)) { me.CastId("bolt"); return; }
@@ -409,6 +498,26 @@ namespace KediSovalye.PvP
         /// Gizli rakibi arama (kullanıcı, 5.12: "rogue saklanırsa onu bulmaya çalışsın"): son görüldüğü sütundan başlayarak
         /// her sütunun BENDEN bakınca arka tarafını kontrol eder (rogue'un saklanacağı yer). Rakip görülünce sıra sıfırlanır.
         /// </summary>
+        /// <summary>Kaçış yönü sütun/engelle kapalıysa (2.5 m ilerisi geri itiliyorsa) yana doğru açık yön seç.</summary>
+        static Vector3 FreeAway(Vector3 pos, Vector3 away, float radius)
+        {
+            foreach (float a in new[] { 0f, 40f, -40f, 75f, -75f, 110f, -110f })
+            {
+                var dir = Quaternion.Euler(0f, a, 0f) * away;
+                // bot130 (Ossuary cebi): ±110° yön dibindeki rakibin gövdesine gidiyordu (rakip "away"in tersinde) → rakibe 70°'den yakın yön kaçış değil
+                if (Vector3.Angle(dir, -away) < 70f) continue;
+                // bot121 (Ossuary): yalnız 2.5 m ilerisi yoklanıyordu; direk sırasının ötesi boş görünüp Hunter duvar dibinde sıkıştı → ara noktalar da boş olmalı
+                bool free = true;
+                foreach (float k in new[] { 0.9f, 1.7f, 2.5f })
+                {
+                    var probe = pos + dir * k;
+                    if (KS.FlatDist(World.Resolve(probe, radius + 0.1f), probe) >= 0.6f) { free = false; break; }
+                }
+                if (free) return dir;
+            }
+            return Vector3.zero;   // köşeye sıkıştı: kaçma, yerinde savaş
+        }
+
         void Patrol(ArenaMatch m)
         {
             var pil = m.layout.pillars;
@@ -473,7 +582,10 @@ namespace KediSovalye.PvP
             }
             else
             {
-                if (dist > 6f && me.Ready("charge") && Roll(0.5f)) me.CastId("charge");
+                // bot129: Charge Brute'a harcanınca 18 sn sonra Hunter'a yaklaşırken hazır değildi (Warrior %20 can kaybediyordu) →
+                // menzilli rakibe karşı Charge PvP'ye saklanır
+                bool saveCharge = me.foe != null && me.foe.IsHunter;   // Warlock'a karşı denge zaten 3:3
+                if (dist > 6f && !saveCharge && me.Ready("charge") && Roll(0.5f)) me.CastId("charge");
                 else if (near >= 3 && me.Ready("tempest")) me.CastId("tempest");
                 else if (dist < 3.4f && me.Ready("lionstrike")) me.CastId("lionstrike");
             }

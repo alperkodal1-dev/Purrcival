@@ -108,12 +108,12 @@ namespace KediSovalye.PvP
                 lore = "A great sword quenched in the moon well of the old temple." },
             new ArenaWeapon { id = "eclipse_reaver", champion = "warrior", name = "Eclipse Reaver", rankIndex = 3, price = 700, dmgPct = 0.07f, color = KS.Hex("b77bff"),
                 lore = "Its swing leaves a ring of darkness, like the moon crossing the sun." },
-            new ArenaWeapon { id = "gladiator_moonbrand", champion = "warrior", name = "Wrathful Gladiator's Moonbrand", rankIndex = 6, minRating = LegendaryRating, price = 2500, dmgPct = 0.10f, color = KS.Hex("ffd36b"),
-                lore = "The brand of the arena's champion. Lions bow to whoever lifts it." },
-            new ArenaWeapon { id = "gladiator_thunderbore", champion = "hunter", name = "Wrathful Gladiator's Thunderbore", rankIndex = 6, minRating = LegendaryRating, price = 2500, dmgPct = 0.10f, color = KS.Hex("ff7a2a"),
-                lore = "Its barrel was bored by lightning. Every shot rolls across the arena like a storm." },
-            new ArenaWeapon { id = "gladiator_grimscepter", champion = "warlock", name = "Wrathful Gladiator's Grimscepter", rankIndex = 6, minRating = LegendaryRating, price = 2500, dmgPct = 0.10f, color = KS.Hex("b46bff"),
-                lore = "The skull atop it still whispers the names of every champion it has broken." },
+            new ArenaWeapon { id = "gladiator_moonbrand", champion = "warrior", name = "Wrathful Gladiator's Dawnbound", rankIndex = 6, minRating = LegendaryRating, price = 2500, dmgPct = 0.10f, color = KS.Hex("ffd36b"),
+                lore = "Forged at first light and bound in golden roots. Lions bow to whoever lifts it." },
+            new ArenaWeapon { id = "gladiator_thunderbore", champion = "hunter", name = "Wrathful Gladiator's Aethercoil", rankIndex = 6, minRating = LegendaryRating, price = 2500, dmgPct = 0.10f, color = KS.Hex("ff8ad8"),
+                lore = "A scattergun wound around a humming aether coil. Every shot rolls across the arena like a storm." },
+            new ArenaWeapon { id = "gladiator_grimscepter", champion = "warlock", name = "Wrathful Gladiator's Stormspear", rankIndex = 6, minRating = LegendaryRating, price = 2500, dmgPct = 0.10f, color = KS.Hex("8fd8ff"),
+                lore = "A bolt of lightning caught mid-strike and bound in copper. The rat king leans on it like a cane." },
         };
 
         public const int LegendaryRating = 2800;

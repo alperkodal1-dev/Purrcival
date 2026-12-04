@@ -202,8 +202,12 @@ namespace KediSovalye.PvP
             rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
             rt.pivot = new Vector2(0f, 1f);
             const float W = 440f;
-            var bg = UISkin.Img(rt, UISkin.Square, new Color(0.015f, 0.02f, 0.08f, 0.95f), "zemin"); bg.raycastTarget = false;
+            // 3.12: ChatGPT kit ipucu çerçevesi (koyu lacivert zemin, ince altın kenar, köşe süsleri); yoksa eski düz kutu
+            var tipS = UISkin.WowPart("kit_tooltip", new Vector4(72, 72, 72, 72));
+            var bg = UISkin.Img(rt, tipS != null ? tipS : UISkin.Square, tipS != null ? new Color(1f, 1f, 1f, 0.97f) : new Color(0.015f, 0.02f, 0.08f, 0.95f), "zemin"); bg.raycastTarget = false;
+            if (tipS != null) { bg.type = Image.Type.Sliced; bg.pixelsPerUnitMultiplier = 2.4f; }
             var edge = UISkin.Img(UISkin.Stretch("kenar", rt, -2), UISkin.GoldSlot, new Color(0.78f, 0.8f, 0.88f, 0.95f)); edge.type = Image.Type.Sliced; edge.raycastTarget = false;
+            if (tipS != null) edge.enabled = false;
             var v = gameObject.AddComponent<VerticalLayoutGroup>();
             v.padding = new RectOffset(18, 18, 14, 16); v.spacing = 2; v.childControlHeight = true; v.childControlWidth = true; v.childForceExpandHeight = false;
             var fit = gameObject.AddComponent<ContentSizeFitter>(); fit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
@@ -440,7 +444,130 @@ namespace KediSovalye.PvP
             Toggle(parent, cb);
         }
 
-        void Update() { if (Input.GetKeyDown(KeyCode.Escape)) Close(); }
+        // Arena158: Esc artık ArenaUI.OnEscape'te (pencere → oyun menüsü sırası)
+    }
+
+    /// <summary>
+    /// Arena158 (kullanıcı: "ESC menüsü yok"): WoW "Game Menu" — Esc ya da sağ alttaki dişli. Devam, Ayarlar (ses/müzik/grafik),
+    /// Karakter, Arenadan Ayrıl (maç yenilgi sayılır, onaylı) ve Ana Menü. Maçta açılınca oyun durur (bot hariç).
+    /// </summary>
+    public class ArenaGameMenu : MonoBehaviour
+    {
+        public static ArenaGameMenu Open;
+        /// <summary>Menü oyunu durdurduysa yetenek/hareket girdisi alınmaz.</summary>
+        public static bool Paused => Open != null && Open.paused;
+        ArenaMatch m; RectTransform dim, win; bool paused; float prevScale = 1f;
+        enum Page { Main, Settings, Confirm } Page page;
+
+        static readonly Vector2 Mid = new Vector2(0.5f, 0.5f);
+        static RectTransform R(Transform p, string n, Vector2 a, Vector2 pos, Vector2 size) => UISkin.Rect(n, p, a, Mid, pos, size);
+
+        public static void Toggle(Transform parent, ArenaMatch match)
+        {
+            if (Open != null) { Open.Close(); return; }
+            ArenaCharacterSheet.Open?.Close();
+            ArenaBag.Open?.Close();
+            var d = UISkin.Stretch("OyunMenusu", parent);
+            UISkin.Img(d, UISkin.Square, new Color(0, 0, 0, 0.55f)).raycastTarget = true;
+            // Arena161: duyuru/uçan yazı katmanının da üstünde (bot karesinde "Moonshade Venom" menünün üstüne biniyordu)
+            var cv = d.gameObject.AddComponent<Canvas>(); cv.overrideSorting = true; cv.sortingOrder = 900;
+            d.gameObject.AddComponent<GraphicRaycaster>();
+            var gm = d.gameObject.AddComponent<ArenaGameMenu>();
+            Open = gm; gm.m = match; gm.dim = d;
+            bool inMatch = match != null && (match.phase == ArenaMatch.Phase.Prep || match.phase == ArenaMatch.Phase.Fight || match.phase == ArenaMatch.Phase.RoundOver);
+            if (inMatch && !ArenaBot.Enabled) { gm.paused = true; gm.prevScale = Time.timeScale; Time.timeScale = 0f; }
+            gm.ShowMain();
+            AudioFX.Play("click", 0.6f, 0);
+        }
+
+        bool InMatch => m != null && (m.phase == ArenaMatch.Phase.Prep || m.phase == ArenaMatch.Phase.Fight || m.phase == ArenaMatch.Phase.RoundOver);
+
+        void Resume() { if (paused) { Time.timeScale = prevScale; paused = false; } }
+        public void Close() { WowTooltip.Hide(); Resume(); if (Open == this) Open = null; Destroy(gameObject); }
+        void OnDestroy() { Resume(); if (Open == this) Open = null; }
+        /// <summary>Esc: alt sayfadan ana sayfaya, ana sayfadan oyuna.</summary>
+        public void Back() { if (page == Page.Main) Close(); else ShowMain(); }
+
+        RectTransform NewWindow(string title, float h)
+        {
+            if (win != null) Destroy(win.gameObject);
+            win = WowKit.Window(dim, "pencere", Mid, Vector2.zero, new Vector2(620, h), title, Close);
+            return win;
+        }
+
+        void Btn(Transform p, float y, string label, System.Action a, string icon = null, int fs = 30)
+        {
+            var b = UISkin.WowButton(p, label, new Vector2(0.5f, 1), new Vector2(0, y), new Vector2(440, 80), () => { AudioFX.Play("click", 0.5f, 0); a(); }, fs);
+            var sp = icon != null ? ArenaBuffRow.Art(icon) : null;
+            if (sp != null)
+            {
+                var ir = R(b.transform, "simge", new Vector2(0, 0.5f), new Vector2(46, 0), new Vector2(50, 50));
+                var ii = UISkin.Img(ir, sp, Color.white); ii.raycastTarget = false; ii.preserveAspect = true;
+            }
+        }
+
+        void ShowMain()
+        {
+            page = Page.Main;
+            bool im = InMatch;
+            var w = NewWindow("Game Menu", im ? 760 : 560);
+            float y = -118;
+            if (im && m.map != null)
+            {
+                WowKit.Label(w, "durum", new Vector2(0.5f, 1), new Vector2(0, -92), new Vector2(520, 30),
+                    m.map.name + "   ·   Round " + m.Round + "   ·   <color=#8fe07a>" + m.PlayerWins + "</color> : <color=#ff8a7a>" + m.EnemyWins + "</color>", 21, UISkin.Parchment, TextAnchor.MiddleCenter);
+                WowKit.Divider(w, new Vector2(0.5f, 1), new Vector2(0, -122), 380);
+                y = -178;
+            }
+            Btn(w, y, "Resume", Close); y -= 96;
+            Btn(w, y, "Settings", ShowSettings, "ui_settings"); y -= 96;
+            if (im)
+            {
+                Btn(w, y, "Character Info", () => { var c = m.player != null ? m.player.champ : Champion.Rogue; var par = transform.parent; Close(); ArenaCharacterSheet.Toggle(par, c); }, "ui_character"); y -= 96;
+                Btn(w, y, "Leave Arena", () => Confirm(false), "ui_exit"); y -= 96;
+            }
+            Btn(w, y, "Exit to Main Menu", () => { if (InMatch) Confirm(true); else { Close(); GameManager.I?.ShowTitle(); } }, im ? null : "ui_exit", 28);
+            if (im) WowKit.Label(w, "not", new Vector2(0.5f, 0), new Vector2(0, 40), new Vector2(520, 26), paused ? "The match is paused while this menu is open" : "", 17, new Color(1, 1, 1, 0.5f), TextAnchor.MiddleCenter);
+        }
+
+        void Confirm(bool toTitle)
+        {
+            page = Page.Confirm;
+            var w = NewWindow(toTitle ? "Exit to Main Menu?" : "Leave Arena?", 470);
+            WowKit.Label(w, "soru", new Vector2(0.5f, 1), new Vector2(0, -150), new Vector2(520, 80),
+                "You will forfeit this match.\nIt counts as a loss" + (ArenaMatch.Skirmish ? "." : " and lowers your rating."), 25, UISkin.Parchment, TextAnchor.MiddleCenter);
+            var b1 = UISkin.WowButton(w, "Leave", new Vector2(0.5f, 0), new Vector2(-120, 80), new Vector2(210, 76), () =>
+            {
+                var mm = m; Close();
+                if (mm != null) mm.Forfeit();
+                if (toTitle) GameManager.I?.ShowTitle();
+            }, 28);
+            UISkin.WowButton(w, "Cancel", new Vector2(0.5f, 0), new Vector2(120, 80), new Vector2(210, 76), ShowMain, 28);
+        }
+
+        public void ShowSettings()
+        {
+            page = Page.Settings;
+            var w = NewWindow("Settings", 760);
+            var d = SaveSystem.Data;
+            string OnOff(bool b) => b ? "On" : "Off";
+            float NextVol(float v) => v <= 0.01f ? 1f : Mathf.Round((v - 0.25f) * 4f) / 4f;
+            string[] q = { "Low", "Medium", "High" };
+            Text Row(float y, System.Func<string> label, System.Action change)
+            {
+                Text t = null;
+                var b = UISkin.WowButton(w, "", new Vector2(0.5f, 1), new Vector2(0, y), new Vector2(460, 76), () => { change(); SaveSystem.Save(); t.text = label(); AudioFX.Play("click", 0.5f, 0); }, 26);
+                t = b.GetComponentInChildren<Text>(); t.text = label();
+                return t;
+            }
+            Row(-120, () => "Sound: " + OnOff(d.sound), () => { d.sound = !d.sound; AudioFX.RefreshMute(); });
+            Row(-210, () => "Music: " + OnOff(d.music), () => { d.music = !d.music; AudioFX.RefreshMute(); });
+            Row(-300, () => "Music Volume: " + Mathf.RoundToInt(d.musicVol * 100) + "%", () => { d.musicVol = NextVol(d.musicVol); AudioFX.RefreshMute(); });
+            Row(-390, () => "Effects Volume: " + Mathf.RoundToInt(d.sfxVol * 100) + "%", () => { d.sfxVol = NextVol(d.sfxVol); AudioFX.RefreshMute(); });
+            Row(-480, () => "Combat Music: " + OnOff(d.combatMusic), () => { d.combatMusic = !d.combatMusic; });
+            Row(-570, () => "Graphics: " + q[Mathf.Clamp(d.quality, 0, 2)], () => { d.quality = (d.quality + 1) % 3; PostFX.I?.ApplyQuality(); });
+            UISkin.WowButton(w, "Back", new Vector2(0.5f, 0), new Vector2(0, 62), new Vector2(240, 72), ShowMain, 26);
+        }
     }
 }
 
@@ -467,9 +594,22 @@ namespace KediSovalye.PvP
             var mi = UISkin.Img(mask, UISkin.Round, Color.white); mi.raycastTarget = false;
             mask.gameObject.AddComponent<Mask>().showMaskGraphic = true;
             mi.color = new Color(0.16f, 0.15f, 0.13f, 1f);
+            // 3.12 (kullanıcı: "mini haritayı tasarlamadın"): taş-parşömen zemin + pusula oyması (kit_minimap_floor)
+            var floorSp = UISkin.WowPart("kit_minimap_floor", Vector4.zero);
+            if (floorSp != null) { mi.sprite = floorSp; mi.color = Color.white; }
             mm.area = UISkin.Rect("alan", mask, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(size, size));
-            UISkin.Img(UISkin.Stretch("halka", root, 2), UISkin.Ring, new Color(0.88f, 0.74f, 0.42f, 1f)).raycastTarget = false;
-            WowKit.Label(root, "baslik", new Vector2(0.5f, 1), new Vector2(0, 10), new Vector2(size, 26), match.map != null ? match.map.name : "Arena", 18, WowKit.Title, TextAnchor.MiddleCenter, true);
+            // 3.12 (kullanıcı: "map dahil"): ChatGPT altın halka (kit_minimap_ring 650x612, iç delik ~380x360, merkez 327,306)
+            var ringSp = UISkin.WowPart("kit_minimap_ring", Vector4.zero);
+            float titleY = 10f;
+            if (ringSp != null)
+            {
+                float k = size / 362f;
+                var rr = UISkin.Rect("altinHalka", root, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-2f * k, 0f), new Vector2(650f * k, 612f * k));
+                UISkin.Img(rr, ringSp, Color.white).raycastTarget = false;
+                titleY = (612f * k - (size + 26f)) * 0.5f + 6f;
+            }
+            else UISkin.Img(UISkin.Stretch("halka", root, 2), UISkin.Ring, new Color(0.88f, 0.74f, 0.42f, 1f)).raycastTarget = false;
+            WowKit.Label(root, "baslik", new Vector2(0.5f, 1), new Vector2(0, titleY), new Vector2(size, 26), match.map != null ? match.map.name : "Arena", 18, WowKit.Title, TextAnchor.MiddleCenter, true);
             return mm;
         }
 
@@ -481,8 +621,9 @@ namespace KediSovalye.PvP
             float R = m.layout.ringR;
             // Arena zemini (açık disk) + sur çizgisi
             var floor = UISkin.Rect("zemin", area, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.one * Scale(R) * 2f);
-            UISkin.Img(floor, UISkin.Round, new Color(0.42f, 0.38f, 0.32f, 1f)).raycastTarget = false;
-            UISkin.Img(UISkin.Stretch("sur", floor, -3), UISkin.Ring, new Color(0.15f, 0.13f, 0.11f, 1f)).raycastTarget = false;
+            bool art = Mark("player") != null;
+            UISkin.Img(floor, UISkin.Round, art ? new Color(0.85f, 0.7f, 0.45f, 0.16f) : new Color(0.42f, 0.38f, 0.32f, 1f)).raycastTarget = false;
+            UISkin.Img(UISkin.Stretch("sur", floor, -3), UISkin.Ring, art ? new Color(0.95f, 0.75f, 0.4f, 0.75f) : new Color(0.15f, 0.13f, 0.11f, 1f)).raycastTarget = false;
             // Bariyer (orta çizgi)
             var bar = UISkin.Rect("bariyer", area, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(Scale(R) * 2f, 3f));
             UISkin.Img(bar, UISkin.Square, new Color(0.75f, 0.6f, 1f, 0.8f)).raycastTarget = false;
@@ -491,14 +632,16 @@ namespace KediSovalye.PvP
             {
                 float r = i < m.layout.pillarRadii.Count ? m.layout.pillarRadii[i] : m.layout.pillarR;
                 var d = UISkin.Rect("siper", area, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Map(m.layout.pillars[i]), Vector2.one * Mathf.Max(6f, Scale(r) * 2f));
-                UISkin.Img(d, UISkin.Round, new Color(0.12f, 0.11f, 0.12f, 1f)).raycastTarget = false;
+                UISkin.Img(d, UISkin.Round, art ? new Color(0.08f, 0.06f, 0.05f, 0.9f) : new Color(0.12f, 0.11f, 0.12f, 1f)).raycastTarget = false;
+                if (art) UISkin.Img(UISkin.Stretch("kenar", d, -1), UISkin.Ring, new Color(0.9f, 0.7f, 0.38f, 0.55f)).raycastTarget = false;
             }
         }
 
         float Scale(float meters) => meters * (size * 0.5f - 6f) / (m.layout.ringR + 3f);
         Vector2 Map(Vector3 w) { var c = m.layout.center; return new Vector2(Scale(w.x - c.x), Scale(w.z - c.z)); }
 
-        RectTransform Dot(int i, Color c, float s)
+        static Sprite Mark(string n) => UISkin.WowPart("kit_mm_" + n, Vector4.zero);
+        RectTransform Dot(int i, Color c, float s, string mark = null)
         {
             while (pool.Count <= i)
             {
@@ -506,8 +649,12 @@ namespace KediSovalye.PvP
                 UISkin.Img(r, UISkin.Round, Color.white).raycastTarget = false;
                 pool.Add(r);
             }
-            var d = pool[i]; d.gameObject.SetActive(true); d.sizeDelta = Vector2.one * s;
-            d.GetComponentInChildren<Image>().color = c;
+            var d = pool[i]; d.gameObject.SetActive(true);
+            var im = d.GetComponentInChildren<Image>();
+            var sp = mark != null ? Mark(mark) : null;
+            // 3.12: parlak simge işaretçiler (simgenin parıltı payı için 2,3 kat büyük çizilir)
+            if (sp != null) { im.sprite = sp; im.color = Color.white; d.sizeDelta = Vector2.one * s * 2.3f; }
+            else { im.sprite = UISkin.Round; im.color = c; d.sizeDelta = Vector2.one * s; }
             return d;
         }
 
@@ -519,23 +666,31 @@ namespace KediSovalye.PvP
             foreach (var mi in m.Minions)
             {
                 if (mi == null || mi.unit.Dead) continue;
-                Dot(n++, mi.side < 0 ? new Color(1f, 0.82f, 0.4f) : new Color(0.75f, 0.5f, 1f), mi.brute ? 9f : 6f).anchoredPosition = Map(mi.unit.Pos);
+                Dot(n++, mi.side < 0 ? new Color(1f, 0.82f, 0.4f) : new Color(0.75f, 0.5f, 1f), mi.brute ? 9f : 6f, mi.brute ? "guardian" : null).anchoredPosition = Map(mi.unit.Pos);
             }
             foreach (var orb in ArenaMoonSight.All)
-                if (orb != null) Dot(n++, new Color(0.6f, 0.8f, 1f), 9f).anchoredPosition = Map(orb.transform.position);
+                if (orb != null) Dot(n++, new Color(0.6f, 0.8f, 1f), 9f, "orb").anchoredPosition = Map(orb.transform.position);
             var e = m.enemy; var p = m.player;
             if (e != null && !e.unit.Dead && (p == null || p.CanSee(e.unit)))
-                Dot(n++, new Color(1f, 0.25f, 0.2f), 12f).anchoredPosition = Map(e.unit.Pos);
+                Dot(n++, new Color(1f, 0.25f, 0.2f), 12f, "enemy").anchoredPosition = Map(e.unit.Pos);
             for (int i = n; i < pool.Count; i++) pool[i].gameObject.SetActive(false);
             if (p != null)
             {
                 if (playerArrow == null)
                 {
+                    var pa = Mark("player");
+                    if (pa != null)
+                    {
+                        playerArrow = UISkin.Rect("ok", area, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(30, 30));
+                        UISkin.Img(playerArrow, pa, Color.white).raycastTarget = false;
+                    }
+                    else {
                     playerArrow = UISkin.Rect("ok", area, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(16, 20));
                     var core = UISkin.Rect("cekirdek", playerArrow, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(11, 11));
                     UISkin.Img(core, UISkin.Round, KS.Hex("ffd36b")).raycastTarget = false;
                     var tip = UISkin.Rect("uc", playerArrow, new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f), new Vector2(0, -1), new Vector2(5, 9));
                     UISkin.Img(tip, UISkin.Square, Color.white).raycastTarget = false;
+                    }
                 }
                 playerArrow.SetAsLastSibling();
                 playerArrow.anchoredPosition = Map(p.unit.Pos);

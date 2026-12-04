@@ -186,6 +186,8 @@ namespace KediSovalye
             burnSource = src;
         }
 
+        /// <summary>Arena (WoW): menzilli atış ve büyüler kaçınılamaz — vuran taraf TakeDamage çağrısı boyunca açar.</summary>
+        public static bool NoDodge;
         public float dodgeChance;   // 0..1, sadece kahraman (Hero.RecalcStats)
 
         /// <summary>Kaçış: saldırganın vuruş yönüne dik yana hızlı bir adım, arkada soluk iz, kısa "Kaçtı!" yazısı.</summary>
@@ -214,7 +216,7 @@ namespace KediSovalye
             if (invulnerable > 0) return;   // dokunulmazken (Ay Adımı, ara sahne) yazı yok
             if (src != null && src.isBoss && team == Team.Player) amount *= BossAI.DamageScaleNow;   // denge
             // Gerçek kaçınma: kahraman yakın dövüş vuruşlarının bir kısmından yana kayarak kaçar (görünür kaçış hareketi)
-            if (src != null && !isBurn && dodgeChance > 0 && UnityEngine.Random.value < dodgeChance) { Dodged?.Invoke(); StartCoroutine(DodgeStep(src)); return; }   // dodgeChance sadece kahraman ve arena dövüşçülerinde > 0
+            if (src != null && !isBurn && !NoDodge && dodgeChance > 0 && UnityEngine.Random.value < dodgeChance) { Dodged?.Invoke(); StartCoroutine(DodgeStep(src)); return; }   // dodgeChance sadece kahraman ve arena dövüşçülerinde > 0
             // Düşman kritiği (WoW): kahramana gelen vuruşların %10'u 1.5 kat; tepki animasyonu sadece bunlarda oynar
             if (team == Team.Player && src != null && src.team == Team.Enemy && !crit && !isBurn && UnityEngine.Random.value < EnemyCritChance) { crit = true; amount *= 1.5f; }
             float reduced = amount * 100f / (100f + armor * 6f);
@@ -252,12 +254,25 @@ namespace KediSovalye
             }
         }
 
+        // 3.12 TBC azalan etki (DR): arenada aynı birime art arda gelen sersemletmeler %100 → %50 → %25 → bağışık;
+        // son sersemletme bittikten 15 sn sonra sıfırlanır (bot106: Rogue Warlock'u 4 sn'lik sersemletmelerle sürekli kilitledi)
+        float stunDrEnd = -99f; int stunDrN;
+        public int StunDrStage => Time.time - stunDrEnd > 15f ? 0 : stunDrN;
         public void Stun(float dur)
         {
             if (Dead) return;
+            if (GetComponent<KediSovalye.PvP.ArenaFighter>() != null && dur > 0.3f)
+            {
+                if (Time.time - stunDrEnd > 15f) stunDrN = 0;
+                float k = stunDrN == 0 ? 1f : stunDrN == 1 ? 0.5f : stunDrN == 2 ? 0.25f : 0f;
+                if (k <= 0f) { FloatingText.Show(Pos + Vector3.up * (hpBarHeight + 0.2f), "IMMUNE", Color.white, 0.9f); return; }
+                stunDrN++; dur *= k;
+                stunDrEnd = Mathf.Max(stunDrEnd, Time.time + dur);
+            }
             stunTime = Mathf.Max(stunTime, isBoss ? dur * 0.4f : dur);
             if (Casting) { castInterrupted = true; castDur = 0f; }   // sersemletme büyüyü bozar
-            FloatingText.Show(Pos + Vector3.up * (hpBarHeight + 0.2f), "STUNNED", new Color(1f, 0.95f, 0.5f), 0.9f);
+            var af = GetComponent<KediSovalye.PvP.ArenaFighter>();   // 3.12: arenadaki oyuncuya yazı yerine kontrol kaybı simgesi gösterilir
+            if (af == null || !af.isPlayer) FloatingText.Show(Pos + Vector3.up * (hpBarHeight + 0.2f), "STUNNED", new Color(1f, 0.95f, 0.5f), 0.9f);
         }
 
         public void Heal(float amount)

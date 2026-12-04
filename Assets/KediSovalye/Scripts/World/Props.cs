@@ -52,6 +52,23 @@ namespace KediSovalye
         }
 
         /// <summary>
+        /// Modeli verilen kutuya sığdırır (eşit olmayan ölçek): taban ortası 'center'da, yerel x/z genişlik/derinlik 'size'.x/z,
+        /// boy 'size'.y. Model yaw 0'da yerel +z'ye bakar sayılır. Döndürür: ölçeklenen kap düğümü (dosya yoksa null).
+        /// </summary>
+        public static Transform FitBox(string name, Transform parent, Vector3 center, float yaw, Vector3 size)
+        {
+            var box = new GameObject(name + "_kutu").transform;
+            box.SetParent(parent, true); box.position = center; box.rotation = Quaternion.identity;
+            var go = Fit(name, box, center, 0f, size.y);
+            if (go == null) { Object.Destroy(box.gameObject); return null; }
+            var b = BoundsOf(go);
+            go.transform.position += new Vector3(center.x - b.center.x, 0f, center.z - b.center.z);
+            box.localScale = new Vector3(size.x / Mathf.Max(0.01f, b.size.x), 1f, size.z / Mathf.Max(0.01f, b.size.z));
+            box.rotation = Quaternion.Euler(0, yaw, 0);
+            return box;
+        }
+
+        /// <summary>
         /// Ay Taşı modeli (Meshy hilal kristal): t'nin konumunda ORTALANMIŞ, içten mavi parlar, gölge düşürmez.
         /// Model yoksa false (çağıran eski koddan kristali çizer). Hale/ışık/kıvılcım çağırana kalır.
         /// </summary>

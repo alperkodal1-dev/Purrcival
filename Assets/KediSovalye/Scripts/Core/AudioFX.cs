@@ -77,10 +77,12 @@ namespace KediSovalye
         string baseTheme = "", playing = "";
         AudioSource musicB;           // Geçiş için ikinci kaynak
         float fade = 1f, combatHold, checkT;
-        static readonly HashSet<string> NoCombat = new HashSet<string> { "boss", "final", "title", "ending", "gameover", "farewell", "arena_trial", "arena_battle", "arena_war" };
+        static readonly HashSet<string> NoCombat = new HashSet<string> { "boss", "final", "title", "ending", "gameover", "farewell", "arena_trial", "arena_battle", "arena_war", "arena_drums" };
         /// <summary>Arena dövüş müzikleri (kullanıcı 3.12: "gerilimli ve davullu"): OpenGameArt CC0 — Epic Trial (Eldritch Grim),
         /// Massive Battle (Eldritch Grim), War Theme (Spring Spring). Atıf gerekmez.</summary>
-        public static readonly string[] ArenaThemes = { "arena_trial", "arena_battle", "arena_war" };
+        // Kullanıcı (3.12): "müzik çok kötü, sakin bir davul müziği olsun sadece, WoW'daki gibi" → yalnız davul döngüsü
+        // (Tools/audio/arena_drums.py ile sentezlendi: ağır savaş davulu, tomlar, yumuşak el davulu, salon yankısı)
+        public static readonly string[] ArenaThemes = { "arena_drums" };
 
         AudioClip Resolve(string theme)
         {

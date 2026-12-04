@@ -13,11 +13,13 @@ namespace KediSovalye
         Transform dragon;
         float nextFly = 4f;
 
-        public static void Build(Transform stage, Transform aldric)
+        public static void Build(Transform stage, Transform aldric, bool crystalStone = true)
         {
             var c = stage.position;
             var live = stage.gameObject.AddComponent<TitleLive>();
             var moon = KS.Hex("8fd0ff");
+            if (crystalStone)
+            {
             // Ay Taşı: iki koni (elmas), içten parlayan mavi, yavaşça döner ve süzülür
             live.crystal = KS.Node("AyTasiGiris", stage, new Vector3(0.75f, 3.0f, 1.6f));   // yerel konum: iki kahramanın arasında, başlarının üstünde (eskiden "c +" ile x≈4000e düşüyordu, hiç görünmüyordu)
             live.crystalBase = live.crystal.position;
@@ -32,6 +34,7 @@ namespace KediSovalye
             var l = new GameObject("tasIsigi").AddComponent<Light>();
             l.transform.SetParent(live.crystal, false);
             l.type = LightType.Point; l.color = moon; l.range = 8f; l.intensity = 2.2f; l.shadows = LightShadows.None;
+            }
             // Aldric'in ruh parıltısı (yükselen altın zerreler)
             if (aldric != null) Fx.Loop(aldric, new Vector3(0, 1.2f, 0), new Color(1f, 0.85f, 0.45f, 0.8f), 12, 0.35f, 0.07f, 1.8f, -0.4f, 0.6f, true);
             // Yerde sürünen sis + fazladan ateş böceği

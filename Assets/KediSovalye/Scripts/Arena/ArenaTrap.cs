@@ -48,9 +48,10 @@ namespace KediSovalye.PvP
         {
             if (f.tempestT > 0f) { FloatingText.Show(f.unit.Pos + Vector3.up * (f.unit.hpBarHeight + 0.2f), "Immune", Color.white, 0.8f); Destroy(gameObject); return; }
             if (f.unit.stealthed) f.BreakStealth(false);
+            f.MarkCC("trap");
             f.unit.Stun(Freeze);
             f.Root(Freeze);   // buz görseli
-            FloatingText.Show(f.unit.Pos + Vector3.up * (f.unit.hpBarHeight + 0.6f), "FREEZING TRAP!", Ice, 1.2f);
+            if (!f.isPlayer) FloatingText.Show(f.unit.Pos + Vector3.up * (f.unit.hpBarHeight + 0.6f), "FREEZING TRAP!", Ice, 1.2f);
             Fx.Shockwave(transform.position, Ice, 2.4f, 0.35f);
             ArenaFighter.Vfx("a_snowhit", f.unit.Pos + Vector3.up * 1f, 0.9f, 1.5f);
             Fx.Burst(f.unit.Pos + Vector3.up * 1f, Ice, 50, 3f, 0.3f, 0.8f, -0.2f, true, 0.6f);

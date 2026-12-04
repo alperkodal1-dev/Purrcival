@@ -33,12 +33,13 @@ namespace KediSovalye.PvP
             foreach (var c in All) if (Key(c) == k) return c;
             return Champion.Rogue;
         }
-        public static int MaxHp(Champion c) => c switch { Champion.Rogue => 2650, Champion.Warrior => 2600, Champion.Hunter => 2550, _ => 2350 };
+        // 3.12 TBC temposu: can %9 düştü, yetenek hasarı arttı (ArenaFighter.Burst*) — hata yapan çabuk ölür
+        public static int MaxHp(Champion c) => c switch { Champion.Rogue => 2400, Champion.Warrior => 2400, Champion.Hunter => 2320, _ => 2150 };
         public static string IconId(Champion c) => c switch { Champion.Rogue => "shadow", Champion.Warrior => "lion_cleave", Champion.Hunter => "attack", _ => "fire_nova" };
         public static Color IconColor(Champion c) => c switch { Champion.Rogue => KS.Hex("6fb0ff"), Champion.Warrior => KS.Hex("ffcf6b"), Champion.Hunter => KS.Hex("9be36b"), _ => KS.Hex("b77bff") };
         public static string DefaultWeapon(Champion c) => c switch
         {
-            Champion.Rogue => "Moonsteel Daggers", Champion.Warrior => "Lionheart", Champion.Hunter => "Gnasher's Blunderbuss", _ => "Scepter of the Rat King",
+            Champion.Rogue => "Crimson Wraithblades", Champion.Warrior => "Celestial Aegis", Champion.Hunter => "Gnasher's Abyssal Crossbow", _ => "Serpentwood Staff",
         };
         public static string WeaponType(Champion c) => c switch
         {
@@ -60,7 +61,8 @@ namespace KediSovalye.PvP
         public static readonly Dictionary<Champion, float> Power = new Dictionary<Champion, float>
         {
             // 5.12 (kullanıcı: "büyü ve saldırı güçleri eşit olsun"): ölçülen saniyedeki hasar (güçsüz) Rogue 18.6, Warrior 27.2, Hunter 18.3, Warlock 13.9 → hepsi ~18.5 (Warlock kendini iyileştirdiği için biraz altında)
-            [Champion.Rogue] = 0.99f, [Champion.Warrior] = 0.76f, [Champion.Hunter] = 1.01f, [Champion.Warlock] = 1.25f,
+            // 3.12 bot104: Warrior AI artık Onslaught/Shout kullanıyor → Hunter'ı 32-37 sn'de %55 canla yendi, Rogue'u 2:0 → Warrior 0.76→0.72, Hunter 1.01→1.08
+            [Champion.Rogue] = 0.99f, [Champion.Warrior] = 0.75f, [Champion.Hunter] = 1.04f, [Champion.Warlock] = 1.30f,   // bot108 raunt: Hunter 4-1, Warrior 1-4, Warlock 2-2, Rogue 2-2 → küçük düzeltme
         };
         public const string TuneKey = "arena_balance_v5";
         public static void LoadTune()
@@ -232,8 +234,8 @@ namespace KediSovalye.PvP
         float fearSafeT;
         public float wardT;                  // Bone Ward süresi (kalkan Unit.absorb'da)
         public float mightT;                 // Brute's Might kalan süre
-        public const float MightDur = 30f;
-        public const float MightBonus = 0.15f;   // +%15 hasar, 30 sn, her yerde
+        public const float MightDur = 20f;   // bot134: Brute yarışını kazanan (Hunter menzilden hep önde) 30 sn +%15 ile neredeyse tüm PvP'yi kazanıyordu
+        public const float MightBonus = 0.10f;   // +%10 hasar, 20 sn, her yerde
         public const float HunterRange = 28f, HunterMinRange = 3.5f, WarlockRange = 26f;
         Transform muzzle;
 
@@ -257,13 +259,13 @@ namespace KediSovalye.PvP
                 abilities = new[]
                 {
                     new ArenaAbility { id = "aimed", icon = "attack", key = "1", k1 = KeyCode.Alpha1, k2 = KeyCode.Q, name = "Aimed Shot", cost = 35, cooldown = 7f, color = KS.Hex("ffe08a"),
-                        desc = "1.4 s aim (stand still): 2.4x damage. Interrupted by stuns, fear and moving." },
-                    new ArenaAbility { id = "powder", icon = "fire_nova", key = "2", k1 = KeyCode.Alpha2, k2 = KeyCode.E, name = "Powder Shot", cost = 25, cooldown = 4f, color = KS.Hex("ff9a3c"),
-                        desc = "Instant black-powder blast: 1.4x damage. Usable while moving." },
+                        desc = "1.4 s aim (stand still): 2.45x damage. Interrupted by stuns, fear and moving." },
+                    new ArenaAbility { id = "powder", icon = "fire_nova", key = "2", k1 = KeyCode.Alpha2, k2 = KeyCode.E, name = "Powder Shot", cost = 25, cooldown = 5f, color = KS.Hex("ff9a3c"),
+                        desc = "Instant black-powder blast: 1.3x damage. Usable while moving." },
                     new ArenaAbility { id = "concussive", icon = "light", key = "3", k1 = KeyCode.Alpha3, k2 = KeyCode.R, name = "Concussive Shot", cost = 15, cooldown = 11f, color = KS.Hex("9fd6ff"),
                         desc = "Dazes the target: 50% slow for 4 s." },
-                    new ArenaAbility { id = "net", icon = "spin", key = "4", k1 = KeyCode.Alpha4, k2 = KeyCode.F, name = "Frost Net", cost = 20, cooldown = 18f, color = KS.Hex("8fe8ff"),
-                        desc = "Throw a freezing net at a target within 18 m: frozen in place for 3 s (it can still attack). Moon Step, Rat Burrow and Tempest break it." },
+                    new ArenaAbility { id = "net", icon = "spin", key = "4", k1 = KeyCode.Alpha4, k2 = KeyCode.F, name = "Frost Net", cost = 20, cooldown = 22f, color = KS.Hex("8fe8ff"),
+                        desc = "Throw a freezing net at a target within 18 m: frozen in place for 2.5 s (it can still attack). Moon Step, Rat Burrow and Tempest break it." },
                     new ArenaAbility { id = "disengage", icon = "dash", key = "5", k1 = KeyCode.Alpha5, k2 = KeyCode.LeftShift, name = "Rat Leap", cost = 0, cooldown = 12f, color = KS.Hex("c9e86b"),
                         desc = "Leap 10 m backwards out of melee and shake off slows." },
                     new ArenaAbility { id = "flare", icon = "ulti", key = "6", k1 = KeyCode.Alpha6, k2 = KeyCode.T, name = "Flare", cost = 10, cooldown = 20f, color = KS.Hex("ffd36b"),
@@ -278,20 +280,21 @@ namespace KediSovalye.PvP
                 u.attackRange = 2.2f; u.attackCooldown = 1.7f; u.hpBarHeight = 2.9f;
                 u.maxHp = ChampInfo.MaxHp(c); u.armor = 4; u.critChance = 0.1f; baseDamage = WarlockBaseDamage;
                 rig = Models.TryCustomPublic(go.transform, "Warlock_RatKing", 2.7f);
-                if (rig != null && rig.weapon != null) { Models.RatWeapon(rig.weapon, Models.RatKind.Kral); var fgw = rig.GetComponent<WeaponFingerGrip>(); if (fgw != null) { fgw.alignRod = true; fgw.scepter = true; } }
+                // 6.12: Meshy Serpentwood asa + Swain gibi asayla yürüyüş (StaffWalk); model yoksa eski kral asası
+                if (rig != null && rig.weapon != null && !StaffWalk.Build(rig, u.hpBarHeight)) { Models.RatWeapon(rig.weapon, Models.RatKind.Kral); var fgw = rig.GetComponent<WeaponFingerGrip>(); if (fgw != null) { fgw.alignRod = true; fgw.scepter = true; } }
                 resource = 100f;
                 abilities = new[]
                 {
                     new ArenaAbility { id = "bolt", icon = "fire_nova", key = "1", k1 = KeyCode.Alpha1, k2 = KeyCode.Q, name = "Shadow Bolt", cost = 12, cooldown = 0.5f, color = KS.Hex("b77bff"),
                         desc = "1.7 s cast (stand still): a bolt of shadow for 2.6x damage." },
                     new ArenaAbility { id = "rot", icon = "spin", key = "2", k1 = KeyCode.Alpha2, k2 = KeyCode.E, name = "Plague Rot", cost = 15, cooldown = 3f, color = KS.Hex("8ee06a"),
-                        desc = "Instant: the target rots for 2.4x damage over 8 s. Usable while moving." },
+                        desc = "Instant: the target rots for 2.9x damage over 8 s. Usable while moving." },
                     new ArenaAbility { id = "fear", icon = "shadow", key = "3", k1 = KeyCode.Alpha3, k2 = KeyCode.R, name = "Dread Squeak", cost = 20, cooldown = 22f, color = KS.Hex("d070ff"),
-                        desc = "1.2 s cast: the target flees in terror for 4 s. Direct damage breaks it (Plague Rot does not). Tempest is immune." },
+                        desc = "1.0 s cast: the target flees in terror for 4 s. Direct damage breaks it (Plague Rot does not). Tempest is immune." },
                     new ArenaAbility { id = "siphon", icon = "light", key = "4", k1 = KeyCode.Alpha4, k2 = KeyCode.F, name = "Siphon Life", cost = 20, cooldown = 12f, color = KS.Hex("ff5a7a"),
                         desc = "Channel 3 s: drains 3x0.9x damage, heals you for all of it and slows the target by 40%." },
                     new ArenaAbility { id = "ward", icon = "ulti", key = "5", k1 = KeyCode.Alpha5, k2 = KeyCode.C, name = "Bone Ward", cost = 25, cooldown = 30f, color = KS.Hex("e8e0ff"),
-                        desc = "A shield of bones absorbs 480 damage for 10 s." },
+                        desc = "A shield of bones absorbs 440 damage for 10 s." },
                     new ArenaAbility { id = "burrow", icon = "dash", key = "6", k1 = KeyCode.Alpha6, k2 = KeyCode.LeftShift, name = "Rat Burrow", cost = 10, cooldown = 18f, color = KS.Hex("9c7bff"),
                         desc = "Vanish into the ground and resurface 10 m behind you. Breaks roots and slows." },
                 };
@@ -307,6 +310,19 @@ namespace KediSovalye.PvP
         void BuildRifleInto(Transform socket)
         {
             var root = KS.Node("tufek", socket, Vector3.zero);
+            // Kullanıcı (6.12): "Gnasher'ın silahı bu olsun" — Meshy Cthulhu esintili arbalet. Blender'da yönlendirildi:
+            // orijin kabzada (sağ el), +Z atış yönü, yaylar yatay; kabzadan oka 1.085 birim (eski tüfeğin namlu ağzı ~1.19).
+            var xbow = Resources.Load<GameObject>("Props/GnasherCrossbow");
+            if (xbow != null)
+            {
+                var go = Object.Instantiate(xbow, root);
+                go.name = "arbalet";
+                go.transform.localPosition = Vector3.zero; go.transform.localRotation = Quaternion.identity; go.transform.localScale = Vector3.one * 0.8f;
+                Models.ApplyTextures(go, "GnasherCrossbow");
+                foreach (var r in go.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+                muzzle = KS.Node("namluAgzi", root, new Vector3(0, 0.05f, 0.88f));
+                return;
+            }
             var wood = Mat.Lit(KS.Hex("4a2e1a"), 0.05f, 0.35f);
             var iron = Mat.Lit(KS.Hex("2e2c30"), 0.85f, 0.55f);
             var brass = Mat.Lit(KS.Hex("c9a14a"), 0.9f, 0.7f, KS.Hex("2a1800"));
@@ -346,7 +362,7 @@ namespace KediSovalye.PvP
             }
             unit.Move(Vector3.zero, dt);
             unit.Face(t.Pos - unit.Pos, dt, 14f);
-            if (attackTimer > 0f || castingSpell || (IsHunter && d < HunterMinRange)) return;
+            if (!AutoAttackOn || attackTimer > 0f || castingSpell || (IsHunter && d < HunterMinRange)) return;
             if (Vector3.Angle(transform.forward.Flat(), (t.Pos - unit.Pos).Flat()) > 35f) return;
             attackTimer = unit.attackCooldown;
             MarkCombat();
@@ -363,8 +379,12 @@ namespace KediSovalye.PvP
             AudioFX.Play("crit", 0.55f, 0.15f);
             var mp = MuzzlePos;
             MuzzleFlash(mp, col);
-            Fx.Burst(mp, new Color(1f, 0.75f, 0.35f), 14, 4f, 0.18f, 0.18f, 0f, true, 0.05f);
-            Fx.Burst(mp, new Color(0.35f, 0.32f, 0.3f, 0.6f), 10, 1.2f, 0.4f, 0.8f, -0.3f, false, 0.15f);
+            bool xbow = muzzle != null && muzzle.parent != null && muzzle.parent.Find("arbalet") != null;
+            if (!xbow)
+            {
+                Fx.Burst(mp, new Color(1f, 0.75f, 0.35f), 14, 4f, 0.18f, 0.18f, 0f, true, 0.05f);
+                Fx.Burst(mp, new Color(0.35f, 0.32f, 0.3f, 0.6f), 10, 1.2f, 0.4f, 0.8f, -0.3f, false, 0.15f);
+            }
             ArenaProjectile.Fire(mp, t, speed, col, 0.16f, () =>
             {
                 if (t == null || t.Dead) return;
@@ -395,6 +415,13 @@ namespace KediSovalye.PvP
         {
             unit.rig?.GetComponent<RifleGrip>()?.Kick(1f);
             var dir = muzzle != null ? muzzle.forward : transform.forward;
+            // Arbalet (6.12): barut alevi/dumanı yok — kiriş şaklaması: uçta kısa camgöbeği kıvılcım
+            if (muzzle != null && muzzle.parent != null && muzzle.parent.Find("arbalet") != null)
+            {
+                Fx.Burst(mp, Color.Lerp(tint, KS.Hex("7fffe0"), 0.6f), 10, 2.2f, 0.12f, 0.16f, 0f, true, 0.04f);
+                if (isPlayer) CameraRig.I?.Shake(0.025f, 0.05f);
+                return;
+            }
             var fl = new GameObject("namluAlevi").transform;
             fl.position = mp; fl.rotation = Quaternion.LookRotation(dir);
             var hot = Mat.FxAdd(new Color(1f, 0.85f, 0.45f, 1f));
@@ -415,7 +442,11 @@ namespace KediSovalye.PvP
         /// <summary>Sabit dururken süre dolunca büyü çıkar. Hareket, sersemletme, korku, Ay Tozu keser (WoW).</summary>
         IEnumerator CastTime(string name, float dur, Unit t, string anim, System.Action done)
         {
+            // WoW Mind-numbing Poison: Rogue'un Moonshade Venom'u üzerindeyken büyü süresi %25 uzar
+            // (bot143: Warlock–Rogue 2:0/1:2/%64 — Rogue büyücüye karşı baskı kuramıyordu)
+            if (poisonT > 0f) dur *= 1.25f;
             castingSpell = true; castLabel = name;
+            if (ArenaBot.Enabled && IsHunter) ArenaBot.Ext($"CAST {champ} {name} d={(t != null ? KS.FlatDist(unit.Pos, t.Pos) : 0f):0.0} res={resource:0}");
             unit.BeginCast(name, dur, true);
             if (anim == "Cast") unit.rig?.Play("cast", dur + 0.2f); else unit.rig?.Play(anim, dur + 0.2f);
             var glow = Fx.Loop(unit.rig != null && unit.rig.weapon != null ? unit.rig.weapon : transform, Vector3.up * 0.4f, IsWarlock ? KS.Hex("b77bff") : KS.Hex("ffe08a"), 30, 0.4f, 0.15f, 0.5f, -0.2f, 0.2f, true);
@@ -432,6 +463,7 @@ namespace KediSovalye.PvP
             if (glow) { glow.Stop(); Destroy(glow.gameObject, 1f); }
             if (!ok)
             {
+                if (ArenaBot.Enabled) ArenaBot.Ext($"CASTFAIL {champ} {name} t={time:0.0}/{dur:0.0} stun={unit.stunTime > 0f} fear={fearT > 0f} intr={unit.castInterrupted} wd={wantDir.sqrMagnitude > 0.01f} mt={moveTarget.HasValue} dead={(t == null || t.Dead)} brain={(brain != null ? brain.state : "-")}");
                 if (!unit.Dead) FloatingText.Show(unit.Pos + Vector3.up * (unit.hpBarHeight + 0.3f), "Interrupted", new Color(1f, 0.55f, 0.4f), 0.85f);
                 if (unit.rig != null) unit.rig.action = "";
                 yield break;
@@ -478,7 +510,7 @@ namespace KediSovalye.PvP
                     var t = SpellTarget(HunterRange); if (t == null) return false;
                     if (KS.FlatDist(unit.Pos, t.Pos) < HunterMinRange) { Deny("Too close"); return false; }
                     Pay(a); MarkCombat();
-                    StartCoroutine(CastTime("Aimed Shot", 1.4f, t, "attack", () => { FireShot(t, 2.4f, "aimed", KS.Hex("fff0a0"), 95f); CameraRig.I?.Shake(0.08f, 0.1f); }));
+                    StartCoroutine(CastTime("Aimed Shot", 1.4f, t, "attack", () => { FireShot(t, 2.45f, "aimed", KS.Hex("fff0a0"), 95f); CameraRig.I?.Shake(0.08f, 0.1f); }));
                     return true;
                 }
                 case "powder":
@@ -486,7 +518,7 @@ namespace KediSovalye.PvP
                     var t = SpellTarget(HunterRange); if (t == null) return false;
                     if (KS.FlatDist(unit.Pos, t.Pos) < HunterMinRange) { Deny("Too close"); return false; }
                     Pay(a); MarkCombat(); unit.FaceInstant(t.Pos - unit.Pos);
-                    FireShot(t, 1.4f, "powder", KS.Hex("ff9a3c"), 80f);
+                    FireShot(t, 1.3f, "powder", KS.Hex("ff9a3c"), 80f);   // bot132: Hunter tüm eşleşmelerde önde, Powder raunt başına ~800 → 1.4x/4 sn → 1.3x/5 sn
                     Fx.Burst(MuzzlePos, new Color(1f, 0.5f, 0.15f), 30, 5f, 0.25f, 0.25f, 0f, true, 0.1f);
                     return true;
                 }
@@ -516,7 +548,7 @@ namespace KediSovalye.PvP
                     {
                         if (tf == null || tf.unit.Dead) return;
                         if (tf.tempestT > 0f) { FloatingText.Show(t.Pos + Vector3.up * (t.hpBarHeight + 0.2f), "Immune", Color.white, 0.8f); return; }
-                        tf.Root(3f);
+                        tf.MarkCC("net"); tf.Root(2.5f);   // bot131: Warrior–Hunter 1:4 → kök 3→2.5 sn, bekleme 18→22 sn
                         Vfx("a_snowhit", t.Pos + Vector3.up * 1f, 0.7f, 1.4f);   // Hovl buz isabeti
                     });
                     return true;
@@ -557,7 +589,7 @@ namespace KediSovalye.PvP
                         ArenaProjectile.Fire(HandPos, t, 22f, g, 0.25f, () =>
                         {
                             if (tf == null || tf.unit.Dead) return;
-                            tf.ApplyRot(unit, unit.damage * 2.4f / 8f, 8f);
+                            tf.ApplyRot(unit, unit.damage * 2.9f / 8f, 8f);
                             Fx.Burst(t.Pos + Vector3.up * 1f, g, 24, 1.6f, 0.3f, 0.8f, -0.2f);
                             Vfx("a_greenhit", t.Pos + Vector3.up * 1f, 0.6f, 1.3f);   // Hovl zehir isabeti
                         });
@@ -569,11 +601,11 @@ namespace KediSovalye.PvP
                     var t = SpellTarget(20f); if (t == null) return false;
                     Pay(a); MarkCombat();
                     var tf = t.GetComponent<ArenaFighter>();
-                    StartCoroutine(CastTime("Dread Squeak", 1.2f, t, "Cast", () =>
+                    StartCoroutine(CastTime("Dread Squeak", 1.0f, t, "Cast", () =>
                     {
                         if (tf == null || tf.unit.Dead) return;
                         if (tf.tempestT > 0f) { FloatingText.Show(t.Pos + Vector3.up * (t.hpBarHeight + 0.2f), "Immune", Color.white, 0.8f); return; }
-                        tf.Fear(unit.Pos, 4f);
+                        tf.MarkCC("fear"); tf.Fear(unit.Pos, 4f);
                         Vfx("g_Debuff", t.Pos, 0.6f, 1.8f);
                         AudioFX.Play("roar", 0.5f, 0.3f);
                     }));
@@ -589,7 +621,7 @@ namespace KediSovalye.PvP
                 case "ward":
                 {
                     Pay(a);
-                    unit.absorb = 480f; wardT = 10f;
+                    unit.absorb = 440f; wardT = 10f;
                     unit.rig?.Play("interact", 0.9f);
                     ShowWardBubble();
                     var w = KS.Hex("e8e0ff");
@@ -643,8 +675,8 @@ namespace KediSovalye.PvP
                     float before = t.hp;
                     Strike(t, 0.9f, false, false, "siphon");
                     float got = Mathf.Max(0f, before - t.hp);
-                    unit.hp = Mathf.Min(unit.maxHp, unit.hp + got);
-                    FloatingText.Show(unit.Pos + Vector3.up * (unit.hpBarHeight + 0.1f), "+" + Mathf.RoundToInt(got), new Color(0.4f, 1f, 0.5f), 0.8f);
+                    unit.hp = Mathf.Min(unit.maxHp, unit.hp + got * HealMul);
+                    FloatingText.Show(unit.Pos + Vector3.up * (unit.hpBarHeight + 0.1f), "+" + Mathf.RoundToInt(got * HealMul), new Color(0.4f, 1f, 0.5f), 0.8f);
                 }
                 yield return null;
             }
@@ -726,7 +758,7 @@ namespace KediSovalye.PvP
         {
             if (tempestT > 0f || unit.Dead) return;
             rootT = dur;
-            FloatingText.Show(unit.Pos + Vector3.up * (unit.hpBarHeight + 0.3f), "Frozen", KS.Hex("8fe8ff"), 1f);
+            if (!isPlayer) FloatingText.Show(unit.Pos + Vector3.up * (unit.hpBarHeight + 0.3f), "Frozen", KS.Hex("8fe8ff"), 1f);
             var ice = KS.Hex("8fe8ff");
             Fx.Burst(unit.Pos + Vector3.up * 0.4f, ice, 40, 2f, 0.3f, 0.8f, -0.3f, true, 0.6f);
             StartCoroutine(RootVisual(dur));
@@ -944,14 +976,56 @@ namespace KediSovalye.PvP
             {
                 float r = Mathf.Max(1.1f, unit.hpBarHeight * 0.45f);
                 wardBubble = KS.Node("BoneWard", transform, Vector3.up * r * 0.95f);
-                wardMat = Mat.FxAdd(new Color(0.75f, 0.6f, 1f, 0.22f));
-                KS.Part(wardBubble, KS.Sphere, wardMat, Vector3.zero, Vector3.one * r * 2f, shadows: false);
+                // bot113: düz saydam küre ekranda yassı mor disk gibiydi → kameraya dönük "baloncuk" (kenarı parlak, ortası saydam,
+                // sol üstte cam parıltısı): her açıdan WoW Power Word: Shield gibi küre görünür
+                wardMat = Mat.FxAdd(new Color(0.75f, 0.6f, 1f, 0.9f), BubbleTex());
+                KS.Part(wardBubble, KS.Quad, wardMat, Vector3.zero, Vector3.one * r * 2.1f, shadows: false);
                 wardRingMat = Mat.FxAdd(new Color(0.95f, 0.88f, 1f, 0.8f));
                 // Arena42 bot: üç halka + paket "shield" efekti ikinci, iç içe bir küre gibi görünüyordu → tek küre
             }
             wardBubble.gameObject.SetActive(true);
             wardShown = 1f;
+            ArenaBot.RequestShot("boneward_" + (isPlayer ? "oyuncu" : "rakip"));
+            if (ArenaBot.Enabled) StartCoroutine(WardDiag());
             Fx.Burst(unit.Pos + Vector3.up * 1.2f, KS.Hex("cdb8ff"), 24, 2f, 0.25f, 0.5f, -0.2f, true, 0.4f);
+        }
+        System.Collections.IEnumerator WardDiag()
+        {
+            yield return new WaitForSeconds(0.25f);
+            if (wardBubble == null) yield break;
+            var r = wardBubble.GetComponentInChildren<MeshRenderer>(true);
+            var cam = Camera.main;
+            ArenaBot.Ext($"WARD {champ} active={wardBubble.gameObject.activeInHierarchy} absorb={unit.absorb:0} r={(r != null ? r.enabled.ToString() : "null")} vis={(r != null && r.isVisible)} layer={(r != null ? r.gameObject.layer : -1)} " +
+                $"camMask={(cam != null ? (cam.cullingMask & (1 << (r != null ? r.gameObject.layer : 0))) != 0 : false)} b={(r != null ? r.bounds.size.ToString() : "-")} sh={(r != null && r.sharedMaterial != null ? r.sharedMaterial.shader.name : "-")} " +
+                $"tint={(wardMat != null && wardMat.HasProperty("_TintColor") ? wardMat.GetColor("_TintColor").ToString() : "-")} tex={(wardMat != null && wardMat.mainTexture != null ? wardMat.mainTexture.name : "-")} shadow={(r != null ? r.shadowCastingMode.ToString() : "-")}");
+        }
+        static Texture2D bubbleTex;
+        static Texture2D BubbleTex()
+        {
+            if (bubbleTex != null) return bubbleTex;
+            const int N = 256;
+            var t = new Texture2D(N, N, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = "wardBubble" };
+            var px = new Color32[N * N];
+            for (int y = 0; y < N; y++)
+                for (int x = 0; x < N; x++)
+                {
+                    float u = (x + 0.5f) / N * 2f - 1f, v = (y + 0.5f) / N * 2f - 1f, rr = Mathf.Sqrt(u * u + v * v);
+                    float a = 0f;
+                    if (rr < 1f)
+                    {
+                        // Not: Mathf.SmoothStep(a,b,t) GLSL smoothstep DEĞİL (a..b arası değer döndürür) → kendi eğrimiz
+                        float edge = Mathf.Clamp01((rr - 0.93f) / 0.07f); edge = edge * edge * (3f - 2f * edge);
+                        float rim = Mathf.Pow(rr, 5f) * (1f - edge);                                       // kenar (fresnel benzeri)
+                        float body = 0.07f + 0.05f * Mathf.Sin(rr * 18f) * rr;                            // hafif iç dalga
+                        float hx = u + 0.38f, hy = v - 0.42f;
+                        float spot = Mathf.Clamp01(1f - Mathf.Sqrt(hx * hx * 1.6f + hy * hy * 3.2f) / 0.34f); // cam parıltısı
+                        a = Mathf.Clamp01(rim * 1.25f + body + spot * spot * 0.8f);
+                    }
+                    byte b8 = (byte)(a * 255f);
+                    px[y * N + x] = new Color32(b8, b8, b8, b8);
+                }
+            t.SetPixels32(px); t.Apply(false, true);
+            return bubbleTex = t;
         }
         void UpdateWardBubble(float dt)
         {
@@ -966,12 +1040,13 @@ namespace KediSovalye.PvP
                 }
                 return;
             }
-            float frac = Mathf.Clamp01(unit.absorb / 480f);
+            float frac = Mathf.Clamp01(unit.absorb / 440f);
             wardShown = Mathf.MoveTowards(wardShown, frac, dt * 2f);
             float pulse = 0.85f + 0.15f * Mathf.Sin(Time.time * 4f);
-            if (wardMat) wardMat.color = new Color(0.75f, 0.6f, 1f, (0.08f + 0.16f * wardShown) * pulse);
+            if (wardMat) { var wc = new Color(0.78f, 0.62f, 1f, (0.45f + 0.5f * wardShown) * pulse); wardMat.color = wc; wardMat.SetColor("_TintColor", wc * 0.5f); wardMat.SetColor("_BaseColor", wc); }
             if (wardRingMat) wardRingMat.color = new Color(0.95f, 0.88f, 1f, 0.25f + 0.55f * wardShown);
-            wardBubble.Rotate(20f * dt, 50f * dt, 0f, Space.Self);
+            var wcam = Camera.main;
+            if (wcam != null) wardBubble.rotation = Quaternion.LookRotation(wardBubble.position - wcam.transform.position, wcam.transform.up);
         }
 
         /// <summary>Her kare: kök, korku, Bone Ward, Plague Rot, Brute's Might süresi.</summary>

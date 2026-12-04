@@ -3,6 +3,26 @@ using UnityEngine;
 
 namespace KediSovalye
 {
+    /// <summary>3.12 performans: RenderTexture'a çizen kameralar yalnız RT ekranda (etkin bir RawImage'da) görünürken çalışsın.
+    /// Ekrandaki RawImage'lar 0.2 sn'de bir taranır (tek tarama bütün sorgulara yeter).</summary>
+    public static class RtVisibility
+    {
+        static readonly HashSet<Texture> used = new HashSet<Texture>();
+        static float nextScan = -1f;
+        public static bool Shown(Texture t)
+        {
+            if (t == null) return false;
+            if (Time.unscaledTime >= nextScan)
+            {
+                nextScan = Time.unscaledTime + 0.2f;
+                used.Clear();
+                foreach (var raw in Object.FindObjectsByType<UnityEngine.UI.RawImage>(FindObjectsSortMode.None))
+                    if (raw.texture != null && raw.isActiveAndEnabled && raw.canvas != null && raw.canvas.isActiveAndEnabled) used.Add(raw.texture);
+            }
+            return used.Contains(t);
+        }
+    }
+
     /// <summary>
     /// Oyun alanından uzakta küçük bir "stüdyo": konuşan karakterlerin canlı 3D portrelerini RenderTexture'a çizer
     /// (Warcraft 3'teki hareketli portreler gibi).
@@ -18,7 +38,15 @@ namespace KediSovalye
         Transform heroSlot;
         Camera heroCam;
         bool heroIsAldric;
+        /// <summary>RenderTexture → onu çizen kamera. 3.12 performans: 12 kamera (her biri SSAO + derinlik geçişiyle) arenada da
+        /// her kare çiziliyordu; artık yalnız RT'si ekranda bir RawImage'da görünen kameralar açık (RtVisibility).</summary>
+        readonly Dictionary<RenderTexture, Camera> camOf = new Dictionary<RenderTexture, Camera>();
         static readonly Vector3 Origin = new Vector3(-3000, 0, 0);
+
+        void LateUpdate()
+        {
+            foreach (var kv in camOf) if (kv.Value != null) kv.Value.enabled = RtVisibility.Shown(kv.Key);
+        }
 
         public static void Create()
         {
@@ -50,6 +78,7 @@ namespace KediSovalye
             fullCam.backgroundColor = new Color(0, 0, 0, 0);
             fullCam.fieldOfView = 24f; fullCam.nearClipPlane = 0.1f; fullCam.farClipPlane = 30f;
             fullCam.targetTexture = heroFullRT; fullCam.depth = -10;
+            camOf[heroFullRT] = fullCam;
             BuildHero();
             string[] ids = { "hero", "elder", "king", "aldric", "rat", "nyxmaw", "gnasher", "guardian", "shadewing", "bromgar" };
             for (int i = 0; i < ids.Length; i++)
@@ -60,6 +89,8 @@ namespace KediSovalye
                 slots[ids[i]] = slot;
                 BuildSpeaker(ids[i], slot);
             }
+            // İlk görüntü: kameralar kapalı başlar, RT'ler boş kalmasın diye her biri bir kez çizilir
+            foreach (var kv in camOf) if (kv.Value != null) kv.Value.Render();
         }
 
         static RenderTexture MakeRT() => new RenderTexture(256, 256, 16) { name = "Portre", antiAliasing = 2 };
@@ -79,6 +110,8 @@ namespace KediSovalye
             cam.nearClipPlane = 0.1f; cam.farClipPlane = 30f;
             cam.targetTexture = rt;
             cam.depth = -10;
+            camOf[rt] = cam;
+            cam.enabled = false;
             return slot;
         }
 

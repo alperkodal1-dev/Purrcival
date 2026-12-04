@@ -56,7 +56,12 @@ namespace KediSovalye
         {
             // Görünüm her zaman mor parlayan kavisli hançer (Models/Sword_dagger; kullanıcı 3.12: yeşil yerine mor, doku tonu da mor);
             // hasar/özellik kuşanılan kılıçtan gelir
-            var d = Resources.Load<GameObject>("Models/Sword_dagger") != null
+            // Kullanıcı (6.12): "kedinin kullandığı silah bu olsun" — Meshy Crimson Wraithblade (kara bıçak, kızıl duman şeritleri).
+            // Blender'da dikleştirildi (uç aşağıda, kabza yukarıda; Sword_dagger düzeni); kabza ortası tepeden %15.5'te.
+            var d = Resources.Load<GameObject>("Models/Sword_wraith") != null
+                ? new SwordDef { id = "wraith", name = equipped.name, rarity = equipped.rarity, bladeColor = KS.Hex("2a1418"), glow = KS.Hex("ff2a3a") * 1.1f,
+                                 guardColor = KS.Hex("1a1a1a"), bladeLength = 1.0f, bladeWidth = 0.09f, modelGripFrac = 0.155f, modelHiltLength = 0.35f, flame = new Color(1f, 0.15f, 0.2f, 0.12f) }
+                : Resources.Load<GameObject>("Models/Sword_dagger") != null
                 ? new SwordDef { id = "dagger", name = equipped.name, rarity = equipped.rarity, bladeColor = KS.Hex("d6a8ff"), glow = KS.Hex("a15cff") * 1.25f,
                                  guardColor = KS.Hex("2a2a22"), bladeLength = 1.05f, bladeWidth = 0.09f, flame = new Color(0.66f, 0.38f, 1f, 0.18f) }   // alev hafif: bıçak işlemesi ve kabza görünsün
                 : equipped;
@@ -306,7 +311,7 @@ namespace KediSovalye
                     if (custom.weapon != null && !o.elder) { CatDaggers(custom, parent, Items.Get(o.swordId), rogue); var fg = custom.GetComponent<WeaponFingerGrip>(); if (fg != null) fg.left = true; }
                     if (custom.weapon != null && o.elder) NpcWeapon(custom.weapon, "Elder");
                     // Kullanıcı (2.12 gece): "çok garip yürüyor" → kedi Mixamo'da riglendi, klipler doğal; koddan çömelme/eğilme/kol açma kapalı
-                    if (rogue) { custom.gaitScale = 0f; custom.strideMul = 1.0f; custom.runRef = 5.39f; custom.backRef = 2.04f; custom.sneakRef = 2.82f; custom.strafeRef = 3.6f; }   // 5.12: adım eşitleme hikâyede de (kayma yok)
+                    if (rogue) { custom.gaitScale = 0f; custom.strideMul = 1.0f; custom.runRef = 5.75f; custom.backRef = 2.1f; custom.sneakRef = 2.82f; custom.strafeRef = 2.0f; }   // 5.12: adım eşitleme hikâyede de (kayma yok)
                     if (!o.elder && !rogue) custom.gameObject.AddComponent<CapeStrip>();   // eski chibi kedi: mavi pelerin üçgenleri silinir (yeni modelde pelerin yok)
                     return custom;
                 }
@@ -482,6 +487,13 @@ namespace KediSovalye
         public static SwordDef AldricWeapon => !string.IsNullOrEmpty(SaveSystem.Data.aldricSword) && Items.Swords.ContainsKey(SaveSystem.Data.aldricSword) ? Items.Get(SaveSystem.Data.aldricSword) : AldricSword;
         public const float CatBackGap = 0.25f;      // kedinin sırt hançeri ile sırt arası (m)
         public const float AldricCapeGap = 0.24f;   // sırt soketi ile pelerin arası (m)
+        /// <summary>Kullanıcı (6.12): arenada Aldric'in kılıcı Meshy Celestial Aegis Blade (gümüş ağız, altın-mavi taşlı balçak).
+        /// Blender'da uç aşağı, taban y=0'a getirildi; kabza ortası pommel ucundan %10.5'te. Hikâye modunun lav kılıcı değişmez.</summary>
+        public static SwordDef ArenaAegis => new SwordDef { id = "aegis", name = "Celestial Aegis", bladeColor = KS.Hex("e8eef8"), glow = KS.Hex("9fd8ff") * 1.1f, guardColor = Pal.Gold,
+            bladeLength = 1.6f, modelGripFrac = 0.105f, modelHiltLength = 0.32f, flame = new Color(0.6f, 0.85f, 1f, 0.1f) };
+        /// <summary>Kullanıcı (6.12): satın alınan efsanevi (Wrathful Gladiator's Moonbrand) = Meshy Dawnbound Blade.</summary>
+        public static SwordDef ArenaDawnbound => new SwordDef { id = "dawnbound", name = "Wrathful Gladiator's Dawnbound", rarity = Rarity.Efsanevi, bladeColor = KS.Hex("f2d9a0"), glow = KS.Hex("ffd36b") * 1.3f, guardColor = KS.Hex("2a2420"),
+            bladeLength = 1.6f, modelGripFrac = 0.15f, modelHiltLength = 0.32f, flame = new Color(1f, 0.8f, 0.4f, 0.14f) };
         public const float AldricSwordScale = 1.15f;   // Aldric'in boyuna göre (1.55 fazla iriydi, garip tutuyordu)
         // Kullanıcı (3.12): Aldric'in kılıcı Tripo lav kılıcı (Resources/Models/Sword_aldric.glb). Modelde ağız boyun ~%50'si, balçak iri →
         // toplam boy büyütüldü (1.67 → 1.92 m model, ×1.15), alev yalnız ağız boyunca.

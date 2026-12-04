@@ -75,6 +75,7 @@ namespace KediSovalye
             // Diz çökmüş: Kneel klibi. Ayakta (giriş ekranı, köprü): bekleme klibi + nöbet duruşu (kılıç önünde yere saplı, eller topuzda).
             // Kullanıcı (2.12 gece): kılıcı sırta takma klibinde el ters duruyordu → giriş ekranında da topuzdan tutan duruş.
             if (kneel) TitleClip.Play(this, anim, "kneel", "Assets/KediSovalye/Resources/Models/Aldric.fbx", out graph, loop: true);
+            // Kullanıcı (3.12, örnek görselle): nöbet duruşu — kılıç önünde ucu yerde, iki el sapta üst üste, eldiven sapı sarar.
             else sentinel = gameObject.AddComponent<SentinelPose>();
             yield return null; yield return null;   // poz otursun
 
@@ -164,6 +165,14 @@ namespace KediSovalye
                 var anim = rig != null ? rig.animator : GetComponentInChildren<Animator>();
                 if (graph.IsValid()) graph.Destroy();
                 TitleClip.Play(this, anim, "titleraise", "Assets/KediSovalye/Resources/Models/Aldric.fbx", out graph, loop: false);
+                AudioFX.Play("swing", 0.8f, 0);
+            }
+            else
+            {
+                // Ayakta (3.12): Story Mode'a basınca sırtından büyük kılıcını çeker (Mixamo "Draw A Great Sword 1", ağır çekim)
+                var anim = rig != null ? rig.animator : GetComponentInChildren<Animator>();
+                if (graph.IsValid()) graph.Destroy();
+                TitleClip.Play(this, anim, "titleshow", "Assets/KediSovalye/Resources/Models/Aldric.fbx", out graph, loop: false, speed: 0.45f);
                 AudioFX.Play("swing", 0.8f, 0);
             }
             var blade = planted != null ? planted : rig != null ? rig.weapon : null;
@@ -279,8 +288,14 @@ namespace KediSovalye
     [DefaultExecutionOrder(150)]
     public class SentinelPose : MonoBehaviour
     {
+        /// <summary>
+        /// Kullanıcı (3.12, örnek: zırhlı şövalye iki elle sapı kavramış, kılıç önünde ucu yerde): eskiden iki bilek topuzda yan yana
+        /// IK ile çekiliyordu (kambur, el kabzanın içinde). Artık: kılıç gövdenin önünde dik; sağ el üstte, sol el hemen altında,
+        /// boğumlar öne bakar, avuçlar gövdeye dönük, parmaklar (eldiven) sapı sarar. El ekseni iskeletin T-pozundan (BindFrame).
+        /// </summary>
         public float height = 3f;
-        Rig rig; Transform planted, lU, lF, lH, rU, rF, rH; Vector3 pommel;
+        Rig rig; Transform planted, lU, lF, lH, rU, rF, rH; Vector3 pommel; float hl = 0.1f, gap;
+        WeaponFingerGrip.Hand hr, hlft;
         IEnumerator Start()
         {
             rig = GetComponent<Rig>();
@@ -288,27 +303,53 @@ namespace KediSovalye
             yield return null; yield return null;
             Transform F(string n) => Models.FindDeep(transform, "mixamorig:" + n);
             lU = F("LeftArm"); lF = F("LeftForeArm"); lH = F("LeftHand"); rU = F("RightArm"); rF = F("RightForeArm"); rH = F("RightHand");
+            var fg = GetComponent<WeaponFingerGrip>() ?? gameObject.AddComponent<WeaponFingerGrip>();
+            hr = fg.BuildHand("Right"); hlft = fg.BuildHand("Left");
+            if (hr != null && WeaponFingerGrip.GripFrame(hr, out _, out _, out _, out var hlen)) hl = hlen;
             float sole = float.MaxValue;
             foreach (var t in GetComponentsInChildren<Transform>()) if (t.name.Contains("Foot") || t.name.Contains("Toe")) sole = Mathf.Min(sole, t.position.y);
             if (sole == float.MaxValue) sole = transform.position.y;
-            // Topuz bel hizasında, gövdenin önünde; kılıç dik, ucu ayak tabanında
-            pommel = transform.position + transform.forward * (0.17f * height) + Vector3.up * (0.43f * height);
+            // Topuz göbek hizasında, gövdenin biraz önünde; kılıç dik, ucu ayak tabanında
+            pommel = transform.position + transform.forward * (0.2f * height) + Vector3.up * (0.47f * height);
             var sd = Models.AldricSword; sd.glow *= 0.3f;
             float s = Mathf.Max(0.2f, (pommel.y - sole) / (0.13f + sd.bladeLength + sd.modelHiltLength));
-            var grip = pommel - Vector3.up * (sd.modelHiltLength * 0.6f * s);
+            float hilt = sd.modelHiltLength * s;
+            gap = Mathf.Min(hl * 1.05f, hilt * 0.42f);
+            var grip = pommel - Vector3.up * (hilt * 0.6f);
             planted = new GameObject("NobetKilici").transform;
             planted.SetParent(transform, false);
             planted.SetPositionAndRotation(grip, Quaternion.LookRotation(transform.forward, Vector3.down));   // ağız aşağı
             Models.BuildSword(planted, sd, s);
             Fx.Burst(new Vector3(grip.x, sole + 0.05f, grip.z), new Color(1f, 0.85f, 0.45f), 18, 2f, 0.2f, 0.5f, -0.3f, true, 0.3f);
         }
+
         void LateUpdate()
         {
             if (planted == null || lH == null || rH == null) return;
-            var side = transform.right * (0.035f * height);
-            IK.TwoBone(lU, lF, lH, pommel - side, -transform.right - transform.up * 0.5f);
-            IK.TwoBone(rU, rF, rH, pommel + side, transform.right - transform.up * 0.5f);
+            var up = Vector3.up; var fw = transform.forward; var rt = transform.right;
+            var topG = pommel - up * (hl * 0.5f);      // sağ el: topuzun hemen altı
+            var lowG = topG - up * gap;                 // sol el: altında
+            Place(rU, rF, rH, hr, topG, -rt, rt);
+            Place(lU, lF, lH, hlft, lowG, rt, -rt);
         }
+
+        /// <summary>Eli sapa yerleştir: parmaklar karşı yana (sapı önden sarar), işaret parmağı yukarı, avuç gövdeye; bilek IK ile.</summary>
+        void Place(Transform u, Transform f, Transform h, WeaponFingerGrip.Hand hand, Vector3 grip, Vector3 fdir, Vector3 elbowOut)
+        {
+            var fw = transform.forward; var up = Vector3.up;
+            var palmN = -fw;   // avuçtan sapa: gövdeye doğru
+            fdir = (fdir + fw * -0.15f).normalized;
+            var wrist = grip - fdir * (hl * 0.86f) - palmN * (hl * 0.30f);
+            IK.TwoBone(u, f, h, wrist, elbowOut - up * 0.6f);
+            if (hand != null && hand.hasBind)
+            {
+                var A = Quaternion.LookRotation(hand.lF, hand.lLat);
+                var B = Quaternion.LookRotation(fdir, up);
+                h.rotation = B * Quaternion.Inverse(A);
+                if (hand.fingers.Length > 0) foreach (var fc in hand.fingers) WeaponFingerGrip.Bend(fc, palmN, 1.15f);
+            }
+        }
+
         void OnDestroy()
         {
             if (planted != null) Destroy(planted.gameObject);

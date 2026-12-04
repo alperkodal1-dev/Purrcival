@@ -27,9 +27,15 @@ namespace KediSovalye.PvP
             else if (c == Champion.Warlock)
             {
                 rig = Models.TryCustomPublic(holder, "Warlock_RatKing", 2.7f);
-                if (rig != null && rig.weapon != null) { Models.RatWeapon(rig.weapon, Models.RatKind.Kral); var fgw = rig.GetComponent<WeaponFingerGrip>(); if (fgw != null) { fgw.alignRod = true; fgw.scepter = true; } }
+                if (rig != null && rig.weapon != null && !StaffWalk.Build(rig, 2.7f)) { Models.RatWeapon(rig.weapon, Models.RatKind.Kral); var fgw = rig.GetComponent<WeaponFingerGrip>(); if (fgw != null) { fgw.alignRod = true; fgw.scepter = true; } }
             }
-            else { rig = rogue ? Models.CatKnight(holder, new Models.CatOpts { swordId = "patikoy" }) : Models.Arslan(holder); WeaponFingerGrip.EnableAlign(rig); }
+            else
+            {
+                rig = rogue ? Models.CatKnight(holder, new Models.CatOpts { swordId = "patikoy" }) : Models.Arslan(holder);
+                // oyundaki gibi: Aldric'in varsayılan kılıcı Celestial Aegis (6.12)
+                if (!rogue && rig != null && rig.weapon != null && Resources.Load<GameObject>("Models/Sword_aegis") != null) Models.BuildSword(rig.weapon, Models.ArenaAegis, Models.AldricSwordScale);
+                WeaponFingerGrip.EnableAlign(rig);
+            }
             if (rig != null && !ChampInfo.Ranged(c)) rig.SetSheathed(false, true);
             if (rig != null) ArenaFighter.ApplyWeaponVisual(rig, rogue, weapon);
             return rig;
@@ -168,6 +174,7 @@ namespace KediSovalye.PvP
 
         void Update()
         {
+            if (cam != null) cam.enabled = RtVisibility.Shown(rt);   // 3.12 performans: ekranda değilse çizme
             if (holder != null) holder.localRotation = Quaternion.Slerp(holder.localRotation, Quaternion.Euler(0f, yaw, 0f), 1f - Mathf.Exp(-Time.unscaledDeltaTime * 14f));
             // Sonradan eklenen parçacıklar (silah parıltısı) da önizleme katmanında kalsın
             if (Time.frameCount % 30 == 0)

@@ -26,6 +26,9 @@ namespace KediSovalye
             Champion.Hunter => ("Hunter_Gnasher", new[] { "titleshow", "attack2", "attack" }),
             _ => ("Warlock_RatKing", new[] { "titleshow", "area", "channel" }),
         };
+        /// <summary>Aldric (kullanıcı 3.12: "kahkaha atıyor, değiştir, kılıcını sırtından çeksin"): Mixamo "Draw A Great Sword 1"
+        /// yalnız 0,5 sn — ağır, görkemli dursun diye yavaş oynar, sonunda kılıç önde tutulu kalır.</summary>
+        static float Speed(Champion c, string key) => c == Champion.Warrior && key == "titleshow" ? 0.45f : 1f;
 
         public static TitleChampion Spawn(Transform parent, Vector3 pos, float yaw, Champion c)
         {
@@ -58,9 +61,9 @@ namespace KediSovalye
             var (fbx, keys) = Signature(champ);
             float len = 0f;
             foreach (var k in keys)
-                if (TitleClip.Play(this, anim, k, "Assets/KediSovalye/Resources/Models/" + fbx + ".fbx", out graph, loop: false)) { len = TitleClip.LastLength; break; }
+                if (TitleClip.Play(this, anim, k, "Assets/KediSovalye/Resources/Models/" + fbx + ".fbx", out graph, loop: false, speed: Speed(champ, k))) { len = TitleClip.LastLength; break; }
             AudioFX.Play(champ == Champion.Warlock ? "magic" : champ == Champion.Hunter ? "gate" : "swing", 0.55f, 0);
-            if (len > 0f) yield return new WaitForSeconds(Mathf.Min(len, 4.5f));
+            if (len > 0f) yield return new WaitForSeconds(Mathf.Min(len, 4.5f) + (champ == Champion.Warrior ? 1.2f : 0f));   // Aldric çektiği kılıçla bir an durur
             else yield return new WaitForSeconds(1.2f);
             if (graph.IsValid()) graph.Destroy();   // animatör bekleme klibine döner (nefes)
             done = true;

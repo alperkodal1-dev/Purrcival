@@ -7,6 +7,61 @@ namespace KediSovalye
     /// Ana menünün gece manzarası: sise doğru solan üç katman dağ silsilesi (karlı zirveler), büyük parlayan ay ve yıldızlar.
     /// Hepsi koddan, konumlar sahne kökünde yerel; kamera +Z'ye bakar, katmanlar kameranın karşısında yatay şeritler olarak durur.
     /// </summary>
+    /// <summary>Giriş göğü panosu: her karede kameraya göre yerleşir (alt kenar = uzak zemin çizgisi, üst kenar = ekran tepesi).</summary>
+    public class TitleSkyFit : MonoBehaviour
+    {
+        public Transform root; public float aspect = 2.87f;
+        const float Dist = 150f, GroundEdge = 100f;
+        void LateUpdate()
+        {
+            var cam = CameraRig.I != null && CameraRig.I.cam != null ? CameraRig.I.cam : Camera.main;
+            if (cam == null || root == null) return;
+            var cp = cam.transform.position;
+            float zPlane = root.position.z + Dist;
+            var top = cam.ViewportPointToRay(new Vector3(0.5f, 1.02f, 0f)).direction;
+            if (top.z < 0.05f) return;
+            float yTop = cp.y + top.y * (zPlane - cp.z) / top.z;
+            var edge = new Vector3(cp.x, root.position.y, root.position.z + GroundEdge);
+            if (edge.z - cp.z < 1f) return;
+            float yBot = cp.y + (edge.y - cp.y) * (zPlane - cp.z) / (edge.z - cp.z) - 3f;   // biraz aşağı: tepe siluetinin arkasından başlasın
+            float h = Mathf.Max(10f, yTop - yBot);
+            transform.position = new Vector3(cp.x, yBot, zPlane);
+            transform.rotation = Quaternion.identity;
+            transform.localScale = new Vector3(h * aspect, h, 1f);
+        }
+    }
+
+    /// <summary>
+    /// Giriş ekranı tablosu (3.12, kullanıcı: "arka plan ChatGPT'de ürettiğimiz gibi görünecek"): ekranı tam kaplayan (aspect-fill)
+    /// pano, her karede kameranın önüne, karakterlerin çok arkasına yerleşir. Kamera dönse/yaklaşsa da tablo hep tam görünür.
+    /// </summary>
+    public class TitlePaintFit : MonoBehaviour
+    {
+        public float aspect = 16f / 9f, dist = 190f;
+        void LateUpdate()
+        {
+            var cam = CameraRig.I != null && CameraRig.I.cam != null ? CameraRig.I.cam : Camera.main;
+            if (cam == null) return;
+            float d = Mathf.Min(dist, cam.farClipPlane * 0.9f);
+            float h = 2f * d * Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad), w = h * cam.aspect;
+            if (w / h > aspect) h = w / aspect; else w = h * aspect;   // ekranı taşmadan değil, boşluksuz kapla
+            transform.SetPositionAndRotation(cam.transform.position + cam.transform.forward * d, cam.transform.rotation);
+            transform.localScale = new Vector3(w * 1.01f, h * 1.01f, 1f);
+        }
+
+        public static GameObject Create(Transform root, Texture2D art)
+        {
+            var q = new GameObject("GirisTablosu");
+            q.transform.SetParent(root, false);
+            q.AddComponent<MeshFilter>().sharedMesh = KS.Quad;
+            var mr = q.AddComponent<MeshRenderer>();
+            mr.sharedMaterial = new Material(Mat.FxAlpha(Color.white, art)) { renderQueue = 2501 };   // skybox'tan sonra, derinlik testiyle karakterlerin arkasında
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; mr.receiveShadows = false;
+            q.AddComponent<TitlePaintFit>().aspect = art.width / (float)art.height;
+            return q;
+        }
+    }
+
     public static class TitleScenery
     {
         public static void Build(Transform root)
@@ -16,20 +71,23 @@ namespace KediSovalye
             var art = Resources.Load<Texture2D>("Backdrops/TitleSky");
             if (art != null)
             {
-                // Görselin üst kısmı (gök, ay, ağaç tepeleri): alttaki harabeler 3D dioramayla çakışmasın
-                const float v0 = 0.55f;
-                float wdt = 330f, hgt = wdt * (art.height * (1f - v0)) / art.width;
+                // 3.12 (kullanıcı: "giriş ekranı arka planı için ChatGPT'den bir şey oluştur"): ay, sisli dağlar, ışıklı şato.
+                // Görsel önceden kırpıldı (üst %62: gök + şato + sis; kenarları ve altı saydama eriyor). Görünen gök bandı çok geniş ve
+                // alçak olduğundan sabit boyutlu pano kadraja sığmıyordu → TitleSkyFit her karede kameraya göre yerleştirir:
+                // alt kenar uzak zemin çizgisinde (ufuk), üst kenar ekranın tepesinde (gökyüzü gibi; kamera dönünce kayar, kaçmaz).
                 var m = new Mesh { name = "CizimGokyuzu" };
-                m.vertices = new[] { new Vector3(-wdt / 2, 0, 0), new Vector3(wdt / 2, 0, 0), new Vector3(-wdt / 2, hgt, 0), new Vector3(wdt / 2, hgt, 0) };
-                m.uv = new[] { new Vector2(0, v0), new Vector2(1, v0), new Vector2(0, 1), new Vector2(1, 1) };
+                m.vertices = new[] { new Vector3(-0.5f, 0, 0), new Vector3(0.5f, 0, 0), new Vector3(-0.5f, 1f, 0), new Vector3(0.5f, 1f, 0) };
+                m.uv = new[] { new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 1), new Vector2(1, 1) };
                 m.triangles = new[] { 0, 2, 1, 1, 2, 3 };   // kameraya (-Z) bakan yüz
                 m.RecalculateBounds();
                 var q = new GameObject("CizimGokyuzu");
                 q.transform.SetParent(root, false);
                 q.transform.localPosition = new Vector3(0, -6f, 150f);
+                q.transform.localScale = new Vector3(330f, 330f * art.height / art.width, 1f);
                 q.AddComponent<MeshFilter>().sharedMesh = m;
                 var mr = q.AddComponent<MeshRenderer>();
                 mr.sharedMaterial = new Material(Mat.FxAlpha(Color.white, art)) { renderQueue = 2501 };   // skybox'tan sonra (önce çizilirse skybox üstüne boyar), derinlik testiyle sahnenin arkasında kalır
+                var fit = q.AddComponent<TitleSkyFit>(); fit.root = root; fit.aspect = art.width / (float)art.height;
                 mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 Ridge(root, new Vector3(-6f, 0, 46f), 180f, 4.5f, 0.045f, 39, KS.Hex("26314f"), KS.Hex("8e9ec2"), 0.86f);   // yakın tepe: zeminle görsel arasında geçiş
                 return;

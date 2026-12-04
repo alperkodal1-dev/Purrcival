@@ -13,7 +13,6 @@ namespace KediSovalye.PvP
     {
         static Champion tab;
         static string selected;       // Dressing Room'daki silah (null = standart silah)
-        static bool tabInit;
         static RectTransform root;
         static Transform screenRef;
         static ArenaUI owner;
@@ -26,7 +25,8 @@ namespace KediSovalye.PvP
         public static void Open(Transform screen, ArenaUI ui)
         {
             owner = ui; screenRef = screen;
-            if (!tabInit) { tab = ChampInfo.FromKey(ArenaSave.Data.champion); tabInit = true; }
+            // Her açılışta lobide seçili şampiyonun sekmesi (bot 67: Hunter/Warlock seçiliyken market hep Warrior sekmesinde açılıyordu)
+            tab = ChampInfo.FromKey(ArenaSave.Data.champion);
             var eq = ArenaShop.Equipped(ChampInfo.Key(tab));
             if (selected == null || ArenaShop.Get(selected) == null || ArenaShop.Get(selected).champion != ChampInfo.Key(tab))
                 selected = Legendary(tab)?.id ?? eq?.id;
@@ -56,7 +56,7 @@ namespace KediSovalye.PvP
             return s != null ? s : UISkin.AbilityIcon(ChampInfo.IconId(c), w != null ? w.color : ChampInfo.IconColor(c));
         }
 
-        static string Kind(Champion c) => c switch { Champion.Rogue => "Daggers (pair)", Champion.Warrior => "Two-Hand Sword", Champion.Hunter => "Gun", _ => "Scepter" };
+        static string Kind(Champion c) => c switch { Champion.Rogue => "Daggers (pair)", Champion.Warrior => "Two-Hand Sword", Champion.Hunter => "Gun", _ => "Staff" };
 
         static void Build(Transform screen)
         {
@@ -202,7 +202,8 @@ namespace KediSovalye.PvP
                 if (locked || poor) { AudioFX.Play("wrong", 0.4f); owner?.RaidWarning(status, KS.Hex("ff3a2a")); return; }
                 Confirm(w);
             }, 30);
-            if (!owned && (locked || poor)) btn.GetComponent<Image>().color = new Color(0.5f, 0.5f, 0.5f);
+            // Alınamıyor: buton soluk (SpriteSwap Image rengini ezdiğinden renk değil grup saydamlığı; tıklayınca sebep yine yazılır)
+            if (!owned && (locked || poor)) { var cg = btn.gameObject.AddComponent<CanvasGroup>(); cg.alpha = 0.45f; }
         }
 
         /// <summary>WoW satın alma onayı: "Are you sure you want to buy … for …?" Evet/Hayır.</summary>

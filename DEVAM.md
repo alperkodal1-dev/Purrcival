@@ -565,3 +565,175 @@ Dal `arena-pvp`, son commit `56b66f1` (push'lu); bu bölümdeki her şey çalı�
   - Guardian işaret halkası kaldırıldı. Kafa portresinde parçacıklar kapalı (oyuncu Rogue portresi simsiyahtı).
   - Warlock asası: eksen/baş tespiti yalnız MeshRenderer (silah izi TrailRenderer "en uzun parça" seçiliyordu).
   - Rogue: tur 110 sn'yi geçince saklanma döngüsü biter (`ArenaBrain.LateFight`); gizliyken ve 150 sn'den sonra can yenilenmesi yok (`RegenCutoff`). Arena49: Rogue–Warlock turları 196–240 sn.
+
+## 3-4.12.2026 gece: Arena102-109 (TBC dengesi, mobil, Skirmish)
+- **Skirmish**: lobi sekmesi çalışır (`ArenaMatch.Skirmish`): puan/seri/galibiyet değişmez, sikke yarım, sonuç tablosunda puan "—". 2v2 hâlâ "yakında".
+- **Mobil kontroller** (`Scripts/Arena/ArenaMobile.cs`): telefonda (ya da PC'de `-mobileUI`) sol alt yüzen joystick (kameraya göre), sağda JUMP/TARGET;
+  telefonda tek parmak sürükleme kamera, iki parmak zoom, kısa dokunma = hedef seç + auto attack / yere yürü (`ArenaCamera.ReadTouch`).
+  Telefon ayarı: SSAO kapalı, 2 ek ışık, gölge 40 m/1 kademe, 60 FPS. Gerçek telefonda HENÜZ denenmedi (Android modülü eksik).
+- **Auto Attack simgesi**: `Icons/ab_autoattack.png` (PIL ile çizilmiş çapraz kılıç, geçici — ChatGPT hakkı açılınca boyalı sürümle değiştir).
+  Savaşta açıkken yanıp söner + her vuruşta parlar; savaş dışında sabit (`ArenaFighter.lastSwingT`).
+- **Denge (TBC)**: `ArenaFighter.Tempo = 1.15` (tüm hasar), Warrior AI Onslaught/Shout kullanıyor, Hunter yavaşlamış rakibe Aimed atar,
+  Warlock yalnız 6.5 m içinde kaçar, AI rakip dibindeyken odadan çıkmaya çalışmaz. **Sersemletme DR** (`Unit.Stun`): arenada %100→%50→%25→bağışık, 15 sn.
+  Güç: Rogue 0.99, Warrior 0.75, Hunter 1.04, Warlock 1.30. bot108 (Arena108): raundlar 22-78 sn, 0 STALL, ort. 58 FPS.
+- **Performans**: PortraitStudio/ArenaModelPreview kameraları yalnız görünürken çizer (`RtVisibility`) → 45 → 58-60 FPS, tris 5M → 2.8M.
+- **Gnawrath kürsü**: taht kenara alındı + `World.SolidPush` (yerdeki birim dolu kürsünün içine giremez; bot107'de Warrior içine gömülüp takıldı).
+- **Bekleyen**: Ossuary yükleme görseli + boyalı auto attack simgesi (ChatGPT ücretsiz görsel hakkı 4.12 19:29'da açılır).
+  Asset Store ücretsiz efekt paketleri (Magic VFX Ice, Stylized Slash VFX, Hit Impact Effects FREE, Status Effects FREE, Simple Stylized Slash Pack 2,
+  Free Stylized Smoke Effects Pack, Cool Visual Effects Part 1 URP): "Add to My Assets" sonrası şartları kabul (Accept) kullanıcı tıklamalı;
+  sonra Unity Package Manager → My Assets → Download/Import.
+- bot107'de oyun sıfır CPU ile dondu (log 23:29'da durdu, sebep bulunamadı; tekrarlamadı). İzleyici artık log 2 dk durursa "STALE" yazar.
+
+## 4.12.2026: Arena110-113 (Warrior 0 hasar hatası, yol bulma)
+- **Warrior bütün turu 0 hasarla bitiriyordu (bot109/110, Hunter'a karşı, Hunter %100 canla kazanıyordu):** Aldric'in kılıcı sallamadan
+  0.72 sn sonra iniyor; Arena109'daki `FreeAway` Hunter'ı serbest kaçırınca iniş anında menzil dışına çıkıyordu (d=4.4 > 3.8 → her vuruş boşa).
+  Düzeltme (`ArenaFighter.ResolveAuto`): WoW "melee leeway" — vuruş başlarken menzildeyse inişte +2 m pay. bot112'de tur 2'yi Warrior %35 canla aldı.
+- **Menzilli atış ve büyüler kaçınılamaz** (WoW): `Unit.NoDodge` (Strike çağrısında, menzilli sınıf ve "melee" dışı etiket). Kaçınma yalnız yakın dövüşte.
+- **Bot günlüğü:** `NOHIT` satırı (vuruş işlemedi: hasar, dokunulmazlık, kalkan, kaçınma, seviye farkı), DIAG'a `udmg/inv/y`.
+  `-arenaPair warrior:hunter` hedefli deneme (1. maçta oyuncu sınıfı kayıttan gelir, 2. maçtan itibaren zorlanır).
+  NOREACH artık bariyer kapalıyken ve 6 sn'de 7 m+ koşmuşsa (kaçan rakip) yazılmaz.
+- **Yol bulma:** Gnawrath rampasının yan duvarından geçen yer yolu da engelli (`Platform.CrossesRampSides`); Frostpeak buz kemerinin rampasındaki
+  birim yandaki hedefe tepeye çıkmadan bulunduğu yerden yana atlar (kemerin korkuluğu yok).
+- **Arena114/115:** Frostpeak tünelindeki birim önce tünel ekseninden karşı ağza çıkar (çapraz yürüyüp duvara sürtünüyordu);
+  yakın dövüşçü (Rogue/Warrior) 14 m içindeyse ve canı %35 üstündeyse büyüye karşı sütun arkasına saklanmaz, üstüne koşar (bot110 Ruins NOREACH);
+  kamera duvara sıkışıp 2.2 m'den yakına gelince oyuncu modeli gizlenir, gölgesi kalır (`ArenaCamera.FadeClose`; bot113'te Aldric'in sırtı ekranı kaplıyordu);
+  okunamayan yuvarlak modellere kutu yerine kapsül kamera çarpıştırıcısı; aynı noktadaki durum yazıları üst üste binmez, satır satır yığılır (`FloatingText.stack`);
+  Bone Ward kalkanı: düz mor küre yerine kameraya dönük, kenarı parlak, cam parıltılı baloncuk (`ArenaFighter.BubbleTex`).
+- **bot113 (Arena113) dengesi:** Rogue–Warrior 2:1 (55-71 sn), Warrior–Hunter 0:2 (Hunter %51 ve %1 canla; Warrior artık 1100-2300 hasar veriyor),
+  Hunter–Warlock 1:2 (Warlock %3 ve %19), Warlock–Rogue 1:1 (118 sn ve 61 sn). Raundların çoğu son vuruşa kadar çekişmeli.
+- **Arena116/117:** Warlock zehirle yavaşlamışken Rogue'dan kaçmak yerine %65 yerinde Bolt/Siphon (bot115'te 748 hasarla kaybediyordu; her seferinde
+  durunca bot116'da 4:1 Warlock oldu → %65). Kemer "gövdeden geçer" kontrolü gerçek gövde genişliği (aynı taraftaki rakibe giden yol artık açık);
+  hedef rampanın yürüme yolundaysa (Frostpeak kapı önü = rampa ayağı) dolanma yok (Rogue kapı ağzında köşe↔çıkış arasında gidip geliyordu);
+  Rogue rakibin etrafında dönerken yön duvarla kapalıysa öbür yöne döner; NOREACH korku/sersem/kök/kilit/büyü sırasında sayılmaz.
+- **Açık:** Gnawrath kuzeyinde (-5.8, 17.5) Hunter LOS saklanmasında 1-2 sn takılıyor (iki büyük engel + arkasında küçük engel cebi).
+  Ruins'te Rogue "counter" durumunda rakibi 6 sn+ bekliyor (NOREACH, wd=0) — kasıtlı bekleme mi, kontrol et.
+- **Arena118-121:** Rogue/Warrior canı %35 üstündeyken "counter" ile LOS arkasına saklanmaz (Warlock'a karşı tüm raundu saklanarak geçiriyordu, 576 hasar);
+  raid uyarısı ekranda yukarı alındı (-320) ve Guardian uyarısı kısaltıldı; Bone Ward baloncuğu görünmüyordu: neden `Mathf.SmoothStep` (GLSL smoothstep değil)
+  kenar alfasını ~0.03 yapıyordu → elle smoothstep. Bot için `ArenaBot.RequestShot(tag)` (raunt başına bir `gorsel_<tag>` çekimi) ve `WardDiag` kalkan tanı satırı.
+- **bot119/120 Warlock–Rogue:** Warlock 2:0 (%61 ve %11 canla; Rogue 1052 ve 2128 hasar). Bone Ward 480 → 440 (Arena121).
+- **bot121 (Arena121, tam tur):** Warlock–Rogue 2:1 ve 1:2 (Ward 440 ile dengeli), Warrior–Hunter 2:0, Hunter–Warlock 0:2; kalkan baloncuğu görünüyor (oyuncu+rakip).
+- **Arena122:** iç içe iki engelde (Pawhaven kuyu+araba) dolanma yanı öbür engelin içindeyse öbür yandan dolanır; `FreeAway` ara noktaları da yoklar,
+  hiç yol yoksa kaçmaz (Ossuary kuzey duvarı + direk sırası, Hunter 3 sn sıkıştı); Hunter büyücüye karşı da ölü bölgeden (<5 m) geri adım atar;
+  durum yazıları ekran kenarına kıstırılır.
+- **bot122 Hunter–Warlock:** Pawhaven 0:2 (Warlock %39/%46, Hunter Aimed rauntta 1 kez), Ossuary 1:2 (Warlock %8 ve %2). Arena123: `CAST`/`CASTFAIL` bot kaydı (Aimed neden kesiliyor).
+- **Arena124:** Aimed Shot 2.4x → 2.55x; AI her düşünmede `wantDir` sıfırlar (önceki adımın yönü aynı karede başlatılan Aimed'ı bozuyordu).
+  bot124 tam tur: Hunter–Rogue 2:0, Hunter–Warrior 2:0 (Frostpeak), Hunter–Warlock 2:0 (Ossuary), Warlock–Rogue 2:1; 0 takılma, 0 hata, ort. 58 FPS.
+- **bot124b (tam turda olmayan eşleşmeler):** Warrior–Warlock 4:0 (Pummel her Fear/Bolt'u kesip 4 sn kilitliyor), Rogue–Warrior 0:4
+  (Warrior AI gizli Rogue'un gerçek mesafesini bilip 9 m'de %72 Nara ile açığa çıkarıyordu; Rogue hiç açılış yapamadı).
+- **Arena125:** Warlock, Warrior'ın Pummel'ı hazır ve menzildeyken Fear/Bolt başlatmaz (önce Burrow/kaçış); Warrior'ın gizli Rogue sezgisi
+  6.5 m ve düşünme başına %4-11 Nara, %8 Tempest.
+- **Arena126:** Warrior taban hasar 98→92; korkudaki rakibe Warlock önce Rot + mesafe, Bolt korku bitmeye yakın (Bolt korkuyu bozuyordu);
+  Dread Squeak 1.2→1.0 sn; AI kesmesi (Kick/Pummel) büyü 0.3-0.6 sn ilerlemeden gelmez (insan tepkisi). bot126: Warrior–Warlock 2:0 (%7/%50) ve 1:2 (%16 W, %35, %2) → 4:1,
+  Rogue–Warrior 1:4 (%5, R%38, %27, %13, %22).
+- **Arena127:** Lion Strike bekleme 4.5→5 sn, Rogue taban hasar 46→48; bot kaydına `CC <yetenek> -> <hedef>` satırı.
+- **bot127 (Arena127):** tam tur Rogue–Warrior 2:1 (R), Warrior–Hunter 2:1 (W, %8), Hunter–Warlock 2:1 (H; %17, berabere %0, %5), Warlock–Rogue 0:2 (R %7/%54);
+  ek: Warrior–Warlock Pawhaven 2:0 (W %61/%46, korku tutuyor ama Warlock hasarı düşük), Rogue–Warrior 1:2 (%18, R%20, %10). Gnawrath'ta Warlock iki engel arasında STALL.
+- **Arena128:** Plague Rot 2.4x→2.9x (8 sn; korkuyu bozmaz — WoW warlock gücü DoT); yönlendirme yandaki/arkadaki engeli (along<0.25) yok sayar.
+- **bot128 (Arena128):** Rogue–Warrior 2:0 (R), Warrior–Hunter 0:2 (Moonfall R2: Hunter 4-6 m'de Net/Concussive/Trap ile kite, Warrior 80 hasar),
+  Hunter–Warlock 2:1, Warlock–Rogue 1:2; ek: Warrior–Warlock 2:1 ve 1:2 (3:3 dengeli), Rogue–Warrior 2:1 ve 2:0 (Rogue 6:1 → fazla).
+- **Arena129:** Rogue taban 48→47; Warrior, Hunter 3.8-9 m'de kite ederken Battle Shout (%50 yavaşlatma) ile yakalar (WoW Piercing Howl).
+  Açık: Gnawrath/Pawhaven kenarında (R>33) engel kümesi + duvar arasında Warrior NOREACH (dolanma tarafı duvar).
+- **bot129 (Arena129):** Rogue–Warrior 0:2 (W %26/%33), Warrior–Hunter 0:2 (H %61/%16; Warrior Charge'ı Brute'a harcayıp PvP'de hazır değildi, yaklaşırken %20 can),
+  Hunter–Warlock 2:1 (%1, W%21, %15), Warlock–Rogue 2:1 (Gnawrath). NOREACH: Gnawrath kürsüsünde rampadaki (y 1.1) hedef "aynı kat" sayılıyordu.
+- **Arena130:** Warrior, Hunter'a karşı Charge'ı Brute'a harcamaz; LevelWaypoint "üst kat" eşiği 1.2→0.5 m (rampadaki hedefe rampa ayağından);
+  engelden dolanırken yan kapalıysa kümenin ucuna kadar 0.9 m adımlarla dışarı kayar (yan yana dizili direkler).
+- **bot130 (Arena130):** Warlock–Rogue 2:1 ve 2:0, Warrior–Hunter 0:2 + ek 0:4 (Ruins R1 Warrior 225 hasar: Onslaught/Tempest 3.8 m'den başlıyor,
+  kılıç inene kadar Hunter uzaklaşıyordu), Hunter–Warlock 0:2 (Moonfall). Gnawrath kuzey cebinde (-7, 32) Hunter kaçış yönü dibindeki Warrior'a gidiyordu.
+- **Arena131:** Warrior yetenekleri hareketli rakibe 3.1 m, sersem/köklü rakibe 3.8 m'den; Lion Strike'a WoW Hamstring (3 sn %35 yavaşlatma);
+  `FreeAway` rakibe 70°'den yakın yönü seçmez; NOREACH "counter"/"los" (bilerek saklanma) durumunu saymaz.
+- **bot131 (Arena131):** Warrior–Hunter 1:2 (Ruins) + 0:2 (Gnawrath; Hunter %63/%71). Warrior 10 kez Net, 4 kez Trap yedi; kovalarken etkin hız 4.8 (Hunter 5.0).
+- **Arena132:** Frost Net kök 3→2.5 sn, bekleme 18→22 sn; Aimed Shot 2.55→2.45x.
+- **bot132 (Arena132):** Warrior–Hunter 0:2 (Ruins, H %11/%1) + 1:2 (Gnawrath); tam tur Rogue–Warrior 2:1 (W), Warrior–Hunter 0:2 (Pawhaven),
+  Hunter–Warlock 2:0 (Ossuary, pvp 21-25 sn), Warlock–Rogue 2:0 (Moonfall, uzun rauntlar). Hunter her eşleşmede ~2400 hasar, Powder ~800/raunt.
+  Hata: Warrior, Hunter'ın Aimed Shot'ını kesmek için Charge basınca hedefi hâlâ Brute'tu → Charge Brute'a gidiyordu (18 sn boşa).
+  HITCH 0.5-1 sn yalnız bot ekran görüntüsü anında (oyuncuda yok).
+- **Arena133:** CounterCast Charge hedefi rakip (görünürse).
+- **Arena134:** Powder Shot 1.4x/4 sn → 1.3x/5 sn.
+- **bot134 (Arena134):** Warrior–Hunter Ruins 0:2 (H %30/%31), Gnawrath R1 Warrior %42. Warrior Charge'ı Hunter 5-7 m'de kite ederken 20 sn kullanmadı (AI eşiği 8 m).
+  Brute's Might her raunt Hunter'a (menzilden Brute yarışını hep kazanıyor); bot132'de Brute'u alan taraf rauntların çoğunu kazandı.
+  Gnawrath (-4, 13.8): iki büyük engel + küçük direk cebinde Hunter "los" durumunda kısa STALL (Unstick kurtarıyor; açık, küçük).
+- **Arena135:** Brute's Might +%15/30 sn → +%10/20 sn (yazılar güncellendi); Warrior AI Hunter'a Charge'ı 6.2 m'den kullanır.
+- **bot135 (Arena135):** Warrior–Hunter Ruins 1:2 (W %10; H %65/%28). Warrior bazı rauntlarda hiç Charge kullanmamış görünüyordu.
+- **Arena136:** bot kaydına `CHARGE` (hedef, mesafe) ve `DENY <şampiyon> <neden>` satırları.
+- **bot136 (Arena136):** asıl neden: Hunter Brute'unu kesince bariyer ~3 sn'de iniyor, Warrior'ın Brute'u anında kayboluyor → TryBrute false →
+  Warrior kapalı bariyerin ardındaki Hunter'a 18.5 m'den Charge basıyordu (CC yok, 18 sn bekleme). Gnawrath R1 W %11, R2 H %52.
+- **Arena137:** Charge, bariyer kapalıyken dövüşçüye basılamaz ("The barrier is up"); Warrior AI bariyer açılmadan Charge denemez.
+- **bot137 (Arena137):** Warrior–Hunter 4:1 (Ruins 2:0 W %66/%19; Gnawrath 2:1) — Charge düzeltmesi tuttu (kapı açılınca 18 m Charge 4 sn sersem).
+  Tam tur: Rogue–Warrior 0:2, Warrior–Hunter 1:2, Hunter–Warlock 2:1, Warlock–Rogue 0:2 (W). Ek: Warrior–Warlock 4:0 (Lion Strike 700-1200/raunt).
+  Brute yarışını kazanan rauntların ~%80'ini alıyor; Rogue yarışı hiç kazanamadı. Gnawrath kapısında ekran dışındaki Hunter'ın "Keen Eye" yazısı üst kenara kenetlenip hedef yazısına biniyordu.
+- **Arena138/139:** Rogue Guardian'a (Brute) 1.4x hasar; ekran dışı kaynaklı durum yazısı gizlenir; Lion Strike 1.6x→1.45x.
+- **bot139 (Arena139):** tam tur Rogue–Warrior 2:0 (R), Warrior–Hunter 2:1 (W; %9/H%16/%18 — dengeli), Hunter–Warlock 2:0 (H %21/%12),
+  Warlock–Rogue 2:1 (Wl). Ek: Warrior–Warlock 4:1 (W), Rogue–Warrior Moonfall 2:1 + 1:0 (R). Hunter ve Warrior Brute yarışını Warlock'a karşı hep kazanıyor.
+  Moonfall'da kameranın yanındaki heykel ekranın üçte birini kapatıyordu (bakış çizgisinde olmadığı için çarpışma tutmuyor).
+- **Arena140:** Warlock Guardian'a 1.3x hasar.
+- **Arena141:** kameraya 3 m'den yakın, ekrandaki sütun/heykel/kule gizlenir (gölgesi kalır; 9 m'den geniş sur kirişleri hariç).
+- **bot141 (Arena141):** tam tur Rogue–Warrior 2:0 (R; Warrior Charge'ı gizli rogue'a hiç basamadı), Warrior–Hunter 2:1 (W), Hunter–Warlock 0:2 (Wl, Brute'u ilk kez Warlock aldı),
+  Warlock–Rogue 2:0 (Wl). Ek: Warrior–Warlock 4:0 (W %76/%62 — Warlock Charge hazırken Bolt başlatıyor, Charge+Pummel her büyüyü kesiyor), Hunter–Warlock 1:4 (Wl).
+  Kamera: Moonfall heykeli artık ekranı kapatmıyor.
+- **Arena142:** Warlock, Warrior'ın Charge'ı hazırken (5.5-21 m) Shadow Bolt başlatmaz: Rot + Charge menzilinin dışına çekilir.
+  Guardian hasarı Rogue 1.5x / Warlock 1.2x; Lion Strike 1.55x.
+- **bot142 (Arena142):** Warrior–Warlock 4:1 ama yakın (W %27/%40, Moonfall W %6, Wl %9, W %41); Warlock hasarı 533-872 → 1433-1717.
+  Kalan açık: korku/kök bitmeden tamamlanamayan Bolt → Warrior korkudan çıkınca Charge ile kesiyordu.
+- **Arena143:** Warrior Charge hazırken Warlock Bolt'u yalnız korku/sersem/kök ≥1.75 sn kalmışsa başlatır.
+- **bot143 (Arena143):** tam tur Rogue–Warrior 2:0 (R; son 10 rauntta 9:1, Rogue bir rauntta 7 kaçınma), Warrior–Hunter 2:1 (W), Hunter–Warlock 2:1 (H),
+  Warlock–Rogue R1 Wl %64 (Rogue 100 sn'de 1760 hasar), R2 R %39.
+- **Disk (4.12):** kullanıcı "yer kaplayan işe yaramayan arenaları sil, hikâye/arena kaldığı yerden devam etsin" dedi → D:\PurrcivalBuilds 52→15 GB
+  (Arena10-120 ve eski bot/run/title/tour/grip klasörleri silindi; MeshyCC0 kaynak modelleri duruyor). Kayıtlar kayıt defterinde
+  (HKCU\Software\Purrcival Games\Purrcival), yedek: D:\PurrcivalSaveYedek_2026-12-04.reg.
+- **Arena144/145:** Rogue kaçınma %13→%10 (menzilli vuruş kaçınılmaz → yalnız Warrior'ı etkiliyordu; arayüz değeri de); Moonshade Venom üzerindeki
+  rakibin büyü süresi %25 uzar (WoW Mind-numbing Poison).
+
+## Arena146 (4.12 sabah) — Ossuary güzelleştirme
+- Bot görüntüleri: Ossuary siperleri soluk nane yeşili TempleWall/PillarBroken (varsayılan), orta LoS nesnesi Gnawrath fare totemi, dış avlu düz taş.
+- Kod (ArenaMaps.cs): Ossuary'ye özel siper/dekor, model yoksa eski modele düşer:
+  CoverBig = OssuaryCryptWall / OssuarySkullWall (yedek TempleWall), CoverSmall = OssuaryTombstone (yedek BoneCairn),
+  LoS = OssuaryMausoleum (yedek HoodedStatue), sur dibi = OssuarySarcophagus, dış = DeadTree + OssuaryMausoleumOuter, sur dışı mezarlık (34 taş).
+  Eski bej modeller Ossuary'de MaterialPropertyBlock ile koyulaştırılır (OssuaryDarken). Sis 30–88.
+- Meshy CC0 adaylar (indirilecek, Chrome eklentisi bağlı değildi; uygulama tarayıcısında Meshy oturumu yok):
+  OssuaryCryptWall  /tr/posts/0194de69-e1f0-76f3-9a31-eff0238d8d3b (yıkık taş duvar)
+  OssuarySkullWall  /tr/posts/01a2324e-d548-7249-9ff0-5f2067c0e7e2 (kafatası duvarı)
+  OssuaryTombstone  /tr/posts/019c5cde-fdb5-73bc-a2b8-de9bca8879a7 (yosunlu gotik mezar taşı)
+  OssuaryMausoleum  /tr/posts/skull-arch-mausoleum-01a23512-43ca-703d-bf1a-baaa7d86137c
+  OssuaryMausoleumOuter /tr/posts/gate-house-01a0e899-b647-719b-88bf-395daae95f68 (yosunlu türbe)
+  OssuarySarcophagus /tr/posts/01a1efd2-ccd3-713e-ba86-8b5595162db0 (yosunlu lahit)
+  DeadTree          /tr/posts/01982e9d-87e0-756b-84e3-b1f767a79428 (burgulu ölü ağaç)
+  İşleme: node Tools/gltf/prop.mjs <glb> <Ad> <üçgen> 1024 (ana depoda node_modules var; çıktı ana depoya yazar → W'ye kopyala)
+- Eksik (araştırma): CC azalan etki (DR) yok, PvP trinket (CC kırma) yok; Loading_ossuary.jpg ve Backdrops/Arena_ossuary.jpg yok (ChatGPT 19:29 sonrası).
+
+## Arena147–150 (4.12) — Stealth, Auto Attack simgesi
+- **Stealth gölgesi:** yeni shader Resources/Shaders/KS_Stealth.shader (dokuyu korur; koyulaştırma + kenar ışığı + yukarı akan dalga, iki geçiş:
+  önce derinlik, sonra alfa). ArenaFighter.StealthFor her malzemeye kopya yapar, renk UpdateStealthLook'ta (_BaseColor), gölge kapalı.
+  Yalnız MeshRenderer/SkinnedMeshRenderer'a uygulanır; silah parıltısı parçacıkları ve izler stealth'te kapatılır
+  (bot148'deki beyaz karelerin sebebi buydu, smoke_bomb değil). Giriş: Hovl g_Smokepuff (mor), Vanish: g_Smokevortex + puff (PackLinker'a eklendi).
+- **bot150 (Arena150, Rogue–Warlock, Ossuary):** stealth yarı saydam, beyaz kare yok; R1 Rogue %56.
+- **Auto Attack simgesi:** ab_autoattack.png = Blender'da çapraz Sword_oathblade + közlü arka plan
+  (Tools/blender/autoattack_icon.py + autoattack_compose.py; bilinen hata: model argümanı yok sayılıyor, hep oathblade).
+- **Asset Store:** "Invisible VFX - URP" (Vefects, ücretsiz, id 397454) bulundu; Add to My Assets için Unity girişi + Accept kullanıcıda.
+- **Meshy girişi:** Google (fetropex: çok fazla deneme/CAPTCHA; alperkodal1: yalnız şifre/passkey/SMS, sonra "Oturumunuz açılamadı").
+  Girişi kullanıcı PC başında yapmalı; sonra yukarıdaki 7 model indirilip işlenecek.
+- **Arena151 (4.12 sabah):** Chrome eklentisiyle (Meshy oturumu açık) 7 Ossuary CC0 modeli indirildi → MeshyCC0/Ossuary, işlenip Props/Tex'e eklendi
+  (DeadTree adı hikâyedeki PoisonCreek'i değiştirmesin diye OssuaryDeadTree). bot151 Rogue–Warrior Ossuary 1:2 (W), hata yok.
+  Asset Store: Invisible VFX "Add to My Assets" → Hizmet Şartları penceresi açık, Accept kullanıcıda.
+- **Arena152:** ChatGPT (alperkodal2, Google ile giriş) → Resources/Arena/Loading_ossuary.jpg (1672×941) ve Backdrops/Arena_ossuary.jpg
+  (2172×543; 16:9 görselden dikişsiz kenar + 4:1 bant, yarım kalan ay bulutla kapatıldı). bot152 Hunter–Warlock Ossuary 1:2 (Wl), hata yok.
+- **Arena153–155 (4.12) — her arenaya özel kapı:** ArenaMaps.ThemedGatehouse: iki yan ayak (FitBox, PawhavenGate kulelerinin yerinde → engel/4.2 m
+  aralık aynı) + kiriş + süs. Ossuary: OssuaryCryptWall ayak, kemik dişli kara kiriş, ejder kafatası, yeşil kafatası mangalları, kemik parmaklık.
+  Gnawrath: RatPalisade ayak, kütük kirişler, kızıl sancak, totem + meşale, sivri kazık parmaklık. Moonfall: HeraldicPillar (açık ton), ay taşları,
+  hilal hâlesi, gümüş-altın parmaklık. Ruins: TempleWall ayak, sivri kemer + közlü gül pencere, kaideli mangal, pas parmaklık.
+  Frostpeak: IceArch + buz fenerleri + buz parmaklık. Pawhaven: köy kapısı + meşale. Ossuary odası artık kendi: lahit, yeşil mangallar, mezar taşı.
+  bot153 6 arena turu hatasız (kolaj: D:\PurrcivalBuilds\kapilar_arena154.jpg). Arena157: Ossuary ayakları içeriden simsiyahtı (tek yüzlü
+  model, arka yüz ışık almıyor) → Flank(twoFaced) sırt sırta iki kopya + oda tarafı yeşil-beyaz dolgu ışığı; düzeldi.
+
+## Arena158 — eksik/bozuk UI düzeltmeleri (4.12)
+- Esc oyun menüsü (ArenaGameMenu, ArenaWowUI.cs): Devam / Ayarlar (ses, müzik, ses seviyeleri, savaş müziği, grafik) / Karakter / Arenadan Ayrıl (onaylı, yenilgi sayılır → ArenaMatch.Forfeit) / Ana Menü. Maçta açılınca oyun durur (bot hariç), girdiler ControlEnabled ile kesilir.
+- Esc tek yerde: ArenaUI.OnEscape (karakter/çanta/inceleme penceresi önce kapanır, sonra menü). Sağ altta 3. mikro düğme: dişli (ui_settings).
+- Kalıcı skor + süre şeridi (canliSkor): büyük ROUND levhası sönünce üstte küçük levha "1 : 0 · 3:41" (bekleme odasında "Gates N").
+- Rakip büyü çubuğu x -380 → -545 (mini harita başlığına biniyordu).
+- Sonuç ekranı sikke simgesi yazıdan ayrıldı; yükleme VS kartları 0.62 → 0.85, yazılar plakanın koyu şeridine taşındı.
+- Karakter penceresi silah adı yan el yuvasının sağına alındı. Zırh yuvası bilinçli olarak yok (arena ekipmanı yalnız silah).
+- Bot: m{N}r1_menu ve m{N}r1_ayarlar ekran görüntüleri.
+
+## Arena161 — lige özel portre çerçeveleri (4.12)
+- Kullanıcı: "karakterin altında rank yazıyla değil, her lige özel çerçeve". ChatGPT (alperkodal2) iki 2x2 sayfa, şeffaf PNG → `Resources/Arena/RankFrames/rank_frame_{novice,combatant,gladiator,merciless,vengeful,relentless,wrathful}.png` (512², iç boşluk/yarıçap = 0.5276, hepsi aynı ölçek). Kaynak sayfalar `D:/PurrcivalBuilds/ChatGPT/lig_cerceve_{1,2}.png`.
+- `UI/HeroFrame3.png` = HeroFrame2'nin sabit altın portre halkası silinmiş hâli. ArenaUI.Frame: lig halkası portreye oturur (rakipte aynalı), fareyle lig adı + puan ipucu; portre altındaki rütbe yazısı kaldırıldı (halka yoksa eski yazı).
+- Arena162: oyun menüsü kendi tuvalinde (sortingOrder 900), duyuru yazıları menünün üstüne binmez. Son build: D:/PurrcivalBuilds/Arena162.

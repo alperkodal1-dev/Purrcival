@@ -93,8 +93,57 @@ namespace KediSovalye.PvP
             Apply(dt, false);
         }
 
+        // Mobil (3.12): tek parmak sürükleme = kamera, iki parmak kıstırma = zoom, kısa dokunma = TapPos (hedef seç / yürü)
+        int camFinger = -1; Vector2 touchDown; float touchDrag, pinchPrev;
+        public bool TapNow { get; private set; }
+        public Vector2 TapPos { get; private set; }
+        void ReadTouch(float dt)
+        {
+            TapNow = false;
+            var es = EventSystem.current;
+            int free = 0; Touch a = default, b = default;
+            for (int i = 0; i < Input.touchCount; i++)
+            {
+                var t = Input.GetTouch(i);
+                bool ui = es != null && es.IsPointerOverGameObject(t.fingerId);
+                if (t.phase == TouchPhase.Began && !ui && camFinger < 0) { camFinger = t.fingerId; touchDown = t.position; touchDrag = 0f; }
+                if (t.fingerId == camFinger)
+                {
+                    touchDrag = Mathf.Max(touchDrag, (t.position - touchDown).magnitude);
+                    if (t.phase == TouchPhase.Moved && touchDrag > 18f)
+                    {
+                        float k = 1080f / Mathf.Max(400f, Screen.height);
+                        yaw += t.deltaPosition.x * 0.22f * k;
+                        pitch = Mathf.Clamp(pitch - t.deltaPosition.y * 0.15f * k, -5f, 55f);
+                        lastManual = Time.unscaledTime; Dragging = true;
+                    }
+                    if (t.phase == TouchPhase.Ended || t.phase == TouchPhase.Canceled)
+                    {
+                        if (t.phase == TouchPhase.Ended && touchDrag <= 18f) { TapNow = true; TapPos = t.position; }
+                        camFinger = -1; Dragging = false;
+                    }
+                }
+                if (!ui) { if (free == 0) a = t; else if (free == 1) b = t; free++; }
+            }
+            if (free >= 2)
+            {
+                float d = (a.position - b.position).magnitude;
+                if (pinchPrev > 0f) zoom = Mathf.Clamp(zoom - (d - pinchPrev) * 0.02f, 2.5f, zoomMax);
+                pinchPrev = d; camFinger = -1; TapNow = false;
+            }
+            else pinchPrev = 0f;
+            // Joystick ile yürürken kamera yavaşça arkaya geçer (mobil oyun alışkanlığı)
+            if (target != null && camFinger < 0 && Time.unscaledTime - lastManual > 1.2f)
+            {
+                var u = target.GetComponent<Unit>();
+                if (u != null && u.rig != null && u.rig.speed01 > 0.3f && ArenaMobile.StickHeld)
+                    yaw = Mathf.LerpAngle(yaw, target.eulerAngles.y, 1f - Mathf.Exp(-dt * 1.5f));
+            }
+        }
+
         void ReadInput(float dt)
         {
+            if (Application.isMobilePlatform) { ReadTouch(dt); return; }
             bool overUI = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
             // Tekerlek: yakınlaş/uzaklaş
             float sc = Input.mouseScrollDelta.y;
@@ -176,6 +225,68 @@ namespace KediSovalye.PvP
             curDist = snap || want < curDist ? want : Mathf.Lerp(curDist, want, 1f - Mathf.Exp(-dt * 6f));
             transform.position = pivot + back * curDist + ShakeOffset(dt);
             transform.rotation = rot;
+            FadeClose(curDist < 2.2f);
+            HideNearOccluders();
+        }
+
+        /// <summary>
+        /// bot139 (Moonfall): kameranın hemen yanındaki heykel/sütun ekranın üçte birini kapatıyordu (bakış çizgisinde olmadığı için
+        /// çarpışma kamerayı öne almıyor). WoW gibi: kameraya 3 m'den yakın, ekranın içindeki sütun/heykel/kule gizlenir (gölgesi kalır).
+        /// Sur duvarları (geniş) gizlenmez — arenanın dışı görünmesin.
+        /// </summary>
+        readonly System.Collections.Generic.Dictionary<Renderer, UnityEngine.Rendering.ShadowCastingMode> occl = new System.Collections.Generic.Dictionary<Renderer, UnityEngine.Rendering.ShadowCastingMode>();
+        readonly System.Collections.Generic.HashSet<Renderer> occlNow = new System.Collections.Generic.HashSet<Renderer>();
+        readonly Collider[] occlBuf = new Collider[24];
+        float occlT;
+        void HideNearOccluders()
+        {
+            if ((occlT -= Time.unscaledDeltaTime) > 0f) return;
+            occlT = 0.1f;
+            occlNow.Clear();
+            var cam = transform.position; var fwd = transform.forward;
+            int n = Physics.OverlapSphereNonAlloc(cam + fwd * 1.6f, 2.4f, occlBuf, CollisionMask, QueryTriggerInteraction.Collide);
+            for (int i = 0; i < n; i++)
+            {
+                var c = occlBuf[i]; if (c == null || c.transform.parent == null) continue;
+                var r = c.transform.parent.GetComponent<MeshRenderer>(); if (r == null) continue;
+                var b = r.bounds;
+                if (Mathf.Max(b.size.x, b.size.z) > 9f) continue;                          // sur/duvar kirişi
+                if (target != null && b.Contains(target.position + Vector3.up)) continue;
+                var p = b.ClosestPoint(cam);
+                if ((p - cam).sqrMagnitude > 3.0f * 3.0f || Vector3.Dot(p - cam, fwd) < -0.3f) continue;
+                occlNow.Add(r);
+                if (!occl.ContainsKey(r)) { occl[r] = r.shadowCastingMode; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly; }
+            }
+            if (occl.Count == occlNow.Count) return;
+            var drop = new System.Collections.Generic.List<Renderer>();
+            foreach (var kv in occl) if (!occlNow.Contains(kv.Key)) { if (kv.Key != null) kv.Key.shadowCastingMode = kv.Value; drop.Add(kv.Key); }
+            foreach (var r in drop) occl.Remove(r);
+        }
+
+        /// <summary>WoW: kamera duvara sıkışıp karakterin dibine gelince model gizlenir (gölgesi kalır). bot113: Aldric'in sırtı ekranı kaplıyordu.</summary>
+        Transform fadedFor; readonly System.Collections.Generic.Dictionary<Renderer, UnityEngine.Rendering.ShadowCastingMode> fadeRs = new System.Collections.Generic.Dictionary<Renderer, UnityEngine.Rendering.ShadowCastingMode>();
+        void FadeClose(bool on)
+        {
+            if (fadedFor != target) { SetFade(false); fadedFor = target; }
+            if (on == (fadeRs.Count > 0)) return;
+            if (on) SetFade(true); else SetFade(false);
+        }
+        void SetFade(bool on)
+        {
+            if (!on)
+            {
+                foreach (var kv in fadeRs) if (kv.Key != null) kv.Key.shadowCastingMode = kv.Value;
+                fadeRs.Clear();
+                return;
+            }
+            if (target == null) return;
+            foreach (var r in target.GetComponentsInChildren<Renderer>())
+                if (r is MeshRenderer || r is SkinnedMeshRenderer)
+                {
+                    if (r.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly) continue;
+                    fadeRs[r] = r.shadowCastingMode;
+                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
+                }
         }
 
         // Sarsıntı: hikâye kamerasının Shake çağrıları burada da hissedilsin

@@ -393,10 +393,12 @@ namespace KediSovalye
         /// <summary>9-dilim sprite: kenarlar (sol, alt, sağ, üst) uzamaz, orta uzar. Dosya yoksa null (eski çizim kullanılır).</summary>
         public static Sprite WowPart(string name, Vector4 border)
         {
-            if (wowParts.TryGetValue(name, out var sp)) return sp;
+            // 3.12: aynı görsel farklı dilim kenarlarıyla da kullanılabilsin (ör. skor levhası = yetenek çubuğu plakası)
+            string key = border == Vector4.zero ? name : name + "#" + border;
+            if (wowParts.TryGetValue(key, out var sp)) return sp;
             var t = Resources.Load<Texture2D>("UI/Wow/" + name);
             if (t != null) { t.wrapMode = TextureWrapMode.Clamp; sp = Sprite.Create(t, new Rect(0, 0, t.width, t.height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, border); }
-            return wowParts[name] = sp;
+            return wowParts[key] = sp;
         }
         static readonly Vector4 BigB = new Vector4(128, 46, 128, 46), SmallB = new Vector4(64, 30, 64, 30);
         public static Sprite WowPanel => WowPart("panel", new Vector4(60, 58, 60, 58));

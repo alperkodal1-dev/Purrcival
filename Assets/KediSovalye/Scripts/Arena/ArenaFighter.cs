@@ -36,7 +36,7 @@ namespace KediSovalye.PvP
         public ArenaWeapon weapon;
         public float resource, maxResource = 100f;
         public float baseDamage;
-        public const float RogueBaseDamage = 46f, WarriorBaseDamage = 98f;   // denge (4.12): rogue 34→43, warrior 111→98
+        public const float RogueBaseDamage = 47f, WarriorBaseDamage = 92f;   // denge (4.12): rogue 34→43→46→48→47 (bot128 Rogue–Warrior 6:1), warrior 111→98→92 (bot124b/125: Warrior–Rogue 6:0, Warrior–Warlock 4:0)
         public ArenaBrain brain;
 
         public bool IsRogue => champ == Champion.Rogue;
@@ -49,11 +49,20 @@ namespace KediSovalye.PvP
         public bool bruteMight;             // Brute'u son vuran: kendi yarısında +%20 hasar
         public float shoutT;                // Savaş Narası: +%10 hasar
         public float revealedT;             // Nara ile açığa çıktı: gizlenemez
+        /// <summary>TBC Mortal Strike: Lion Strike isabeti alınan iyileştirmeyi 10 sn %50 keser (Siphon, Pact, yenilenme).</summary>
+        public float woundT;
+        public const float WoundDur = 10f;
+        public float HealMul => woundT > 0f ? 0.5f : 1f;
+        /// <summary>TBC arena temposu (kullanıcı 3.12: "kıyasıya ama hata yapan çabuk ölsün"): yetenekler patlar, otomatik
+        /// saldırı yardımcı kalır; yakın dövüş kritiği x1.9, uzak x1.7 (eski x1.6). Botta Rogue–Warrior turları 115 sn sürüyordu.</summary>
+        /// <summary>3.12 TBC temposu (bot104: Warrior–Rogue raundu 112 sn sürüyordu): tüm hasar ×1.3 → raunt ~60-80 sn, hata pahalı.</summary>
+        public const float Tempo = 1.15f;   // bot104: menzilli eşleşmeler zaten 32-37 sn — ×1.3 onları 25 sn altına düşürürdü
+        public const float BurstMelee = 1.3f, BurstRanged = 1.15f, AutoMul = 1.08f, CritMelee = 1.9f, CritRanged = 1.7f;
         public float slowT, slowPct;
         float poisonT, poisonDps, poisonTick; Unit poisonSrc;
         public float lastCombat = -99f;
         public bool InCombat => Time.time - lastCombat < 4f;
-        public bool BruteActive => bruteMight;   // 5.12: yarı kuralı kaldırıldı — her yerde geçerli, 30 sn
+        public bool BruteActive => bruteMight;   // 5.12: yarı kuralı kaldırıldı — her yerde geçerli, 20 sn
         /// <summary>Bu tur süresinden sonra savaş dışı can yenilenmesi kapanır (sona doğru tur bir sonuca gitsin).</summary>
         public const float RegenCutoff = 150f;
         public bool SlowImmune => IsWarrior && classBuff && furyStacks >= 5;
@@ -92,7 +101,7 @@ namespace KediSovalye.PvP
             {
                 u.radius = 0.42f; u.moveSpeed = 5.2f; u.snappy = true;
                 u.attackRange = 1.75f; u.attackCooldown = 0.7f; u.hpBarHeight = 2.1f;
-                u.maxHp = 2650; u.armor = 8; u.critChance = 0.15f; f.baseDamage = RogueBaseDamage;
+                u.maxHp = ChampInfo.MaxHp(c); u.armor = 8; u.critChance = 0.15f; f.baseDamage = RogueBaseDamage;
                 rig = Models.CatKnight(go.transform, new Models.CatOpts { swordId = "patikoy" });
                 WeaponFingerGrip.EnableAlign(rig);
                 f.resource = 100f;
@@ -125,15 +134,16 @@ namespace KediSovalye.PvP
                 // HeavyKnight hızı/saldırı temposunu 0.85'e çeker (yürüyüş ~4.25 m/sn, vuruş ~1.8 sn) → hasar buna göre
                 u.radius = 0.75f; u.moveSpeed = 5.6f;
                 u.attackRange = 2.6f; u.attackCooldown = 1.9f; u.hpBarHeight = 3.6f;   // HeavyKnight ile ~2.24 sn (WoW yavaş iki elli)
-                u.maxHp = 2600; u.armor = 8; u.critChance = 0.12f; f.baseDamage = WarriorBaseDamage;   // aralık uzadı, saniyedeki hasar aynı
+                u.maxHp = ChampInfo.MaxHp(c); u.armor = 8; u.critChance = 0.12f; f.baseDamage = WarriorBaseDamage;   // aralık uzadı, saniyedeki hasar aynı
                 rig = Models.Arslan(go.transform);
+                if (rig != null && rig.weapon != null && Resources.Load<GameObject>("Models/Sword_aegis") != null) Models.BuildSword(rig.weapon, Models.ArenaAegis, Models.AldricSwordScale);
                 WeaponFingerGrip.EnableAlign(rig);
                 go.AddComponent<HeavyKnight>().turnMul = 0.85f;
                 f.resource = 0f;
                 f.abilities = new[]
                 {
-                    new ArenaAbility { id = "lionstrike", icon = "lion_cleave", key = "1", k1 = KeyCode.Alpha1, k2 = KeyCode.Q, name = "Lion Strike", cost = 15, cooldown = 4.5f, color = KS.Hex("ffcf6b"),
-                        desc = "Wide two-handed sweep: 1.6x damage to everyone in front." },
+                    new ArenaAbility { id = "lionstrike", icon = "lion_cleave", key = "1", k1 = KeyCode.Alpha1, k2 = KeyCode.Q, name = "Lion Strike", cost = 15, cooldown = 5f, color = KS.Hex("ffcf6b"),
+                        desc = "Wide two-handed sweep: 1.55x damage to everyone in front, slows them by 35% for 3 s, and Mortal Wound — healing received is reduced by 50% for 10 s." },
                     new ArenaAbility { id = "onslaught", icon = "lion_onslaught", key = "2", k1 = KeyCode.Alpha2, k2 = KeyCode.E, name = "Lionheart Onslaught", cost = 35, cooldown = 16f, color = KS.Hex("ffb347"),
                         desc = "Four heavy strikes stepping forward. The last one stuns." },
                     new ArenaAbility { id = "charge", icon = "shield_charge", key = "3", k1 = KeyCode.Alpha3, k2 = KeyCode.C, name = "Charge", cost = 0, cooldown = 18f, color = KS.Hex("ff8a4a"),
@@ -152,7 +162,7 @@ namespace KediSovalye.PvP
             // Takımlar arası eşitlik: Unit, oyuncu tarafına gelen "düşman" vuruşlarına %10 ek kritik verir → rakipten düşülür
             if (!player) u.critChance = Mathf.Max(0f, u.critChance - 0.1f);
             // WoW kaçınması (iki tarafa simetrik): rogue çevik (%10 dodge), warrior kılıcıyla savuşturur (%4 parry)
-            u.dodgeChance = c == Champion.Rogue ? 0.13f : c == Champion.Hunter ? 0.06f : c == Champion.Warlock ? 0.03f : 0.04f;
+            u.dodgeChance = c == Champion.Rogue ? 0.10f : c == Champion.Hunter ? 0.06f : c == Champion.Warlock ? 0.03f : 0.04f;   // bot143: Rogue–Warrior 9:1 (menzilli vuruş kaçınılmaz → kaçınma yalnız Warrior'ı vuruyordu) → Rogue %13→%10
             u.damage = f.baseDamage;
             u.Init(rig, player ? new Color(0.3f, 1f, 0.4f) : new Color(1f, 0.3f, 0.3f), 1.4f);
             u.showHpBar = false;
@@ -164,13 +174,7 @@ namespace KediSovalye.PvP
             u.Dodged += () => f.dodges++;
             if (rig != null) rig.SetSheathed(true, true);   // bekleme odasında silahlar kında (WoW: savaş dışı)
             // Adım eşitleme: Mixamo kliplerinin Blender'da ölçülen doğal yer hızları (m/sn) → ayak kayması yok
-            if (rig != null && (c == Champion.Rogue || c == Champion.Warrior)) { if (c == Champion.Rogue) { rig.runRef = 5.39f; rig.backRef = 2.04f; rig.sneakRef = 2.82f; rig.strafeRef = 3.6f;   /* 5.12: Mixamo "Running" + "Ninja Sneak Walk" (Blender ölçümü) */ } else { rig.runRef = 8.0f; rig.backRef = 4.8f; rig.strafeRef = 4.3f; } }   // Aldric: Great Sword Run/Backward Run (4.12)
-            else if (rig != null)
-            {
-                // Hunter (Mixamo Rifle Run seti) / Warlock: Blender'da ölçülen doğal yer hızları (oyun boyuna göre)
-                if (c == Champion.Hunter) { rig.runRef = 6.9f; rig.backRef = 6.9f; rig.strafeRef = 7.2f; }
-                else { rig.runRef = 7.2f; rig.backRef = 3.4f; rig.strafeRef = 4.4f; }
-            }
+            ApplyStride(rig, c);
             f.ApplyWeaponLook();
             All.Add(f);
             return f;
@@ -180,6 +184,7 @@ namespace KediSovalye.PvP
         {
             All.Remove(this);
             if (stealthMat) Destroy(stealthMat);
+            foreach (var sm in stealthCache.Values) if (sm) Destroy(sm);
         }
 
         void ApplyWeaponLook() { ApplyWeaponVisual(unit.rig, IsRogue, weapon); }   // 3.12: Hunter tüfeği / Warlock asası da efsanevi görünüm alır
@@ -191,10 +196,42 @@ namespace KediSovalye.PvP
         /// <summary>Tüfek/asa (uzak menzil): ışıma daha hafif (silahın tamamı neon gibi parlamasın, rengi okunsun).</summary>
         static bool IsRangedRig(Rig rig) => rig.GetComponent<RifleGrip>() != null || (rig.GetComponent<WeaponFingerGrip>() is WeaponFingerGrip fg && fg.scepter);
 
+        /// <summary>Hunter efsanevisi: tüfek kökündeki arbaleti Aethercoil ile değiştirir, namlu ağzını taşır (Blender'da yönlendirildi:
+        /// orijin kabzada, +Z namlu, kabzadan namlu ağzına 1.085 birim — arbaletle aynı tutuş).</summary>
+        static bool BuildAethercoil(Transform socket)
+        {
+            var prefab = Resources.Load<GameObject>("Props/AethercoilGun");
+            var root = socket.Find("tufek");
+            if (prefab == null || root == null) return false;
+            var old = root.Find("arbalet"); if (old != null) { old.SetParent(null); Object.Destroy(old.gameObject); }
+            if (root.Find("aethercoil") != null) return true;
+            var go = Object.Instantiate(prefab, root);
+            go.name = "aethercoil";
+            go.transform.localPosition = Vector3.zero; go.transform.localRotation = Quaternion.identity; go.transform.localScale = Vector3.one * 0.8f;
+            Models.ApplyTextures(go, "AethercoilGun");
+            foreach (var r in go.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+            var mz = root.Find("namluAgzi"); if (mz != null) mz.localPosition = new Vector3(0f, 0.135f, 0.87f);
+            return true;
+        }
+
         public static void ApplyWeaponVisual(Rig rig, bool rogue, ArenaWeapon weapon)
         {
             if (weapon == null || rig == null) return;
             // Aldric'in efsanevi kılıçları kendi modelleriyle (ikonlardaki gibi): Lunar → oathblade, Eclipse → volkan, Gladiator → kendi kılıcı (altın)
+            if (!rogue && rig.weapon != null && weapon.id == "gladiator_moonbrand" && Resources.Load<GameObject>("Models/Sword_dawnbound") != null)
+            {
+                Models.BuildSword(rig.weapon, Models.ArenaDawnbound, Models.AldricSwordScale);
+                return;   // kendi dokusu (altın kök sarmalı) kalsın
+            }
+            // Kullanıcı (6.12): Gnasher'ın efsanevisi Meshy "Aethercoil Scattergun" (arbaletin yerine), Warlock'unki Meshy "lightning spear"
+            // (Serpentwood asanın yerine, aynı asayla yürüyüş). Kendi dokuları/ışımalarıyla kalır: renk boyaması yapılmaz.
+            if (weapon.id == "gladiator_thunderbore" && rig.weapon != null && BuildAethercoil(rig.weapon)) { Fx.Loop(rig.weapon, Vector3.up * 0.2f, weapon.color, 8, 0.18f, 0.1f, 0.5f, -0.2f, 0.2f, true, true); return; }
+            if (weapon.id == "gladiator_grimscepter" && rig.GetComponent<StaffWalk>() != null && StaffWalk.Build(rig, -1f, "StormSpear"))
+            {
+                var sp = rig.weapon.Find("asa");
+                if (sp != null) { Fx.Loop(sp, Vector3.up * 1.1f, weapon.color, 10, 0.22f, 0.12f, 0.6f, -0.2f, 0.25f, true, true); }
+                return;
+            }
             if (!rogue && rig.weapon != null)
             {
                 string model = weapon.id == "lunar_greatblade" ? "oathblade" : weapon.id == "eclipse_reaver" ? "volkan" : null;
@@ -211,6 +248,9 @@ namespace KediSovalye.PvP
             foreach (var p in new[] { rig.weapon, rig.offhand })
             {
                 if (p == null) continue;
+                // 6.12: kedinin Wraithblade'i kendi kızıl dokusuyla kalır (gri doku + düz renk boyaması onu bozuyordu)
+                bool keepLook = rogue && p.Find("Kilic_wraith") != null;
+                if (!keepLook)
                 foreach (var r in p.GetComponentsInChildren<Renderer>(true))
                 {
                     if (r is ParticleSystemRenderer || r is TrailRenderer) continue;
@@ -255,6 +295,7 @@ namespace KediSovalye.PvP
             if (dustT > 0) dustT -= dt;
             if (sightT > 0) sightT -= dt;
             if (slowT > 0) slowT -= dt;
+            if (woundT > 0) woundT -= dt;
             if (furyT > 0) { furyT -= dt; if (furyT <= 0) furyStacks = 0; }
             if (poisonT > 0)
             {
@@ -271,7 +312,7 @@ namespace KediSovalye.PvP
             // Savaş dışı can yenilenmesi (savaş sırasında): saklanıp toparlanma
             // Arena41/45/48 bot: Rogue–Warlock turları 240 sn'ye uzuyordu (ikisi de %75 canla bitiyordu): rogue her kaçışta gizlenip
             // doluyor, o sırada rakip de "savaş dışı" sayılıp doluyordu. WoW gibi: gizliyken yenilenme yok, 150 sn'den sonra hiç yok.
-            if (CanFight && !InCombat && !unit.stealthed && match.FightTime < RegenCutoff && unit.hp < unit.maxHp) unit.hp = Mathf.Min(unit.maxHp, unit.hp + unit.maxHp * 0.008f * dt);
+            if (CanFight && !InCombat && !unit.stealthed && match.FightTime < RegenCutoff && unit.hp < unit.maxHp) unit.hp = Mathf.Min(unit.maxHp, unit.hp + unit.maxHp * 0.008f * dt * HealMul);
             // Brute'un Gücü: karşı yarıya geçince kaybolur
             unit.damage = baseDamage * DamageMul();
             UpdateMightAura();
@@ -309,6 +350,7 @@ namespace KediSovalye.PvP
             m *= ChampInfo.Power[champ];
             if (curTag == "onslaught") m *= 0.55f;   // denge (bot): dört vuruşluk seri tek başına rogue canının yarısını alıyordu
             if (shoutT > 0) m *= 1.1f;
+            m *= Tempo;
             return m;
         }
 
@@ -352,7 +394,7 @@ namespace KediSovalye.PvP
                 if (!o.active || o.r > 6f || unit.Pos.y < o.yMin || unit.Pos.y > o.yMax) continue;
                 var rel = (o.p - from).Flat();
                 float along = Vector3.Dot(rel, dir);
-                if (along < -0.2f || along > look + o.r) continue;
+                if (along < 0.25f || along > look + o.r) continue;   // bot127 (Gnawrath): yandaki engel "öndeki" sayılıp yanlış dolanılıyordu (iki engel arasında STALL)
                 if (KS.FlatDist(target, o.p) < o.r + unit.radius) continue;   // hedef engelin dibinde: düz git
                 float lat = Vector3.Cross(dir, rel).y;
                 float need = o.r + unit.radius + 0.2f;
@@ -361,7 +403,16 @@ namespace KediSovalye.PvP
             if (hit == null) return target;
             if (hit != steerObs || Time.time > steerUntil) { steerObs = hit; steerSide = hitLat > 0f ? -1f : 1f; steerUntil = Time.time + 1f; }
             var perp = Vector3.Cross(Vector3.up, dir);
-            return hit.p + perp * steerSide * (hit.r + unit.radius + 0.7f) + dir * 0.6f;
+            Vector3 Side(float s, float extra) => hit.p + perp * s * (hit.r + unit.radius + 0.7f + extra) + dir * 0.6f;
+            // bot121 (Pawhaven kuyu + araba): iç içe iki engel — seçilen yan öbür engelin içinde kalıyordu → öbür yandan dolan.
+            // bot129: yan yana dizili küçük direkler (alçak duvar) — iki yan da komşu direkle kapalı → kümenin ucuna kadar dışarı kay.
+            for (int n = 0; n < 6; n++)
+            {
+                float ex = n * 0.9f;
+                if (!World.Blocked(Side(steerSide, ex), unit.radius)) return Side(steerSide, ex);
+                if (!World.Blocked(Side(-steerSide, ex), unit.radius)) { steerSide = -steerSide; steerUntil = Time.time + 1f; return Side(steerSide, ex); }
+            }
+            return Side(steerSide, 0f);
         }
 
         // ---- Takılma algılayıcı: yürümeye çalışıp 0.8 sn yerinde saydıysa yana kaçış adımı (yapay zekâ ve tıkla-yürü)
@@ -469,8 +520,22 @@ namespace KediSovalye.PvP
             unit.Move(Vector3.zero, dt);
         }
 
+        /// <summary>Kullanıcı (6.12): "her karaktere auto attack butonu ekle, ona tıklamadan saldırmasınlar". Oyuncunun kendi
+        /// karakteri silahla otomatik vuruşu (yakın dövüş / otomatik atış) ancak düğme (Z) açıkken yapar; yetenekler etkilenmez.
+        /// Yapay zekâ ve otopilot (bot) için her zaman açık. Her raunt kapalı başlar (WoW: saldırıyı sen başlatırsın).</summary>
+        public bool autoAttack;
+        public float lastSwingT = -9f;   // simge parlaması (UI)
+        public bool AutoAttackOn => !ManualTargeting || autoAttack;
+        public void ToggleAutoAttack()
+        {
+            autoAttack = !autoAttack;
+            AudioFX.Play("click", 0.5f, 0f);
+            if (autoAttack) MarkCombat();
+        }
+
         void SwingIfInReach(float maxAngle)
         {
+            if (!AutoAttackOn) return;
             var t = target;
             if (t == null || !CanFight || unit.stealthed || attackTimer > 0f || pendingHitT >= 0f) return;
             if (KS.FlatDist(unit.Pos, t.Pos) > unit.attackRange + t.radius) return;
@@ -479,7 +544,7 @@ namespace KediSovalye.PvP
             if (!IsRanged) maxAngle = Mathf.Max(maxAngle, 80f);
             if (Vector3.Angle(transform.forward.Flat(), (t.Pos - unit.Pos).Flat()) > maxAngle) return;
             if (!IsRanged) unit.FaceInstant(t.Pos - unit.Pos);
-            attackTimer = unit.attackCooldown; Draw();
+            attackTimer = unit.attackCooldown; Draw(); lastSwingT = Time.time;
             if (IsRanged)
             {
                 // Yakın dövüş yedek vuruşu: Hunter dipçik (Attack2), Warlock asa (Attack2): zayıf ama boş durmaz
@@ -504,31 +569,52 @@ namespace KediSovalye.PvP
             hitOffhand = IsRogue && !altSwing;   // altSwing vuruştan sonra çevrildi: false ise az önce sol el (Attack2) vurdu
             var t = pendingTarget; pendingTarget = null;
             if (t == null || t.Dead || unit.Dead) return;
-            if (KS.FlatDist(unit.Pos, t.Pos) > unit.attackRange + t.radius + 0.6f || !SameLevel(t)) return;
+            // WoW "melee leeway": vuruş başladığında menzildeydiyse inişte +2 m pay (Aldric'in kılıcı 0.72 sn'de iniyor; kaçan Hunter
+            // bu sürede 3 m uzaklaşıyordu → bot109/110'da Warrior bütün turu 0 hasarla bitirdi)
+            if (KS.FlatDist(unit.Pos, t.Pos) > unit.attackRange + t.radius + (IsRanged ? 0.6f : 2f) || !SameLevel(t))
+            {
+                if (ArenaBot.Enabled && missLogT < Time.time) { missLogT = Time.time + 2f; ArenaBot.Ext($"NOHIT {champ} auto-miss d={KS.FlatDist(unit.Pos, t.Pos):0.0} reach={unit.attackRange + t.radius + 0.6f:0.0} dy={t.transform.position.y - transform.position.y:0.00}"); }
+                return;
+            }
             Strike(t, IsRanged ? 0.55f : 1f, true, false, IsRanged ? "melee" : "auto");
             if (IsWarrior) Gain(12f);
             Fx.Slash(unit.Pos, transform.eulerAngles.y + (altSwing ? 20 : -20), weapon != null ? weapon.color : new Color(1f, 0.95f, 0.8f), IsRogue ? 1.8f : 3f, 110f);
         }
 
         /// <summary>Tek hedefe vuruş: kritik, buff tetikleri (zehir / hiddet), savaş durumu.</summary>
+        float missLogT;
         public void Strike(Unit t, float mult, bool applyProcs, bool forceCrit = false, string tag = null)
         {
             if (t == null || t.Dead) return;
             bool crit = forceCrit || Random.value < unit.critChance;
-            float dmg = unit.damage * mult * Random.Range(0.93f, 1.07f) * (crit ? 1.6f : 1f);
+            string tg = tag ?? curTag;
+            bool autoHit = tg == null || tg == "auto" || tg == "melee";
+            float dmg = unit.damage * mult * Random.Range(0.93f, 1.07f) * (crit ? (IsRanged ? CritRanged : CritMelee) : 1f)
+                * (autoHit ? AutoMul : IsRanged ? BurstRanged : BurstMelee);
             // Hunter yakın dövüşte savunmasız (kullanıcı, 5.12): melee dibinde savaşan hunter +%30 hasar yer — mesafe koruması şart
             var tfv = t.GetComponent<ArenaFighter>();
             if (tfv != null && tfv.IsHunter && !IsRanged && KS.FlatDist(unit.Pos, t.Pos) < 5f) dmg *= 1.3f;
             // Kullanıcı (5.12): Warrior farelere (Hunter/Warlock) karşı yavaşlatmalar yüzünden etkisiz kalıyordu —
             // yakına girmeyi başardığında ağır vursun (WoW: "warrior yapışınca caster ölür")
             if (tfv != null && tfv.IsRanged && IsWarrior && KS.FlatDist(unit.Pos, t.Pos) < 5f) dmg *= 1.35f;
+            // bot132/137: Brute yarışını kazanan rauntların ~%80'ini aldı, Rogue yarışı hiç kazanamadı (Warlock–Rogue 4:0) →
+            // Rogue Guardian'a (Brute) ağır vurur; PvP hasarı değişmez
+            // bot139: Warlock da Warrior/Hunter'a karşı yarışı hep kaybetti (Warrior–Warlock 4:1, Hunter–Warlock 2:0) → 1.3x
+            if (tfv == null && (IsRogue || IsWarlock)) { var tmv = t.GetComponent<ArenaMinion>(); if (tmv != null && tmv.brute) dmg *= IsRogue ? 1.5f : 1.2f; }   // bot141: Warlock tam turda 4:0 (Rogue'a karşı yarışı da aldı) → Rogue 1.5x, Warlock 1.2x
             MarkCombat();
             Draw();
             var old = curTag; if (tag != null) curTag = tag;
             float hpBefore = t.hp;
+            Unit.NoDodge = IsRanged && tg != "melee";
             t.TakeDamage(dmg, unit, crit);
+            Unit.NoDodge = false;
+            if (ArenaBot.Enabled && t.hp >= hpBefore && missLogT < Time.time)
+            {
+                missLogT = Time.time + 2f;
+                ArenaBot.Ext($"NOHIT {champ}->{t.name} tag={tag ?? curTag} dmg={dmg:0.0} udmg={unit.damage:0.0} base={baseDamage:0.0} mul={DamageMul():0.00} inv={t.invulnerable:0.0} absorb={t.absorb:0} dodge={t.dodgeChance:0.00} hp={t.hp:0}");
+            }
             curTag = old;
-            if (IsWarlock && classBuff && !t.Dead) unit.hp = Mathf.Min(unit.maxHp, unit.hp + Mathf.Max(0f, hpBefore - t.hp) * 0.12f);   // Pact of Gnawrath
+            if (IsWarlock && classBuff && !t.Dead) unit.hp = Mathf.Min(unit.maxHp, unit.hp + Mathf.Max(0f, hpBefore - t.hp) * 0.12f * HealMul);   // Pact of Gnawrath
             AudioFX.Play(crit ? "crit" : "hit", 0.45f);
             // Yakın dövüş isabeti: bıçak sesi (ağır kılıç pes, hançer tiz); kritikte metal çınlaması
             if (!IsRanged || tag == "melee")
@@ -681,6 +767,20 @@ namespace KediSovalye.PvP
                 chase = false;
             }
             else if (unit.rig) unit.rig.moveDir = 1f;
+            // Mobil joystick (3.12): kameraya göre yön; karakter yürüdüğü yöne döner, itme miktarı hızı belirler
+            var js = ArenaMobile.Move;
+            if (js.sqrMagnitude > 0.01f && CameraRig.I != null && CameraRig.I.cam != null)
+            {
+                var ct = CameraRig.I.cam.transform;
+                var dir = ct.forward.Flat().normalized * js.y + ct.right.Flat().normalized * js.x;
+                if (dir.sqrMagnitude > 0.001f)
+                {
+                    wantDir = dir.normalized; wantKeepFacing = false;
+                    wantMul = Mathf.Lerp(0.45f, 1f, Mathf.Clamp01((js.magnitude - 0.12f) / 0.6f));
+                    if (unit.rig) unit.rig.moveDir = 1f;
+                    chase = false; moveTarget = null;
+                }
+            }
 
             // Gizlilik çubuğu (WoW): gizliyken 1/2 tuşları gizlilik yeteneklerine gider; normal çubuğun aynı tuşları kapanır
             bool sbar = StealthBarActive;
@@ -693,15 +793,20 @@ namespace KediSovalye.PvP
             }
             if (Input.GetKeyDown(KeyCode.B) && !Input.GetKey(KeyCode.LeftShift) && !Input.GetKey(KeyCode.RightShift)) ApplyClassBuff();
             if (Input.GetKeyDown(KeyCode.Tab)) TabTarget();
+            if (Input.GetKeyDown(KeyCode.Z)) ToggleAutoAttack();
             if (Input.GetKeyDown(KeyCode.Space)) Jump();
 
             bool overUI = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
             // Kısa tıklama (sürükleme değil): sol = hedef seç / yere yürü, sağ = hedefe saldır (WoW)
             bool rClick = acam != null ? acam.WasClick(1) : Input.GetMouseButtonDown(1);
             bool click = rClick || (acam != null ? acam.WasClick(0) : Input.GetMouseButtonDown(0));
+            // Mobil dokunma: kısa dokunuş = sağ tık gibi (hedefe dokununca seç + saldır, yere dokununca yürü)
+            Vector2 clickPos = Input.mousePosition;
+            bool tapped = acam != null && acam.TapNow;
+            if (tapped) { click = true; rClick = true; overUI = false; clickPos = acam.TapPos; }
             if (click && !overUI && CameraRig.I != null)
             {
-                var ray = CameraRig.I.cam.ScreenPointToRay(Input.mousePosition);
+                var ray = CameraRig.I.cam.ScreenPointToRay(clickPos);
                 // Karakterin gövdesine tıklama (WoW): ışının karakterin dikey gövde ekseninden uzaklığı ölçülür;
                 // eskiden tıklama yere yansıtılıyordu, gövdeye tıklayınca ıskalıyordu
                 Unit best = null; float bd = float.MaxValue;
@@ -724,6 +829,7 @@ namespace KediSovalye.PvP
                 {
                     target = best; moveTarget = null;
                     chase = rClick;   // WoW: sol tık yalnız seçer, sağ tık saldırır
+                    if (tapped && !autoAttack) { autoAttack = true; MarkCombat(); }   // mobil: düşmana dokunmak saldırıyı başlatır (WoW sağ tık)
                     selPulse = 1f;
                 }
                 else if (new Plane(Vector3.up, Vector3.zero).Raycast(ray, out float d))
@@ -792,7 +898,7 @@ namespace KediSovalye.PvP
         public static string ClassBuffName(Champion c) => c switch { Champion.Rogue => "Moonshade Venom", Champion.Warrior => "Lionheart Fury", Champion.Hunter => "Keen Eye", _ => "Pact of Gnawrath" };
         public static string ClassBuffDesc(Champion c) => c switch
         {
-            Champion.Rogue => "Main-hand Moonshade Venom (18 damage/s for 4 s) and off-hand Crippling Poison (30% slow for 6 s).",
+            Champion.Rogue => "Main-hand Moonshade Venom (18 damage/s for 4 s; poisoned enemies cast spells 25% slower) and off-hand Crippling Poison (30% slow for 6 s).",
             Champion.Warrior => "Every hit you land gives +3% damage (stacks 5 times). At 5 stacks you can't be slowed.",
             Champion.Hunter => "Your shots deal 8% more damage.",
             _ => "12% of the damage you deal heals you.",
@@ -803,8 +909,11 @@ namespace KediSovalye.PvP
         public bool Ready(string id) { int i = AbilityIndex(id); return i >= 0 && abilities[i].cd <= 0 && resource >= abilities[i].cost; }
         public bool CastId(string id) => Cast(AbilityIndex(id));
 
+        string lastDeny; float lastDenyT;
         void Deny(string msg)
         {
+            // Bot teşhisi: yetenek neden basılamadı (bot135: Warrior bütün raunt Charge kullanmadı)
+            if (ArenaBot.Enabled && (msg != lastDeny || Time.time - lastDenyT > 3f)) { lastDeny = msg; lastDenyT = Time.time; ArenaBot.Ext($"DENY {champ} {msg}"); }
             if (isPlayer) { FloatingText.Show(unit.Pos + Vector3.up * (unit.hpBarHeight + 0.3f), msg, new Color(0.85f, 0.75f, 1f), 0.85f); AudioFX.Play("wrong", 0.25f); }
         }
 
@@ -855,6 +964,8 @@ namespace KediSovalye.PvP
                 {
                     var t = target != null && CanSee(target) && !target.Dead ? target : (!ManualTargeting && foe != null && CanSee(foe.unit) && !foe.unit.Dead ? foe.unit : null);
                     if (t == null) { Deny("No target"); return false; }
+                    // bot136: Brute ölünce bariyer ~3 sn'de iner; o arada Charge kapalı bariyere harcanıyordu (18 sn boşa) → rakibe bariyer açılınca
+                    if (t.GetComponent<ArenaFighter>() != null && match.layout != null && match.layout.barrier != null && !match.layout.barrier.IsOpen) { Deny("The barrier is up"); return false; }
                     float d = KS.FlatDist(unit.Pos, t.Pos);
                     if (d < 6f) { Deny("Too close"); return false; }
                     if (d > 20f) { Deny("Too far"); return false; }
@@ -877,7 +988,10 @@ namespace KediSovalye.PvP
                     if (unit.stealthed) return false;
                     Pay(a);
                     slowT = 0f; rootT = 0f; rotT = 0f; revealedT = 0f;
-                    PackFx.SpawnTinted("smoke_bomb", unit.Pos, 1.1f, 2.5f, new Color(0.3f, 0.3f, 0.5f));
+                    // Vanish: Hovl duman girdabı + kıvrım (yoksa eski paket dumanı)
+                    if (PackFx.SpawnTinted("g_Smokevortex", unit.Pos, 0.7f, 2.2f, new Color(0.3f, 0.2f, 0.5f), null, 0.35f, 0.7f) == null)
+                        PackFx.SpawnTinted("smoke_bomb", unit.Pos, 1.1f, 2.5f, new Color(0.3f, 0.3f, 0.5f));
+                    PackFx.SpawnTinted("g_Smokepuff", unit.Pos + Vector3.up * 0.3f, 0.9f, 2f, new Color(0.3f, 0.2f, 0.5f), null, 0.35f, 0.75f);
                     EnterStealth();
                     // Rakip hedefini kaybeder (WoW: Vanish hedef bıraktırır, uçan büyüler boşa gider)
                     if (foe != null && foe.target == unit) foe.target = null;
@@ -908,8 +1022,8 @@ namespace KediSovalye.PvP
                     if (t.Casting) t.Interrupt(unit);
                     if (cut)
                     {
-                        tf.silenceT = SilenceDur;
-                        FloatingText.Show(t.Pos + Vector3.up * (t.hpBarHeight + 0.7f), "Locked", new Color(0.7f, 0.85f, 1f), 1f);
+                        tf.silenceT = SilenceDur; tf.MarkCC(a.id);
+                        if (!tf.isPlayer) FloatingText.Show(t.Pos + Vector3.up * (t.hpBarHeight + 0.7f), "Locked", new Color(0.7f, 0.85f, 1f), 1f);
                         if (match != null && (isPlayer || tf.isPlayer)) match.ui?.Toast(isPlayer ? a.name + " interrupted " + tf.displayName + "!" : displayName + " interrupted you: spells locked 4 s", new Color(0.7f, 0.85f, 1f));
                     }
                     Strike(t, 0.35f, false, false, a.id);
@@ -1045,7 +1159,7 @@ namespace KediSovalye.PvP
             Strike(t, 0.6f, false, false, "pounce");
             var tf = t.GetComponent<ArenaFighter>();
             if (tf != null && tf.tempestT > 0f) FloatingText.Show(t.Pos + Vector3.up * (t.hpBarHeight + 0.4f), "Immune", Color.white, 0.9f);
-            else { t.Stun(4f); FloatingText.Show(t.Pos + Vector3.up * (t.hpBarHeight + 0.6f), "POUNCED! 4s", c, 1.2f); }
+            else { tf?.MarkCC("pounce"); t.Stun(4f); if (tf == null || !tf.isPlayer) FloatingText.Show(t.Pos + Vector3.up * (t.hpBarHeight + 0.6f), "POUNCED! 4s", c, 1.2f); }
             Fx.Shockwave(t.Pos, c, 2f, 0.3f);
             Fx.Burst(t.Pos + Vector3.up * 1.2f, c, 30, 3f, 0.2f, 0.6f, 0.3f, true, 0.3f);
             Vfx("g_CFXRImpactGlowingHDRBlue", t.Pos + Vector3.up * 1.2f, 0.6f, 1.2f);
@@ -1118,12 +1232,24 @@ namespace KediSovalye.PvP
             var hits = HostilesCone(3.4f, 150f);
             Fx.Slash(unit.Pos, transform.eulerAngles.y, KS.Hex("ffcf6b"), 3.4f, 150f, 0.3f);
             Vfx("spin", unit.Pos + Vector3.up * 1.1f + transform.forward * 0.6f, 0.8f, 1.1f, transform.rotation);   // Hovl AoE kılıç kesiği
-            foreach (var h in hits) Strike(h, 1.6f, true);
+            foreach (var h in hits)
+            {
+                Strike(h, 1.55f, true, false, "lionstrike");   // bot137: Warrior–Warlock 4:0 → 1.45x; bot141: Rogue–Warrior 7:1 oldu (Warlock değişmedi) → 1.55x
+                var hf = h != null ? h.GetComponent<ArenaFighter>() : null;
+                if (hf != null && !h.Dead)
+                {
+                    if (hf.woundT <= 0f) FloatingText.Show(h.Pos + Vector3.up * (h.hpBarHeight + 0.4f), "Mortal Wound", new Color(1f, 0.35f, 0.3f), 0.85f);
+                    hf.woundT = WoundDur;
+                    // WoW Hamstring (bot130: Hunter, Warrior'a karşı 6 raunt üst üste kite ile kazandı): vuruş hedefi 3 sn %35 yavaşlatır
+                    if (!hf.SlowImmune && hf.tempestT <= 0f) { hf.slowT = Mathf.Max(hf.slowT, 3f); hf.slowPct = Mathf.Max(hf.slowPct, 0.35f); }
+                }
+            }
             if (hits.Count > 0) { CameraRig.I?.Shake(0.15f, 0.2f); CameraRig.I?.HitStop(0.04f); }
         }
 
         IEnumerator DoCharge(Unit t)
         {
+            if (ArenaBot.Enabled) ArenaBot.Ext($"CHARGE {champ} -> {t.name} d={KS.FlatDist(unit.Pos, t.Pos):0.0}");
             target = t; chase = true; lockT = 1.2f; MarkCombat();
             Gain(20f);
             AudioFX.Play("roar", 0.35f, 0); Voice("shout", 0.6f, 0.5f);
@@ -1144,6 +1270,7 @@ namespace KediSovalye.PvP
             }
             if (t != null && !t.Dead && KS.FlatDist(unit.Pos, t.Pos) < unit.radius + t.radius + 1.5f)
             {
+                t.GetComponent<ArenaFighter>()?.MarkCC("charge");
                 t.Stun(StunDur);   // kullanıcı (5.12): sersemletmeler 4 sn
                 Strike(t, 0.6f, false);
                 Fx.Shockwave(t.Pos, new Color(1f, 0.6f, 0.3f), 2.5f, 0.35f);
@@ -1188,7 +1315,24 @@ namespace KediSovalye.PvP
         }
         // ================================================================== Ay Tozu (Blind benzeri kaçış kontrolü)
         public float dustT;   // >0: ay tozuyla sersem; herhangi bir hasar bozar
+        /// <summary>Adım eşitleme: Mixamo kliplerinin doğal yer hızları (m/sn, oyun boyunda) → animasyon hızı = gerçek hız / doğal hız.
+        /// LocoProbe de bunu kullanır (ölçüp doğrulamak için).</summary>
+        public static void ApplyStride(Rig rig, Champion c)
+        {
+            if (rig == null) return;
+            // 3.12: LocoProbe ölçümü (yere basan ayağın kayma hızından geri hesaplanan doğal yer hızları, oyun boyunda m/sn).
+            // Eski Blender değerleri özellikle Hunter (6,9 → 4,3) ve Warrior (8,0 → 6,3) için fazlaydı: adımlar yavaş oynuyor, ayaklar kayıyordu.
+            if (c == Champion.Rogue) { rig.runRef = 5.75f; rig.backRef = 2.1f; rig.sneakRef = 2.82f; rig.strafeRef = 2.0f; }
+            else if (c == Champion.Warrior) { rig.runRef = 6.3f; rig.backRef = 3.8f; rig.strafeRef = 3.7f; }
+            else if (c == Champion.Hunter) { rig.runRef = 4.3f; rig.backRef = 4.25f; rig.strafeRef = 4.2f; }
+            else { rig.runRef = 6.0f; rig.backRef = 2.5f; rig.strafeRef = 3.85f; }
+            if (StrideOverride != null && StrideOverride.TryGetValue(c, out var o)) { rig.runRef = o.x; rig.backRef = o.y; rig.strafeRef = o.z; }
+        }
+        public static System.Collections.Generic.Dictionary<Champion, Vector3> StrideOverride;
         public const float BlindDur = 8f, StunDur = 4f;
+        // 3.12 (kullanıcı): "You're frozen" yazısı yerine kontrol kaybı simgesi: hangi rakip yeteneği bizi bağladı
+        public string ccAb; public float ccAt;
+        public void MarkCC(string abId) { ccAb = abId; ccAt = Time.time; if (ArenaBot.Enabled) ArenaBot.Ext($"CC {abId} -> {champ} hp=%{unit.hp / unit.maxHp * 100f:0}"); }
         IEnumerator DoDust(ArenaFighter t)
         {
             lockT = 0.35f;
@@ -1207,6 +1351,7 @@ namespace KediSovalye.PvP
             if (t == null || t.unit.Dead || t.tempestT > 0f) yield break;
             t.poisonT = 0f; t.unit.burnTime = 0f;   // WoW Blind gibi: üstündeki zehir/yanma silinir (yoksa ilk tikte bozulurdu)
             // Kullanıcı (5.12): Blind 8 sn sürer, herhangi bir hasar bozar; rogue bu sürede kaçıp yeniden gizlenir
+            t.MarkCC("dust");
             t.unit.Stun(BlindDur);
             t.dustT = BlindDur;
             t.target = null;
@@ -1302,6 +1447,22 @@ namespace KediSovalye.PvP
 
         // ================================================================== Gizlilik
         Renderer[] stealthR; Material[][] stealthOrig; Material stealthMat;
+        readonly System.Collections.Generic.List<Renderer> stealthFx = new System.Collections.Generic.List<Renderer>();
+        // 4.12 (kullanıcı: "stealth çok sırıtıyor"): düz mavi hayalet yerine her malzemenin kendi dokusuyla gizlilik shader'ı
+        static Shader stealthShader; static bool stealthShaderTried;
+        readonly System.Collections.Generic.Dictionary<Material, Material> stealthCache = new System.Collections.Generic.Dictionary<Material, Material>();
+        Material StealthFor(Material orig)
+        {
+            if (!stealthShaderTried) { stealthShaderTried = true; stealthShader = Resources.Load<Shader>("Shaders/KS_Stealth"); if (stealthShader != null && !stealthShader.isSupported) stealthShader = null; }
+            if (stealthShader == null || orig == null) return stealthMat;
+            if (stealthCache.TryGetValue(orig, out var sm) && sm != null) return sm;
+            sm = new Material(stealthShader);
+            Texture tex = orig.HasProperty("_BaseMap") ? orig.GetTexture("_BaseMap") : null;
+            if (tex == null && orig.HasProperty("_MainTex")) tex = orig.GetTexture("_MainTex");
+            if (tex != null) sm.SetTexture("_BaseMap", tex);
+            stealthCache[orig] = sm;
+            return sm;
+        }
 
         public bool FoeSeesMe()
         {
@@ -1319,16 +1480,30 @@ namespace KediSovalye.PvP
             pendingHitT = -1f;
             var blue = KS.Hex("6fb0ff");
             Fx.Burst(unit.Pos + Vector3.up * 0.8f, new Color(0.08f, 0.14f, 0.32f, 0.85f), 30, 1.6f, 0.5f, 0.9f, -0.2f, false, 0.6f);
-            PackFx.SpawnTinted("smoke_bomb", unit.Pos, 0.6f, 2f, new Color(0.25f, 0.3f, 0.55f));   // WoW gizlenme: koyu duman kıvrımı
+            // 4.12 (kullanıcı: "stealth efektini Unity asset'ten bul"): Hovl Magic Effects "Smoke puff" — koyu mor duman kıvrımı
+            PackFx.SpawnTinted("g_Smokepuff", unit.Pos + Vector3.up * 0.2f, 0.55f, 1.6f, new Color(0.32f, 0.2f, 0.55f), null, 0.35f, 0.7f);
             AudioFX.Play("magic", 0.5f, 0);
             if (isPlayer) FloatingText.Show(unit.Pos + Vector3.up * 2.4f, "Stealth", blue, 1f);
             if (stealthMat == null) stealthMat = new Material(Mat.FxAlpha(new Color(0.22f, 0.34f, 0.7f, 0.3f)));
             stealthR = unit.rig != null && unit.rig.model != null ? unit.rig.model.GetComponentsInChildren<Renderer>() : new Renderer[0];
+            // bot148: silah parıltısının parçacık/iz çizicileri de gizlilik malzemesini alıp beyaz kareler gibi görünüyordu →
+            // gizlilik yalnız gövde/silah ağlarına; parçacık ve izler gizliyken kapanır
+            {
+                var meshes = new System.Collections.Generic.List<Renderer>();
+                stealthFx.Clear();
+                foreach (var r in stealthR)
+                {
+                    if (r is MeshRenderer || r is SkinnedMeshRenderer) meshes.Add(r);
+                    else if (r.enabled) { r.enabled = false; stealthFx.Add(r); }
+                }
+                stealthR = meshes.ToArray();
+            }
             stealthOrig = new Material[stealthR.Length][];
             for (int i = 0; i < stealthR.Length; i++)
             {
                 stealthOrig[i] = stealthR[i].sharedMaterials;
-                var arr = new Material[stealthOrig[i].Length]; for (int k = 0; k < arr.Length; k++) arr[k] = stealthMat;
+                var arr = new Material[stealthOrig[i].Length]; for (int k = 0; k < arr.Length; k++) arr[k] = StealthFor(stealthOrig[i][k]);
+                stealthR[i].shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;   // gizliyken gölge düşmez (WoW)
                 stealthR[i].sharedMaterials = arr;
             }
             // Rakip hedefini kaybeder
@@ -1341,8 +1516,10 @@ namespace KediSovalye.PvP
             unit.stealthed = false;
             if (unit.rig) unit.rig.sneak = false;
             if (stealthR != null)
-                for (int i = 0; i < stealthR.Length; i++) if (stealthR[i] != null) stealthR[i].sharedMaterials = stealthOrig[i];
+                for (int i = 0; i < stealthR.Length; i++) if (stealthR[i] != null) { stealthR[i].sharedMaterials = stealthOrig[i]; stealthR[i].shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On; stealthR[i].forceRenderingOff = false; }
             stealthR = null;
+            foreach (var r in stealthFx) if (r != null) r.enabled = true;
+            stealthFx.Clear();
             int si = AbilityIndex("stealth"); if (si >= 0) abilities[si].cd = abilities[si].cooldown;
             if (!silent) Fx.Burst(unit.Pos + Vector3.up * 0.8f, new Color(0.08f, 0.14f, 0.32f, 0.7f), 16, 1.4f, 0.4f, 0.7f, -0.2f, false, 0.4f);
         }
@@ -1387,7 +1564,12 @@ namespace KediSovalye.PvP
                 float d = me != null ? KS.FlatDist(me.unit.Pos, unit.Pos) : 99f;
                 a = me != null && me.sightT > 0f ? 0.42f : d < 3.5f ? 0.08f + 0.05f * Mathf.Sin(Time.time * 9f) : 0f;   // Moon Sight: gizli rakip görünür
             }
-            Mat.SetFxColor(stealthMat, isPlayer ? new Color(0.42f, 0.55f, 1f, a) : new Color(0.25f, 0.38f, 0.75f, a));
+            var col = isPlayer ? new Color(0.36f, 0.42f, 0.78f, a) : new Color(0.3f, 0.36f, 0.7f, a);   // bot147: çok mavi parlıyordu → soluk mor-gri
+            Mat.SetFxColor(stealthMat, col);
+            foreach (var sm in stealthCache.Values) if (sm != null) sm.SetColor("_BaseColor", col);
+            // Tamamen görünmezken hiç çizilmesin (derinlik geçişi arkadaki efektleri/zemini kesmesin)
+            bool hide = a < 0.01f;
+            if (stealthR != null) foreach (var r in stealthR) if (r != null && r.forceRenderingOff != hide) r.forceRenderingOff = hide;
         }
 
         // ================================================================== İnceleme (bekleme odası)

@@ -354,12 +354,28 @@ namespace KediSovalye
             bossPhase = UISkin.Label(UISkin.Rect("evre", bossBar, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-16, -8), new Vector2(220, 40)), "", 20, KS.Hex("ffd27a"), TextAnchor.MiddleRight, true);
             bossPhase.gameObject.AddComponent<Outline>().effectColor = Color.black;
             // Büyü çubuğu (WoW): boss bir yetenek başlatınca altında adı ve dolum
+            // 3.12: ChatGPT kit büyü çubuğu (arenadakiyle aynı); yoksa eski düz çubuk
+            var kcf = UISkin.WowPart("kit_cast_frame", new Vector4(110, 0, 110, 0));
+            var kfill = UISkin.WowPart("kit_fill_gold", Vector4.zero);
+            if (kcf != null && kfill != null)
+            {
+                const float H = 54f, s = H / 107f;
+                castBar = UISkin.Rect("buyuCubugu", bossBar, new Vector2(0.5f, 0), new Vector2(0.5f, 1), new Vector2(30, 0), new Vector2(500, H));
+                var cfi = UISkin.Img(castBar, kcf, Color.white); cfi.type = Image.Type.Sliced; cfi.pixelsPerUnitMultiplier = 1f / s; cfi.raycastTarget = false;
+                var inn = UISkin.Stretch("ic", castBar); inn.offsetMin = new Vector2(96 * s, 26 * s); inn.offsetMax = new Vector2(-92 * s, -33 * s);
+                castFill = inn.gameObject.AddComponent<Image>();
+                castFill.sprite = kfill; castFill.type = Image.Type.Filled; castFill.fillMethod = Image.FillMethod.Horizontal; castFill.color = Color.white; castFill.raycastTarget = false;
+                castText = UISkin.Label(UISkin.Stretch("ad", inn, 0), "", 18, Color.white, TextAnchor.MiddleCenter, true);
+            }
+            else
+            {
             castBar = UISkin.Rect("buyuCubugu", bossBar, new Vector2(0.5f, 0), new Vector2(0.5f, 1), new Vector2(30, -6), new Vector2(460, 30));
             UISkin.Img(castBar, UISkin.Square, new Color(0.02f, 0.01f, 0.03f, 0.92f)).raycastTarget = false;
             castFill = UISkin.Stretch("dolum", castBar, 3).gameObject.AddComponent<Image>();
             castFill.sprite = UISkin.Square; castFill.type = Image.Type.Filled; castFill.fillMethod = Image.FillMethod.Horizontal; castFill.color = KS.Hex("e0a02a"); castFill.raycastTarget = false;
             UISkin.Img(UISkin.Stretch("kenar", castBar, -2), UISkin.GoldSlot, Color.white).type = Image.Type.Sliced;
             castText = UISkin.Label(UISkin.Stretch("ad", castBar, 4), "", 18, Color.white, TextAnchor.MiddleCenter, true);
+            }
             castText.gameObject.AddComponent<Outline>().effectColor = Color.black;
             castBar.gameObject.SetActive(false);
             bossBar.gameObject.SetActive(boss != null);
@@ -506,7 +522,12 @@ namespace KediSovalye
                         castFill.fillAmount = Mathf.Clamp01(ct / cd);
                         // WoW: kesilebilir büyü mor (kalkansız), diğerleri turuncu; bitince kızıl
                         castText.text = Loc.T(bossAI.castName) + (ct < cd ? "  " + (cd - ct).ToString("0.0") : "");
-                        castFill.color = ct >= cd ? KS.Hex("ff5a3a") : bossAI.castInterruptible ? KS.Hex("b45cff") : KS.Hex("e0a02a");
+                        if (castFill.sprite != UISkin.Square)
+                        {
+                            var want = UISkin.WowPart(ct >= cd ? "kit_fill_red" : bossAI.castInterruptible ? "kit_fill_purple" : "kit_fill_gold", Vector4.zero);
+                            if (want != null) castFill.sprite = want;
+                        }
+                        else castFill.color = ct >= cd ? KS.Hex("ff5a3a") : bossAI.castInterruptible ? KS.Hex("b45cff") : KS.Hex("e0a02a");
                     }
                 }
                 if (bp < 0.25f) bossPortraitBox.localScale = Vector3.one * (1f + 0.05f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 6f)));   // can azalınca portre nabız atar
@@ -1410,17 +1431,26 @@ namespace KediSovalye
 
             // Logo + parıltı katmanı + alt başlık
             var logo = UISkin.Rect("logo", t, new Vector2(0.2f, 1), new Vector2(0.5f, 0.5f), new Vector2(0, -190), new Vector2(900, 170));
-            var lt = UISkin.Label(logo, "PURRCIVAL", 110, UISkin.Gold, TextAnchor.MiddleCenter, true);
+            // Kullanıcı (3.12): oyunun adı MOONCLAW — ChatGPT ile üretilen logo görseli (Resources/UI/Wow/logo_moonclaw); yoksa yazı
+            var logoTex = Resources.Load<Texture2D>("UI/Wow/logo_moonclaw");
+            Image logoImg = null;
+            if (logoTex != null)
+            {
+                logo.sizeDelta = new Vector2(1000, 1000f * logoTex.height / logoTex.width);
+                logoImg = UISkin.Img(logo, Sprite.Create(logoTex, new Rect(0, 0, logoTex.width, logoTex.height), new Vector2(0.5f, 0.5f)), Color.white, "logoResim");
+                logoImg.preserveAspect = true; logoImg.raycastTarget = false;
+            }
+            var lt = UISkin.Label(logo, logoTex != null ? "" : "MOONCLAW", 110, UISkin.Gold, TextAnchor.MiddleCenter, true);
             var o = lt.gameObject.AddComponent<Outline>(); o.effectColor = new Color(0.2f, 0.1f, 0, 0.9f); o.effectDistance = new Vector2(4, -4);
             var shadow = lt.gameObject.AddComponent<Shadow>(); shadow.effectColor = new Color(0, 0, 0, 0.6f); shadow.effectDistance = new Vector2(0, -10);
-            var shine = UISkin.Label(logo, "PURRCIVAL", 110, new Color(1, 1, 1, 0), TextAnchor.MiddleCenter, true, "parilti");
+            var shine = UISkin.Label(logo, logoTex != null ? "" : "MOONCLAW", 110, new Color(1, 1, 1, 0), TextAnchor.MiddleCenter, true, "parilti");
             var sub = UISkin.Rect("alt", t, new Vector2(0.2f, 1), new Vector2(0.5f, 0.5f), new Vector2(0, -300), new Vector2(900, 64));
-            var subText = UISkin.Label(sub, "The Moonstone Oath", 42, UISkin.Parchment, TextAnchor.MiddleCenter, true);
-            anim.logo = logo; anim.logoText = lt; anim.logoOutline = o; anim.shine = shine; anim.sub = sub; anim.subText = subText;
+            var subText = UISkin.Label(sub, "", 42, UISkin.Parchment, TextAnchor.MiddleCenter, true);
+            anim.logo = logo; anim.logoImg = logoImg; anim.logoText = lt; anim.logoOutline = o; anim.shine = shine; anim.sub = sub; anim.subText = subText;
 
             // Kullanıcı (3.12): önce şampiyon seçilir → menü kaybolur, seçilen şampiyon sahnede tek başına gösteriş klibini oynar →
             // sonra solda Story/Arena, sağda ranked bilgisi (tıklayınca lig ayrıntıları).
-            var pickTitle = UISkin.Rect("secBaslik", t, new Vector2(0.5f, 0), new Vector2(0.5f, 0.5f), new Vector2(0, 372), new Vector2(900, 50));
+            var pickTitle = UISkin.Rect("secBaslik", t, new Vector2(0.5f, 0), new Vector2(0.5f, 0.5f), new Vector2(0, 552), new Vector2(900, 50));
             var pt = UISkin.Label(pickTitle, "Choose your champion", 34, UISkin.Gold, TextAnchor.MiddleCenter, true);
             pt.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.8f);
             anim.items.Add(pickTitle);
@@ -1429,21 +1459,22 @@ namespace KediSovalye
             {
                 var c = PvP.ChampInfo.All[i];
                 bool last = c == lastPick;
-                var card = UISkin.Rect("sampiyon" + c, t, new Vector2(0.5f, 0), new Vector2(0.5f, 0.5f), new Vector2((i - 1.5f) * 250f, 190), new Vector2(230, 300));
+                var card = UISkin.Rect("sampiyon" + c, t, new Vector2(0.5f, 0), new Vector2(0.5f, 0.5f), new Vector2((i - 1.5f) * 262f, 280), new Vector2(244, 480));   // 3.12 (kullanıcı: "tanıtımda full boyutunu koy 3D"): tam boy kart
                 var bg = UISkin.Img(card, UISkin.Panel, last ? new Color(1.15f, 1.08f, 0.9f) : new Color(0.85f, 0.85f, 0.9f));
                 bg.type = Image.Type.Sliced; bg.raycastTarget = true;
                 var cc = PvP.ChampInfo.ClassColor(c);
                 if (last) UISkin.Img(UISkin.Stretch("parilti", card, -14), UISkin.Soft, new Color(cc.r, cc.g, cc.b, 0.45f)).raycastTarget = false;
-                var por = UISkin.Rect("portre", card, new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(0, -98), new Vector2(170, 170));
-                var mask = UISkin.Img(por, UISkin.Round, new Color(0.06f, 0.05f, 0.08f)); mask.gameObject.AddComponent<Mask>().showMaskGraphic = true; mask.raycastTarget = false;
-                var pvw = PvP.ArenaModelPreview.CreatePortrait(c, PvP.ArenaShop.Equipped(PvP.ChampInfo.Key(c)), 70f + i, 256);
-                var raw = UISkin.Stretch("rt", mask.transform, 3).gameObject.AddComponent<RawImage>(); raw.texture = pvw.rt; raw.raycastTarget = false;
+                // Tam boy canlı 3D karakter (bekleme klibinde nefes alır, silahıyla): yuvarlak portre yerine kartın üst 3/4'ü
+                var por = UISkin.Rect("portre", card, new Vector2(0.5f, 1), new Vector2(0.5f, 1f), new Vector2(0, -26), new Vector2(200, 330));
+                var mask = UISkin.Img(por, UISkin.Square, new Color(0.04f, 0.035f, 0.06f, 0.85f)); mask.gameObject.AddComponent<RectMask2D>(); mask.raycastTarget = false;
+                UISkin.Img(UISkin.Stretch("isik", por, 0), UISkin.Soft, new Color(0.35f, 0.42f, 0.7f, 0.28f)).raycastTarget = false;   // ay ışığı mavisi (sınıf rengi zeytin yeşili duruyordu)
+                var pvw = PvP.ArenaModelPreview.Create(c, PvP.ArenaShop.Equipped(PvP.ChampInfo.Key(c)), 70f + i, 312, 534);
+                var raw = UISkin.Stretch("rt", por, 0).gameObject.AddComponent<RawImage>(); raw.texture = pvw.rt; raw.raycastTarget = false;
                 card.gameObject.AddComponent<PvP.PreviewOwner>().preview = pvw;
-                UISkin.Img(UISkin.Stretch("halka", por, -5), UISkin.Ring, last ? UISkin.Gold : cc).raycastTarget = false;
                 // Kart çerçevesi kenarları kapladığı için ad daha dar alana tek satır sığdırılır (Arena62: "ral Gnawrat")
-                var adT = UISkin.Label(UISkin.Rect("ad", card, new Vector2(0.5f, 0), new Vector2(0.5f, 0.5f), new Vector2(0, 76), new Vector2(186, 34)), PvP.ChampInfo.Name(c), 22, last ? UISkin.Gold : UISkin.Parchment, TextAnchor.MiddleCenter, true);
+                var adT = UISkin.Label(UISkin.Rect("ad", card, new Vector2(0.5f, 0), new Vector2(0.5f, 0.5f), new Vector2(0, 112), new Vector2(228, 34)), PvP.ChampInfo.Name(c), PvP.ChampInfo.Name(c).Length > 13 ? 19 : 22, last ? UISkin.Gold : UISkin.Parchment, TextAnchor.MiddleCenter, true);
                 adT.horizontalOverflow = HorizontalWrapMode.Wrap; adT.resizeTextForBestFit = true; adT.resizeTextMinSize = 13; adT.resizeTextMaxSize = 22;
-                UISkin.Label(UISkin.Rect("sinif", card, new Vector2(0.5f, 0), new Vector2(0.5f, 0.5f), new Vector2(0, 42), new Vector2(220, 28)), PvP.ChampInfo.Class(c), 20, cc, TextAnchor.MiddleCenter, true);
+                UISkin.Label(UISkin.Rect("sinif", card, new Vector2(0.5f, 0), new Vector2(0.5f, 0.5f), new Vector2(0, 82), new Vector2(220, 28)), PvP.ChampInfo.Class(c), 20, cc, TextAnchor.MiddleCenter, true);
                 var frameArt = PvP.ArenaBuffRow.RankCard;
                 if (frameArt != null) { var fi = UISkin.Img(UISkin.Stretch("kartCerceve", card, -14), frameArt, last ? Color.white : new Color(0.8f, 0.78f, 0.75f)); fi.raycastTarget = false; }
                 var b = card.gameObject.AddComponent<Button>(); b.targetGraphic = bg;
@@ -1470,6 +1501,7 @@ namespace KediSovalye
         bool picking;
         public void ProbePick(PvP.Champion c) { if (!picking) StartCoroutine(PickChampionCo(c)); }
         public void ProbeLeague() => ShowLeagueDetails();
+        public void ProbeStoryPick() { var t = menuLayer.Find("Baslik"); if (t != null) ShowStoryPick(t); }
 
         /// <summary>Şampiyon seçildi: menü kaybolur, sahnede yalnız o kalır ve gösteriş klibini oynar, sonra mod menüsü belirir.</summary>
         IEnumerator PickChampionCo(PvP.Champion c)
@@ -1504,7 +1536,7 @@ namespace KediSovalye
             var d = SaveSystem.Data;
             bool prog = SaveSystem.HasProgress;
             float y = 150;
-            var story = UISkin.WowButton(t, "Story", new Vector2(0, 0.5f), new Vector2(360, y), new Vector2(500, 110), () => GameManager.I.PlayStory(), 46);
+            var story = UISkin.WowButton(t, "Story", new Vector2(0, 0.5f), new Vector2(360, y), new Vector2(500, 110), () => ShowStoryPick(t), 46);
             items.Add((RectTransform)story.transform);
             if (prog)
             {
@@ -1535,6 +1567,43 @@ namespace KediSovalye
             // Sağ: ranked özeti
             items.Add(RankedPanel(t));
             StartCoroutine(SlideInCo(items));
+        }
+
+        /// <summary>
+        /// Kullanıcı (3.12): "Story seçeneğinde ilk hikâye Purrcival'ın hikâyesi olsun, sonra aşama aşama ilerleriz" —
+        /// Story'ye basınca hikâye seçimi açılır: Purrcival · The Moonstone Oath (kaldığı yerden), diğerleri yakında.
+        /// </summary>
+        void ShowStoryPick(Transform t)
+        {
+            var old = t.Find("hikayeSec"); if (old != null) { Destroy(old.gameObject); return; }
+            var p = UISkin.Rect("hikayeSec", t, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 20), new Vector2(760, 520));
+            var dim = UISkin.Img(UISkin.Stretch("karart", p, -4000), UISkin.Square, new Color(0, 0, 0, 0.55f)); dim.raycastTarget = true;
+            var bg = UISkin.Img(p, UISkin.Panel, new Color(0.9f, 0.88f, 0.95f, 0.97f)); bg.type = Image.Type.Sliced; bg.raycastTarget = true;
+            UISkin.ApplyWowPanel(bg, 44f);
+            var head = UISkin.Label(UISkin.Rect("b", p, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -30), new Vector2(700, 60)), "Choose a Story", 44, UISkin.Gold, TextAnchor.MiddleCenter, true);
+            head.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.85f);
+            // 1) Purrcival
+            var card = UISkin.Rect("purrcival", p, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -110), new Vector2(660, 190));
+            var cbg = UISkin.Img(card, UISkin.Panel, new Color(1.1f, 1.02f, 0.85f)); cbg.type = Image.Type.Sliced; cbg.raycastTarget = true;
+            var por = UISkin.Rect("portre", card, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(22, 0), new Vector2(150, 150));
+            var mask = UISkin.Img(por, UISkin.Round, new Color(0.06f, 0.05f, 0.08f)); mask.gameObject.AddComponent<Mask>().showMaskGraphic = true; mask.raycastTarget = false;
+            var pvw = PvP.ArenaModelPreview.CreatePortrait(PvP.Champion.Rogue, PvP.ArenaShop.Equipped(PvP.ChampInfo.Key(PvP.Champion.Rogue)), 90f, 256);
+            if (pvw != null) { var raw = UISkin.Stretch("rt", mask.transform, 3).gameObject.AddComponent<RawImage>(); raw.texture = pvw.rt; raw.raycastTarget = false; card.gameObject.AddComponent<PvP.PreviewOwner>().preview = pvw; }
+            UISkin.Img(UISkin.Stretch("halka", por, -5), UISkin.Ring, UISkin.Gold).raycastTarget = false;
+            var nmT = UISkin.Label(UISkin.Rect("ad", card, new Vector2(0, 1), new Vector2(0, 1), new Vector2(200, -22), new Vector2(440, 56)), "Purrcival", 44, UISkin.Gold, TextAnchor.MiddleLeft, true);
+            nmT.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.85f);
+            UISkin.Label(UISkin.Rect("alt", card, new Vector2(0, 1), new Vector2(0, 1), new Vector2(200, -78), new Vector2(440, 36)), "The Moonstone Oath", 26, UISkin.Parchment, TextAnchor.MiddleLeft, true);
+            var d = SaveSystem.Data;
+            string cap = SaveSystem.HasProgress ? "Continue · " + GameManager.ChapterNames[Mathf.Clamp(d.currentChapter, 0, GameManager.ChapterNames.Length - 1)] : "A young cat knight swears an oath to the Moonstone.";
+            var capT = UISkin.Label(UISkin.Rect("devam", card, new Vector2(0, 1), new Vector2(0, 1), new Vector2(200, -122), new Vector2(440, 50)), cap, 20, new Color(0.85f, 0.85f, 0.9f), TextAnchor.UpperLeft, true);
+            capT.horizontalOverflow = HorizontalWrapMode.Wrap;
+            var b = card.gameObject.AddComponent<Button>(); b.targetGraphic = cbg;
+            b.onClick.AddListener(() => { Destroy(p.gameObject); GameManager.I.PlayStory(); });
+            // 2) Yakında
+            var soon = UISkin.Rect("yakinda", p, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -318), new Vector2(660, 80));
+            UISkin.Img(soon, UISkin.Panel, new Color(0.45f, 0.45f, 0.5f, 0.8f)).type = Image.Type.Sliced;
+            UISkin.Label(soon, "More stories coming soon", 26, new Color(0.75f, 0.75f, 0.8f), TextAnchor.MiddleCenter, true);
+            UISkin.WowButton(p, "Back", new Vector2(0.5f, 0), new Vector2(0, 60), new Vector2(240, 66), () => Destroy(p.gameObject), 26);
         }
 
         /// <summary>Sağdaki ranked kartı: rank amblemi/adı, puan, G/M, seri ve bir sonraki ranka çubuk. Tıklayınca lig ayrıntıları.</summary>
@@ -2010,6 +2079,7 @@ namespace KediSovalye
         public bool slam;
         public RectTransform logo, sub;
         public Text logoText, shine, subText;
+        public Image logoImg;
         public Outline logoOutline;
         public readonly List<RectTransform> items = new List<RectTransform>();
         readonly List<(RectTransform rt, CanvasGroup cg, Vector2 home)> rows = new List<(RectTransform, CanvasGroup, Vector2)>();
@@ -2040,6 +2110,7 @@ namespace KediSovalye
             logo.localScale = Vector3.one * scale;
             logo.anchoredPosition = logoHome + new Vector2(0, bob);
             SetA(logoText, slam ? Mathf.Clamp01(lk * 3f) : lk);
+            if (logoImg) logoImg.color = new Color(1, 1, 1, slam ? Mathf.Clamp01(lk * 3f) : lk);
             // Kenar ışıması nabız gibi atar
             float pulse = 0.5f + 0.5f * Mathf.Sin(t * 2.2f);
             logoOutline.effectColor = Color.Lerp(new Color(0.2f, 0.1f, 0, 0.9f), new Color(0.55f, 0.32f, 0.05f, 0.95f), pulse * Mathf.Clamp01(t - 1f));
