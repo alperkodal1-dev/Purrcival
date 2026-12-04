@@ -303,7 +303,7 @@ namespace KediSovalye
             aldGo.transform.rotation = Quaternion.Euler(0, YawTo(aldGo.transform.position), 0);
             Models.Arslan(aldGo.transform);
             titleAldric = aldGo.AddComponent<TitleKnight>();
-            titleAldric.oath = true;   // Arena178: kılıcıyla diz çökmüş (yemin duruşu); Story Mode / kart seçiminde ayağa kalkar
+            titleAldric.swordIdle = true;   // 4.12 gece (kullanıcı seçti): Mixamo Great Sword Look Around Idle, kılıç elde; Story Mode'da kılıcını kaldırır
             // Kullanıcı (Arena176): "giriş ekranına diğer 2 karakteri de koy" — iki fare şampiyon da sahnede:
             // Captain Gnasher Purrcival'ın solunda biraz geride, King Gnawrath Aldric'in sağında daha geride (dört kahraman yelpaze gibi)
             titleRats.Clear();

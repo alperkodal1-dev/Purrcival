@@ -77,7 +77,10 @@ namespace KediSovalye
                 UI.I.ProbePick(c);
                 yield return new WaitForSecondsRealtime(0.5f);
                 Shot(c + "_kaybol");
-                for (int i = 0; i < 9; i++) { yield return new WaitForSecondsRealtime(0.55f); Shot(c + "_vitrin" + i); }
+                // Arena178: Aldric diz çökme → kalkış → kılıcı yerden alma ~7 sn: sık ve tam çözünürlüklü kareler
+                bool w = c == Champion.Warrior;
+                for (int i = 0; i < (w ? 26 : 9); i++) { yield return new WaitForSecondsRealtime(w ? 0.28f : 0.55f); full = w; Shot(c + "_vitrin" + i); }
+                full = false;
                 yield return new WaitForSecondsRealtime(1.5f);
                 Shot(c + "_modlar");
                 if (c == Champion.Rogue)
@@ -99,15 +102,17 @@ namespace KediSovalye
             Application.Quit();
         }
 
-        void Shot(string tag) { shot++; StartCoroutine(Capture(Path.Combine(outDir, $"{shot:000}_{tag}.png"))); }
+        bool full;
+        void Shot(string tag) { shot++; StartCoroutine(Capture(Path.Combine(outDir, $"{shot:000}_{tag}.png"), full)); }
 
-        IEnumerator Capture(string f)
+        IEnumerator Capture(string f, bool fullRes)
         {
             yield return new WaitForEndOfFrame();
             int w = Screen.width, h = Screen.height;
             var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
             tex.ReadPixels(new Rect(0, 0, w, h), 0, 0); tex.Apply();
             var px = tex.GetPixels32(); Destroy(tex);
+            if (fullRes) { File.WriteAllBytes(f, AutoPlay.Png(px, w, h)); yield break; }
             int w2 = w / 2, h2 = h / 2; var half = new Color32[w2 * h2];
             for (int y = 0; y < h2; y++) for (int x = 0; x < w2; x++) half[y * w2 + x] = px[(y * 2) * w + x * 2];
             File.WriteAllBytes(f, AutoPlay.Png(half, w2, h2));

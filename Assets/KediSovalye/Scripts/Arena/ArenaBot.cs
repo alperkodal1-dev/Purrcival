@@ -39,6 +39,7 @@ namespace KediSovalye.PvP
         readonly Dictionary<string, int> games = new Dictionary<string, int>();
         readonly Dictionary<string, int> pairWins = new Dictionary<string, int>();
         /// <summary>-weaponProbe: her maçın ilk turunda oyuncu sınıfının bütün eylemleri yakın çekimle (silah tutuşu incelemesi).</summary>
+        public static readonly bool ProbeOnly = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-probeOnly") >= 0;
         public static readonly bool WeaponProbeOn = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-weaponProbe") >= 0;
         static readonly bool Tune = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-arenaTune") >= 0;
         readonly Dictionary<string, float> dps = new Dictionary<string, float>();
@@ -437,7 +438,17 @@ namespace KediSovalye.PvP
                 for (int k = 0; k < 5 && m.phase == ArenaMatch.Phase.Prep; k++) { yield return new WaitForSeconds(0.8f); yield return CloseUp(p, $"m{mi + 1}_sakin_{p.champ}_{k}", 0.6f); }
                 p.brain = pb0;
             }
-            if (round == 1 && WeaponProbeOn) yield return WeaponProbe(p, e, mi);
+            if (round == 1 && WeaponProbeOn)
+            {
+                yield return WeaponProbe(p, e, mi);
+                // -probeOnly: yalnız film/yakın çekim (maçı oynamadan çıkar; sıradaki eşleşmeye geçmek için -arenaMatches ile birlikte)
+                if (ProbeOnly)
+                {
+                    Note("PROBE ONLY: çıkılıyor"); Summary();
+                    yield return new WaitForSecondsRealtime(1.5f);
+                    Application.Quit(); yield break;
+                }
+            }
             if (round == 1 && BridgeTestOn && m.layout != null && m.layout.bridge) yield return BridgeTest(p, e, mi);
             // Kapı
             while (m.phase == ArenaMatch.Phase.Prep) yield return null;
@@ -684,6 +695,18 @@ namespace KediSovalye.PvP
                 yield return ProbeShots(p, $"m{mi + 1}_silah_{who}_{act}", new[] { 0.2f, 0.45f, 0.8f });
                 yield return new WaitForSeconds(0.5f);
             }
+            // 1b) Film (kullanıcı 4.12 gece: "her hareketi her skilli kare kare incele, silahını savurduğu görünmüyor"):
+            // gerçek otomatik saldırı yolu 4.5 sn, sabit yan kameradan ~14 kare/sn
+            Setup(); e.transform.position = Place(Mathf.Min(2.4f, p.unit.attackRange + e.unit.radius - 0.3f)); p.transform.position = ppos;
+            p.unit.Face(e.unit.Pos - p.unit.Pos, 1f, 999f); p.attackTimer = 0f;
+            var ePin = e.transform.position;
+            yield return Film(p, $"m{mi + 1}_film_{who}_otosaldiri", 5f, 0.07f, () =>
+            {
+                p.target = e.unit; e.unit.hp = e.unit.maxHp; e.transform.position = ePin;
+                if (e.unit.stealthed) e.BreakStealth(true);
+                e.revealedT = 30f; p.ProbeSwing();
+            });
+            yield return new WaitForSeconds(0.6f);
             // 2) Her yetenek (gizlilik isteyenler önce gizlenir; Charge için rakip uzağa)
             for (int i = 0; i < p.abilities.Length; i++)
             {
@@ -700,7 +723,7 @@ namespace KediSovalye.PvP
                 bool ok = p.Cast(i);
                 Note($"PROBE {who} {a.id} cast={ok}");
                 if (!ok) continue;
-                yield return ProbeShots(p, $"m{mi + 1}_silah_{who}_{a.id}", new[] { 0.15f, 0.45f, 0.9f });
+                yield return Film(p, $"m{mi + 1}_film_{who}_{a.id}", a.id == "tempest" ? 2.2f : 1.5f, a.id == "tempest" ? 0.05f : 0.08f, null);
                 yield return new WaitForSeconds(1.2f);
                 if (p.unit.stealthed) p.BreakStealth(true);
                 p.fearT = 0f; p.rootT = 0f;
@@ -733,6 +756,46 @@ namespace KediSovalye.PvP
         }
 
         /// <summary>Eylem başladıktan sonra verilen anlarda iki açıdan (ön-sağ, arka-sol) karakter boyu yakın çekim.</summary>
+        /// <summary>Sabit kameradan sık kare dizisi (hareket akışı incelemesi): kamera başlangıç yönüne göre yan-önde, tüm boy ve silah kadrajda.</summary>
+        IEnumerator Film(ArenaFighter f, string tag, float dur, float step, System.Action each, float ang = 62f)
+        {
+            var cam = ArenaCamera.I;
+            if (cam == null || f == null) yield break;
+            float h = f.unit.hpBarHeight;
+            // Kamera yönü sabit (başlangıçtaki bakışa göre), konumu karakteri izler: karakter yürüse/fırlasa da kadrajda kalır
+            var dir = (Quaternion.Euler(0f, ang, 0f) * f.transform.forward + Vector3.up * 0.32f).normalized;
+            float want = h * 0.95f + 1.9f;
+            var other = f.target;
+            float t0 = Time.time, next = 0f; int k = 0;
+            while (Time.time - t0 < dur)
+            {
+                each?.Invoke();
+                var look = f.unit.Pos + Vector3.up * h * 0.45f;
+                float wd = want;
+                if (Physics.SphereCast(look, 0.25f, dir, out var hit, want, ArenaCamera.CollisionMask, QueryTriggerInteraction.Ignore)) wd = Mathf.Max(1.6f, hit.distance - 0.2f);
+                var pos = look + dir * wd;
+                cam.Inspect(pos, pos, look);
+                if (Time.time - t0 >= next)
+                {
+                    next += step;
+                    var r = f.unit.rig;
+                    string st = "?"; float nt = 0f;
+                    if (r != null && r.animator != null)
+                    {
+                        var si = r.animator.GetCurrentAnimatorStateInfo(0); nt = si.normalizedTime;
+                        foreach (var n in FilmStates) if (si.shortNameHash == Animator.StringToHash(n)) { st = n; break; }
+                    }
+                    var mdl = r != null && r.model != null ? r.model.localPosition : Vector3.zero;
+                    string tg = f.target != null ? $" hedef={KS.FlatDist(f.unit.Pos, f.target.Pos):0.00}m" : " hedef=yok";
+                    Note($"FILM {tag}_{k:00} t={Time.time - t0:0.00} poz=({f.unit.Pos.x:0.00},{f.unit.Pos.z:0.00}) model=({mdl.x:0.00},{mdl.y:0.00},{mdl.z:0.00}) eylem={(r != null ? r.action : "")} durum={st}@{nt:0.00} animHiz={(r != null && r.animator != null ? r.animator.speed : 0f):0.00}{tg}");
+                    Shot($"{tag}_{k++:00}");
+                }
+                yield return null;
+            }
+        }
+
+        static readonly string[] FilmStates = { "Idle", "Attack", "Attack2", "Crit", "LionStrike", "Pummel", "Shout", "Combo", "Tempest", "Run", "RunBlend", "Draw", "Hit", "Instant", "Cast", "Kick", "Pounce", "Garrote", "Sinister", "Ambush", "Aimed", "Powder", "Jump", "Roll", "Dash", "Spin", "StrafeL", "StrafeR", "RunBack", "Sheathe", "Victory", "Death" };
+
         IEnumerator ProbeShots(ArenaFighter f, string tag, float[] times)
         {
             var cam = ArenaCamera.I;

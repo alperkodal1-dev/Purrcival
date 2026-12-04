@@ -74,7 +74,7 @@ namespace KediSovalye.PvP
         public bool wantKeepFacing; public float wantMul = 1f;   // WoW: geri yürüme / yana kayma yüz çevirmez, daha yavaş
         public Vector3? moveTarget;
         public float lockT;
-        float attackTimer, pendingHitT = -1f; Unit pendingTarget; bool altSwing;
+        public float attackTimer; float pendingHitT = -1f; Unit pendingTarget; bool altSwing;
 
         public static float PoisonDps = 18f, PoisonDur = 4f, VenomSlow = 0.3f, VenomSlowDur = 6f;
         // WoW rogue gibi iki zehir (kullanıcı 4.12): ana el hançeri = Moonshade Venom (zamanla hasar), yan el = Crippling Poison (%30 yavaşlatma, 6 sn)
@@ -185,7 +185,12 @@ namespace KediSovalye.PvP
             foreach (var sm in stealthCache.Values) if (sm) Destroy(sm);
         }
 
-        void ApplyWeaponLook() { ApplyWeaponVisual(unit.rig, IsRogue, weapon); }   // 3.12: Hunter tüfeği / Warlock asası da efsanevi görünüm alır
+        void ApplyWeaponLook()
+        {
+            ApplyWeaponVisual(unit.rig, IsRogue, weapon);
+            // 4.12 gece: Aldric'in kılıç savuruşu görünsün (uçta hıza bağlı ışık izi; efsanevide silah rengi)
+            if (IsWarrior) SwingTrail.AddBladeTrail(unit.rig, weapon != null && weapon.Legendary ? Color.Lerp(weapon.color, Color.white, 0.3f) : new Color(1f, 0.9f, 0.65f));
+        }   // 3.12: Hunter tüfeği / Warlock asası da efsanevi görünüm alır
 
         /// <summary>Efsanevi silah görünümü (dövüşçü ve karakter penceresi modeli): parıltı silahın renginde; Aldric'te model değişir.</summary>
         static Texture2D daggerGray;
@@ -559,17 +564,24 @@ namespace KediSovalye.PvP
             if (autoAttack) MarkCombat();
         }
 
+        /// <summary>Bot film denemesi (-weaponProbe): gerçek otomatik saldırı yolunu (kritik, sıra, darbe) hedef önündeyken çalıştırır.</summary>
+        public void ProbeSwing() => SwingIfInReach(180f);
+
         void SwingIfInReach(float maxAngle)
         {
             if (!AutoAttackOn) return;
             var t = target;
-            if (t == null || !CanFight || unit.stealthed || attackTimer > 0f || pendingHitT >= 0f) return;
+            if (t == null || !CanFight || attackTimer > 0f || pendingHitT >= 0f) return;
+            // Kullanıcı (Arena178): "rogue stealth'te olduğu için Brute'a saldırmıyor" — WoW: oyuncu saldırıyı kendisi başlattıysa
+            // (sağ tık / Auto Attack) gizlilikteyken de hedefe yürür, ilk vuruşta gizlilik bozulur. Yapay zekâ gizlilikte vurmaz (açılışı bekler).
+            if (unit.stealthed && !(ManualTargeting && autoAttack)) return;
             if (KS.FlatDist(unit.Pos, t.Pos) > unit.attackRange + t.radius) return;
             // WoW: önündeki yarım dairedeki hedefe vurulur; vuruş başlarken karakter hedefe döner
             // (eskiden ±35°: etrafında dolaşan rogue/hunter'a karşı Aldric hep dönüyor, hiç sallamıyordu)
             if (!IsRanged) maxAngle = Mathf.Max(maxAngle, 80f);
             if (Vector3.Angle(transform.forward.Flat(), (t.Pos - unit.Pos).Flat()) > maxAngle) return;
             if (!IsRanged) unit.FaceInstant(t.Pos - unit.Pos);
+            if (unit.stealthed) BreakStealth(false);
             attackTimer = unit.attackCooldown; Draw(); lastSwingT = Time.time;
             if (IsRanged)
             {
@@ -604,7 +616,7 @@ namespace KediSovalye.PvP
         }
 
         /// <summary>Kritik klip zamanlaması (Blender ölçümü, kesit sonrası): Aldric Jump Attack 1.4 sn / darbe 0.65; kedi Thrust Slash 1.07 / 0.5.</summary>
-        const float CritDurWarrior = 1.4f, CritImpactWarrior = 0.65f, CritDurRogue = 1.0f, CritImpactRogue = 0.48f;
+        const float CritDurWarrior = 1.4f / ArslanAI.CritAnimSpeed, CritImpactWarrior = 0.65f / ArslanAI.CritAnimSpeed, CritDurRogue = 1.0f, CritImpactRogue = 0.48f;
         /// <summary>Önceden atılmış kritik zarı (salınım başında): -1 = yok (Strike kendisi atar), 0 = kritik değil, 1 = kritik.</summary>
         public int critRoll = -1;
 
@@ -877,7 +889,9 @@ namespace KediSovalye.PvP
                 {
                     target = best; moveTarget = null;
                     chase = rClick;   // WoW: sol tık yalnız seçer, sağ tık saldırır
-                    if (tapped && !autoAttack) { autoAttack = true; MarkCombat(); }   // mobil: düşmana dokunmak saldırıyı başlatır (WoW sağ tık)
+                    // WoW: sağ tık (mobilde dokunuş) hedefe yürür VE otomatik saldırıyı başlatır. Arena178 (kullanıcı: "Aldric savaşırken
+                    // silahı sallamıyor, tek vücut gibi hareket ediyor"): PC'de sağ tık yalnız kovalıyordu, vuruş Z'ye basılmadan hiç başlamıyordu
+                    if (rClick && !autoAttack) { autoAttack = true; MarkCombat(); }
                     selPulse = 1f;
                 }
                 else if (new Plane(Vector3.up, Vector3.zero).Raycast(ray, out float d))
@@ -970,6 +984,15 @@ namespace KediSovalye.PvP
 
         public bool Cast(int i)
         {
+            bool ok = CastCore(i);
+            // Kullanıcı (Arena178): "Aldric savaşırken hâlâ silahı sallamıyor" — WoW: yakın dövüş yeteneği otomatik saldırıyı da başlatır
+            if (ok && ManualTargeting && !autoAttack && !IsRanged && !unit.stealthed && target != null && !target.Dead && target.team != unit.team
+                && KS.FlatDist(unit.Pos, target.Pos) < unit.attackRange + target.radius + 4f) { autoAttack = true; MarkCombat(); }
+            return ok;
+        }
+
+        bool CastCore(int i)
+        {
             if (i < 0 || i >= abilities.Length || unit.Dead || match == null || !match.ControlEnabled) return false;
             var a = abilities[i];
             if (!CanFight && !a.prepOk) { Deny("Wait for the gates!"); return false; }
@@ -1014,9 +1037,9 @@ namespace KediSovalye.PvP
                 }
                 case "lionstrike": Pay(a); StartCoroutine(DoLionStrike()); return true;
                 case "onslaught":
-                    Pay(a); lockT = 3.3f / 0.85f; MarkCombat();
+                    Pay(a); lockT = 3.3f / OnslaughtSpeed; MarkCombat();
                     FaceTarget();
-                    StartCoroutine(ArslanAI.LionheartOnslaught(unit, FoeTeam));
+                    StartCoroutine(ArslanAI.LionheartOnslaught(unit, FoeTeam, OnslaughtSpeed));
                     Voice("shout", 0.55f, 0.5f);
                     return true;
                 case "charge":
@@ -1118,7 +1141,7 @@ namespace KediSovalye.PvP
             resource -= a.cost; a.cd = a.cooldown;
             if (a.id != "stealth" && a.id != "shout") Draw();
             // Yetenek hasarı istatistikte kendi adıyla (Onslaught/Alev/Kasırga vuruşları Strike dışından da gelir)
-            curTag = a.id; StartCoroutine(ResetTag(a.id == "tempest" ? TempestDur + 0.2f : a.id == "onslaught" ? 4.2f : a.id == "flame" ? 5f : 1.2f));
+            curTag = a.id; StartCoroutine(ResetTag(a.id == "tempest" ? TempestDur + 0.2f : a.id == "onslaught" ? 3.3f / OnslaughtSpeed + 0.3f : a.id == "flame" ? 5f : 1.2f));
         }
         IEnumerator ResetTag(float t) { yield return new WaitForSeconds(t); curTag = "auto"; }
 
@@ -1506,6 +1529,8 @@ namespace KediSovalye.PvP
         }
 
         // ================================================================== Aslan Kasırgası (Bladestorm benzeri)
+        /// <summary>4.12 gece (kullanıcı: "skill'ler seri, WoW tarzı"): Onslaught klibi 0.85 → 1.25 (3.9 sn → 2.6 sn, dört vuruş aynı karelerde).</summary>
+        public const float OnslaughtSpeed = 1.25f;
         public float tempestT;
         public const float TempestDur = 4f, TempestRadius = 3.3f;
 
@@ -1525,7 +1550,9 @@ namespace KediSovalye.PvP
             bool clip = unit.rig != null && unit.rig.PlayState("Tempest", 0.1f);
             if (!clip) unit.rig?.Play("attack", TempestDur);
             else if (unit.rig != null) { unit.rig.action = "tempest"; }
-            spinner.Begin(unit.rig, 1000f, true);
+            // Kullanıcı (4.12 gece): "dönerken döndüğü bile belli olmuyor" — 1000°/sn karede ~33° atlıyor, göz dönüşü seçemiyordu
+            // (vagon tekerleği). WoW Bladestorm ~2 tur/sn: 720°/sn + kılıç ucunda ışık izi + her tikte 360° kılıç sarmalı (JMO).
+            spinner.Begin(unit.rig, 720f, true);
             var whirl = Fx.Loop(transform, new Vector3(0, 1.1f, 0), gold, 120, 4f, 0.3f, 0.35f, 0f, 2.2f, true);
             var wsh = whirl.shape; wsh.shapeType = ParticleSystemShapeType.Circle; wsh.radius = TempestRadius * 0.8f;
             float tick = 0f;
@@ -1540,6 +1567,7 @@ namespace KediSovalye.PvP
                     tick = 0.5f;
                     Fx.Shockwave(unit.Pos, gold, TempestRadius, 0.3f);
                     Fx.Slash(unit.Pos, Random.Range(0f, 360f), gold, TempestRadius, 220f, 0.22f);
+                    Vfx("g_SwordTrailPLAIN360", unit.Pos + Vector3.up * 1.3f, TempestRadius * 0.42f, 0.9f, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f), gold);
                     ArenaSfx.Play("swing_heavy", unit.Pos, 0.45f, 0.8f, 0.08f);
                     foreach (var h in Hostiles(unit.Pos, TempestRadius)) Strike(h, 0.45f, true);   // 4.12 (kullanıcı: "bladestorm çok vursun"): 0.3 → 0.45 (8 tik = 3.6x)
                     CameraRig.I?.Shake(0.05f, 0.1f);
@@ -1644,9 +1672,10 @@ namespace KediSovalye.PvP
             if (unit.rig) unit.rig.sneak = true;
             pendingHitT = -1f;
             var blue = KS.Hex("6fb0ff");
-            Fx.Burst(unit.Pos + Vector3.up * 0.8f, new Color(0.08f, 0.14f, 0.32f, 0.85f), 30, 1.6f, 0.5f, 0.9f, -0.2f, false, 0.6f);
+            // Arena178 kare incelemesi: duman bulutu kamerayı tamamen kaplıyordu (yakın kamerada ekran mora boğuluyordu) → daha küçük, daha saydam
+            Fx.Burst(unit.Pos + Vector3.up * 0.8f, new Color(0.08f, 0.14f, 0.32f, 0.7f), 18, 1.3f, 0.4f, 0.55f, -0.2f, false, 0.5f);
             // 4.12 (kullanıcı: "stealth efektini Unity asset'ten bul"): Hovl Magic Effects "Smoke puff" — koyu mor duman kıvrımı
-            PackFx.SpawnTinted("g_Smokepuff", unit.Pos + Vector3.up * 0.2f, 0.55f, 1.6f, new Color(0.32f, 0.2f, 0.55f), null, 0.35f, 0.7f);
+            PackFx.SpawnTinted("g_Smokepuff", unit.Pos + Vector3.up * 0.2f, 0.36f, 1.3f, new Color(0.32f, 0.2f, 0.55f), null, 0.35f, 0.45f);
             AudioFX.Play("magic", 0.5f, 0);
             if (isPlayer) FloatingText.Show(unit.Pos + Vector3.up * 2.4f, "Stealth", blue, 1f);
             if (stealthMat == null) stealthMat = new Material(Mat.FxAlpha(new Color(0.22f, 0.34f, 0.7f, 0.3f)));

@@ -73,12 +73,14 @@ namespace KediSovalye
             // Kullanıcı (Arena178): "kılıcıyla diz çökmüş vaziyette, görüntü bozukluğu olmadan; sonra ayağa kalkıp öylece stand olarak dursun"
             // (Great Sword Admiring Idle'da sol el yüze geliyordu, beğenilmedi): diz çökmüş yemin duruşu (kılıç önünde saplı, eller topuzda)
             // → kısa bekleme → ayağa kalkar, kılıç saplı kalır, öylece durur.
-            if (champ == Champion.Warrior && rig != null && TitleClip.Find(anim, "titlerise", "Assets/KediSovalye/Resources/Models/Aldric.fbx") != null)
+            // 4.12 gece (kullanıcı: "diz çökme tam oturmadı, ciddi duruşlu bir şey bul"): Mixamo Standing Idle'da dik durur,
+            // sonra kılıcını sırtından çeker ve Great Sword Idle'da önünde tutar (diz çökme/kalkış IK'sı kaldırıldı)
+            if (champ == Champion.Warrior && rig != null && TitleClip.Find(anim, "titleidle", "Assets/KediSovalye/Resources/Models/Aldric.fbx") != null)
             {
-                var k = gameObject.AddComponent<TitleKnight>(); k.oath = true; k.height = height;
+                // Kullanıcının seçtiği klip (Great Sword Look Around Idle): kılıç elde, döngüde
+                var k = gameObject.AddComponent<TitleKnight>(); k.swordIdle = true; k.eyes = false; k.height = height;
                 while (!k.ready) yield return null;
-                yield return new WaitForSeconds(0.55f);
-                yield return k.Rise(1.35f);
+                yield return new WaitForSeconds(0.6f);
                 done = true;
                 yield break;
             }

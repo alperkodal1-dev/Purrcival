@@ -137,6 +137,7 @@ namespace KediSovalye.EditorTools
             ("g_CFXR3HitIceBAir", "Assets/JMO Assets/Cartoon FX Remaster/CFXR Prefabs/Ice/CFXR3 Hit Ice B (Air).prefab"),   // galeri adayı
             ("g_CFXRElectrified3", "Assets/JMO Assets/Cartoon FX Remaster/CFXR Prefabs/Electric/CFXR Electrified 3.prefab"),   // galeri adayı
             ("g_CFXR4SwordTrailICE360Spiral", "Assets/JMO Assets/Cartoon FX Remaster/CFXR Prefabs/Sword Trails/Ice/CFXR4 Sword Trail ICE (360 Spiral).prefab"),   // galeri adayı
+            ("g_SwordTrailPLAIN360", "Assets/JMO Assets/Cartoon FX Remaster/CFXR Prefabs/Sword Trails/Plain/CFXR4 Sword Trail PLAIN (360 Spiral).prefab"),   // 4.12 gece: Bladestorm dönüş izi
             ("g_MeteorsAOE", HV + "AoE effects/Meteors AOE.prefab"),   // galeri adayı
             ("g_Crystalsfrontattack", HV + "AoE effects/Crystals front attack.prefab"),   // galeri adayı
             ("g_AoEslashblue", HV + "AoE effects/AoE slash blue.prefab"),   // galeri adayı

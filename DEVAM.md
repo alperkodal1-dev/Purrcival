@@ -806,3 +806,15 @@ Dal `arena-pvp`, son commit `56b66f1` (push'lu); bu bölümdeki her şey çalı�
   Giriş ekranı Aldric'i (`GameManager`, oath=true) diz çökmüş durur; Story Mode'da 1.7x kalkar. Şampiyon kartına tıklayınca vitrindeki Aldric (`TitleChampion`) diz çökmüş başlar, 0.55 sn sonra 1.35x kalkar. Hikâye (Chapter1, eski `kneel`/`StandUp`) değişmedi.
   `WarriorStance`/FidgetAdmire kodu silindi (klip FBX'te duruyor). Kalmadı ama denenmedi: "kılıcı sırtından alıp ekrana uzatsın" seçeneği.
 - **Legendary'de silahı incele:** sahnedeki şampiyon önizlemesi `ArenaModelPreview.inspectable` — "Inspect Weapon" düğmesi / tekerlek / çift tık ile kamera eldeki silaha yaklaşır (`AimInspect`), sürükleyince döner.
+
+## Arena179 (4.12 gece, kullanıcı telefonda — "denemeyi bana açma, kare kare sen incele")
+- **Aldric giriş ekranı = kullanıcının seçtiği Mixamo "Great Sword Look Around Idle"** (`TitleIdle`, kılıç sağ elde, `TitleKnight.swordIdle`; `WeaponFingerGrip.EnableAlign`). Story Mode'a basınca `TitleRaise` (1.2x) + göz/ışık efektleri. Vitrin (`TitleChampion`, Warrior) de aynı klip.
+  Diz çökme (TitlePray/TitleRise/PickUp/PlantOath) giriş ekranında artık kullanılmıyor (kod duruyor, `oath`).
+- **Karakter seçme / lobi / mağaza önizlemesi:** Mixamo "Standing Idle" (`PlainIdle`, `TitleKnight.plainStand`): düz, kollar yanda, kılıç sırtta. Klip bulunamazsa eski TitleRise son karesi + kol IK'sı.
+- **Kılıç izi:** `SwingTrail.AddBladeTrail` — Aldric'in kılıç ucunda, uç gövdeye göre hızlı savrulunca çizen ışık izi (her vuruş, yetenek klibi, Bladestorm). `ArenaFighter.ApplyWeaponLook` içinde (efsanevide silah rengi).
+- **Bladestorm (Lion's Tempest):** dönüş 1000 → 720°/sn (karede 33° atlayınca dönüş seçilmiyordu); her tikte JMO "Sword Trail PLAIN (360 Spiral)" (`g_SwordTrailPLAIN360`, altına boyalı).
+- **Skill hızı (WoW seri):** `HeavyKnight` — LionStrike/Pummel/Shout/Instant (ve U sürümleri) artık saldırıyla aynı hızda (klip 1.35x); eskiden 0.85x oynuyor, hasar kılıç inmeden geliyordu. Onslaught `ArenaFighter.OnslaughtSpeed` 1.25 (3.9 → 2.6 sn; `LionheartOnslaught(u, team, speed)`, hikâye 0.85 kalır).
+- **Arena bekleme (hazırlık) süresi geçici 5 sn** (`ArenaMatch.PrepFirst/PrepNext`, kullanıcı: "şimdilik, deneme yapıyoruz"; asıl 35/20). Bot kendi değerini (30/5) koyar.
+- **Bot film modu:** `-weaponProbe` artık otomatik saldırıyı (gerçek `SwingIfInReach` yolu, `ProbeSwing`) 4.5 sn ve her yeteneği sabit yan kameradan ~12-20 kare/sn çeker: `*_film_<Sınıf>_<eylem>_NN.png`.
+- Önceki (Arena178 sonrası): sağ tık/yakın yetenek otomatik saldırıyı başlatır; rogue gizlilikteyken oyuncu saldırısını başlattıysa vurur (ilk vuruşta gizlilik bozulur); gizlenme dumanı küçüldü; Aldric vuruşları 1.35x.
+- Mixamo klasörü: `Builds/mixamo/Aldric3` (34 klip; PlainIdle = Standing Idle, TitleIdle = Great Sword Look Around Idle).

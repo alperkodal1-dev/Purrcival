@@ -187,10 +187,13 @@ namespace KediSovalye
         /// Aslan Yüreği Hücumu (kullanıcının Mixamo "Two Hand Sword Combo" klibi): Aldric ileri adımlarla dört ağır iki elli vuruş yapar;
         /// her vuruş öndeki düşmanlara hasar verir, sonuncusu en ağırı: yere şok dalgası + sersemletme. Oynanan Aldric (E) ve yardımcı Aldric kullanır.
         /// </summary>
-        public static IEnumerator LionheartOnslaught(Unit u, Team enemies)
+        /// <param name="speed">Klip hızı (hikâye: HeavyKnight temposu 0.85; arena 4.12 gece: WoW gibi seri → 1.25)</param>
+        public static IEnumerator LionheartOnslaught(Unit u, Team enemies, float speed = 0.85f)
         {
-            const float Dur = 3.3f / 0.85f;   // klip 99 kare / 30 fps, HeavyKnight temposu
+            float Dur = 3.3f / speed;   // klip 99 kare / 30 fps
             float[] hitAt = { 0.78f, 1.57f, 2.0f, 2.75f };   // 5.12: Two Hand Sword Combo vuruş kareleri 20/40/51/70 (tempo 0.85)
+            for (int i = 0; i < hitAt.Length; i++) hitAt[i] *= 0.85f / speed;
+            if (u.rig != null) u.rig.comboSpeed = speed;
             u.rig?.Play("combo", Dur);
             AudioFX.Play("roar", 0.5f, 0);
             float t = 0; int hi = 0; var gold = new Color(1f, 0.75f, 0.35f);
@@ -310,7 +313,11 @@ namespace KediSovalye
 
         /// <summary>Aldric'in normal vuruşları (kullanıcının Mixamo klipleri): sırayla Standing Melee Attack Horizontal / Downward.</summary>
         // Saldırı klipleri kırpıldı (Attack 14-66, Attack2 12-60; 3.12): doğal hızda (HeavyKnight 0.85 × 1.176 = 1.0) oynar, kılıç ~0.57 sn'de iner
-        public const float SwingAnimSpeed = 1f / 0.85f, SwingDur = 1.27f, SwingImpact = 0.57f, Swing2Dur = 0.9f, Swing2Impact = 0.73f;   // 5.12: Attack = Great Sword Downward Slash, Attack2 = kullanıcının Two Hand Sword Combo kesiti (18-44); eski Power Slash dönüyordu   // 4.12: Mixamo Great Sword Power/Downward Slash (iki elli)
+        // Arena178 (kullanıcı: "WoW tarzı hızlı olacak şekilde seç ya da hızlandır, fight akışına göre"): savuruşlar 1.35 kat hızlı —
+        // kılıç ~0.4 sn'de iner (eskiden 0.57/0.73 sn: yavaş, rakip çoktan uzaklaşıyordu)
+        const float SwingFast = 1.35f;
+        public const float CritAnimSpeed = SwingFast;   // kritik (Great Sword Jump Attack) da hızlı
+        public const float SwingAnimSpeed = SwingFast / 0.85f, SwingDur = 1.27f / SwingFast, SwingImpact = 0.57f / SwingFast, Swing2Dur = 0.9f / SwingFast, Swing2Impact = 0.73f / SwingFast;   // 5.12: Attack = Great Sword Downward Slash, Attack2 = kullanıcının Two Hand Sword Combo kesiti (18-44); eski Power Slash dönüyordu   // 4.12: Mixamo Great Sword Power/Downward Slash (iki elli)
 
         /// <summary>Kombo: Aldric hedefin yanına ışınlanır ve kılıcını yere vurur.</summary>
         public void JoinCombo(Vector3 center)
@@ -458,6 +465,8 @@ namespace KediSovalye
     /// </summary>
     public class HeavyKnight : MonoBehaviour
     {
+        static readonly int[] FastStates = { Animator.StringToHash("LionStrike"), Animator.StringToHash("Pummel"), Animator.StringToHash("Shout"), Animator.StringToHash("Instant") };
+        static readonly int[] FastStatesU = { Animator.StringToHash("LionStrikeU"), Animator.StringToHash("PummelU"), Animator.StringToHash("ShoutU"), Animator.StringToHash("InstantU") };
         public float tempo = 0.85f;
         public float turnMul = 0.45f;   // arena (5.12): 0.85 — yavaş dönünce etrafında dolaşan rakibe hiç vuramıyordu
         Unit u; Rig rig; bool applied;
@@ -472,7 +481,24 @@ namespace KediSovalye
             // Adım eşitlemeli karakterde yürürken/koşarken animasyon hızına dokunma (Rig ayak kaymasın diye ayarlıyor)
             if (rig.runRef > 0f && rig.action == "") return;
             // Mixamo saldırı klipleri (Horizontal/Downward ~2.4 sn) oyunda 1.6 kat hızlı: vuruş ~1.8 sn, kılıç inerken hasar
-            if (Time.timeScale > 0.5f) rig.animator.speed = rig.action == "roll" ? Rig.RollAnimSpeed : tempo * (rig.action == "attack" || rig.action == "attack2" || rig.action == "slam" ? ArslanAI.SwingAnimSpeed : 1f);
+            if (Time.timeScale <= 0.5f) return;
+            if (rig.action == "roll") { rig.animator.speed = Rig.RollAnimSpeed; return; }
+            if (rig.action == "combo") { rig.animator.speed = rig.comboSpeed; return; }   // Onslaught kendi hızını verir (vuruş anları ona göre)
+            // Kullanıcı (4.12 gece): "skill hareketlerini incele, seri olsun, WoW tarzı" — yetenek klipleri (PlaySkill eylem adı koymaz:
+            // LionStrike, Pummel, Shout, Instant) 0.85 tempoda ağır kalıyor, hasar da kılıç inmeden geliyordu (kod 1.35x'e göre bekliyor)
+            // → otomatik saldırıyla aynı hız (klip 1.35x)
+            bool skill = false;
+            if (rig.action == "")
+            {
+                var st = rig.animator.GetCurrentAnimatorStateInfo(0); var nx = rig.animator.GetNextAnimatorStateInfo(0);
+                foreach (var h in FastStates) if (st.shortNameHash == h || nx.shortNameHash == h) { skill = true; break; }
+                if (!skill && rig.animator.layerCount > 1)
+                {
+                    var su = rig.animator.GetCurrentAnimatorStateInfo(1);
+                    foreach (var h in FastStatesU) if (su.shortNameHash == h) { skill = true; break; }
+                }
+            }
+            rig.animator.speed = tempo * (rig.action == "attack" || rig.action == "attack2" || rig.action == "slam" || rig.action == "cleave" || skill ? ArslanAI.SwingAnimSpeed : rig.action == "crit" ? ArslanAI.CritAnimSpeed : 1f);
         }
     }
 }

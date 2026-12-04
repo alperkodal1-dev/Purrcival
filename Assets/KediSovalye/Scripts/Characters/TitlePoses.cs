@@ -77,6 +77,11 @@ namespace KediSovalye
         public bool ready, standing;
         /// <summary>Lobi: doğrudan ayakta başlar (kalkışın son karesi). eyes: giriş ekranındaki kızıl gözler.</summary>
         public bool startStanding, eyes = true;
+        /// <summary>Önizlemeler (karakter seçme, lobi, mağaza): düz ayakta, kılıç sırtta, kollar yanda.</summary>
+        public bool plainStand;
+        bool idleClip; string idleKey = "plainidle";
+        /// <summary>Giriş ekranı ve şampiyon vitrini: kılıç elde bekleme (TitleIdle).</summary>
+        public bool swordIdle;
         PlayableGraph graph;
         Transform planted;
         Rig rig;
@@ -88,17 +93,38 @@ namespace KediSovalye
             var anim = rig != null ? rig.animator : GetComponentInChildren<Animator>();
             // Diz çökmüş: Kneel klibi. Ayakta (giriş ekranı, köprü): bekleme klibi + nöbet duruşu (kılıç önünde yere saplı, eller topuzda).
             // Kullanıcı (2.12 gece): kılıcı sırta takma klibinde el ters duruyordu → giriş ekranında da topuzdan tutan duruş.
-            if (oath)
+            // Kullanıcı (4.12 gece): "diz çökme olayı tam oturmadı, ciddi duruşlu bir şey bul, Mixamo'dan sen seç" — Mixamo
+            // "Standing Idle" (TitleIdle): dik, omuzlar geride, kollar iki yanda yumruk; kılıç sırtta. IK/kemik oyunu yok → bozulmaz.
+            // Kullanıcı (4.12 gece) giriş ekranı için kendisi seçti: Mixamo "Great Sword Look Around Idle" (TitleIdle) — kılıç sağ elde,
+            // etrafı kolaçan eder. Kılıç elin soketinde (WeaponFingerGrip parmakları sarar), elle birlikte hareket eder.
+            if (swordIdle && TitleClip.Play(this, anim, "titleidle", AldricFbx, out graph, loop: true))
             {
-                if (rig != null && rig.weapon != null) rig.weapon.gameObject.SetActive(false);   // kılıç yere saplanacak (ilk karede elde görünmesin)
-                if (startStanding && TitleClip.Play(this, anim, "titlerise", AldricFbx, out graph, loop: false))
+                idleClip = true; idleKey = "titleidle";
+                if (rig != null) { rig.SetSheathed(false, true); if (rig.weapon != null) rig.weapon.gameObject.SetActive(true); WeaponFingerGrip.EnableAlign(rig); }   // kılıç yumruğun eksenine oturur (arenadaki gibi)
+            }
+            // Karakter seçme / lobi / mağaza önizlemeleri: Mixamo "Standing Idle" (PlainIdle) — düz, kılıç sırtta
+            else if (plainStand && TitleClip.Play(this, anim, "plainidle", AldricFbx, out graph, loop: true))
+            {
+                idleClip = true; idleKey = "plainidle";
+                if (rig != null) rig.SetSheathed(true, true);
+            }
+            else if (plainStand)
+            {
+                // Kullanıcı (Arena178): "karakter seçme alanında da stand modunda olsun, düz" — dik duruş (kalkış klibinin son karesi),
+                // kollar iki yanda, kılıç sırtında; göğüs hafifçe nefes alır
+                if (TitleClip.Play(this, anim, "titlerise", AldricFbx, out graph, loop: false))
                 {
-                    // Lobi (kullanıcı, Arena178: "burada da stand konumunda olsun"): kalkış klibinin son karesi — ayakta, kılıç önünde saplı
-                    var src = graph.GetOutput(0).GetSourcePlayable();
                     var cl = TitleClip.Find(anim, "titlerise", AldricFbx);
-                    if (cl != null) src.SetTime(cl.length);
+                    if (cl != null) graph.GetOutput(0).GetSourcePlayable().SetTime(cl.length);
                     standing = true; armsDown = true; armsW = 1f;
                 }
+                if (rig != null) rig.SetSheathed(true, true);
+            }
+            else if (oath)
+            {
+                if (rig != null && rig.weapon != null) rig.weapon.gameObject.SetActive(false);   // kılıç yere saplanacak (ilk karede elde görünmesin)
+                // Lobi (kullanıcı, Arena178: "burada da stand konumunda olsun"): ayakta, kılıç iki elde önünde dik (kalkıp aldıktan sonraki duruş)
+                if (startStanding && TitleClip.Find(anim, "titleraise", AldricFbx) != null) { standing = true; StartCoroutine(PickUp(true)); }
                 else if (!TitleClip.Play(this, anim, "titlepray", AldricFbx, out graph, loop: true)) TitleClip.Play(this, anim, "kneel", AldricFbx, out graph, loop: true);
             }
             else if (kneel) TitleClip.Play(this, anim, "kneel", AldricFbx, out graph, loop: true);
@@ -110,7 +136,7 @@ namespace KediSovalye
             if (head != null && eyes) AddEyes(head);
             // Diz çökmüş (köprü sahnesi): kılıç iki elin ortasından yere saplı, ucu yere değer (kullanıcı, 2.12 gece:
             // "kılıcı karşıya bakıyor, yere saplansın"). Eldeki kılıç gizlenir; kalkınca (bileşen silinince) geri gelir.
-            if (oath) PlantOath();
+            if (oath && !plainStand) PlantOath();
             else if (kneel) PlantSword();
             // Kullanıcı (2.12 gece): yayılarak durmasın, ciddi dursun → Mixamo "Great Sword Idle" (dik duruş, kılıç sağ elde aşağıda).
             // Kılıç yere saplanmaz, elde kalır (PlantSword artık kullanılmıyor).
@@ -172,6 +198,91 @@ namespace KediSovalye
 
         Transform hips, spine, chest; float hipsZ0, breathT; bool rising;
         bool armsDown; float armsW; Transform[] armB; Quaternion[] armQ;
+        const float RaiseHold = 1.6f;   // TitleRaise'te eller kabzada, kılıç önde dik (kare ~49)
+        /// <summary>Kalkışın son karesinden TitleRaise'e (iki el kabzada, önde) karışarak geçer; eller kabzaya varınca kılıç yerden
+        /// çekilip ellerin arasına oturur (raising), klip RaiseHold'da durur. instant: lobi — doğrudan son duruş.</summary>
+        IEnumerator PickUp(bool instant)
+        {
+            var anim = rig != null ? rig.animator : GetComponentInChildren<Animator>();
+            var raise = TitleClip.Find(anim, "titleraise", AldricFbx);
+            var rise = TitleClip.Find(anim, "titlerise", AldricFbx);
+            if (raise == null || anim == null) { armsDown = true; yield break; }
+            if (graph.IsValid()) graph.Destroy();
+            graph = PlayableGraph.Create("AldricKilicAl");
+            graph.SetTimeUpdateMode(DirectorUpdateMode.GameTime);
+            var output = AnimationPlayableOutput.Create(graph, "kilicAl", anim);
+            var mix = AnimationMixerPlayable.Create(graph, 2);
+            var b = AnimationClipPlayable.Create(graph, raise); b.SetSpeed(0); b.SetTime(instant ? RaiseHold : 0);
+            graph.Connect(b, 0, mix, 1);
+            if (rise != null) { var a = AnimationClipPlayable.Create(graph, rise); a.SetSpeed(0); a.SetTime(rise.length - 0.02f); graph.Connect(a, 0, mix, 0); }
+            mix.SetInputWeight(0, instant || rise == null ? 0f : 1f); mix.SetInputWeight(1, instant || rise == null ? 1f : 0f);
+            output.SetSourcePlayable(mix);
+            graph.Play();
+            hL = Models.FindDeep(transform, "mixamorig:LeftHand"); hR = Models.FindDeep(transform, "mixamorig:RightHand");
+            if (hL == null || hR == null) yield break;
+            if (follower == null) follower = gameObject.AddComponent<OathBladeFollow>();
+            follower.knight = this;
+            if (instant) { while (!ready) yield return null; followOff = Vector3.zero; followK = 1f; raising = true; yield break; }
+            // Kullanıcı (Arena178): "yerden kalkarken silahı almıyor, silahla arasında fark kalıyordu" — artık eller kılıca gider:
+            // 1) gövde tutuş pozuna geçerken eller IK ile saplı kılıcın kabzasına uzanıp kavrar
+            float up0 = 0.6f;
+            for (float t = 0f; t < up0 && graph.IsValid(); t += Time.deltaTime)
+            {
+                float w = Mathf.SmoothStep(0f, 1f, t / up0);
+                mix.SetInputWeight(0, 1f - w); mix.SetInputWeight(1, w);
+                if (sentinel != null) sentinel.weight = w;
+                yield return null;
+            }
+            if (!graph.IsValid()) yield break;
+            mix.SetInputWeight(0, 0f); mix.SetInputWeight(1, 1f);
+            if (sentinel != null) sentinel.weight = 1f;
+            // 2) kılıcı topraktan yukarı çeker (eller kabzada kalır)
+            AudioFX.Play("swing", 0.5f, 0);
+            if (planted != null) Fx.Burst(new Vector3(planted.position.x, transform.position.y + 0.05f, planted.position.z), new Color(0.45f, 0.85f, 1f), 22, 1.8f, 0.15f, 0.55f, -0.3f, true, 0.25f);
+            float pull = 0.2f * height, pulled = 0f;
+            for (float t = 0f; t < 0.45f; t += Time.deltaTime)
+            {
+                float k = Mathf.SmoothStep(0f, 1f, t / 0.45f) * pull, dd = k - pulled; pulled = k;
+                if (planted != null) planted.position += Vector3.up * dd;
+                if (sentinel != null) sentinel.usePommel += Vector3.up * dd;
+                yield return null;
+            }
+            // 3) kılıç ellere bağlanır; IK bırakılırken eller kılıçla birlikte tutuş pozuna geçer (kılıç hep ellerde)
+            followRot0 = planted != null ? planted.rotation : transform.rotation;
+            followOff = planted != null && hL != null ? planted.position - (hL.position + hR.position) * 0.5f : Vector3.zero;
+            followK = 0f; raising = true;
+            b.SetSpeed(0.8f);
+            for (float t = 0f; t < 0.6f; t += Time.deltaTime)
+            {
+                float w = Mathf.SmoothStep(0f, 1f, t / 0.6f);
+                if (sentinel != null) sentinel.weight = 1f - w;
+                followK = w;
+                yield return null;
+            }
+            if (sentinel != null) sentinel.weight = 0f;
+            followK = 1f;
+            // 4) kılıç yüzün önünde dik, iki el kabzada
+            b.SetSpeed(1);
+            while (graph.IsValid() && b.GetTime() < RaiseHold) yield return null;
+            if (graph.IsValid()) { b.SetSpeed(0); b.SetTime(RaiseHold); }
+        }
+
+        OathBladeFollow follower;
+        Vector3 followOff; Quaternion followRot0; float followK = 1f;
+        /// <summary>IK'dan sonra (OathBladeFollow, sıra 170): kılıç iki elin ortasında, bıçak dik; followK ile tutuş anındaki
+        /// göreli konumdan (fark kapanır) tam tutuşa yumuşak geçer.</summary>
+        public void FollowBlade()
+        {
+            if (!oath || !raising || planted == null || hL == null || hR == null) return;
+            var grip = (hL.position + hR.position) * 0.5f;
+            var fL = hL.parent != null ? hL.parent.position : grip - Vector3.up;
+            var fR = hR.parent != null ? hR.parent.position : grip - Vector3.up;
+            var up = (grip - (fL + fR) * 0.5f).normalized;
+            up = Vector3.Slerp(up, Vector3.up, 0.8f).normalized;   // önkol yönü kameraya bakıyordu (bıçak kısalıp yok oluyordu) → yüzün önünde dik
+            var rot = Quaternion.LookRotation(Vector3.Cross(transform.right, up), up);
+            planted.SetPositionAndRotation(grip + followOff * (1f - followK), Quaternion.Slerp(followRot0, rot, followK));
+        }
+        public Transform Blade => planted;
         /// <summary>Ayakta: kollar iki yanda aşağı, eller kalçanın biraz dışında ve önünde (IK, klibin pozundan yumuşak geçiş).</summary>
         void ArmsAtSides()
         {
@@ -222,10 +333,10 @@ namespace KediSovalye
             if (sentinel != null) sentinel.weight = 0f;
             // Klibin sonunda eller karnın önünde birleşiyordu (kullanıcı: "elleri birleşik, elleri yok gibi duruyor"):
             // son yarım saniyede kollar yanlara, gövdeden biraz açık iner — iki el ayrı ayrı görünür
-            yield return new WaitForSeconds(Mathf.Max(0f, len - t0 - rel - 0.5f));
-            armsDown = true;
-            yield return new WaitForSeconds(Mathf.Min(0.5f, len));
+            yield return new WaitForSeconds(Mathf.Max(0f, len - t0 - rel));
             standing = true; kneel = false;
+            // Kullanıcı (Arena178): "kılıcını yerden almıyor" → ayağa kalkınca iki eliyle kılıcı yerden çekip önünde dik tutar
+            StartCoroutine(PickUp(false));
         }
 
         void PlantSword()
@@ -287,10 +398,42 @@ namespace KediSovalye
         /// Story Mode'a basınca: animatör kontrolcüsüne dönülmez (geçiş kolları bozuyordu). Blender'da hazırlanan
         /// "TitleRaise" klibi oynar: iki el kabzada, kılıç yerden kalkıp dik doğrulur; kılıç her karede iki elin ortasına oturur.
         /// </summary>
+        /// <summary>Menüden dönünce (nesne kapanıp açılınca döngü eşyordamı durur): bekleme klibi yeniden başlar.</summary>
+        void OnEnable()
+        {
+            if (!idleClip || !ready) return;
+            if (graph.IsValid()) graph.Destroy();
+            var anim = rig != null ? rig.animator : GetComponentInChildren<Animator>();
+            TitleClip.Play(this, anim, idleKey, AldricFbx, out graph, loop: true);
+        }
+
+        /// <summary>Bekleme klibini bırakır, animatörün kendi çekme klibiyle (DrawU) kılıcı sırtından alır.</summary>
+        public IEnumerator DrawBlade()
+        {
+            if (graph.IsValid()) graph.Destroy();
+            idleClip = false; standing = false; armsDown = false;
+            yield return null;
+            if (rig != null) { if (rig.animator != null) rig.animator.speed = 1f; rig.SetSheathed(false); }
+            AudioFX.Play("swing", 0.6f, 0);
+            yield return new WaitForSeconds(1.1f);
+        }
+
         public IEnumerator Action()
         {
             // Yemin duruşu (Arena178): ayağa kalkar, kılıç önünde saplı kalır (ele alma/çekme yok → görüntü bozulmaz)
-            if (oath) { if (!standing) yield return Rise(1.7f); }
+            // Giriş ekranı (4.12 gece): dik bekleme duruşundan kılıcını sırtından çeker (oyunun kendi Mixamo çekme klibi, kılıç elin
+            // sırta değdiği anda ele geçer), Great Sword Idle'da önünde tutar; gözleri parlar
+            if (idleClip && swordIdle)
+            {
+                // Kılıç zaten elde: Story Mode'da kılıcını kaldırıp güç toplar (TitleRaise), gözler parlar
+                var an = rig != null ? rig.animator : GetComponentInChildren<Animator>();
+                if (graph.IsValid()) graph.Destroy();
+                idleClip = false;
+                TitleClip.Play(this, an, "titleraise", AldricFbx, out graph, loop: false, speed: 1.2f);
+                AudioFX.Play("swing", 0.8f, 0);
+            }
+            else if (idleClip) yield return DrawBlade();
+            else if (oath) { if (!standing) yield return Rise(1.7f); }
             // Giriş ekranı (kullanıcı, 2.12 gece): diz çökmüşse önce ayağa kalkar, sonra kılıcını çeker
             else if (kneel)
             {
@@ -335,7 +478,8 @@ namespace KediSovalye
 
         void LateUpdate()
         {
-            if (oath)
+            if (idleClip) return;   // Mixamo bekleme klibi kendi nefesiyle oynar
+            if (oath || plainStand)
             {
                 // Kalkış klibinde kalça ~%9 boy öne yürür → kılıç gövdeye girerdi: öne gidilen yol (biraz fazlasıyla) geri alınır
                 if (rising && hips != null)
@@ -352,15 +496,16 @@ namespace KediSovalye
                     if (chest != null) chest.localRotation *= Quaternion.Euler(br * 0.7f, 0f, 0f);
                 }
                 if (armsDown) ArmsAtSides();
-                return;
+                return;   // kılıç takibi IK'dan sonra: OathBladeFollow
             }
-            if (!raising || planted == null) return;
+            if (!raising || planted == null || hL == null || hR == null) return;
             // Kabza iki elin ortasında; bıçak önkollar boyunca yukarı (klibin yönüne göre)
             var grip = (hL.position + hR.position) * 0.5f;
             var fL = hL.parent != null ? hL.parent.position : grip - Vector3.up;
             var fR = hR.parent != null ? hR.parent.position : grip - Vector3.up;
             var up = (grip - (fL + fR) * 0.5f).normalized;
-            if (Vector3.Dot(up, Vector3.up) < 0.2f) up = Vector3.Slerp(up, Vector3.up, 0.6f).normalized;
+            if (oath) up = Vector3.Slerp(up, Vector3.up, 0.8f).normalized;   // Arena178: önkol yönü kameraya bakıyordu (bıçak kısalıp yok oluyordu) → kılıç yüzün önünde dik
+            else if (Vector3.Dot(up, Vector3.up) < 0.2f) up = Vector3.Slerp(up, Vector3.up, 0.6f).normalized;
             var rot = Quaternion.LookRotation(Vector3.Cross(transform.right, up), up);   // yerel yukarı = bıçak yönü (dikilen kılıçta aşağıydı)
             planted.SetPositionAndRotation(Vector3.Lerp(planted.position, grip, 0.5f), Quaternion.Slerp(planted.rotation, rot, 0.35f));
         }
@@ -499,6 +644,7 @@ namespace KediSovalye
 
         void LateUpdate()
         {
+            if (useSword != null) pommel = usePommel;   // kılıç yerden çekilirken topuz yükselir
             if (planted == null || lH == null || rH == null || weight <= 0.001f) return;
             bool blend = armBones != null && weight < 0.999f;
             if (blend) for (int i = 0; i < armBones.Length; i++) armAnim[i] = armBones[i].localRotation;
@@ -533,6 +679,14 @@ namespace KediSovalye
             if (planted != null) Destroy(planted.gameObject);
             if (rig != null && rig.weapon != null) rig.weapon.gameObject.SetActive(true);
         }
+    }
+
+    /// <summary>Yemin duruşu kılıcını IK'dan sonra ellere oturtur (SentinelPose 150'den sonra).</summary>
+    [DefaultExecutionOrder(170)]
+    public class OathBladeFollow : MonoBehaviour
+    {
+        public TitleKnight knight;
+        void LateUpdate() { if (knight != null) knight.FollowBlade(); }
     }
 
     /// <summary>Pozun en alçak noktası (ayak, parmak, diz) zemine oturur: diz çökme gibi kliplerde karakter havada süzülmez.</summary>

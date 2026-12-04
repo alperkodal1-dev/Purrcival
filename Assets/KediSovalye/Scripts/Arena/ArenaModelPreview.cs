@@ -43,7 +43,8 @@ namespace KediSovalye.PvP
 
         public static float Height(Champion c) => c == Champion.Rogue ? 1.8f : c == Champion.Warrior ? 3.0f : c == Champion.Hunter ? 2.5f : 2.7f;
 
-        public static ArenaModelPreview Create(Champion c, ArenaWeapon weapon, float slot = 0f, int rtW = 560, int rtH = 760)
+        public static ArenaModelPreview Create(Champion c, ArenaWeapon weapon, float slot = 0f, int rtW = 560, int rtH = 760) => Create(c, weapon, slot, rtW, rtH, true);
+        public static ArenaModelPreview Create(Champion c, ArenaWeapon weapon, float slot, int rtW, int rtH, bool stance)
         {
             var go = new GameObject("KarakterOnizleme");
             go.transform.position = new Vector3(slot * 40f, -800f, 0f);   // birden çok önizleme (lobi kartları) birbirini görmesin
@@ -53,6 +54,13 @@ namespace KediSovalye.PvP
             bool rogue = c == Champion.Rogue;
             var rig = BuildChampion(p.holder, c, weapon);
             p.modelHeightGuess = Height(c);
+            // Kullanıcı (Arena178): "karakter seçme ekranındaki duruşunu da değiştir" — Aldric bütün önizlemelerde (kartlar, lobi,
+            // Legendary, Dressing Room, portre) giriş ekranındaki gibi ayakta, kılıcı iki eliyle yüzünün önünde dik tutar
+            if (stance && c == Champion.Warrior)
+            {
+                var tk = p.holder.gameObject.AddComponent<TitleKnight>();
+                tk.plainStand = true; tk.eyes = false; tk.height = Height(c);   // Arena178: "stand modunda, düz" — kılıç sırtta, kollar yanda
+            }
             float h = rogue ? 1.8f : c == Champion.Warrior ? 3.0f : c == Champion.Hunter ? 2.5f : 2.7f;
             // Zemin: yumuşak koyu disk (model havada durmasın)
             KS.Part(go.transform, MeshGen.Ring(0f, h * 0.45f, 48, true), Mat.FxAlpha(new Color(0.05f, 0.04f, 0.08f, 0.55f)), Vector3.up * 0.01f, Vector3.one, Vector3.zero, shadows: false, name: "golge");
@@ -91,7 +99,7 @@ namespace KediSovalye.PvP
         public float spinSpeed;
         public static ArenaModelPreview CreateWeapon(Champion c, ArenaWeapon weapon, float slot, int rtW = 500, int rtH = 640)
         {
-            var p = Create(c, weapon, slot, rtW, rtH);
+            var p = Create(c, weapon, slot, rtW, rtH, false);
             p.spinSpeed = 38f; p.yaw = 0f;
             var g = p.transform.Find("golge"); if (g != null) Destroy(g.gameObject);
             p.StartCoroutine(p.IsolateWeapon(c));
@@ -171,7 +179,7 @@ namespace KediSovalye.PvP
         float modelH;
         public static ArenaModelPreview CreatePortrait(Champion c, ArenaWeapon weapon, float slot, int size = 256, bool mirror = false)
         {
-            var p = Create(c, weapon, slot, size, size);
+            var p = Create(c, weapon, slot, size, size, false);   // portre: kılıç yüzün önüne gelmesin
             p.yaw = mirror ? 28f : -28f;
             p.FrameHead(c);
             return p;
@@ -245,6 +253,8 @@ namespace KediSovalye.PvP
                 homeInit = true; camHome = cam.transform.position; lookHome = camHome + cam.transform.forward * Vector3.Distance(camHome, transform.position + Vector3.up * modelHeightGuess * 0.5f);
                 var rg = holder.GetComponentInChildren<Rig>(true); inspectWeapon = rg != null ? rg.weapon : null;
             }
+            var tkn = holder.GetComponent<TitleKnight>();
+            if (tkn != null && tkn.Blade != null) inspectWeapon = tkn.Blade;   // Aldric: kılıç iki elde (kopya), eldeki asıl silah gizli
             zoom = Mathf.Lerp(zoom, zoomTarget, 1f - Mathf.Exp(-Time.unscaledDeltaTime * 7f));
             if (zoom < 0.002f && zoomTarget <= 0f) { cam.transform.position = camHome; cam.transform.LookAt(lookHome); return; }
             Vector3 wc = lookHome; float wl = modelHeightGuess * 0.4f;

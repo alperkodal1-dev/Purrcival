@@ -15,7 +15,7 @@ namespace KediSovalye.PvP
         public enum Phase { Lobby, Queue, Loading, Prep, Fight, RoundOver, MatchOver }
         public Phase phase = Phase.Lobby;
 
-        public static float PrepFirst = 35f, PrepNext = 20f;   // ilk tur 35 sn, sonraki turlar 20 sn (bot kısaltır)
+        public static float PrepFirst = 5f, PrepNext = 5f;   // Kullanıcı (4.12 gece): "şimdilik arena bekleme süresini 5 saniye yap, deneme yapıyoruz" — asıl değerler 35 / 20 sn
         public static bool AutoAccept;
         public const float MoonSightDelay = 45f;                         // bot: "maç hazır" penceresini kendiliğinden kabul et
         public const float RoundLimit = 240f;                 // 4 dk sonunda canı (yüzde) fazla olan kazanır

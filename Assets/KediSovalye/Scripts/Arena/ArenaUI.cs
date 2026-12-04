@@ -200,13 +200,7 @@ namespace KediSovalye.PvP
             UISkin.Img(R(stage, "zeminIsik", new Vector2(0.5f, 0), new Vector2(0, 140), new Vector2(760, 220)), UISkin.Soft, new Color(cc.r, cc.g, cc.b, 0.55f)).raycastTarget = false;
             UISkin.Img(R(stage, "arkaIsik", Mid, new Vector2(0, 60), new Vector2(900, 1000)), UISkin.Soft, new Color(cc.r, cc.g, cc.b, 0.18f)).raycastTarget = false;
             var prev = ArenaModelPreview.Create(sel, w, 1f, 820, 1000);
-            // Kullanıcı (Arena178): lobide Aldric kılıcı öne doğru kaldırmış duruyordu → "burada da stand konumunda olsun":
-            // giriş ekranındaki gibi ayakta, kılıç önünde yere saplı, kollar iki yanda, nefes alır
-            if (sel == Champion.Warrior && prev.holder != null)
-            {
-                var tk = prev.holder.gameObject.AddComponent<TitleKnight>();
-                tk.oath = true; tk.startStanding = true; tk.eyes = false; tk.height = ArenaModelPreview.Height(sel);
-            }
+            // Arena178: lobide Aldric de ayakta, kılıç iki elde önünde dik (ArenaModelPreview.Create içinde)
             var raw = UISkin.Stretch("rt", stage).gameObject.AddComponent<RawImage>();
             raw.texture = prev.rt; raw.raycastTarget = true;
             var po = stage.gameObject.AddComponent<PreviewOwner>(); po.preview = prev; po.area = stage;
